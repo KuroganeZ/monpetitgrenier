@@ -21,7 +21,9 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ComplexityDots } from "@/components/game/complexity-dots";
+import { DeleteGameDialog } from "@/components/game/delete-game-dialog";
 import { getGameById } from "@/server/games";
+import { deleteGameAction } from "./actions";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -95,13 +97,20 @@ export default async function GameDetailPage({ params }: Props) {
           ) : null}
         </div>
 
-        <Link
-          href={`/library/${game.id}/edit`}
-          className={buttonVariants({ variant: "outline", size: "default" })}
-        >
-          <Edit />
-          Éditer
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            href={`/library/${game.id}/edit`}
+            className={buttonVariants({ variant: "outline", size: "default" })}
+          >
+            <Edit />
+            Éditer
+          </Link>
+          <DeleteGameDialog
+            gameId={game.id}
+            gameName={game.name}
+            action={deleteGameAction}
+          />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

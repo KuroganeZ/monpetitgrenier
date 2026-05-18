@@ -93,3 +93,121 @@ export async function createGame(
 
   return { id: created.id };
 }
+
+/**
+ * Met à jour un jeu existant + sa note personnelle.
+ * - Si le nom change, on régénère le slug (en cherchant un slug libre).
+ * - Note perso : upsert si rating/comment présent, delete sinon.
+ */
+export async function updateGame(
+  id: string,
+  input: GameFormValues,
+  ownerId: string,
+): Promise<{ id: string }> {
+  const data = normalizeForDb(input);
+
+  const existing = await db.game.findUnique({
+    where: { id },
+    select: { name: true },
+  });
+  if (!existing) throw new Error("Jeu introuvable");
+
+  const slug =
+    existing.name === data.name ? undefined : await findFreeSlug(slugify(data.name));
+
+  const hasNote = data.rating != null || data.comment != null;
+
+  await db.$transaction(async (tx) => {
+    await tx.game.update({
+      where: { id },
+      data: {
+        name: data.name,
+        ...(slug !== undefined ? { slug } : {}),
+        minPlayers: data.minPlayers,
+        maxPlayers: data.maxPlayers,
+        durationMin: data.durationMin,
+        durationMax: data.durationMax,
+        complexity: data.complexity,
+        minAge: data.minAge,
+        description: data.description,
+        publisher: data.publisher,
+        designer: data.designer,
+      },
+    });
+
+    if (hasNote) {
+      await tx.personalGameNote.upsert({
+        where: { gameId: id },
+        update: { rating: data.rating, comment: data.comment, userId: ownerId },
+        create: {
+          gameId: id,
+          userId: ownerId,
+          rating: data.rating,
+          comment: data.comment,
+        },
+      });
+    } else {
+      await tx.personalGameNote.deleteMany({ where: { gameId: id } });
+    }
+  });
+
+  return { id };
+}
+
+/**
+ * Supprime un jeu si possible.
+ * Règles :
+ *  - refus si le jeu est proposé dans une soirée à venir → message actionnable
+ *  - refus si le jeu apparaît dans une soirée passée → préserve l'historique
+ *  - sinon, suppression (cascade sur PersonalGameNote via le schéma)
+ */
+export async function deleteGame(
+  id: string,
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const now = new Date();
+
+  const upcomingCount = await db.nightGame.count({
+    where: { gameId: id, night: { date: { gte: now } } },
+  });
+  if (upcomingCount > 0) {
+    return {
+      ok: false,
+      reason: `Ce jeu est proposé dans ${upcomingCount} soirée${
+        upcomingCount > 1 ? "s" : ""
+      } à venir. Retire-le de ces soirées avant de le supprimer.`,
+    };
+  }
+
+  const pastCount = await db.nightGame.count({
+    where: { gameId: id, night: { date: { lt: now } } },
+  });
+  if (pastCount > 0) {
+    return {
+      ok: false,
+      reason: `Ce jeu apparaît dans ${pastCount} soirée${
+        pastCount > 1 ? "s" : ""
+      } passée${pastCount > 1 ? "s" : ""}. Pour préserver l'historique, il ne peut pas être supprimé.`,
+    };
+  }
+
+  await db.game.delete({ where: { id } });
+  return { ok: true };
+}
+
+/** Convertit un jeu issu de la DB en valeurs pour pré-remplir GameForm. */
+export function gameToFormValues(game: GameWithNote): GameFormValues {
+  return {
+    name: game.name,
+    description: game.description ?? "",
+    minPlayers: game.minPlayers,
+    maxPlayers: game.maxPlayers,
+    durationMin: game.durationMin,
+    durationMax: game.durationMax,
+    complexity: game.complexity,
+    minAge: game.minAge,
+    publisher: game.publisher ?? "",
+    designer: game.designer ?? "",
+    rating: game.personalNote?.rating ?? null,
+    comment: game.personalNote?.comment ?? "",
+  };
+}

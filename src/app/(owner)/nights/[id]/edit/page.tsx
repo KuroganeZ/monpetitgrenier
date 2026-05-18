@@ -1,0 +1,53 @@
+// Page d'édition d'une soirée.
+
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { auth } from "@/auth";
+import { NightForm } from "@/components/night/night-form";
+import { getNightForOwner, nightToFormValues } from "@/server/nights";
+import { makeUpdateNightAction } from "./actions";
+
+type Props = {
+  params: Promise<{ id: string }>;
+};
+
+export default async function EditNightPage({ params }: Props) {
+  const { id } = await params;
+  const night = await getNightForOwner(id);
+  if (!night) notFound();
+
+  const session = await auth();
+  if (night.ownerId !== session?.user?.id) notFound();
+
+  const updateAction = await makeUpdateNightAction(id);
+  const defaultValues = nightToFormValues(night);
+
+  return (
+    <div className="flex flex-col gap-6 py-4 lg:py-6">
+      <Link
+        href={`/nights/${id}`}
+        className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" />
+        Retour à la soirée
+      </Link>
+
+      <div>
+        <h1 className="text-3xl font-semibold tracking-tight">
+          Éditer la soirée
+        </h1>
+        <p className="mt-1 text-muted-foreground">
+          Modifie le titre, la date, le lieu ou la description.
+        </p>
+      </div>
+
+      <NightForm
+        defaultValues={defaultValues}
+        action={updateAction}
+        submitLabel="Enregistrer les modifications"
+        successMessage="Soirée mise à jour"
+      />
+    </div>
+  );
+}

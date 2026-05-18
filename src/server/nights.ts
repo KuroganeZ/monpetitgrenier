@@ -1,8 +1,13 @@
 // Accès serveur aux soirées. Seul module autorisé à toucher Prisma pour Night.
 
 import "server-only";
+import { randomBytes } from "crypto";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import {
+  normalizeNightForDb,
+  type NightFormValues,
+} from "@/lib/validation/night";
 
 export type NightSummary = Prisma.NightGetPayload<{
   include: {
@@ -88,6 +93,80 @@ export async function addGameToNight(
 /** Retire un jeu proposé d'une soirée (cascade sur les votes). */
 export async function removeGameFromNight(nightGameId: string): Promise<void> {
   await db.nightGame.delete({ where: { id: nightGameId } });
+}
+
+/** Génère un shareCode court (8 chars base64url) garanti unique. */
+async function generateShareCode(): Promise<string> {
+  for (let i = 0; i < 5; i++) {
+    const candidate = randomBytes(6).toString("base64url");
+    const exists = await db.night.findUnique({
+      where: { shareCode: candidate },
+      select: { id: true },
+    });
+    if (!exists) return candidate;
+  }
+  throw new Error("Impossible de générer un shareCode unique");
+}
+
+/** Crée une nouvelle soirée. À appeler depuis une Server Action (auth + validation déjà faites). */
+export async function createNight(
+  input: NightFormValues,
+  ownerId: string,
+): Promise<{ id: string }> {
+  const data = normalizeNightForDb(input);
+  const shareCode = await generateShareCode();
+
+  const created = await db.night.create({
+    data: {
+      ownerId,
+      shareCode,
+      title: data.title,
+      date: data.date,
+      location: data.location,
+      description: data.description,
+    },
+    select: { id: true },
+  });
+  return created;
+}
+
+/** Met à jour une soirée existante (sans toucher au shareCode). */
+export async function updateNight(
+  id: string,
+  input: NightFormValues,
+): Promise<{ id: string }> {
+  const data = normalizeNightForDb(input);
+  await db.night.update({
+    where: { id },
+    data: {
+      title: data.title,
+      date: data.date,
+      location: data.location,
+      description: data.description,
+    },
+  });
+  return { id };
+}
+
+/** Supprime une soirée (cascade sur participants, nightGames, votes). */
+export async function deleteNight(id: string): Promise<void> {
+  await db.night.delete({ where: { id } });
+}
+
+/** Convertit une Night issue de la DB en valeurs pour pré-remplir NightForm.
+ *  La date est sortie en ISO 8601 — le client la convertira en local. */
+export function nightToFormValues(night: {
+  title: string;
+  date: Date;
+  location: string | null;
+  description: string | null;
+}): NightFormValues {
+  return {
+    title: night.title,
+    date: night.date.toISOString(),
+    location: night.location ?? "",
+    description: night.description ?? "",
+  };
 }
 
 export async function listNights(): Promise<NightSummary[]> {

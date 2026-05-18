@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Calendar, MapPin, Users } from "lucide-react";
+import { ArrowLeft, Calendar, Edit, MapPin, Users } from "lucide-react";
 import { auth } from "@/auth";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { DeleteNightDialog } from "@/components/night/delete-night-dialog";
 import { OwnerNightGames } from "@/components/night/owner-night-games";
 import { RecommendationCard } from "@/components/night/recommendation-card";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
@@ -13,7 +15,11 @@ import { ShareLink } from "@/components/night/share-link";
 import { formatNightDate } from "@/lib/format-date";
 import { computeRecommendation } from "@/lib/recommendation";
 import { getNightForOwner, listGamesNotInNight } from "@/server/nights";
-import { proposeGameAction, unproposeGameAction } from "./actions";
+import {
+  deleteNightAction,
+  proposeGameAction,
+  unproposeGameAction,
+} from "./actions";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -64,19 +70,38 @@ export default async function OwnerNightDetailPage({ params }: Props) {
 
       {/* Header */}
       <header className="space-y-3">
-        <div className="flex items-center gap-2">
-          <h1 className="text-3xl font-semibold tracking-tight">
-            {night.title}
-          </h1>
-          {isPast ? (
-            <Badge variant="outline" className="font-normal">
-              Passée
-            </Badge>
-          ) : (
-            <Badge variant="secondary" className="font-normal">
-              À venir
-            </Badge>
-          )}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <h1 className="text-3xl font-semibold tracking-tight">
+              {night.title}
+            </h1>
+            {isPast ? (
+              <Badge variant="outline" className="font-normal">
+                Passée
+              </Badge>
+            ) : (
+              <Badge variant="secondary" className="font-normal">
+                À venir
+              </Badge>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/nights/${night.id}/edit`}
+              className={buttonVariants({
+                variant: "outline",
+                size: "default",
+              })}
+            >
+              <Edit />
+              Éditer
+            </Link>
+            <DeleteNightDialog
+              nightId={night.id}
+              nightTitle={night.title}
+              action={deleteNightAction}
+            />
+          </div>
         </div>
         <div className="space-y-1 text-sm text-muted-foreground">
           <div className="flex items-center gap-2">

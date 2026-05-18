@@ -7,6 +7,7 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import {
   addGameToNight,
+  deleteNight,
   removeGameFromNight,
 } from "@/server/nights";
 
@@ -77,5 +78,21 @@ export async function unproposeGameAction(
   } catch (err) {
     console.error("[unproposeGameAction]", err);
     return { ok: false, error: "Erreur lors du retrait." };
+  }
+}
+
+export async function deleteNightAction(
+  nightId: string,
+): Promise<ActionResult> {
+  const ctx = await requireOwnership(nightId);
+  if (!ctx.ok) return ctx;
+
+  try {
+    await deleteNight(nightId);
+    revalidatePath("/nights");
+    return { ok: true };
+  } catch (err) {
+    console.error("[deleteNightAction]", err);
+    return { ok: false, error: "Erreur lors de la suppression." };
   }
 }

@@ -1,0 +1,151 @@
+// Mon Petit Grenier — schéma de données
+// Doc Prisma : https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+//   Enums
+// ──────────────────────────────────────────────────────────────────────────
+
+enum Rsvp {
+  YES
+  NO
+  MAYBE
+}
+
+enum GameSource {
+  MANUAL
+  BGG
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+//   Modèles
+// ──────────────────────────────────────────────────────────────────────────
+
+/// Propriétaire de l'application. Un seul utilisateur au MVP.
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  nights    Night[]
+  gameNotes PersonalGameNote[]
+}
+
+/// Fiche de référence d'un jeu (créée manuellement ou importée de BGG).
+model Game {
+  id     String     @id @default(cuid())
+  name   String
+  slug   String     @unique
+  source GameSource @default(MANUAL)
+  bggId  Int?       @unique
+
+  minPlayers  Int
+  maxPlayers  Int
+  durationMin Int? // minutes
+  durationMax Int? // minutes
+  complexity  Float? // échelle BGG 1.0..5.0
+  minAge      Int?
+
+  description String?
+  imageUrl    String?
+  publisher   String?
+  designer    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  personalNote PersonalGameNote?
+  nightGames   NightGame[]
+}
+
+/// Données personnelles du propriétaire sur un Game (note, commentaire, corrections manuelles).
+/// Séparé de `Game` pour pouvoir réimporter sans écraser les notes perso.
+model PersonalGameNote {
+  id     String @id @default(cuid())
+  userId String
+  gameId String @unique
+
+  owned     Boolean @default(true)
+  rating    Int? // 1..5
+  comment   String?
+  overrides Json? // champs édités manuellement après import BGG
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+}
+
+/// Soirée jeu organisée par un User.
+model Night {
+  id          String   @id @default(cuid())
+  ownerId     String
+  shareCode   String   @unique
+  title       String
+  date        DateTime
+  location    String?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner        User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  participants Participant[]
+  nightGames   NightGame[]
+}
+
+/// Personne participant à une soirée. Pas de compte : identification par cookie + prénom.
+model Participant {
+  id              String    @id @default(cuid())
+  nightId         String
+  cookieId        String
+  name            String
+  rsvp            Rsvp?
+  alternativeDate DateTime? // proposée quand RSVP = NO ou MAYBE
+  joinedAt        DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  night Night  @relation(fields: [nightId], references: [id], onDelete: Cascade)
+  votes Vote[]
+
+  @@unique([nightId, cookieId])
+}
+
+/// Jeu proposé pour une soirée (table de liaison Night ↔ Game).
+model NightGame {
+  id        String   @id @default(cuid())
+  nightId   String
+  gameId    String
+  createdAt DateTime @default(now())
+
+  night Night @relation(fields: [nightId], references: [id], onDelete: Cascade)
+  // Restrict : on ne peut pas supprimer un Game tant qu'il est référencé par une soirée.
+  game  Game  @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  votes Vote[]
+
+  @@unique([nightId, gameId])
+}
+
+/// Vote d'un Participant pour un NightGame (approval voting : 0..N votes possibles).
+model Vote {
+  id            String   @id @default(cuid())
+  nightGameId   String
+  participantId String
+  createdAt     DateTime @default(now())
+
+  nightGame   NightGame   @relation(fields: [nightGameId], references: [id], onDelete: Cascade)
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@unique([nightGameId, participantId])
+}

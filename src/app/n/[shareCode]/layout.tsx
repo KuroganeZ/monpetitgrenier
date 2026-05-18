@@ -1,0 +1,30 @@
+// Layout des pages invité. Header minimal (pas de nav, pas de logout).
+
+import type { ReactNode } from "react";
+import { getCurrentParticipant } from "@/server/participants";
+
+type Props = {
+  children: ReactNode;
+  params: Promise<{ shareCode: string }>;
+};
+
+export default async function GuestLayout({ children, params }: Props) {
+  const { shareCode } = await params;
+  const participant = await getCurrentParticipant(shareCode);
+
+  return (
+    <div className="min-h-screen bg-muted/30">
+      <header className="border-b bg-background">
+        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
+          <span className="font-semibold tracking-tight">Mon Petit Grenier</span>
+          {participant ? (
+            <span className="text-sm text-muted-foreground">
+              {participant.name}
+            </span>
+          ) : null}
+        </div>
+      </header>
+      <main className="mx-auto max-w-3xl px-4 py-6">{children}</main>
+    </div>
+  );
+}

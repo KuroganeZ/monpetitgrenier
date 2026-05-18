@@ -1,0 +1,54 @@
+// Accès serveur aux participants (côté invité d'une soirée).
+
+import "server-only";
+import { randomBytes } from "crypto";
+import { db } from "@/lib/db";
+import { getParticipantCookieValue } from "@/lib/participant-cookie";
+
+/** Retourne le Participant courant pour cette soirée (selon le cookie), ou null. */
+export async function getCurrentParticipant(shareCode: string) {
+  const cookieValue = await getParticipantCookieValue(shareCode);
+  if (!cookieValue) return null;
+
+  const night = await db.night.findUnique({
+    where: { shareCode },
+    select: { id: true },
+  });
+  if (!night) return null;
+
+  return db.participant.findUnique({
+    where: {
+      nightId_cookieId: { nightId: night.id, cookieId: cookieValue },
+    },
+  });
+}
+
+/**
+ * Crée un Participant pour une soirée donnée.
+ *  - Si le prénom existe déjà dans cette soirée, on suffixe : "Alex" → "Alex (2)"
+ *  - cookieId = random hex 32 chars (collision astronomiquement improbable)
+ */
+export async function createParticipant(
+  nightId: string,
+  rawName: string,
+): Promise<{ id: string; cookieId: string }> {
+  let finalName = rawName;
+  let suffix = 2;
+  while (
+    await db.participant.findFirst({
+      where: { nightId, name: finalName },
+      select: { id: true },
+    })
+  ) {
+    finalName = `${rawName} (${suffix++})`;
+  }
+
+  const cookieId = randomBytes(16).toString("hex");
+
+  const created = await db.participant.create({
+    data: { nightId, name: finalName, cookieId },
+    select: { id: true, cookieId: true },
+  });
+
+  return created;
+}

@@ -11,6 +11,13 @@ export type NightSummary = Prisma.NightGetPayload<{
   };
 }>;
 
+/** Lookup léger par shareCode (côté invité). */
+export async function getNightByShareCode(shareCode: string) {
+  return db.night.findUnique({
+    where: { shareCode },
+  });
+}
+
 export async function listNights(): Promise<NightSummary[]> {
   return db.night.findMany({
     orderBy: { date: "asc" },

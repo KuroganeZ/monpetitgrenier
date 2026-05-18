@@ -25,6 +25,7 @@ import {
   joinNightAction,
   setAlternativeDateAction,
   setRsvpAction,
+  toggleVoteAction,
 } from "./actions";
 
 type Props = {
@@ -135,15 +136,38 @@ export default async function GuestNightPage({ params }: Props) {
           <Gamepad2 className="size-4" />
           Jeux proposés ({night.nightGames.length})
         </h2>
+        {!isPast && me.rsvp !== "YES" && me.rsvp !== "MAYBE" ? (
+          <p className="text-xs italic text-muted-foreground">
+            Réponds oui ou peut-être pour pouvoir voter sur les jeux.
+          </p>
+        ) : null}
         {night.nightGames.length === 0 ? (
           <p className="text-sm italic text-muted-foreground">
             Aucun jeu proposé pour le moment.
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {night.nightGames.map((ng) => (
-              <ProposedGameCard key={ng.id} game={ng.game} />
-            ))}
+            {night.nightGames.map((ng) => {
+              const iVoted = ng.votes.some((v) => v.participantId === me.id);
+              const canVote =
+                !isPast && (me.rsvp === "YES" || me.rsvp === "MAYBE");
+              const cannotVoteReason = isPast
+                ? "Cette soirée est passée."
+                : "Réponds oui ou peut-être pour voter.";
+              return (
+                <ProposedGameCard
+                  key={ng.id}
+                  game={ng.game}
+                  nightGameId={ng.id}
+                  shareCode={shareCode}
+                  voteCount={ng.votes.length}
+                  iVoted={iVoted}
+                  canVote={canVote}
+                  cannotVoteReason={cannotVoteReason}
+                  toggleVoteAction={toggleVoteAction}
+                />
+              );
+            })}
           </div>
         )}
       </section>

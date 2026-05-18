@@ -7,7 +7,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Game, NightGame } from "@prisma/client";
-import { Clock, Plus, Trash2, Users } from "lucide-react";
+import { Clock, Heart, Plus, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -27,9 +27,14 @@ import { Gamepad2 } from "lucide-react";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
+type NightGameWithVotes = NightGame & {
+  game: Game;
+  votes: Array<{ participantId: string }>;
+};
+
 type Props = {
   nightId: string;
-  nightGames: Array<NightGame & { game: Game }>;
+  nightGames: NightGameWithVotes[];
   availableGames: Game[];
   proposeAction: (nightId: string, gameId: string) => Promise<ActionResult>;
   unproposeAction: (
@@ -130,6 +135,13 @@ export function OwnerNightGames({
                         {duration}
                       </Badge>
                     ) : null}
+                    <Badge
+                      variant="secondary"
+                      className="gap-1 font-normal text-rose-700"
+                    >
+                      <Heart className="size-3 fill-rose-500 text-rose-500" />
+                      {ng.votes.length}
+                    </Badge>
                     {ng.game.complexity != null ? (
                       <ComplexityDots
                         value={ng.game.complexity}

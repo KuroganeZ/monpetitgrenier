@@ -21,14 +21,22 @@ export async function getNightByShareCode(shareCode: string) {
 export type NightWithDetails = Prisma.NightGetPayload<{
   include: {
     participants: true;
-    nightGames: { include: { game: true } };
+    nightGames: {
+      include: {
+        game: true;
+        votes: { select: { participantId: true } };
+      };
+    };
   };
 }>;
 
 const DETAILS_INCLUDE = {
   participants: { orderBy: { joinedAt: "asc" } },
   nightGames: {
-    include: { game: true },
+    include: {
+      game: true,
+      votes: { select: { participantId: true } },
+    },
     orderBy: { createdAt: "asc" },
   },
 } satisfies Prisma.NightInclude;

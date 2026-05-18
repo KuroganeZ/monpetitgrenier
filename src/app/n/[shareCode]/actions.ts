@@ -3,6 +3,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { Participant } from "@prisma/client";
 import {
   joinNightSchema,
   setAlternativeDateSchema,
@@ -16,6 +17,7 @@ import {
   setParticipantAlternativeDate,
   setParticipantRsvp,
 } from "@/server/participants";
+import { toggleVote } from "@/server/votes";
 
 type ActionResult =
   | { ok: true }
@@ -25,7 +27,8 @@ type GuestContext =
   | { ok: false; error: string }
   | {
       ok: true;
-      participantId: string;
+      nightId: string;
+      participant: Participant;
     };
 
 async function requireGuestContext(shareCode: string): Promise<GuestContext> {
@@ -40,7 +43,7 @@ async function requireGuestContext(shareCode: string): Promise<GuestContext> {
   if (!me) {
     return { ok: false, error: "Tu n'es pas inscrit·e à cette soirée." };
   }
-  return { ok: true, participantId: me.id };
+  return { ok: true, nightId: night.id, participant: me };
 }
 
 export async function joinNightAction(
@@ -86,7 +89,7 @@ export async function setRsvpAction(
   if (!parsed.success) return { ok: false, error: "Valeur invalide." };
 
   try {
-    await setParticipantRsvp(ctx.participantId, parsed.data.rsvp);
+    await setParticipantRsvp(ctx.participant.id, parsed.data.rsvp);
     revalidatePath(`/n/${shareCode}`);
     return { ok: true };
   } catch (err) {
@@ -114,11 +117,43 @@ export async function setAlternativeDateAction(
   }
 
   try {
-    await setParticipantAlternativeDate(ctx.participantId, date);
+    await setParticipantAlternativeDate(ctx.participant.id, date);
     revalidatePath(`/n/${shareCode}`);
     return { ok: true };
   } catch (err) {
     console.error("[setAlternativeDateAction]", err);
     return { ok: false, error: "Erreur lors de l'enregistrement." };
+  }
+}
+
+export async function toggleVoteAction(
+  shareCode: string,
+  nightGameId: string,
+): Promise<{ ok: true; voted: boolean } | { ok: false; error: string }> {
+  const ctx = await requireGuestContext(shareCode);
+  if (!ctx.ok) return ctx;
+
+  const { participant, nightId } = ctx;
+  if (participant.rsvp !== "YES" && participant.rsvp !== "MAYBE") {
+    return {
+      ok: false,
+      error: "Réponds d'abord oui ou peut-être avant de voter.",
+    };
+  }
+
+  if (typeof nightGameId !== "string" || nightGameId.length === 0) {
+    return { ok: false, error: "Jeu invalide." };
+  }
+
+  try {
+    const result = await toggleVote(participant.id, nightGameId, nightId);
+    if (result === "wrong-night") {
+      return { ok: false, error: "Ce jeu n'appartient pas à cette soirée." };
+    }
+    revalidatePath(`/n/${shareCode}`);
+    return { ok: true, voted: result === "created" };
+  } catch (err) {
+    console.error("[toggleVoteAction]", err);
+    return { ok: false, error: "Erreur lors du vote." };
   }
 }

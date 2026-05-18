@@ -1,11 +1,18 @@
-// Tableau de bord — page d'accueil du propriétaire (route /).
-// La protection auth est gérée par le layout (owner) parent.
+// Tableau de bord — route /, accueil du propriétaire.
+// La protection auth est faite par le layout (owner) parent.
 
 import Link from "next/link";
+import { ArrowRight, Library, PartyPopper } from "lucide-react";
 import { auth } from "@/auth";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 
 export default async function DashboardPage() {
-  // Le layout (owner) garantit qu'on a une session, mais TS l'ignore.
   const session = await auth();
   const name = session?.user?.name ?? "";
 
@@ -15,7 +22,7 @@ export default async function DashboardPage() {
         <h1 className="text-3xl font-semibold tracking-tight">
           Bonjour {name} !
         </h1>
-        <p className="mt-1 text-neutral-600">
+        <p className="mt-1 text-muted-foreground">
           Que veux-tu faire aujourd&apos;hui ?
         </p>
       </div>
@@ -23,28 +30,48 @@ export default async function DashboardPage() {
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <Link
           href="/library"
-          className="group flex min-h-[220px] flex-col justify-between rounded-2xl border border-neutral-200 bg-white p-8 transition hover:border-neutral-900 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"
+          className="group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="inline-flex h-1.5 w-12 rounded-full bg-amber-400" />
-          <div>
-            <h2 className="text-xl font-medium">Ma bibliothèque</h2>
-            <p className="mt-1 text-sm text-neutral-600">
-              Consulter et gérer mes jeux de société.
-            </p>
-          </div>
+          <Card className="h-full min-h-[220px] py-6 transition group-hover:ring-2 group-hover:ring-amber-400">
+            <CardHeader className="px-6">
+              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                <Library className="size-6" />
+              </div>
+              <CardTitle className="text-xl">Ma bibliothèque</CardTitle>
+              <CardDescription>
+                Consulter et gérer mes jeux de société.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="px-6">
+              <span className="inline-flex items-center gap-1 text-sm font-medium text-amber-700 transition group-hover:gap-2">
+                Explorer
+                <ArrowRight className="size-4" />
+              </span>
+            </CardContent>
+          </Card>
         </Link>
 
         <Link
           href="/nights"
-          className="group flex min-h-[220px] flex-col justify-between rounded-2xl border border-neutral-200 bg-white p-8 transition hover:border-neutral-900 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2"
+          className="group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="inline-flex h-1.5 w-12 rounded-full bg-emerald-500" />
-          <div>
-            <h2 className="text-xl font-medium">Mes soirées</h2>
-            <p className="mt-1 text-sm text-neutral-600">
-              Organiser une soirée, inviter des amis, voter.
-            </p>
-          </div>
+          <Card className="h-full min-h-[220px] py-6 transition group-hover:ring-2 group-hover:ring-emerald-500">
+            <CardHeader className="px-6">
+              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                <PartyPopper className="size-6" />
+              </div>
+              <CardTitle className="text-xl">Mes soirées</CardTitle>
+              <CardDescription>
+                Organiser une soirée, inviter des amis, voter.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="px-6">
+              <span className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700 transition group-hover:gap-2">
+                Organiser
+                <ArrowRight className="size-4" />
+              </span>
+            </CardContent>
+          </Card>
         </Link>
       </div>
     </div>

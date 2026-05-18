@@ -1,9 +1,20 @@
 // Page de connexion du propriétaire.
-// Formulaire client (state d'erreur via useActionState) qui appelle loginAction.
+// Form soumis via Server Action (loginAction). Le state d'erreur est géré
+// par useActionState et affiché sous le formulaire.
 
 "use client";
 
 import { useActionState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { loginAction, type LoginState } from "./actions";
 
 const initialState: LoginState = {};
@@ -15,61 +26,54 @@ export default function LoginPage() {
   );
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-neutral-50 p-4">
-      <div className="w-full max-w-sm rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
-        <h1 className="mb-1 text-xl font-semibold">Mon Petit Grenier</h1>
-        <p className="mb-6 text-sm text-neutral-600">Connexion propriétaire</p>
+    <main className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
+      <Card className="w-full max-w-sm py-6">
+        <CardHeader className="px-6">
+          <CardTitle className="text-lg">Mon Petit Grenier</CardTitle>
+          <CardDescription>Connexion propriétaire</CardDescription>
+        </CardHeader>
 
-        <form action={formAction} className="space-y-4">
-          <div>
-            <label
-              htmlFor="email"
-              className="mb-1 block text-sm font-medium text-neutral-700"
+        <CardContent className="px-6">
+          <form action={formAction} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                required
+                autoComplete="email"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="password">Mot de passe</Label>
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                required
+                autoComplete="current-password"
+              />
+            </div>
+
+            {state.error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {state.error}
+              </p>
+            ) : null}
+
+            <Button
+              type="submit"
+              disabled={isPending}
+              size="lg"
+              className="w-full"
             >
-              Email
-            </label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              required
-              autoComplete="email"
-              className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="password"
-              className="mb-1 block text-sm font-medium text-neutral-700"
-            >
-              Mot de passe
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              required
-              autoComplete="current-password"
-              className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
-            />
-          </div>
-
-          {state.error ? (
-            <p role="alert" className="text-sm text-red-600">
-              {state.error}
-            </p>
-          ) : null}
-
-          <button
-            type="submit"
-            disabled={isPending}
-            className="w-full rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
-          >
-            {isPending ? "Connexion..." : "Se connecter"}
-          </button>
-        </form>
-      </div>
+              {isPending ? "Connexion..." : "Se connecter"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
     </main>
   );
 }

@@ -1,11 +1,11 @@
-// Layout des pages protégées. Vérifie la session côté serveur et redirige
+// Layout des pages propriétaires. Vérifie la session côté serveur et redirige
 // vers /login si l'utilisateur n'est pas connecté.
-//
-// Toutes les pages dans le groupe (owner)/ héritent de ce layout.
 
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LogOut } from "lucide-react";
 import { auth, signOut } from "@/auth";
+import { Button } from "@/components/ui/button";
 
 export default async function OwnerLayout({
   children,
@@ -23,21 +23,19 @@ export default async function OwnerLayout({
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50">
-      <header className="border-b border-neutral-200 bg-white">
+    <div className="min-h-screen bg-muted/30">
+      <header className="border-b bg-background">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <Link href="/" className="font-semibold">
+          <Link href="/" className="font-semibold tracking-tight">
             Mon Petit Grenier
           </Link>
           <div className="flex items-center gap-3 text-sm">
-            <span className="text-neutral-600">{session.user.name}</span>
+            <span className="text-muted-foreground">{session.user.name}</span>
             <form action={logoutAction}>
-              <button
-                type="submit"
-                className="rounded-md border border-neutral-300 bg-white px-3 py-1 text-neutral-700 hover:bg-neutral-100"
-              >
+              <Button type="submit" variant="outline" size="sm">
+                <LogOut />
                 Se déconnecter
-              </button>
+              </Button>
             </form>
           </div>
         </div>

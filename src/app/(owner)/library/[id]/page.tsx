@@ -22,25 +22,13 @@ import {
 } from "@/components/ui/card";
 import { ComplexityDots } from "@/components/game/complexity-dots";
 import { DeleteGameDialog } from "@/components/game/delete-game-dialog";
+import { formatDuration, formatPlayersLong } from "@/lib/format-game";
 import { getGameById } from "@/server/games";
 import { deleteGameAction } from "./actions";
 
 type Props = {
   params: Promise<{ id: string }>;
 };
-
-function formatPlayers(min: number, max: number): string {
-  return min === max ? `${min} joueur` : `${min} à ${max} joueurs`;
-}
-
-function formatDuration(
-  min: number | null,
-  max: number | null,
-): string | null {
-  if (min == null && max == null) return null;
-  if (min != null && max != null && min !== max) return `${min}–${max} min`;
-  return `${min ?? max} min`;
-}
 
 function StatRow({
   icon: Icon,
@@ -133,7 +121,7 @@ export default async function GameDetailPage({ params }: Props) {
               <StatRow
                 icon={Users}
                 label="Joueurs"
-                value={formatPlayers(game.minPlayers, game.maxPlayers)}
+                value={formatPlayersLong(game.minPlayers, game.maxPlayers)}
               />
               {duration ? (
                 <StatRow icon={Clock} label="Durée" value={duration} />

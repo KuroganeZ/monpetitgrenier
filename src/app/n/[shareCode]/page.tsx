@@ -1,9 +1,23 @@
 // Page invité — accessible via le lien partageable /n/[shareCode].
+//
 // Si pas de cookie : on demande le prénom (JoinForm).
-// Sinon : on affichera le contenu de la soirée (placeholder pour l'instant).
+// Sinon : on affiche la soirée complète (header + ta présence + autres
+// participants + jeux proposés). Les interactions RSVP / vote viennent
+// aux étapes 7.3 et 8.
 
+import { Calendar, Gamepad2, MapPin, Users } from "lucide-react";
 import { notFound } from "next/navigation";
-import { getNightByShareCode } from "@/server/nights";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { ProposedGameCard } from "@/components/night/proposed-game-card";
+import { RsvpBadge } from "@/components/night/rsvp-badge";
+import { formatNightDate } from "@/lib/format-date";
+import { getNightForGuest } from "@/server/nights";
 import { getCurrentParticipant } from "@/server/participants";
 import { JoinForm } from "./join-form";
 import { joinNightAction } from "./actions";
@@ -15,12 +29,12 @@ type Props = {
 export default async function GuestNightPage({ params }: Props) {
   const { shareCode } = await params;
 
-  const night = await getNightByShareCode(shareCode);
+  const night = await getNightForGuest(shareCode);
   if (!night) notFound();
 
-  const participant = await getCurrentParticipant(shareCode);
+  const me = await getCurrentParticipant(shareCode);
 
-  if (!participant) {
+  if (!me) {
     return (
       <JoinForm
         shareCode={shareCode}
@@ -32,18 +46,97 @@ export default async function GuestNightPage({ params }: Props) {
     );
   }
 
+  const others = night.participants.filter((p) => p.id !== me.id);
+  const isPast = night.date.getTime() < Date.now();
+
   return (
-    <div className="space-y-3">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        Bienvenue {participant.name} !
-      </h1>
-      <p className="text-muted-foreground">
-        Tu es bien inscrit·e à la soirée{" "}
-        <span className="font-medium text-foreground">{night.title}</span>.
-      </p>
-      <p className="text-sm italic text-muted-foreground">
-        [Le détail de la soirée + RSVP + votes arrivent aux étapes 7.2 et 7.3.]
-      </p>
+    <div className="flex flex-col gap-8 py-2">
+      {/* Header soirée */}
+      <header className="space-y-2">
+        <h1 className="text-3xl font-semibold tracking-tight">{night.title}</h1>
+        <div className="space-y-1 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2">
+            <Calendar className="size-4 shrink-0" />
+            <span className="capitalize">{formatNightDate(night.date)}</span>
+          </div>
+          {night.location ? (
+            <div className="flex items-center gap-2">
+              <MapPin className="size-4 shrink-0" />
+              <span>{night.location}</span>
+            </div>
+          ) : null}
+        </div>
+        {night.description ? (
+          <p className="pt-1 text-sm text-foreground">{night.description}</p>
+        ) : null}
+        {isPast ? (
+          <p className="pt-2 text-xs italic text-muted-foreground">
+            Cette soirée est passée — tu ne peux plus modifier ta réponse.
+          </p>
+        ) : null}
+      </header>
+
+      {/* Ta présence */}
+      <section className="space-y-3">
+        <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+          Ta présence
+        </h2>
+        <Card className="py-5">
+          <CardHeader className="px-5">
+            <CardTitle className="text-base">{me.name}</CardTitle>
+            <CardDescription>
+              <RsvpBadge rsvp={me.rsvp} />
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="px-5 text-xs italic text-muted-foreground">
+            (Tu pourras choisir oui / non / peut-être à l&apos;étape suivante.)
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* Qui vient */}
+      <section className="space-y-3">
+        <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
+          <Users className="size-4" />
+          Les autres invités ({others.length})
+        </h2>
+        {others.length === 0 ? (
+          <p className="text-sm italic text-muted-foreground">
+            Tu es le premier à rejoindre cette soirée.
+          </p>
+        ) : (
+          <ul className="divide-y rounded-lg border bg-card">
+            {others.map((p) => (
+              <li
+                key={p.id}
+                className="flex items-center justify-between px-4 py-3"
+              >
+                <span className="font-medium">{p.name}</span>
+                <RsvpBadge rsvp={p.rsvp} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* Jeux proposés */}
+      <section className="space-y-3">
+        <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
+          <Gamepad2 className="size-4" />
+          Jeux proposés ({night.nightGames.length})
+        </h2>
+        {night.nightGames.length === 0 ? (
+          <p className="text-sm italic text-muted-foreground">
+            Aucun jeu proposé pour le moment.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {night.nightGames.map((ng) => (
+              <ProposedGameCard key={ng.id} game={ng.game} />
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

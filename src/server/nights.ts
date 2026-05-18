@@ -18,6 +18,29 @@ export async function getNightByShareCode(shareCode: string) {
   });
 }
 
+export type NightForGuest = Prisma.NightGetPayload<{
+  include: {
+    participants: true;
+    nightGames: { include: { game: true } };
+  };
+}>;
+
+/** Vue détaillée d'une soirée pour un invité : participants + jeux proposés. */
+export async function getNightForGuest(
+  shareCode: string,
+): Promise<NightForGuest | null> {
+  return db.night.findUnique({
+    where: { shareCode },
+    include: {
+      participants: { orderBy: { joinedAt: "asc" } },
+      nightGames: {
+        include: { game: true },
+        orderBy: { createdAt: "asc" },
+      },
+    },
+  });
+}
+
 export async function listNights(): Promise<NightSummary[]> {
   return db.night.findMany({
     orderBy: { date: "asc" },

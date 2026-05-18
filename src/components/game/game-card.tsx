@@ -6,20 +6,8 @@ import { Clock, Star, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ComplexityDots } from "@/components/game/complexity-dots";
+import { formatDuration, formatPlayers } from "@/lib/format-game";
 import type { GameWithNote } from "@/server/games";
-
-function formatPlayers(min: number, max: number): string {
-  return min === max ? `${min}` : `${min}–${max}`;
-}
-
-function formatDuration(
-  min: number | null,
-  max: number | null,
-): string | null {
-  if (min == null && max == null) return null;
-  if (min != null && max != null && min !== max) return `${min}–${max} min`;
-  return `${min ?? max} min`;
-}
 
 type Props = {
   game: GameWithNote;

@@ -9,17 +9,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { formatNightDate } from "@/lib/format-date";
 import type { NightSummary } from "@/server/nights";
-
-function formatDate(date: Date): string {
-  return new Intl.DateTimeFormat("fr-FR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
 
 function countConfirmed(participants: NightSummary["participants"]): number {
   return participants.filter((p) => p.rsvp === "YES").length;
@@ -64,7 +55,7 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
         <CardContent className="space-y-2 px-5 text-sm text-muted-foreground">
           <div className="flex items-center gap-2">
             <Calendar className="size-3.5 shrink-0" />
-            <span className="capitalize">{formatDate(night.date)}</span>
+            <span className="capitalize">{formatNightDate(night.date)}</span>
           </div>
 
           {night.location ? (

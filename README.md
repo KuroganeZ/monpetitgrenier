@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mon Petit Grenier
 
-## Getting Started
+Application web personnelle pour gérer ma collection de jeux de société et organiser mes soirées jeux : RSVP, vote sur les jeux, recommandation du meilleur jeu pour le groupe présent.
 
-First, run the development server:
+> Statut : MVP en construction.
+
+## Stack
+
+- [Next.js 16](https://nextjs.org) (App Router) + TypeScript
+- [Tailwind CSS v4](https://tailwindcss.com) + [shadcn/ui](https://ui.shadcn.com) _(à venir)_
+- [Prisma](https://www.prisma.io) + PostgreSQL ([Neon](https://neon.tech)) _(à venir)_
+- [Zod](https://zod.dev) + [React Hook Form](https://react-hook-form.com) _(à venir)_
+- [BoardGameGeek XML API v2](https://boardgamegeek.com/wiki/page/BGG_XML_API2) pour l'enrichissement des fiches de jeux _(à venir)_
+- Déploiement : Vercel _(à venir)_
+
+## Prérequis
+
+- Node.js 20+ (testé sur Node 24)
+- npm 10+
+- Un compte Neon (PostgreSQL) — sera mis en place à l'étape "modèle de données"
+
+## Démarrage
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Ouvre [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Commande         | Effet                                  |
+| ---------------- | -------------------------------------- |
+| `npm run dev`    | Démarre le serveur de dev (Turbopack)  |
+| `npm run build`  | Build de production                    |
+| `npm run start`  | Démarre le build de production         |
+| `npm run lint`   | Lint le code avec ESLint               |
 
-## Learn More
+## Structure
 
-To learn more about Next.js, take a look at the following resources:
+```
+src/
+├── app/                # Pages, layouts, route handlers (App Router)
+├── components/
+│   ├── ui/             # Primitives shadcn/ui (Button, Input, Dialog…)
+│   ├── game/           # Composants liés aux jeux (GameCard, ComplexityDots…)
+│   ├── night/          # Composants liés aux soirées (RsvpToggle, VoteHeart…)
+│   └── shared/         # Composants génériques (EmptyState, ConfirmDialog…)
+├── lib/                # Helpers purs (recommandation, BGG, auth, cookies)
+│   └── validation/     # Schémas Zod par entité
+├── server/             # Fonctions serveur (lecture/écriture DB via Prisma)
+└── types/              # Types TS partagés
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+**Règle :** seul `src/server/` touche directement à Prisma. Les Server Components/Actions appellent ces fonctions, jamais Prisma en direct.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Documentation
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [`AGENTS.md`](./AGENTS.md) — consignes pour les outils IA travaillant sur le repo
+- [`CLAUDE.md`](./CLAUDE.md) — point d'entrée Claude Code (référence AGENTS.md + contexte projet)

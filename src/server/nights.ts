@@ -18,27 +18,68 @@ export async function getNightByShareCode(shareCode: string) {
   });
 }
 
-export type NightForGuest = Prisma.NightGetPayload<{
+export type NightWithDetails = Prisma.NightGetPayload<{
   include: {
     participants: true;
     nightGames: { include: { game: true } };
   };
 }>;
 
+const DETAILS_INCLUDE = {
+  participants: { orderBy: { joinedAt: "asc" } },
+  nightGames: {
+    include: { game: true },
+    orderBy: { createdAt: "asc" },
+  },
+} satisfies Prisma.NightInclude;
+
 /** Vue détaillée d'une soirée pour un invité : participants + jeux proposés. */
 export async function getNightForGuest(
   shareCode: string,
-): Promise<NightForGuest | null> {
+): Promise<NightWithDetails | null> {
   return db.night.findUnique({
     where: { shareCode },
-    include: {
-      participants: { orderBy: { joinedAt: "asc" } },
-      nightGames: {
-        include: { game: true },
-        orderBy: { createdAt: "asc" },
-      },
-    },
+    include: DETAILS_INCLUDE,
   });
+}
+
+/** Vue détaillée d'une soirée pour le propriétaire (lookup par id). */
+export async function getNightForOwner(
+  id: string,
+): Promise<NightWithDetails | null> {
+  return db.night.findUnique({
+    where: { id },
+    include: DETAILS_INCLUDE,
+  });
+}
+
+/** Liste les jeux de la bibliothèque qui ne sont PAS encore proposés dans la soirée. */
+export async function listGamesNotInNight(nightId: string) {
+  return db.game.findMany({
+    where: {
+      nightGames: { none: { nightId } },
+    },
+    orderBy: { name: "asc" },
+  });
+}
+
+/**
+ * Propose un jeu pour une soirée. Throw si le jeu est déjà proposé.
+ * À appeler depuis une Server Action qui a déjà vérifié l'ownership.
+ */
+export async function addGameToNight(
+  nightId: string,
+  gameId: string,
+): Promise<{ id: string }> {
+  return db.nightGame.create({
+    data: { nightId, gameId },
+    select: { id: true },
+  });
+}
+
+/** Retire un jeu proposé d'une soirée (cascade sur les votes). */
+export async function removeGameFromNight(nightGameId: string): Promise<void> {
+  await db.nightGame.delete({ where: { id: nightGameId } });
 }
 
 export async function listNights(): Promise<NightSummary[]> {

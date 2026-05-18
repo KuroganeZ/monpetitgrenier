@@ -1,0 +1,142 @@
+// Page détail d'une soirée côté propriétaire.
+
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Calendar, MapPin, Users } from "lucide-react";
+import { auth } from "@/auth";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { OwnerNightGames } from "@/components/night/owner-night-games";
+import { RsvpBadge } from "@/components/night/rsvp-badge";
+import { ShareLink } from "@/components/night/share-link";
+import { formatNightDate } from "@/lib/format-date";
+import { getNightForOwner, listGamesNotInNight } from "@/server/nights";
+import { proposeGameAction, unproposeGameAction } from "./actions";
+
+type Props = {
+  params: Promise<{ id: string }>;
+};
+
+export default async function OwnerNightDetailPage({ params }: Props) {
+  const { id } = await params;
+  const night = await getNightForOwner(id);
+  if (!night) notFound();
+
+  const session = await auth();
+  if (night.ownerId !== session?.user?.id) {
+    // Ne devrait pas arriver au MVP (un seul user), mais defense in depth.
+    notFound();
+  }
+
+  const availableGames = await listGamesNotInNight(night.id);
+  const isPast = night.date.getTime() < Date.now();
+  const yesCount = night.participants.filter((p) => p.rsvp === "YES").length;
+  const maybeCount = night.participants.filter(
+    (p) => p.rsvp === "MAYBE",
+  ).length;
+
+  return (
+    <div className="flex flex-col gap-8 py-4 lg:py-6">
+      <Link
+        href="/nights"
+        className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" />
+        Retour aux soirées
+      </Link>
+
+      {/* Header */}
+      <header className="space-y-3">
+        <div className="flex items-center gap-2">
+          <h1 className="text-3xl font-semibold tracking-tight">
+            {night.title}
+          </h1>
+          {isPast ? (
+            <Badge variant="outline" className="font-normal">
+              Passée
+            </Badge>
+          ) : (
+            <Badge variant="secondary" className="font-normal">
+              À venir
+            </Badge>
+          )}
+        </div>
+        <div className="space-y-1 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2">
+            <Calendar className="size-4 shrink-0" />
+            <span className="capitalize">{formatNightDate(night.date)}</span>
+          </div>
+          {night.location ? (
+            <div className="flex items-center gap-2">
+              <MapPin className="size-4 shrink-0" />
+              <span>{night.location}</span>
+            </div>
+          ) : null}
+        </div>
+        {night.description ? (
+          <p className="text-sm">{night.description}</p>
+        ) : null}
+      </header>
+
+      {/* Lien partageable */}
+      <section className="space-y-2">
+        <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+          Lien d&apos;invitation
+        </h2>
+        <ShareLink shareCode={night.shareCode} />
+      </section>
+
+      {/* Participants */}
+      <section className="space-y-3">
+        <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
+          <Users className="size-4" />
+          Participants ({night.participants.length})
+          {night.participants.length > 0 ? (
+            <span className="ml-2 text-xs font-normal normal-case tracking-normal text-muted-foreground">
+              · {yesCount} oui · {maybeCount} peut-être
+            </span>
+          ) : null}
+        </h2>
+        {night.participants.length === 0 ? (
+          <Card className="py-6">
+            <CardContent className="px-5 text-center text-sm italic text-muted-foreground">
+              Personne n&apos;a encore rejoint la soirée. Partage le lien
+              d&apos;invitation !
+            </CardContent>
+          </Card>
+        ) : (
+          <ul className="divide-y rounded-lg border bg-card">
+            {night.participants.map((p) => (
+              <li
+                key={p.id}
+                className="flex flex-wrap items-center gap-3 px-4 py-3"
+              >
+                <span className="font-medium">{p.name}</span>
+                <RsvpBadge rsvp={p.rsvp} />
+                {p.alternativeDate ? (
+                  <span className="ml-auto text-xs text-muted-foreground">
+                    propose :{" "}
+                    <span className="capitalize">
+                      {formatNightDate(p.alternativeDate)}
+                    </span>
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* Jeux proposés + dialog d'ajout */}
+      <section className="space-y-3">
+        <OwnerNightGames
+          nightId={night.id}
+          nightGames={night.nightGames}
+          availableGames={availableGames}
+          proposeAction={proposeGameAction}
+          unproposeAction={unproposeGameAction}
+        />
+      </section>
+    </div>
+  );
+}

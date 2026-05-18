@@ -1,0 +1,81 @@
+// Server Actions au niveau d'une soirée (propose / retire un jeu).
+
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { auth } from "@/auth";
+import { db } from "@/lib/db";
+import {
+  addGameToNight,
+  removeGameFromNight,
+} from "@/server/nights";
+
+type ActionResult = { ok: true } | { ok: false; error: string };
+
+/** Vérifie que la session est propriétaire de la soirée. */
+async function requireOwnership(
+  nightId: string,
+): Promise<
+  | { ok: false; error: string }
+  | { ok: true; nightId: string }
+> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { ok: false, error: "Non authentifié." };
+  }
+  const night = await db.night.findUnique({
+    where: { id: nightId },
+    select: { ownerId: true },
+  });
+  if (!night) {
+    return { ok: false, error: "Soirée introuvable." };
+  }
+  if (night.ownerId !== session.user.id) {
+    return { ok: false, error: "Tu n'es pas propriétaire de cette soirée." };
+  }
+  return { ok: true, nightId };
+}
+
+export async function proposeGameAction(
+  nightId: string,
+  gameId: string,
+): Promise<ActionResult> {
+  const ctx = await requireOwnership(nightId);
+  if (!ctx.ok) return ctx;
+
+  if (typeof gameId !== "string" || gameId.length === 0) {
+    return { ok: false, error: "Jeu invalide." };
+  }
+
+  try {
+    await addGameToNight(nightId, gameId);
+    revalidatePath(`/nights/${nightId}`);
+    revalidatePath("/nights");
+    return { ok: true };
+  } catch (err) {
+    console.error("[proposeGameAction]", err);
+    return { ok: false, error: "Erreur lors de la proposition." };
+  }
+}
+
+export async function unproposeGameAction(
+  nightId: string,
+  nightGameId: string,
+): Promise<ActionResult> {
+  const ctx = await requireOwnership(nightId);
+  if (!ctx.ok) return ctx;
+
+  if (typeof nightGameId !== "string" || nightGameId.length === 0) {
+    return { ok: false, error: "Jeu invalide." };
+  }
+
+  try {
+    await removeGameFromNight(nightGameId);
+    revalidatePath(`/nights/${nightId}`);
+    revalidatePath("/nights");
+    return { ok: true };
+  } catch (err) {
+    console.error("[unproposeGameAction]", err);
+    return { ok: false, error: "Erreur lors du retrait." };
+  }
+}

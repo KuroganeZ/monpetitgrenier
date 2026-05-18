@@ -1,0 +1,212 @@
+// Côté propriétaire : grille des jeux proposés pour une soirée + dialog
+// pour en ajouter depuis la bibliothèque. Inclut le bouton "Retirer" sur
+// chaque jeu proposé.
+
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import type { Game, NightGame } from "@prisma/client";
+import { Clock, Plus, Trash2, Users } from "lucide-react";
+import { toast } from "sonner";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ComplexityDots } from "@/components/game/complexity-dots";
+import { EmptyState } from "@/components/shared/empty-state";
+import { formatDuration, formatPlayers } from "@/lib/format-game";
+import { Gamepad2 } from "lucide-react";
+
+type ActionResult = { ok: true } | { ok: false; error: string };
+
+type Props = {
+  nightId: string;
+  nightGames: Array<NightGame & { game: Game }>;
+  availableGames: Game[];
+  proposeAction: (nightId: string, gameId: string) => Promise<ActionResult>;
+  unproposeAction: (
+    nightId: string,
+    nightGameId: string,
+  ) => Promise<ActionResult>;
+};
+
+export function OwnerNightGames({
+  nightId,
+  nightGames,
+  availableGames,
+  proposeAction,
+  unproposeAction,
+}: Props) {
+  const router = useRouter();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+
+  function handlePropose(gameId: string) {
+    setPendingId(gameId);
+    startTransition(async () => {
+      const result = await proposeAction(nightId, gameId);
+      setPendingId(null);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success("Jeu ajouté à la soirée");
+      router.refresh();
+      // Si plus aucun jeu disponible, on ferme le dialog
+      if (availableGames.length <= 1) {
+        setDialogOpen(false);
+      }
+    });
+  }
+
+  function handleRemove(nightGameId: string, gameName: string) {
+    setPendingId(nightGameId);
+    startTransition(async () => {
+      const result = await unproposeAction(nightId, nightGameId);
+      setPendingId(null);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(`${gameName} retiré de la soirée`);
+      router.refresh();
+    });
+  }
+
+  return (
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
+          <Gamepad2 className="size-4" />
+          Jeux proposés ({nightGames.length})
+        </h2>
+        <Button
+          type="button"
+          size="default"
+          onClick={() => setDialogOpen(true)}
+          disabled={availableGames.length === 0}
+        >
+          <Plus />
+          Ajouter un jeu
+        </Button>
+      </div>
+
+      {nightGames.length === 0 ? (
+        <EmptyState
+          icon={Gamepad2}
+          title="Aucun jeu proposé"
+          description="Propose des jeux depuis ta bibliothèque pour que les invités puissent voter."
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {nightGames.map((ng) => {
+            const duration = formatDuration(
+              ng.game.durationMin,
+              ng.game.durationMax,
+            );
+            return (
+              <Card key={ng.id} className="py-5">
+                <CardHeader className="px-5">
+                  <CardTitle className="text-base">{ng.game.name}</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3 px-5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="secondary" className="gap-1 font-normal">
+                      <Users className="size-3" />
+                      {formatPlayers(ng.game.minPlayers, ng.game.maxPlayers)}
+                    </Badge>
+                    {duration ? (
+                      <Badge variant="secondary" className="gap-1 font-normal">
+                        <Clock className="size-3" />
+                        {duration}
+                      </Badge>
+                    ) : null}
+                    {ng.game.complexity != null ? (
+                      <ComplexityDots
+                        value={ng.game.complexity}
+                        className="ml-auto"
+                      />
+                    ) : null}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleRemove(ng.id, ng.game.name)}
+                    disabled={pendingId === ng.id}
+                    className="w-full"
+                  >
+                    <Trash2 />
+                    Retirer
+                  </Button>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-h-[80vh] overflow-hidden">
+          <DialogHeader>
+            <DialogTitle>Ajouter un jeu à la soirée</DialogTitle>
+            <DialogDescription>
+              Choisis dans ta bibliothèque ({availableGames.length} disponible
+              {availableGames.length > 1 ? "s" : ""}).
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="-mx-1 max-h-[50vh] overflow-y-auto px-1">
+            {availableGames.length === 0 ? (
+              <p className="py-6 text-center text-sm italic text-muted-foreground">
+                Tous tes jeux sont déjà proposés.
+              </p>
+            ) : (
+              <ul className="divide-y">
+                {availableGames.map((game) => {
+                  const duration = formatDuration(
+                    game.durationMin,
+                    game.durationMax,
+                  );
+                  return (
+                    <li
+                      key={game.id}
+                      className="flex items-center justify-between gap-3 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium">{game.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {formatPlayers(game.minPlayers, game.maxPlayers)}{" "}
+                          joueurs
+                          {duration ? ` · ${duration}` : ""}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => handlePropose(game.id)}
+                        disabled={pendingId === game.id}
+                      >
+                        <Plus />
+                        Proposer
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

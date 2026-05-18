@@ -22,13 +22,6 @@ export async function deleteGameAction(
     return result;
   } catch (err) {
     console.error("[deleteGameAction]", err);
-    const detail =
-      err instanceof Error
-        ? `${err.name}: ${err.message}`
-        : "erreur inconnue";
-    return {
-      ok: false,
-      reason: `Erreur lors de la suppression — ${detail}`,
-    };
+    return { ok: false, reason: "Erreur lors de la suppression. Réessaie." };
   }
 }

@@ -3,11 +3,8 @@
 // Stratégie de session : JWT (pas de table de sessions en base).
 // Le hash de mot de passe est comparé via bcryptjs contre User.passwordHash.
 //
-// Exports :
-// - `handlers` : routes API (GET/POST) à brancher dans /api/auth/[...nextauth]
-// - `auth`     : helper Server Component / Server Action pour lire la session
-// - `signIn`   : Server Action pour se connecter
-// - `signOut`  : Server Action pour se déconnecter
+// Callbacks : on propage `user.id` jusqu'à `session.user.id` pour que les
+// Server Actions et les RSC puissent identifier le propriétaire.
 
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
@@ -19,6 +16,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
   pages: {
     signIn: "/login",
+  },
+  callbacks: {
+    jwt({ token, user }) {
+      if (user) {
+        token.id = user.id;
+      }
+      return token;
+    },
+    session({ session, token }) {
+      if (token.id && session.user) {
+        session.user.id = token.id as string;
+      }
+      return session;
+    },
   },
   providers: [
     Credentials({

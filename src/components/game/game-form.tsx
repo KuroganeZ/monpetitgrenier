@@ -1,0 +1,363 @@
+// Formulaire d'ajout / d'édition d'un jeu. Réutilisé par /library/new et /library/[id]/edit.
+//
+// - RHF + zodResolver pour la validation client
+// - L'action serveur passée en prop est appelée après validation client
+// - Toast + redirection en cas de succès, toast d'erreur sinon
+
+"use client";
+
+import { useTransition } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { StarRating } from "@/components/game/star-rating";
+import {
+  defaultGameFormValues,
+  gameFormSchema,
+  type GameFormValues,
+} from "@/lib/validation/game";
+
+export type GameFormAction = (
+  values: GameFormValues,
+) => Promise<{ ok: true; id: string } | { ok: false; error: string }>;
+
+type Props = {
+  defaultValues?: Partial<GameFormValues>;
+  action: GameFormAction;
+  submitLabel: string;
+  successMessage: string;
+};
+
+export function GameForm({
+  defaultValues,
+  action,
+  submitLabel,
+  successMessage,
+}: Props) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+
+  const form = useForm<GameFormValues>({
+    resolver: zodResolver(gameFormSchema),
+    defaultValues: { ...defaultGameFormValues, ...defaultValues },
+  });
+
+  function onSubmit(values: GameFormValues) {
+    startTransition(async () => {
+      const result = await action(values);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(successMessage);
+      router.push(`/library/${result.id}`);
+      router.refresh();
+    });
+  }
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+        <section className="space-y-4">
+          <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+            Le jeu
+          </h2>
+
+          <FormField
+            control={form.control}
+            name="name"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Nom *</FormLabel>
+                <FormControl>
+                  <Input placeholder="Ex : Catan, Codenames..." {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="description"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Description</FormLabel>
+                <FormControl>
+                  <Textarea
+                    rows={3}
+                    placeholder="Un résumé court du jeu (optionnel)"
+                    {...field}
+                    value={field.value ?? ""}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <div className="grid grid-cols-2 gap-4">
+            <FormField
+              control={form.control}
+              name="minPlayers"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Joueurs min *</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={field.value}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.value === "" ? "" : Number(e.target.value),
+                        )
+                      }
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="maxPlayers"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Joueurs max *</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={field.value}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.value === "" ? "" : Number(e.target.value),
+                        )
+                      }
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <FormField
+              control={form.control}
+              name="durationMin"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Durée min (min)</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="number"
+                      min={5}
+                      max={600}
+                      placeholder="—"
+                      value={field.value ?? ""}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.value === "" ? null : Number(e.target.value),
+                        )
+                      }
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="durationMax"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Durée max (min)</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="number"
+                      min={5}
+                      max={600}
+                      placeholder="—"
+                      value={field.value ?? ""}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.value === "" ? null : Number(e.target.value),
+                        )
+                      }
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <FormField
+              control={form.control}
+              name="complexity"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Complexité</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={5}
+                      step={0.1}
+                      placeholder="1.0 – 5.0"
+                      value={field.value ?? ""}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.value === "" ? null : Number(e.target.value),
+                        )
+                      }
+                    />
+                  </FormControl>
+                  <FormDescription>Échelle BGG : 1 simple → 5 lourd</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="minAge"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Âge minimum</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={99}
+                      placeholder="—"
+                      value={field.value ?? ""}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.value === "" ? null : Number(e.target.value),
+                        )
+                      }
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <FormField
+              control={form.control}
+              name="publisher"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Éditeur</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="Ex : Kosmos"
+                      {...field}
+                      value={field.value ?? ""}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="designer"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Designer</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="Ex : Klaus Teuber"
+                      {...field}
+                      value={field.value ?? ""}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+        </section>
+
+        <section className="space-y-4 border-t pt-6">
+          <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+            Mes notes (optionnel)
+          </h2>
+
+          <FormField
+            control={form.control}
+            name="rating"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Ma note</FormLabel>
+                <FormControl>
+                  <StarRating
+                    value={field.value}
+                    onChange={field.onChange}
+                    disabled={isPending}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="comment"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Mon commentaire</FormLabel>
+                <FormControl>
+                  <Textarea
+                    rows={3}
+                    placeholder="Ce que tu en penses, anecdotes, conseils..."
+                    {...field}
+                    value={field.value ?? ""}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </section>
+
+        <div className="flex justify-end gap-3 border-t pt-6">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isPending}
+            onClick={() => router.back()}
+          >
+            Annuler
+          </Button>
+          <Button type="submit" disabled={isPending} size="lg">
+            {isPending ? "Enregistrement..." : submitLabel}
+          </Button>
+        </div>
+      </form>
+    </Form>
+  );
+}

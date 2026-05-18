@@ -165,13 +165,13 @@ export function GameForm({
               name="durationMin"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Durée min (min)</FormLabel>
+                  <FormLabel>Durée min</FormLabel>
                   <FormControl>
                     <Input
                       type="number"
                       min={5}
                       max={600}
-                      placeholder="—"
+                      placeholder="en minutes"
                       value={field.value ?? ""}
                       onChange={(e) =>
                         field.onChange(
@@ -189,13 +189,13 @@ export function GameForm({
               name="durationMax"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Durée max (min)</FormLabel>
+                  <FormLabel>Durée max</FormLabel>
                   <FormControl>
                     <Input
                       type="number"
                       min={5}
                       max={600}
-                      placeholder="—"
+                      placeholder="en minutes"
                       value={field.value ?? ""}
                       onChange={(e) =>
                         field.onChange(

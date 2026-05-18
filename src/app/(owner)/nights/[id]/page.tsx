@@ -7,9 +7,11 @@ import { auth } from "@/auth";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { OwnerNightGames } from "@/components/night/owner-night-games";
+import { RecommendationCard } from "@/components/night/recommendation-card";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
 import { ShareLink } from "@/components/night/share-link";
 import { formatNightDate } from "@/lib/format-date";
+import { computeRecommendation } from "@/lib/recommendation";
 import { getNightForOwner, listGamesNotInNight } from "@/server/nights";
 import { proposeGameAction, unproposeGameAction } from "./actions";
 
@@ -34,6 +36,21 @@ export default async function OwnerNightDetailPage({ params }: Props) {
   const maybeCount = night.participants.filter(
     (p) => p.rsvp === "MAYBE",
   ).length;
+
+  const recommendation = computeRecommendation({
+    games: night.nightGames.map((ng) => ({
+      nightGameId: ng.id,
+      gameId: ng.game.id,
+      name: ng.game.name,
+      minPlayers: ng.game.minPlayers,
+      maxPlayers: ng.game.maxPlayers,
+      complexity: ng.game.complexity,
+      durationMin: ng.game.durationMin,
+      durationMax: ng.game.durationMax,
+      voteCount: ng.votes.length,
+    })),
+    participants: night.participants.map((p) => ({ rsvp: p.rsvp })),
+  });
 
   return (
     <div className="flex flex-col gap-8 py-4 lg:py-6">
@@ -77,6 +94,14 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           <p className="text-sm">{night.description}</p>
         ) : null}
       </header>
+
+      {/* Recommandation */}
+      <section className="space-y-3">
+        <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+          Recommandation
+        </h2>
+        <RecommendationCard recommendation={recommendation} />
+      </section>
 
       {/* Lien partageable */}
       <section className="space-y-2">

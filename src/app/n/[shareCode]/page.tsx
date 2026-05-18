@@ -15,9 +15,11 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ProposedGameCard } from "@/components/night/proposed-game-card";
+import { RecommendationCard } from "@/components/night/recommendation-card";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
 import { RsvpControl } from "@/components/night/rsvp-control";
 import { formatNightDate } from "@/lib/format-date";
+import { computeRecommendation } from "@/lib/recommendation";
 import { getNightForGuest } from "@/server/nights";
 import { getCurrentParticipant } from "@/server/participants";
 import { JoinForm } from "./join-form";
@@ -54,6 +56,21 @@ export default async function GuestNightPage({ params }: Props) {
 
   const others = night.participants.filter((p) => p.id !== me.id);
   const isPast = night.date.getTime() < Date.now();
+
+  const recommendation = computeRecommendation({
+    games: night.nightGames.map((ng) => ({
+      nightGameId: ng.id,
+      gameId: ng.game.id,
+      name: ng.game.name,
+      minPlayers: ng.game.minPlayers,
+      maxPlayers: ng.game.maxPlayers,
+      complexity: ng.game.complexity,
+      durationMin: ng.game.durationMin,
+      durationMax: ng.game.durationMax,
+      voteCount: ng.votes.length,
+    })),
+    participants: night.participants.map((p) => ({ rsvp: p.rsvp })),
+  });
 
   return (
     <div className="flex flex-col gap-8 py-2">
@@ -103,6 +120,14 @@ export default async function GuestNightPage({ params }: Props) {
             />
           </CardContent>
         </Card>
+      </section>
+
+      {/* Recommandation */}
+      <section className="space-y-3">
+        <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+          Recommandation
+        </h2>
+        <RecommendationCard recommendation={recommendation} />
       </section>
 
       {/* Qui vient */}

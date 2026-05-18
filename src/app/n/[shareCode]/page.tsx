@@ -16,11 +16,16 @@ import {
 } from "@/components/ui/card";
 import { ProposedGameCard } from "@/components/night/proposed-game-card";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
+import { RsvpControl } from "@/components/night/rsvp-control";
 import { formatNightDate } from "@/lib/format-date";
 import { getNightForGuest } from "@/server/nights";
 import { getCurrentParticipant } from "@/server/participants";
 import { JoinForm } from "./join-form";
-import { joinNightAction } from "./actions";
+import {
+  joinNightAction,
+  setAlternativeDateAction,
+  setRsvpAction,
+} from "./actions";
 
 type Props = {
   params: Promise<{ shareCode: string }>;
@@ -84,12 +89,17 @@ export default async function GuestNightPage({ params }: Props) {
         <Card className="py-5">
           <CardHeader className="px-5">
             <CardTitle className="text-base">{me.name}</CardTitle>
-            <CardDescription>
-              <RsvpBadge rsvp={me.rsvp} />
-            </CardDescription>
+            <CardDescription>Tu viens à cette soirée ?</CardDescription>
           </CardHeader>
-          <CardContent className="px-5 text-xs italic text-muted-foreground">
-            (Tu pourras choisir oui / non / peut-être à l&apos;étape suivante.)
+          <CardContent className="px-5">
+            <RsvpControl
+              shareCode={shareCode}
+              isPast={isPast}
+              initialRsvp={me.rsvp}
+              initialAlternativeDate={me.alternativeDate}
+              setRsvpAction={setRsvpAction}
+              setAlternativeDateAction={setAlternativeDateAction}
+            />
           </CardContent>
         </Card>
       </section>

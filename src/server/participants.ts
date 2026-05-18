@@ -52,3 +52,23 @@ export async function createParticipant(
 
   return created;
 }
+
+export async function setParticipantRsvp(
+  participantId: string,
+  rsvp: "YES" | "NO" | "MAYBE",
+): Promise<void> {
+  await db.participant.update({
+    where: { id: participantId },
+    data: { rsvp },
+  });
+}
+
+export async function setParticipantAlternativeDate(
+  participantId: string,
+  date: Date | null,
+): Promise<void> {
+  await db.participant.update({
+    where: { id: participantId },
+    data: { alternativeDate: date },
+  });
+}

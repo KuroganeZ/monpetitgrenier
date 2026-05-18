@@ -11,3 +11,15 @@ export const joinNightSchema = z.object({
 });
 
 export type JoinNightInput = z.infer<typeof joinNightSchema>;
+
+export const setRsvpSchema = z.object({
+  rsvp: z.enum(["YES", "NO", "MAYBE"]),
+});
+
+export type SetRsvpInput = z.infer<typeof setRsvpSchema>;
+
+export const setAlternativeDateSchema = z.object({
+  isoDate: z.union([z.string().min(1), z.null()]),
+});
+
+export type SetAlternativeDateInput = z.infer<typeof setAlternativeDateSchema>;

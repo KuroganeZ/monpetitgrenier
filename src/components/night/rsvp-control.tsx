@@ -1,0 +1,187 @@
+// Contrôle RSVP interactif pour un invité.
+//
+// - 3 boutons exclusifs : Oui / Peut-être / Non
+// - Si non ou peut-être : un champ "date alternative" optionnel apparaît
+// - Si la soirée est passée : tout est désactivé
+
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Check, HelpCircle, Save, X } from "lucide-react";
+import type { Rsvp } from "@prisma/client";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
+import { dateToLocalInput } from "@/lib/format-date";
+
+type ActionResult = { ok: true } | { ok: false; error: string };
+
+type Props = {
+  shareCode: string;
+  isPast: boolean;
+  initialRsvp: Rsvp | null;
+  initialAlternativeDate: Date | null;
+  setRsvpAction: (shareCode: string, rsvp: Rsvp) => Promise<ActionResult>;
+  setAlternativeDateAction: (
+    shareCode: string,
+    isoDate: string | null,
+  ) => Promise<ActionResult>;
+};
+
+const RSVP_BUTTONS: Array<{
+  value: Rsvp;
+  label: string;
+  icon: typeof Check;
+  selectedClass: string;
+}> = [
+  {
+    value: "YES",
+    label: "Oui",
+    icon: Check,
+    selectedClass:
+      "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600",
+  },
+  {
+    value: "MAYBE",
+    label: "Peut-être",
+    icon: HelpCircle,
+    selectedClass:
+      "bg-amber-500 hover:bg-amber-600 text-white border-amber-500",
+  },
+  {
+    value: "NO",
+    label: "Non",
+    icon: X,
+    selectedClass: "bg-red-600 hover:bg-red-700 text-white border-red-600",
+  },
+];
+
+export function RsvpControl({
+  shareCode,
+  isPast,
+  initialRsvp,
+  initialAlternativeDate,
+  setRsvpAction,
+  setAlternativeDateAction,
+}: Props) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+
+  const initialDateInput = initialAlternativeDate
+    ? dateToLocalInput(initialAlternativeDate)
+    : "";
+  const [dateInput, setDateInput] = useState(initialDateInput);
+  const [isSavingDate, startSavingDate] = useTransition();
+
+  // Resynchronise le champ date si le serveur la modifie (revalidate).
+  useEffect(() => {
+    setDateInput(initialDateInput);
+  }, [initialDateInput]);
+
+  function handleSelect(rsvp: Rsvp) {
+    if (rsvp === initialRsvp) return;
+    startTransition(async () => {
+      const result = await setRsvpAction(shareCode, rsvp);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      router.refresh();
+    });
+  }
+
+  function handleSaveDate() {
+    startSavingDate(async () => {
+      const iso = dateInput === "" ? null : new Date(dateInput).toISOString();
+      const result = await setAlternativeDateAction(shareCode, iso);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(iso ? "Date alternative enregistrée" : "Date alternative retirée");
+      router.refresh();
+    });
+  }
+
+  function handleClearDate() {
+    setDateInput("");
+    startSavingDate(async () => {
+      const result = await setAlternativeDateAction(shareCode, null);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success("Date alternative retirée");
+      router.refresh();
+    });
+  }
+
+  const showAltDate = initialRsvp === "NO" || initialRsvp === "MAYBE";
+  const dateChanged = dateInput !== initialDateInput;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {RSVP_BUTTONS.map(({ value, label, icon: Icon, selectedClass }) => {
+          const isSelected = initialRsvp === value;
+          return (
+            <Button
+              key={value}
+              type="button"
+              variant={isSelected ? "default" : "outline"}
+              size="lg"
+              disabled={isPast || isPending}
+              onClick={() => handleSelect(value)}
+              className={cn(isSelected && selectedClass)}
+            >
+              <Icon />
+              {label}
+            </Button>
+          );
+        })}
+      </div>
+
+      {isPast ? null : showAltDate ? (
+        <div className="space-y-2 rounded-lg border border-dashed bg-muted/40 p-4">
+          <Label htmlFor="alternativeDate" className="text-sm">
+            Propose une date qui te conviendrait mieux (optionnel)
+          </Label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              id="alternativeDate"
+              type="datetime-local"
+              value={dateInput}
+              onChange={(e) => setDateInput(e.target.value)}
+              disabled={isSavingDate}
+              className="max-w-xs"
+            />
+            <Button
+              type="button"
+              size="default"
+              onClick={handleSaveDate}
+              disabled={isSavingDate || !dateChanged || dateInput === ""}
+            >
+              <Save />
+              Enregistrer
+            </Button>
+            {initialAlternativeDate ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="default"
+                onClick={handleClearDate}
+                disabled={isSavingDate}
+              >
+                Retirer
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

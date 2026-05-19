@@ -89,7 +89,7 @@ export default async function GameDetailPage({ params }: Props) {
             {game.wishlist ? (
               <Badge
                 variant="secondary"
-                className="gap-1 bg-violet-50 font-normal text-violet-700"
+                className="gap-1 bg-violet-50 font-normal text-violet-700 dark:bg-violet-950 dark:text-violet-300"
               >
                 <Bookmark className="size-3" />
                 Wishlist

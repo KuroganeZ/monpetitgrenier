@@ -97,7 +97,7 @@ export function ProposedGameCard({
         "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         optimistic.iVoted
-          ? "bg-rose-50 text-rose-700 hover:bg-rose-100"
+          ? "bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950 dark:text-rose-300 dark:hover:bg-rose-900"
           : "bg-muted text-muted-foreground hover:bg-muted/70",
         !canVote && "cursor-not-allowed opacity-60",
       )}

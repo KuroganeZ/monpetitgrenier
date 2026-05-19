@@ -43,7 +43,7 @@ export default async function DashboardPage() {
         >
           <Card className="h-full min-h-[220px] py-6 transition group-hover:ring-2 group-hover:ring-amber-400 group-active:ring-2 group-active:ring-amber-400">
             <CardHeader className="px-6">
-              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
                 <Library className="size-6" />
               </div>
               <CardTitle className="text-xl">Ma bibliothèque</CardTitle>
@@ -54,7 +54,7 @@ export default async function DashboardPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="px-6">
-              <span className="inline-flex items-center gap-1 text-sm font-medium text-amber-700 transition group-hover:gap-2">
+              <span className="inline-flex items-center gap-1 text-sm font-medium text-amber-700 transition group-hover:gap-2 dark:text-amber-300">
                 Explorer
                 <ArrowRight className="size-4" />
               </span>
@@ -68,7 +68,7 @@ export default async function DashboardPage() {
         >
           <Card className="h-full min-h-[220px] py-6 transition group-hover:ring-2 group-hover:ring-emerald-500 group-active:ring-2 group-active:ring-emerald-500">
             <CardHeader className="px-6">
-              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                 <PartyPopper className="size-6" />
               </div>
               <CardTitle className="text-xl">Mes soirées</CardTitle>
@@ -79,7 +79,7 @@ export default async function DashboardPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="px-6">
-              <span className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700 transition group-hover:gap-2">
+              <span className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700 transition group-hover:gap-2 dark:text-emerald-300">
                 Organiser
                 <ArrowRight className="size-4" />
               </span>

@@ -233,7 +233,7 @@ export default async function GuestNightPage({ params }: Props) {
                   <span className="flex items-center gap-2 font-medium">
                     {p.name}
                     {isMe ? (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">
                         toi
                       </span>
                     ) : null}
@@ -278,7 +278,7 @@ export default async function GuestNightPage({ params }: Props) {
         !isPast &&
         me.rsvp !== "YES" &&
         me.rsvp !== "MAYBE" ? (
-          <div className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900">
+          <div className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200">
             <p>
               <span aria-hidden>↑ </span>Réponds{" "}
               <span className="font-medium">oui</span> ou{" "}

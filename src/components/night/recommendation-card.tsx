@@ -42,19 +42,21 @@ export function RecommendationCard({ recommendation }: Props) {
   const { chosen, kind, yesCount, maybeCount } = recommendation;
   const isFit = kind === "fit";
   const duration = formatDuration(chosen.durationMin, chosen.durationMax);
-  const ringClass = isFit ? "ring-emerald-300" : "ring-amber-300";
+  const ringClass = isFit
+    ? "ring-emerald-300 dark:ring-emerald-800"
+    : "ring-amber-300 dark:ring-amber-800";
   const badgeColorClass = isFit
-    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-    : "bg-amber-50 text-amber-700 border-amber-200";
+    ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800"
+    : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800";
 
   return (
     <Card className={cn("py-5 ring-2", ringClass)}>
       <CardHeader className="px-5">
         <div className="flex items-center gap-2">
           {isFit ? (
-            <Award className="size-4 text-emerald-600" />
+            <Award className="size-4 text-emerald-600 dark:text-emerald-400" />
           ) : (
-            <TriangleAlert className="size-4 text-amber-600" />
+            <TriangleAlert className="size-4 text-amber-600 dark:text-amber-400" />
           )}
           <span className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
             {isFit ? "Recommandé" : "Possible avec les peut-être"}

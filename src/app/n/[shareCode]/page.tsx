@@ -33,9 +33,14 @@ import { RsvpBadge } from "@/components/night/rsvp-badge";
 import { RsvpControl } from "@/components/night/rsvp-control";
 import { EmptyState } from "@/components/shared/empty-state";
 import { formatNightDate } from "@/lib/format-date";
+import {
+  estimateTotalDuration,
+  formatMinutesAsDuration,
+} from "@/lib/format-game";
 import { computeRecommendation } from "@/lib/recommendation";
 import { getNightByShareCode, getNightForGuest } from "@/server/nights";
 import { getCurrentParticipant } from "@/server/participants";
+import { getRecommendationContext } from "@/server/recommendation-context";
 import { JoinForm } from "./join-form";
 import {
   joinNightAction,
@@ -78,10 +83,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function GuestNightPage({ params }: Props) {
   const { shareCode } = await params;
 
-  // Parallélisé : les deux requêtes prennent shareCode et sont indépendantes.
-  const [night, me] = await Promise.all([
+  // Parallélisé : 3 requêtes indépendantes.
+  const [night, me, recoContext] = await Promise.all([
     getNightForGuest(shareCode),
     getCurrentParticipant(shareCode),
+    getRecommendationContext(),
   ]);
   if (!night) notFound();
 
@@ -110,6 +116,8 @@ export default async function GuestNightPage({ params }: Props) {
       durationMin: ng.game.durationMin,
       durationMax: ng.game.durationMax,
       voteCount: ng.votes.length,
+      isRecentlyPlayed: recoContext.recentlyPlayedGameIds.has(ng.game.id),
+      neverPlayed: !recoContext.playedAtLeastOnceIds.has(ng.game.id),
     })),
     participants: night.participants.map((p) => ({ rsvp: p.rsvp })),
   });
@@ -272,9 +280,19 @@ export default async function GuestNightPage({ params }: Props) {
 
       {/* Jeux proposés */}
       <section className="space-y-3">
-        <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
+        <h2 className="flex flex-wrap items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
           <Gamepad2 className="size-4" />
           Jeux proposés ({night.nightGames.length})
+          {(() => {
+            const totalDuration = estimateTotalDuration(
+              night.nightGames.map((ng) => ng.game),
+            );
+            return totalDuration != null ? (
+              <span className="text-xs font-normal normal-case tracking-normal text-muted-foreground">
+                · ~{formatMinutesAsDuration(totalDuration)} si on joue à tout
+              </span>
+            ) : null;
+          })()}
         </h2>
         {night.nightGames.length > 0 &&
         !isPast &&

@@ -11,8 +11,10 @@
 //                   (cas typique : il manque des "oui", les "peut-être" couvrent)
 //     - "off"     : sinon (trop peu ou trop de monde)
 //
-//   Score d'un jeu :
-//     - voteCount (descendant)
+//   Score d'un jeu (du plus important au moins) :
+//     - voteCount (descendant) — les votes restent le principal driver
+//     - jamais joué > déjà joué (bonus découverte)
+//     - PAS récemment joué > récemment joué (favoriser la variété)
 //     - complexity (ascendant, simple gagne en cas d'égalité)
 //     - durationMin (ascendant, court gagne en cas d'égalité)
 //
@@ -33,6 +35,10 @@ export type GameForReco = {
   durationMin: number | null;
   durationMax: number | null;
   voteCount: number;
+  /** Marqué wasPlayed dans une des N dernières soirées passées. */
+  isRecentlyPlayed: boolean;
+  /** Jamais marqué wasPlayed (toutes périodes). */
+  neverPlayed: boolean;
 };
 
 export type ParticipantForReco = {
@@ -106,10 +112,23 @@ function evaluateCompatibility(
 }
 
 function compareByScore(a: GameEvaluation, b: GameEvaluation): number {
+  // Primaire : nombre de votes (descendant).
   if (a.voteCount !== b.voteCount) return b.voteCount - a.voteCount;
+
+  // Secondaire : bonus découverte (jamais joué > déjà joué).
+  if (a.neverPlayed !== b.neverPlayed) return a.neverPlayed ? -1 : 1;
+
+  // Tertiaire : éviter les répétitions (pas récemment joué > récemment).
+  if (a.isRecentlyPlayed !== b.isRecentlyPlayed) {
+    return a.isRecentlyPlayed ? 1 : -1;
+  }
+
+  // Quaternaire : complexité (simple gagne).
   const aC = a.complexity ?? 5;
   const bC = b.complexity ?? 5;
   if (aC !== bC) return aC - bC;
+
+  // Quinaire : durée (court gagne).
   const aD = a.durationMin ?? a.durationMax ?? Number.MAX_SAFE_INTEGER;
   const bD = b.durationMin ?? b.durationMax ?? Number.MAX_SAFE_INTEGER;
   return aD - bD;

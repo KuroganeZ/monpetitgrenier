@@ -26,6 +26,7 @@ import { ShareLink } from "@/components/night/share-link";
 import { formatNightDate } from "@/lib/format-date";
 import { computeRecommendation } from "@/lib/recommendation";
 import { getNightForOwner, listGamesNotInNight } from "@/server/nights";
+import { getRecommendationContext } from "@/server/recommendation-context";
 import {
   deleteNightAction,
   proposeGameAction,
@@ -42,10 +43,11 @@ export default async function OwnerNightDetailPage({ params }: Props) {
   const { id } = await params;
   // Parallélisé : night.id === id, donc listGamesNotInNight(id) n'a pas
   // besoin d'attendre la résolution de night. Auth() aussi en parallèle.
-  const [night, availableGames, session] = await Promise.all([
+  const [night, availableGames, session, recoContext] = await Promise.all([
     getNightForOwner(id),
     listGamesNotInNight(id),
     auth(),
+    getRecommendationContext(),
   ]);
   if (!night) notFound();
 
@@ -70,6 +72,8 @@ export default async function OwnerNightDetailPage({ params }: Props) {
       durationMin: ng.game.durationMin,
       durationMax: ng.game.durationMax,
       voteCount: ng.votes.length,
+      isRecentlyPlayed: recoContext.recentlyPlayedGameIds.has(ng.game.id),
+      neverPlayed: !recoContext.playedAtLeastOnceIds.has(ng.game.id),
     })),
     participants: night.participants.map((p) => ({ rsvp: p.rsvp })),
   });

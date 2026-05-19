@@ -35,7 +35,12 @@ import {
 } from "@/components/ui/dialog";
 import { ComplexityDots } from "@/components/game/complexity-dots";
 import { EmptyState } from "@/components/shared/empty-state";
-import { formatDuration, formatPlayers } from "@/lib/format-game";
+import {
+  estimateTotalDuration,
+  formatDuration,
+  formatMinutesAsDuration,
+  formatPlayers,
+} from "@/lib/format-game";
 import { Gamepad2 } from "lucide-react";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
@@ -145,6 +150,7 @@ export function OwnerNightGames({
   }
 
   const totalVotes = nightGames.reduce((sum, ng) => sum + ng.votes.length, 0);
+  const totalDuration = estimateTotalDuration(nightGames.map((ng) => ng.game));
 
   return (
     <>
@@ -152,9 +158,20 @@ export function OwnerNightGames({
         <h2 className="flex flex-wrap items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
           <Gamepad2 className="size-4" />
           Jeux proposés ({nightGames.length})
-          {totalVotes > 0 ? (
+          {totalVotes > 0 || totalDuration != null ? (
             <span className="text-xs font-normal normal-case tracking-normal text-muted-foreground">
-              · {totalVotes} vote{totalVotes > 1 ? "s" : ""} au total
+              {totalVotes > 0 ? (
+                <>
+                  {" · "}
+                  {totalVotes} vote{totalVotes > 1 ? "s" : ""} au total
+                </>
+              ) : null}
+              {totalDuration != null ? (
+                <>
+                  {" · "}~{formatMinutesAsDuration(totalDuration)} si vous
+                  jouez à tout
+                </>
+              ) : null}
             </span>
           ) : null}
         </h2>

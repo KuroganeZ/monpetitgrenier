@@ -40,16 +40,19 @@ type Props = {
 
 export default async function OwnerNightDetailPage({ params }: Props) {
   const { id } = await params;
-  const night = await getNightForOwner(id);
+  // Parallélisé : night.id === id, donc listGamesNotInNight(id) n'a pas
+  // besoin d'attendre la résolution de night. Auth() aussi en parallèle.
+  const [night, availableGames, session] = await Promise.all([
+    getNightForOwner(id),
+    listGamesNotInNight(id),
+    auth(),
+  ]);
   if (!night) notFound();
 
-  const session = await auth();
   if (night.ownerId !== session?.user?.id) {
     // Ne devrait pas arriver au MVP (un seul user), mais defense in depth.
     notFound();
   }
-
-  const availableGames = await listGamesNotInNight(night.id);
   const isPast = night.date.getTime() < Date.now();
   const yesCount = night.participants.filter((p) => p.rsvp === "YES").length;
   const maybeCount = night.participants.filter(

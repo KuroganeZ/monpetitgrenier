@@ -16,11 +16,11 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 type Props = {
-  /** Intervalle en millisecondes (défaut : 5 000). */
+  /** Intervalle en millisecondes (défaut : 8 000). */
   intervalMs?: number;
 };
 
-export function LivePoller({ intervalMs = 5000 }: Props) {
+export function LivePoller({ intervalMs = 8000 }: Props) {
   const router = useRouter();
 
   useEffect(() => {

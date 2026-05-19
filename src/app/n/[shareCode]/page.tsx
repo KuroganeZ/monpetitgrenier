@@ -78,10 +78,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function GuestNightPage({ params }: Props) {
   const { shareCode } = await params;
 
-  const night = await getNightForGuest(shareCode);
+  // Parallélisé : les deux requêtes prennent shareCode et sont indépendantes.
+  const [night, me] = await Promise.all([
+    getNightForGuest(shareCode),
+    getCurrentParticipant(shareCode),
+  ]);
   if (!night) notFound();
-
-  const me = await getCurrentParticipant(shareCode);
 
   if (!me) {
     return (

@@ -54,12 +54,15 @@ function StatRow({
 
 export default async function GameDetailPage({ params }: Props) {
   const { id } = await params;
-  const game = await getGameById(id);
+  // Parallélisé : les deux prennent l'id de l'URL, indépendantes.
+  const [game, playCount] = await Promise.all([
+    getGameById(id),
+    getGamePlayCount(id),
+  ]);
   if (!game) notFound();
 
   const duration = formatDuration(game.durationMin, game.durationMax);
   const note = game.personalNote;
-  const playCount = await getGamePlayCount(id);
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">

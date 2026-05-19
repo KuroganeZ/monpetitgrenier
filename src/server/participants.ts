@@ -1,12 +1,22 @@
 // Accès serveur aux participants (côté invité d'une soirée).
 
 import "server-only";
+import { cache } from "react";
 import { randomBytes } from "crypto";
 import { db } from "@/lib/db";
 import { getParticipantCookieValue } from "@/lib/participant-cookie";
 
-/** Retourne le Participant courant pour cette soirée (selon le cookie), ou null. */
-export async function getCurrentParticipant(shareCode: string) {
+/**
+ * Retourne le Participant courant pour cette soirée (selon le cookie), ou null.
+ *
+ * Enveloppé dans React `cache()` pour dédupliquer les appels au sein d'une
+ * même requête : la fonction est appelée à la fois par le layout invité
+ * (pour afficher le nom dans le header) et par la page (pour la logique
+ * RSVP/vote). Sans cache, ça fait 2 fois la même requête Prisma.
+ */
+export const getCurrentParticipant = cache(async function getCurrentParticipant(
+  shareCode: string,
+) {
   const cookieValue = await getParticipantCookieValue(shareCode);
   if (!cookieValue) return null;
 
@@ -21,7 +31,7 @@ export async function getCurrentParticipant(shareCode: string) {
       nightId_cookieId: { nightId: night.id, cookieId: cookieValue },
     },
   });
-}
+});
 
 /**
  * Crée un Participant pour une soirée donnée.

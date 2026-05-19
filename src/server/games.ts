@@ -9,6 +9,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { GameSource } from "@prisma/client";
 import { db } from "@/lib/db";
+import type { BggGameDetails } from "@/lib/bgg";
 import { slugify } from "@/lib/slug";
 import { normalizeForDb, type GameFormValues } from "@/lib/validation/game";
 
@@ -152,6 +153,37 @@ export async function updateGame(
   });
 
   return { id };
+}
+
+/**
+ * Crée un jeu à partir des détails BGG.
+ * Le caller doit avoir déjà vérifié qu'aucun Game avec ce bggId n'existe.
+ */
+export async function createGameFromBgg(
+  details: BggGameDetails,
+): Promise<{ id: string }> {
+  const slug = await findFreeSlug(slugify(details.name));
+
+  const game = await db.game.create({
+    data: {
+      name: details.name,
+      slug,
+      source: GameSource.BGG,
+      bggId: details.bggId,
+      minPlayers: details.minPlayers,
+      maxPlayers: details.maxPlayers,
+      durationMin: details.minPlayTime,
+      durationMax: details.maxPlayTime,
+      complexity: details.complexity,
+      minAge: details.minAge,
+      description: details.description,
+      imageUrl: details.imageUrl,
+      publisher: details.publisher,
+      designer: details.designer,
+    },
+    select: { id: true },
+  });
+  return game;
 }
 
 /**

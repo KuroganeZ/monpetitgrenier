@@ -12,7 +12,8 @@ import { z } from "zod";
 export const gameFormSchema = z
   .object({
     name: z.string().trim().min(1, "Le nom est requis").max(120, "Trop long"),
-    description: z.string().trim().max(2000, "Trop long"),
+    // Les descriptions BGG peuvent être longues (2k-5k chars typiques).
+    description: z.string().trim().max(10000, "Trop long"),
 
     minPlayers: z
       .number({ message: "Requis" })
@@ -50,7 +51,7 @@ export const gameFormSchema = z
     designer: z.string().trim().max(120, "Trop long"),
 
     rating: z.number().int().min(1).max(5).nullable(),
-    comment: z.string().trim().max(2000, "Trop long"),
+    comment: z.string().trim().max(10000, "Trop long"),
   })
   .refine((d) => d.minPlayers <= d.maxPlayers, {
     message: "Doit être ≥ au minimum",

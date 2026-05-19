@@ -1,9 +1,17 @@
-// Page d'ajout manuel d'un jeu.
+// Page d'ajout d'un jeu — flux BGG par défaut.
+// Saisie manuelle accessible via le sous-chemin /library/new/manual.
 
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { GameForm } from "@/components/game/game-form";
-import { createGameAction } from "./actions";
+import { ArrowLeft, ArrowRight, PenLine } from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { BggSearch } from "@/components/game/bgg-search";
+import { importFromBggAction } from "./actions";
 
 export default function NewGamePage() {
   return (
@@ -21,15 +29,49 @@ export default function NewGamePage() {
           Ajouter un jeu
         </h1>
         <p className="mt-1 text-muted-foreground">
-          Renseigne les infos du jeu. Tu pourras tout modifier plus tard.
+          Recherche-le sur BoardGameGeek pour importer toutes ses infos d&apos;un
+          clic.
         </p>
       </div>
 
-      <GameForm
-        action={createGameAction}
-        submitLabel="Ajouter à ma bibliothèque"
-        successMessage="Jeu ajouté à ta bibliothèque"
-      />
+      <Card className="py-5">
+        <CardHeader className="px-5">
+          <CardTitle className="text-base">
+            Importer depuis BoardGameGeek
+          </CardTitle>
+          <CardDescription>
+            Toutes les infos (joueurs, durée, complexité, éditeur, image...)
+            seront pré-remplies.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="px-5">
+          <BggSearch importAction={importFromBggAction} />
+        </CardContent>
+      </Card>
+
+      <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />
+        ou
+        <span className="h-px flex-1 bg-border" />
+      </div>
+
+      <Link
+        href="/library/new/manual"
+        className="group flex items-center justify-between gap-3 rounded-xl border border-dashed bg-card px-5 py-4 transition hover:border-foreground/40 hover:bg-muted/50"
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted">
+            <PenLine className="size-4" />
+          </div>
+          <div>
+            <p className="font-medium">Saisir manuellement</p>
+            <p className="text-xs text-muted-foreground">
+              Pour un jeu introuvable sur BGG ou pour aller plus vite.
+            </p>
+          </div>
+        </div>
+        <ArrowRight className="size-4 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-foreground" />
+      </Link>
     </div>
   );
 }

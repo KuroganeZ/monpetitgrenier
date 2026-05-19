@@ -11,7 +11,9 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
-import { createGame } from "@/server/games";
+import { db } from "@/lib/db";
+import { getGameDetails } from "@/lib/bgg";
+import { createGame, createGameFromBgg } from "@/server/games";
 import { gameFormSchema } from "@/lib/validation/game";
 
 export async function createGameAction(
@@ -40,6 +42,52 @@ export async function createGameAction(
     return {
       ok: false,
       error: "Erreur lors de l'enregistrement. Réessaie.",
+    };
+  }
+}
+
+export async function importFromBggAction(
+  bggId: number,
+):
+  Promise<
+    | { ok: true; id: string }
+    | { ok: false; error: string; existingId?: string }
+  > {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { ok: false, error: "Non authentifié" };
+  }
+
+  if (!Number.isInteger(bggId) || bggId <= 0) {
+    return { ok: false, error: "ID BGG invalide" };
+  }
+
+  // Dédup : si on l'a déjà importé, on retourne l'existant.
+  const existing = await db.game.findUnique({
+    where: { bggId },
+    select: { id: true, name: true },
+  });
+  if (existing) {
+    return {
+      ok: false,
+      error: `« ${existing.name} » est déjà dans ta bibliothèque.`,
+      existingId: existing.id,
+    };
+  }
+
+  try {
+    const details = await getGameDetails(bggId);
+    if (!details || !details.name) {
+      return { ok: false, error: "Jeu introuvable sur BGG." };
+    }
+    const { id } = await createGameFromBgg(details);
+    revalidatePath("/library");
+    return { ok: true, id };
+  } catch (err) {
+    console.error("[importFromBggAction]", err);
+    return {
+      ok: false,
+      error: "Erreur lors de l'import depuis BGG. Réessaie.",
     };
   }
 }

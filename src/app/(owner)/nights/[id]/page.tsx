@@ -2,7 +2,16 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Calendar, Edit, MapPin, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  Calendar,
+  Dices,
+  Edit,
+  GlassWater,
+  MapPin,
+  Users,
+  UtensilsCrossed,
+} from "lucide-react";
 import { auth } from "@/auth";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -161,23 +170,48 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           </Card>
         ) : (
           <ul className="divide-y rounded-lg border bg-card">
-            {night.participants.map((p) => (
-              <li
-                key={p.id}
-                className="flex flex-wrap items-center gap-3 px-4 py-3"
-              >
-                <span className="font-medium">{p.name}</span>
-                <RsvpBadge rsvp={p.rsvp} />
-                {p.alternativeDate ? (
-                  <span className="ml-auto text-xs text-muted-foreground">
-                    propose :{" "}
-                    <span className="capitalize">
-                      {formatNightDate(p.alternativeDate)}
-                    </span>
-                  </span>
-                ) : null}
-              </li>
-            ))}
+            {night.participants.map((p) => {
+              const hasContrib =
+                p.proposedGameName || p.foodContribution || p.drinkContribution;
+              return (
+                <li key={p.id} className="space-y-1.5 px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="font-medium">{p.name}</span>
+                    <RsvpBadge rsvp={p.rsvp} />
+                    {p.alternativeDate ? (
+                      <span className="ml-auto text-xs text-muted-foreground">
+                        propose :{" "}
+                        <span className="capitalize">
+                          {formatNightDate(p.alternativeDate)}
+                        </span>
+                      </span>
+                    ) : null}
+                  </div>
+                  {hasContrib ? (
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      {p.proposedGameName ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Dices className="size-3" />
+                          {p.proposedGameName}
+                        </span>
+                      ) : null}
+                      {p.foodContribution ? (
+                        <span className="inline-flex items-center gap-1">
+                          <UtensilsCrossed className="size-3" />
+                          {p.foodContribution}
+                        </span>
+                      ) : null}
+                      {p.drinkContribution ? (
+                        <span className="inline-flex items-center gap-1">
+                          <GlassWater className="size-3" />
+                          {p.drinkContribution}
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

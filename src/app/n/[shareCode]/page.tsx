@@ -5,7 +5,15 @@
 // participants + jeux proposés). Les interactions RSVP / vote viennent
 // aux étapes 7.3 et 8.
 
-import { Calendar, Gamepad2, MapPin, Users } from "lucide-react";
+import {
+  Calendar,
+  Dices,
+  Gamepad2,
+  GlassWater,
+  MapPin,
+  Users,
+  UtensilsCrossed,
+} from "lucide-react";
 import { notFound } from "next/navigation";
 import {
   Card,
@@ -14,6 +22,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ContributionsForm } from "@/components/night/contributions-form";
 import { LivePoller } from "@/components/night/live-poller";
 import { ProposedGameCard } from "@/components/night/proposed-game-card";
 import { RecommendationCard } from "@/components/night/recommendation-card";
@@ -28,6 +37,7 @@ import { JoinForm } from "./join-form";
 import {
   joinNightAction,
   setAlternativeDateAction,
+  setContributionsAction,
   setRsvpAction,
   toggleVoteAction,
 } from "./actions";
@@ -128,6 +138,28 @@ export default async function GuestNightPage({ params }: Props) {
         </Card>
       </section>
 
+      {/* Ce que j'apporte */}
+      {!isPast ? (
+        <section className="space-y-3">
+          <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+            Ce que tu apportes
+          </h2>
+          <Card className="py-5">
+            <CardContent className="px-5">
+              <ContributionsForm
+                shareCode={shareCode}
+                initial={{
+                  proposedGameName: me.proposedGameName ?? "",
+                  foodContribution: me.foodContribution ?? "",
+                  drinkContribution: me.drinkContribution ?? "",
+                }}
+                action={setContributionsAction}
+              />
+            </CardContent>
+          </Card>
+        </section>
+      ) : null}
+
       {/* Recommandation */}
       <section className="space-y-3">
         <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
@@ -158,15 +190,40 @@ export default async function GuestNightPage({ params }: Props) {
           </Card>
         ) : (
           <ul className="divide-y rounded-lg border bg-card">
-            {others.map((p) => (
-              <li
-                key={p.id}
-                className="flex items-center justify-between px-4 py-3"
-              >
-                <span className="font-medium">{p.name}</span>
-                <RsvpBadge rsvp={p.rsvp} />
-              </li>
-            ))}
+            {others.map((p) => {
+              const hasContrib =
+                p.proposedGameName || p.foodContribution || p.drinkContribution;
+              return (
+                <li key={p.id} className="space-y-1 px-4 py-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-medium">{p.name}</span>
+                    <RsvpBadge rsvp={p.rsvp} />
+                  </div>
+                  {hasContrib ? (
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      {p.proposedGameName ? (
+                        <span className="inline-flex items-center gap-1">
+                          <Dices className="size-3" />
+                          {p.proposedGameName}
+                        </span>
+                      ) : null}
+                      {p.foodContribution ? (
+                        <span className="inline-flex items-center gap-1">
+                          <UtensilsCrossed className="size-3" />
+                          {p.foodContribution}
+                        </span>
+                      ) : null}
+                      {p.drinkContribution ? (
+                        <span className="inline-flex items-center gap-1">
+                          <GlassWater className="size-3" />
+                          {p.drinkContribution}
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

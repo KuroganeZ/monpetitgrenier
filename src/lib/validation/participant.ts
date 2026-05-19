@@ -23,3 +23,20 @@ export const setAlternativeDateSchema = z.object({
 });
 
 export type SetAlternativeDateInput = z.infer<typeof setAlternativeDateSchema>;
+
+// Contributions optionnelles d'un invité : un jeu qu'il propose d'apporter,
+// de la nourriture, de la boisson. Champs texte libre, "" = pas rempli
+// (converti en null à l'insertion).
+export const setContributionsSchema = z.object({
+  proposedGameName: z.string().trim().max(80, "80 caractères max"),
+  foodContribution: z.string().trim().max(200, "200 caractères max"),
+  drinkContribution: z.string().trim().max(200, "200 caractères max"),
+});
+
+export type SetContributionsInput = z.infer<typeof setContributionsSchema>;
+
+export const defaultContributionsValues: SetContributionsInput = {
+  proposedGameName: "",
+  foodContribution: "",
+  drinkContribution: "",
+};

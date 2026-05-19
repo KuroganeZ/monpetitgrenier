@@ -83,3 +83,25 @@ export async function setParticipantAlternativeDate(
     data: { alternativeDate: date },
   });
 }
+
+/**
+ * Met à jour les contributions optionnelles d'un invité.
+ * Chaque champ "" est converti en null à l'insertion.
+ */
+export async function setParticipantContributions(
+  participantId: string,
+  input: {
+    proposedGameName: string;
+    foodContribution: string;
+    drinkContribution: string;
+  },
+): Promise<void> {
+  await db.participant.update({
+    where: { id: participantId },
+    data: {
+      proposedGameName: input.proposedGameName || null,
+      foodContribution: input.foodContribution || null,
+      drinkContribution: input.drinkContribution || null,
+    },
+  });
+}

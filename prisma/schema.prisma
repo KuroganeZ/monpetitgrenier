@@ -113,8 +113,14 @@ model Participant {
   name            String
   rsvp            Rsvp?
   alternativeDate DateTime? // proposée quand RSVP = NO ou MAYBE
-  joinedAt        DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  // Contributions optionnelles annoncées par l'invité (apporte un jeu / à manger / à boire).
+  // Le jeu reste un texte libre — c'est informatif, pas votable. Si l'owner veut le rendre
+  // votable, il l'ajoute manuellement depuis sa bibliothèque.
+  proposedGameName  String?
+  foodContribution  String?
+  drinkContribution String?
+  joinedAt          DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   night Night  @relation(fields: [nightId], references: [id], onDelete: Cascade)
   votes Vote[]

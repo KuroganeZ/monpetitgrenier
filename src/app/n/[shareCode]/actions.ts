@@ -7,6 +7,7 @@ import type { Participant } from "@prisma/client";
 import {
   joinNightSchema,
   setAlternativeDateSchema,
+  setContributionsSchema,
   setRsvpSchema,
 } from "@/lib/validation/participant";
 import { setParticipantCookieValue } from "@/lib/participant-cookie";
@@ -15,6 +16,7 @@ import {
   createParticipant,
   getCurrentParticipant,
   setParticipantAlternativeDate,
+  setParticipantContributions,
   setParticipantRsvp,
 } from "@/server/participants";
 import { toggleVote } from "@/server/votes";
@@ -122,6 +124,31 @@ export async function setAlternativeDateAction(
     return { ok: true };
   } catch (err) {
     console.error("[setAlternativeDateAction]", err);
+    return { ok: false, error: "Erreur lors de l'enregistrement." };
+  }
+}
+
+export async function setContributionsAction(
+  shareCode: string,
+  input: unknown,
+): Promise<ActionResult> {
+  const ctx = await requireGuestContext(shareCode);
+  if (!ctx.ok) return ctx;
+
+  const parsed = setContributionsSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Valeurs invalides.",
+    };
+  }
+
+  try {
+    await setParticipantContributions(ctx.participant.id, parsed.data);
+    revalidatePath(`/n/${shareCode}`);
+    return { ok: true };
+  } catch (err) {
+    console.error("[setContributionsAction]", err);
     return { ok: false, error: "Erreur lors de l'enregistrement." };
   }
 }

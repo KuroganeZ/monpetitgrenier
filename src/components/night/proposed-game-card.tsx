@@ -1,18 +1,25 @@
 // Carte d'un jeu proposé — vue invité avec bouton de vote (cœur).
+// Cliquer sur la card (hors ❤️) ouvre un Dialog avec les détails complets.
 
 "use client";
 
-import { useOptimistic, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Clock, Heart, Users } from "lucide-react";
+import { Baby, Clock, Factory, Heart, PenLine, Users } from "lucide-react";
 import type { Game } from "@prisma/client";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { ComplexityDots } from "@/components/game/complexity-dots";
 import { cn } from "@/lib/utils";
-import { formatDuration, formatPlayers } from "@/lib/format-game";
+import { formatDuration, formatPlayers, formatPlayersLong } from "@/lib/format-game";
 
 type ToggleResult =
   | { ok: true; voted: boolean }
@@ -44,6 +51,7 @@ export function ProposedGameCard({
 }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const [open, setOpen] = useState(false);
 
   // Optimistic UI : on flippe l'état du cœur immédiatement au clic.
   // Si l'action échoue, le prochain render utilisera les props serveur
@@ -74,76 +82,165 @@ export function ProposedGameCard({
     });
   }
 
-  return (
-    <Card
+  // Bouton cœur réutilisé dans la card ET dans le dialog.
+  const heartButton = (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        handleToggle();
+      }}
+      disabled={isPending}
+      aria-label={optimistic.iVoted ? "Retirer mon vote" : "Voter pour ce jeu"}
+      aria-pressed={optimistic.iVoted}
       className={cn(
-        "h-full overflow-hidden pb-5 pt-0 transition",
-        optimistic.iVoted && "ring-2 ring-rose-300",
+        "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        optimistic.iVoted
+          ? "bg-rose-50 text-rose-700 hover:bg-rose-100"
+          : "bg-muted text-muted-foreground hover:bg-muted/70",
+        !canVote && "cursor-not-allowed opacity-60",
       )}
     >
-      {game.imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={game.imageUrl}
-          alt=""
-          loading="lazy"
-          className="h-24 w-full object-cover"
-        />
-      ) : null}
-      <CardHeader className="px-5 pt-5">
-        <div className="flex items-start justify-between gap-3">
-          <CardTitle className="text-base">{game.name}</CardTitle>
-          <button
-            type="button"
-            onClick={handleToggle}
-            disabled={isPending}
-            aria-label={
-              optimistic.iVoted ? "Retirer mon vote" : "Voter pour ce jeu"
-            }
-            aria-pressed={optimistic.iVoted}
-            className={cn(
-              "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              optimistic.iVoted
-                ? "bg-rose-50 text-rose-700 hover:bg-rose-100"
-                : "bg-muted text-muted-foreground hover:bg-muted/70",
-              !canVote && "cursor-not-allowed opacity-60",
-            )}
-          >
-            <Heart
-              className={cn(
-                "size-4 transition",
-                optimistic.iVoted && "fill-rose-500 text-rose-500",
-              )}
-            />
-            <span>{optimistic.voteCount}</span>
-          </button>
-        </div>
-      </CardHeader>
+      <Heart
+        className={cn(
+          "size-4 transition",
+          optimistic.iVoted && "fill-rose-500 text-rose-500",
+        )}
+      />
+      <span>{optimistic.voteCount}</span>
+    </button>
+  );
 
-      <CardContent className="space-y-3 px-5">
-        {game.description ? (
-          <p className="line-clamp-3 text-xs text-muted-foreground">
-            {game.description}
-          </p>
+  return (
+    <>
+      <Card
+        role="button"
+        tabIndex={0}
+        onClick={() => setOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
+        className={cn(
+          "h-full cursor-pointer overflow-hidden pb-5 pt-0 transition-all duration-200",
+          "hover:-translate-y-0.5 hover:shadow-md",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          optimistic.iVoted && "ring-2 ring-rose-300",
+        )}
+      >
+        {game.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={game.imageUrl}
+            alt=""
+            loading="lazy"
+            className="h-24 w-full object-cover"
+          />
         ) : null}
+        <CardHeader className="px-5 pt-5">
+          <div className="flex items-start justify-between gap-3">
+            <CardTitle className="text-base">{game.name}</CardTitle>
+            {heartButton}
+          </div>
+        </CardHeader>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="secondary" className="gap-1 font-normal">
-            <Users className="size-3" />
-            {formatPlayers(game.minPlayers, game.maxPlayers)}
-          </Badge>
-          {duration ? (
+        <CardContent className="space-y-3 px-5">
+          {game.description ? (
+            <p className="line-clamp-3 text-xs text-muted-foreground">
+              {game.description}
+            </p>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary" className="gap-1 font-normal">
-              <Clock className="size-3" />
-              {duration}
+              <Users className="size-3" />
+              {formatPlayers(game.minPlayers, game.maxPlayers)}
             </Badge>
+            {duration ? (
+              <Badge variant="secondary" className="gap-1 font-normal">
+                <Clock className="size-3" />
+                {duration}
+              </Badge>
+            ) : null}
+            {game.complexity != null ? (
+              <ComplexityDots value={game.complexity} className="ml-auto" />
+            ) : null}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+          {game.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={game.imageUrl}
+              alt=""
+              loading="lazy"
+              className="-mx-4 -mt-4 mb-2 h-52 w-[calc(100%+2rem)] rounded-t-xl object-cover"
+            />
           ) : null}
-          {game.complexity != null ? (
-            <ComplexityDots value={game.complexity} className="ml-auto" />
+
+          <DialogHeader>
+            <div className="flex items-start justify-between gap-3">
+              <DialogTitle className="text-xl">{game.name}</DialogTitle>
+              {heartButton}
+            </div>
+          </DialogHeader>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="secondary" className="gap-1 font-normal">
+              <Users className="size-3" />
+              {formatPlayersLong(game.minPlayers, game.maxPlayers)}
+            </Badge>
+            {duration ? (
+              <Badge variant="secondary" className="gap-1 font-normal">
+                <Clock className="size-3" />
+                {duration}
+              </Badge>
+            ) : null}
+            {game.minAge != null ? (
+              <Badge variant="secondary" className="gap-1 font-normal">
+                <Baby className="size-3" />
+                {game.minAge}+
+              </Badge>
+            ) : null}
+            {game.complexity != null ? (
+              <Badge variant="secondary" className="gap-1 font-normal">
+                <PenLine className="size-3" />
+                <ComplexityDots value={game.complexity} />
+              </Badge>
+            ) : null}
+          </div>
+
+          {game.description ? (
+            <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">
+              {game.description}
+            </p>
+          ) : (
+            <p className="text-sm italic text-muted-foreground">
+              Aucune description disponible.
+            </p>
+          )}
+
+          {game.publisher || game.designer ? (
+            <div className="flex flex-wrap gap-x-4 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
+              {game.designer ? (
+                <span>par {game.designer}</span>
+              ) : null}
+              {game.publisher ? (
+                <span className="inline-flex items-center gap-1">
+                  <Factory className="size-3" />
+                  {game.publisher}
+                </span>
+              ) : null}
+            </div>
           ) : null}
-        </div>
-      </CardContent>
-    </Card>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

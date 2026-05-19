@@ -46,6 +46,7 @@ export default async function EditGamePage({ params }: Props) {
         action={updateAction}
         submitLabel="Enregistrer les modifications"
         successMessage="Jeu mis à jour"
+        successRedirect="/library"
       />
     </div>
   );

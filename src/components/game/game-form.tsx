@@ -46,6 +46,11 @@ type Props = {
   action: GameFormAction;
   submitLabel: string;
   successMessage: string;
+  /**
+   * Destination après succès. Si une fonction est passée, elle reçoit l'id
+   * du jeu créé/édité. Par défaut on va sur la fiche du jeu.
+   */
+  successRedirect?: string | ((id: string) => string);
 };
 
 export function GameForm({
@@ -54,6 +59,7 @@ export function GameForm({
   action,
   submitLabel,
   successMessage,
+  successRedirect = (id) => `/library/${id}`,
 }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -71,7 +77,11 @@ export function GameForm({
         return;
       }
       toast.success(successMessage);
-      router.push(`/library/${result.id}`);
+      const dest =
+        typeof successRedirect === "function"
+          ? successRedirect(result.id)
+          : successRedirect;
+      router.push(dest);
       router.refresh();
     });
   }

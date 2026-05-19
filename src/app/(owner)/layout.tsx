@@ -3,9 +3,9 @@
 
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Dices, LogOut } from "lucide-react";
+import { Dices, LogOut, Settings } from "lucide-react";
 import { auth, signOut } from "@/auth";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 
 export default async function OwnerLayout({
   children,
@@ -33,12 +33,27 @@ export default async function OwnerLayout({
             <Dices className="size-5 text-amber-600" />
             Mon Petit Grenier
           </Link>
-          <div className="flex items-center gap-3 text-sm">
-            <span className="text-muted-foreground">{session.user.name}</span>
+          <div className="flex items-center gap-2 text-sm">
+            <Link
+              href="/settings"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+              aria-label="Paramètres"
+            >
+              <Settings />
+              <span className="hidden sm:inline">Paramètres</span>
+            </Link>
+            <span className="hidden text-muted-foreground sm:inline">
+              {session.user.name}
+            </span>
             <form action={logoutAction}>
-              <Button type="submit" variant="outline" size="sm">
+              <Button
+                type="submit"
+                variant="outline"
+                size="sm"
+                aria-label="Se déconnecter"
+              >
                 <LogOut />
-                Se déconnecter
+                <span className="hidden sm:inline">Se déconnecter</span>
               </Button>
             </form>
           </div>

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { GameForm } from "@/components/game/game-form";
 import { gameToFormValues, getGameById } from "@/server/games";
+import { listGameTypes } from "@/server/game-types";
 import { makeUpdateGameAction } from "./actions";
 
 type Props = {
@@ -18,6 +19,7 @@ export default async function EditGamePage({ params }: Props) {
 
   const updateAction = await makeUpdateGameAction(id);
   const defaultValues = gameToFormValues(game);
+  const types = await listGameTypes();
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
@@ -40,6 +42,7 @@ export default async function EditGamePage({ params }: Props) {
 
       <GameForm
         defaultValues={defaultValues}
+        availableTypes={types}
         action={updateAction}
         submitLabel="Enregistrer les modifications"
         successMessage="Jeu mis à jour"

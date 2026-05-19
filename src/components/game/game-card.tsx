@@ -34,7 +34,14 @@ export function GameCard({ game }: Props) {
         ) : null}
         <CardHeader className="px-5 pt-5">
           <div className="flex items-start justify-between gap-3">
-            <CardTitle className="text-base">{game.name}</CardTitle>
+            <div className="min-w-0 space-y-1">
+              <CardTitle className="text-base">{game.name}</CardTitle>
+              {game.type ? (
+                <Badge variant="secondary" className="font-normal">
+                  {game.type.name}
+                </Badge>
+              ) : null}
+            </div>
             {rating ? (
               <span
                 className="inline-flex shrink-0 items-center gap-0.5 text-xs font-medium text-amber-600"

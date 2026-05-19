@@ -36,8 +36,11 @@ export type GameFormAction = (
   values: GameFormValues,
 ) => Promise<{ ok: true; id: string } | { ok: false; error: string }>;
 
+type GameTypeOption = { id: string; name: string };
+
 type Props = {
   defaultValues?: Partial<GameFormValues>;
+  availableTypes: GameTypeOption[];
   action: GameFormAction;
   submitLabel: string;
   successMessage: string;
@@ -45,6 +48,7 @@ type Props = {
 
 export function GameForm({
   defaultValues,
+  availableTypes,
   action,
   submitLabel,
   successMessage,
@@ -127,6 +131,46 @@ export function GameForm({
                 </FormControl>
                 <FormDescription>
                   Lien vers une image du jeu (BGG, Google Images...).
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="typeId"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Type</FormLabel>
+                <FormControl>
+                  <select
+                    value={field.value ?? ""}
+                    onChange={(e) =>
+                      field.onChange(
+                        e.target.value === "" ? null : e.target.value,
+                      )
+                    }
+                    disabled={isPending}
+                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <option value="">(aucun)</option>
+                    {availableTypes.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                </FormControl>
+                <FormDescription>
+                  Catégorise ton jeu. Gère la liste depuis{" "}
+                  <a
+                    href="/settings"
+                    className="underline underline-offset-2 hover:text-foreground"
+                  >
+                    Paramètres
+                  </a>
+                  .
                 </FormDescription>
                 <FormMessage />
               </FormItem>

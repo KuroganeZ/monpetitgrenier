@@ -62,11 +62,27 @@ model Game {
   publisher   String?
   designer    String?
 
+  // Type du jeu (Famille, Stratégie, Coopératif...) — défini par l'utilisateur
+  // dans la page paramètres. Optionnel. SetNull si le type est supprimé.
+  typeId String?
+  type   GameType? @relation(fields: [typeId], references: [id], onDelete: SetNull)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   personalNote PersonalGameNote?
   nightGames   NightGame[]
+}
+
+/// Catégorie de jeu définie par l'utilisateur (Famille, Stratégie, Coopératif...).
+/// Gérée depuis la page /settings.
+model GameType {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  games Game[]
 }
 
 /// Données personnelles du propriétaire sur un Game (note, commentaire, corrections manuelles).

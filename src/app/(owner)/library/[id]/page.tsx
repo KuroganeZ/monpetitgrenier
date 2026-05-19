@@ -82,6 +82,11 @@ export default async function GameDetailPage({ params }: Props) {
             <h1 className="text-3xl font-semibold tracking-tight">
               {game.name}
             </h1>
+            {game.type ? (
+              <Badge variant="secondary" className="font-normal">
+                {game.type.name}
+              </Badge>
+            ) : null}
             <Badge variant="outline" className="font-normal">
               {game.source === "BGG" ? "BGG" : "Manuel"}
             </Badge>

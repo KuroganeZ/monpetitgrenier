@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { GameForm } from "@/components/game/game-form";
+import { listGameTypes } from "@/server/game-types";
 import { createGameAction } from "../actions";
 
-export default function NewGameManualPage() {
+export default async function NewGameManualPage() {
+  const types = await listGameTypes();
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
       <Link
@@ -26,6 +28,7 @@ export default function NewGameManualPage() {
       </div>
 
       <GameForm
+        availableTypes={types}
         action={createGameAction}
         submitLabel="Ajouter à ma bibliothèque"
         successMessage="Jeu ajouté à ta bibliothèque"

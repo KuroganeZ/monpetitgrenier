@@ -6,7 +6,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Baby, Clock, Factory, Heart, PenLine, Users } from "lucide-react";
-import type { Game } from "@prisma/client";
+import type { Game, GameType } from "@prisma/client";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +26,7 @@ type ToggleResult =
   | { ok: false; error: string };
 
 type Props = {
-  game: Game;
+  game: Game & { type: GameType | null };
   nightGameId: string;
   shareCode: string;
   voteCount: number;
@@ -142,7 +142,14 @@ export function ProposedGameCard({
         ) : null}
         <CardHeader className="px-5 pt-5">
           <div className="flex items-start justify-between gap-3">
-            <CardTitle className="text-base">{game.name}</CardTitle>
+            <div className="min-w-0 space-y-1">
+              <CardTitle className="text-base">{game.name}</CardTitle>
+              {game.type ? (
+                <Badge variant="secondary" className="font-normal">
+                  {game.type.name}
+                </Badge>
+              ) : null}
+            </div>
             {heartButton}
           </div>
         </CardHeader>

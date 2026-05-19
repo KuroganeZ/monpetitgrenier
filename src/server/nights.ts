@@ -28,7 +28,7 @@ export type NightWithDetails = Prisma.NightGetPayload<{
     participants: true;
     nightGames: {
       include: {
-        game: true;
+        game: { include: { type: true } };
         votes: { select: { participantId: true } };
       };
     };
@@ -39,7 +39,7 @@ const DETAILS_INCLUDE = {
   participants: { orderBy: { joinedAt: "asc" } },
   nightGames: {
     include: {
-      game: true,
+      game: { include: { type: true } },
       votes: { select: { participantId: true } },
     },
     orderBy: { createdAt: "asc" },
@@ -73,6 +73,7 @@ export async function listGamesNotInNight(nightId: string) {
       nightGames: { none: { nightId } },
     },
     orderBy: { name: "asc" },
+    include: { type: true },
   });
 }
 

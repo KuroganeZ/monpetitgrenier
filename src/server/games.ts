@@ -14,20 +14,20 @@ import { slugify } from "@/lib/slug";
 import { normalizeForDb, type GameFormValues } from "@/lib/validation/game";
 
 export type GameWithNote = Prisma.GameGetPayload<{
-  include: { personalNote: true };
+  include: { personalNote: true; type: true };
 }>;
 
 export async function listGames(): Promise<GameWithNote[]> {
   return db.game.findMany({
     orderBy: { name: "asc" },
-    include: { personalNote: true },
+    include: { personalNote: true, type: true },
   });
 }
 
 export async function getGameById(id: string): Promise<GameWithNote | null> {
   return db.game.findUnique({
     where: { id },
-    include: { personalNote: true },
+    include: { personalNote: true, type: true },
   });
 }
 
@@ -74,6 +74,7 @@ export async function createGame(
         description: data.description,
         publisher: data.publisher,
         designer: data.designer,
+        typeId: data.typeId,
         imageUrl: data.imageUrl,
       },
       select: { id: true },
@@ -134,6 +135,7 @@ export async function updateGame(
         description: data.description,
         publisher: data.publisher,
         designer: data.designer,
+        typeId: data.typeId,
         imageUrl: data.imageUrl,
       },
     });
@@ -241,6 +243,7 @@ export function gameToFormValues(game: GameWithNote): GameFormValues {
     minAge: game.minAge,
     publisher: game.publisher ?? "",
     designer: game.designer ?? "",
+    typeId: game.typeId,
     imageUrl: game.imageUrl ?? "",
     rating: game.personalNote?.rating ?? null,
     comment: game.personalNote?.comment ?? "",

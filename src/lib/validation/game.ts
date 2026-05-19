@@ -50,6 +50,8 @@ export const gameFormSchema = z
     publisher: z.string().trim().max(120, "Trop long"),
     designer: z.string().trim().max(120, "Trop long"),
 
+    typeId: z.string().nullable(),
+
     imageUrl: z
       .string()
       .trim()
@@ -87,6 +89,7 @@ export const defaultGameFormValues: GameFormValues = {
   minAge: null,
   publisher: "",
   designer: "",
+  typeId: null,
   imageUrl: "",
   rating: null,
   comment: "",
@@ -105,6 +108,7 @@ export function normalizeForDb(input: GameFormValues) {
     minAge: input.minAge,
     publisher: input.publisher || null,
     designer: input.designer || null,
+    typeId: input.typeId || null,
     imageUrl: input.imageUrl || null,
     rating: input.rating,
     comment: input.comment || null,

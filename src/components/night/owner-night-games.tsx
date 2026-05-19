@@ -6,7 +6,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import type { Game, NightGame } from "@prisma/client";
+import type { Game, GameType, NightGame } from "@prisma/client";
 import {
   Check,
   Circle,
@@ -37,15 +37,17 @@ import { Gamepad2 } from "lucide-react";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
+type GameWithType = Game & { type: GameType | null };
+
 type NightGameWithVotes = NightGame & {
-  game: Game;
+  game: GameWithType;
   votes: Array<{ participantId: string }>;
 };
 
 type Props = {
   nightId: string;
   nightGames: NightGameWithVotes[];
-  availableGames: Game[];
+  availableGames: GameWithType[];
   /** Soirée passée : on affiche en plus le bouton "marquer comme joué". */
   isPast: boolean;
   proposeAction: (nightId: string, gameId: string) => Promise<ActionResult>;
@@ -170,7 +172,16 @@ export function OwnerNightGames({
                 ) : null}
                 <CardHeader className="px-5 pt-5">
                   <div className="flex items-start justify-between gap-2">
-                    <CardTitle className="text-base">{ng.game.name}</CardTitle>
+                    <div className="min-w-0 space-y-1">
+                      <CardTitle className="text-base">
+                        {ng.game.name}
+                      </CardTitle>
+                      {ng.game.type ? (
+                        <Badge variant="secondary" className="font-normal">
+                          {ng.game.type.name}
+                        </Badge>
+                      ) : null}
+                    </div>
                     {ng.wasPlayed ? (
                       <Badge
                         variant="secondary"

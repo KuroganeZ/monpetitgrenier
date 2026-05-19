@@ -2,7 +2,10 @@
 
 import { Settings } from "lucide-react";
 import { GameTypesManager } from "@/components/settings/game-types-manager";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { getTheme } from "@/lib/theme-cookie";
 import { listGameTypes } from "@/server/game-types";
+import { toggleThemeAction } from "@/app/theme-actions";
 import {
   createGameTypeAction,
   deleteGameTypeAction,
@@ -10,7 +13,7 @@ import {
 } from "./actions";
 
 export default async function SettingsPage() {
-  const types = await listGameTypes();
+  const [types, theme] = await Promise.all([listGameTypes(), getTheme()]);
 
   return (
     <div className="flex flex-col gap-8 py-4 lg:py-6">
@@ -23,6 +26,16 @@ export default async function SettingsPage() {
           Personnalise les options globales de l&apos;application.
         </p>
       </header>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-lg font-medium">Apparence</h2>
+          <p className="text-sm text-muted-foreground">
+            Bascule entre mode clair et sombre.
+          </p>
+        </div>
+        <ThemeToggle current={theme} toggleAction={toggleThemeAction} />
+      </section>
 
       <section className="space-y-3">
         <div>

@@ -12,7 +12,7 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { getGameDetails } from "@/lib/bgg";
+import { BggAuthError, getGameDetails } from "@/lib/bgg";
 import { createGame, createGameFromBgg } from "@/server/games";
 import { gameFormSchema } from "@/lib/validation/game";
 
@@ -84,6 +84,9 @@ export async function importFromBggAction(
     revalidatePath("/library");
     return { ok: true, id };
   } catch (err) {
+    if (err instanceof BggAuthError) {
+      return { ok: false, error: err.message };
+    }
     console.error("[importFromBggAction]", err);
     return {
       ok: false,

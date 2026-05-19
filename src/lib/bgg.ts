@@ -2,8 +2,15 @@
 //
 // Doc : https://boardgamegeek.com/wiki/page/BGG_XML_API2
 //
-// - Toujours appelé côté serveur (BGG ne fournit pas CORS, et on ne veut pas
-//   exposer la source de données aux clients).
+// AUTHENTIFICATION : depuis octobre 2025, BGG exige une registration d'app
+// et un bearer token. Sans token, toutes les requêtes renvoient 401.
+// Pour obtenir un token : https://boardgamegeek.com/using_the_xml_api
+// Mettre le token dans .env sous la clé BGG_TOKEN.
+//
+// Si BGG_TOKEN est absent ou invalide, les fonctions throw une BggAuthError
+// distinctive — la route handler peut renvoyer un code/message dédié.
+//
+// - Toujours appelé côté serveur (BGG ne fournit pas CORS).
 // - Cache mémoire (Map) avec TTL 24h pour limiter les requêtes à BGG.
 // - Le endpoint /search renvoie un résumé léger (name, year). Pour les détails
 //   complets (joueurs, durée, complexité...), il faut un second appel à /thing.
@@ -11,6 +18,13 @@
 
 import "server-only";
 import { XMLParser } from "fast-xml-parser";
+
+export class BggAuthError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BggAuthError";
+  }
+}
 
 const BGG_BASE = "https://boardgamegeek.com/xmlapi2";
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24h
@@ -72,20 +86,42 @@ function setCache<K, V>(cache: Map<K, CacheEntry<V>>, key: K, value: V): void {
 
 // ─── HTTP ─────────────────────────────────────────────────────────────────
 
+function buildHeaders(): HeadersInit {
+  const headers: Record<string, string> = {
+    Accept: "application/xml",
+    "User-Agent":
+      "MonPetitGrenier/1.0 (personal board game library; +https://github.com/local)",
+  };
+  const token = process.env.BGG_TOKEN?.trim();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
 async function fetchBgg(url: string): Promise<string> {
+  const hasToken = Boolean(process.env.BGG_TOKEN?.trim());
+
   for (let attempt = 0; attempt <= QUEUED_MAX_RETRIES; attempt++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     let res: Response;
     try {
       res = await fetch(url, {
-        headers: { Accept: "application/xml" },
+        headers: buildHeaders(),
         signal: controller.signal,
       });
     } finally {
       clearTimeout(timer);
     }
     if (res.status === 200) return res.text();
+    if (res.status === 401) {
+      throw new BggAuthError(
+        hasToken
+          ? "BGG_TOKEN invalide ou expiré."
+          : "BGG_TOKEN manquant. Configure-le dans .env (voir .env.example).",
+      );
+    }
     if (res.status === 202) {
       // BGG met la requête en file ; on attend et on retry.
       if (attempt < QUEUED_MAX_RETRIES) {

@@ -5,7 +5,7 @@
 
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { searchGames } from "@/lib/bgg";
+import { BggAuthError, searchGames } from "@/lib/bgg";
 
 export async function GET(request: Request) {
   const session = await auth();
@@ -23,6 +23,12 @@ export async function GET(request: Request) {
     const results = await searchGames(q);
     return NextResponse.json({ results });
   } catch (err) {
+    if (err instanceof BggAuthError) {
+      return NextResponse.json(
+        { error: err.message, kind: "auth" },
+        { status: 503 },
+      );
+    }
     console.error("[/api/bgg/search]", err);
     return NextResponse.json(
       { error: "BGG indisponible. Réessaie dans quelques instants." },

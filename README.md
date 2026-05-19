@@ -17,7 +17,12 @@ Application web personnelle pour gérer ma collection de jeux de société et or
 
 - Node.js 20+ (testé sur Node 24)
 - npm 10+
-- Un compte Neon (PostgreSQL) — sera mis en place à l'étape "modèle de données"
+- Un compte Neon (PostgreSQL)
+- **Optionnel** : un token d'API BoardGameGeek (requis depuis oct. 2025 pour la
+  recherche/import BGG). Enregistrer l'app sur
+  [boardgamegeek.com/using_the_xml_api](https://boardgamegeek.com/using_the_xml_api)
+  et mettre le token dans `.env` sous la clé `BGG_TOKEN`. Sans ça, l'ajout
+  manuel de jeux reste pleinement fonctionnel.
 
 ## Démarrage
 

@@ -17,6 +17,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
+const BGG_REGISTER_URL = "https://boardgamegeek.com/using_the_xml_api";
+
 type BggSearchResult = {
   bggId: number;
   name: string;
@@ -37,6 +39,7 @@ export function BggSearch({ importAction }: Props) {
   const [results, setResults] = useState<BggSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [authBlocked, setAuthBlocked] = useState(false);
   const [importingId, setImportingId] = useState<number | null>(null);
   const [, startTransition] = useTransition();
   const abortRef = useRef<AbortController | null>(null);
@@ -51,6 +54,7 @@ export function BggSearch({ importAction }: Props) {
     }
     setSearching(true);
     setSearchError(null);
+    setAuthBlocked(false);
 
     const handle = setTimeout(async () => {
       abortRef.current?.abort();
@@ -62,12 +66,21 @@ export function BggSearch({ importAction }: Props) {
           `/api/bgg/search?q=${encodeURIComponent(trimmed)}`,
           { signal: ctrl.signal },
         );
+        const data = (await res.json().catch(() => ({}))) as {
+          results?: BggSearchResult[];
+          error?: string;
+          kind?: string;
+        };
         if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
+          if (data.kind === "auth") {
+            setAuthBlocked(true);
+            setSearchError(null);
+            setResults([]);
+            return;
+          }
           throw new Error(data.error ?? `HTTP ${res.status}`);
         }
-        const data = (await res.json()) as { results: BggSearchResult[] };
-        setResults(data.results);
+        setResults(data.results ?? []);
       } catch (err) {
         if ((err as Error).name === "AbortError") return;
         setSearchError(
@@ -129,6 +142,35 @@ export function BggSearch({ importAction }: Props) {
         <p className="text-xs text-muted-foreground">
           Tape au moins 2 caractères.
         </p>
+      ) : null}
+
+      {authBlocked ? (
+        <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="font-medium">
+            La recherche BGG n&apos;est pas activée
+          </p>
+          <p className="text-amber-800">
+            Depuis octobre 2025, BoardGameGeek exige un{" "}
+            <span className="font-mono">BGG_TOKEN</span> pour utiliser leur API.
+            Enregistre ton app sur leur site pour en obtenir un, puis ajoute-le
+            à ton fichier <span className="font-mono">.env</span>.
+          </p>
+          <p>
+            <a
+              href={BGG_REGISTER_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-amber-900 underline underline-offset-2 hover:text-amber-700"
+            >
+              Page d&apos;enregistrement BGG →
+            </a>
+          </p>
+          <p className="text-xs text-amber-800">
+            En attendant, tu peux toujours{" "}
+            <span className="font-medium">ajouter un jeu manuellement</span>{" "}
+            (lien en bas de page).
+          </p>
+        </div>
       ) : null}
 
       {searchError ? (

@@ -57,6 +57,17 @@ export async function setParticipantRsvp(
   participantId: string,
   rsvp: "YES" | "NO" | "MAYBE",
 ): Promise<void> {
+  // Si le participant passe à "NO", ses votes n'ont plus de sens
+  // (il ne vient pas, donc ses préférences ne doivent pas peser dans la
+  // recommandation). On nettoie atomiquement avec l'update du rsvp.
+  if (rsvp === "NO") {
+    await db.$transaction([
+      db.vote.deleteMany({ where: { participantId } }),
+      db.participant.update({ where: { id: participantId }, data: { rsvp } }),
+    ]);
+    return;
+  }
+
   await db.participant.update({
     where: { id: participantId },
     data: { rsvp },

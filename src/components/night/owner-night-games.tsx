@@ -122,12 +122,19 @@ export function OwnerNightGames({
     });
   }
 
+  const totalVotes = nightGames.reduce((sum, ng) => sum + ng.votes.length, 0);
+
   return (
     <>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
+        <h2 className="flex flex-wrap items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
           <Gamepad2 className="size-4" />
           Jeux proposés ({nightGames.length})
+          {totalVotes > 0 ? (
+            <span className="text-xs font-normal normal-case tracking-normal text-muted-foreground">
+              · {totalVotes} vote{totalVotes > 1 ? "s" : ""} au total
+            </span>
+          ) : null}
         </h2>
         <Button
           type="button"

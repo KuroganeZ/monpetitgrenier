@@ -11,10 +11,19 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { db } from "@/lib/db";
 
 export default async function DashboardPage() {
   const session = await auth();
   const name = session?.user?.name ?? "";
+
+  // Stats minimales en parallèle pour ne pas bloquer l'affichage.
+  const now = new Date();
+  const [gameCount, upcomingCount, pastCount] = await Promise.all([
+    db.game.count(),
+    db.night.count({ where: { date: { gte: now } } }),
+    db.night.count({ where: { date: { lt: now } } }),
+  ]);
 
   return (
     <div className="flex flex-col gap-8 py-4 lg:py-8">
@@ -39,7 +48,9 @@ export default async function DashboardPage() {
               </div>
               <CardTitle className="text-xl">Ma bibliothèque</CardTitle>
               <CardDescription>
-                Consulter et gérer mes jeux de société.
+                {gameCount === 0
+                  ? "Aucun jeu pour l'instant — ajoute-en un."
+                  : `${gameCount} jeu${gameCount > 1 ? "x" : ""} dans ta collection.`}
               </CardDescription>
             </CardHeader>
             <CardContent className="px-6">
@@ -62,7 +73,9 @@ export default async function DashboardPage() {
               </div>
               <CardTitle className="text-xl">Mes soirées</CardTitle>
               <CardDescription>
-                Organiser une soirée, inviter des amis, voter.
+                {upcomingCount === 0 && pastCount === 0
+                  ? "Pas encore de soirée organisée."
+                  : `${upcomingCount} à venir · ${pastCount} passée${pastCount > 1 ? "s" : ""}.`}
               </CardDescription>
             </CardHeader>
             <CardContent className="px-6">

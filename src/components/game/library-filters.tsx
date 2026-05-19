@@ -19,13 +19,15 @@ export type LibraryFilterValues = {
   players: number | null;
   maxDuration: number | null;
   maxComplexity: number | null;
+  typeId: string | null;
 };
 
 type Props = {
   initial: LibraryFilterValues;
+  availableTypes: Array<{ id: string; name: string }>;
 };
 
-export function LibraryFilters({ initial }: Props) {
+export function LibraryFilters({ initial, availableTypes }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -47,6 +49,7 @@ export function LibraryFilters({ initial }: Props) {
     if ("players" in next) apply("players", next.players);
     if ("maxDuration" in next) apply("maxDuration", next.maxDuration);
     if ("maxComplexity" in next) apply("maxComplexity", next.maxComplexity);
+    if ("typeId" in next) apply("typeId", next.typeId);
     const qs = sp.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
@@ -73,7 +76,8 @@ export function LibraryFilters({ initial }: Props) {
     q !== "" ||
     initial.players != null ||
     initial.maxDuration != null ||
-    initial.maxComplexity != null;
+    initial.maxComplexity != null ||
+    initial.typeId != null;
 
   return (
     <div className="space-y-3">
@@ -89,6 +93,25 @@ export function LibraryFilters({ initial }: Props) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        {availableTypes.length > 0 ? (
+          <label className="inline-flex items-center gap-2 text-sm">
+            <span className="text-muted-foreground">Type</span>
+            <select
+              value={initial.typeId ?? ""}
+              onChange={(e) =>
+                pushParams({ typeId: e.target.value || null })
+              }
+              className="rounded-md border border-input bg-background px-2 py-1.5 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="">Tous</option>
+              {availableTypes.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <FilterSelect
           label="Joueurs"
           value={initial.players}

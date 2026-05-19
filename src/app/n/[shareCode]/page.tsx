@@ -8,6 +8,7 @@
 import type { Metadata } from "next";
 import {
   Calendar,
+  CalendarPlus,
   Dices,
   Gamepad2,
   GlassWater,
@@ -15,6 +16,7 @@ import {
   Users,
   UtensilsCrossed,
 } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { notFound } from "next/navigation";
 import {
   Card,
@@ -138,7 +140,15 @@ export default async function GuestNightPage({ params }: Props) {
           <p className="pt-2 text-xs italic text-muted-foreground">
             Cette soirée est passée — tu ne peux plus modifier ta réponse.
           </p>
-        ) : null}
+        ) : (
+          <a
+            href={`/n/${shareCode}/calendar`}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            <CalendarPlus />
+            Ajouter à mon calendrier
+          </a>
+        )}
       </header>
 
       {/* Ta présence */}

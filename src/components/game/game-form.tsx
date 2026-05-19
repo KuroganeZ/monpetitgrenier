@@ -118,23 +118,39 @@ export function GameForm({
           <FormField
             control={form.control}
             name="imageUrl"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>URL de l&apos;image</FormLabel>
-                <FormControl>
-                  <Input
-                    type="url"
-                    placeholder="https://..."
-                    {...field}
-                    value={field.value ?? ""}
-                  />
-                </FormControl>
-                <FormDescription>
-                  Lien vers une image du jeu (BGG, Google Images...).
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
+            render={({ field }) => {
+              const value = field.value ?? "";
+              const validPreview =
+                value !== "" && /^https?:\/\//i.test(value);
+              return (
+                <FormItem>
+                  <FormLabel>URL de l&apos;image</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="url"
+                      placeholder="https://..."
+                      {...field}
+                      value={value}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    Lien vers une image du jeu (BGG, Google Images...).
+                  </FormDescription>
+                  {validPreview ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={value}
+                      alt="Aperçu de l'image"
+                      className="mt-2 h-32 w-auto rounded-lg border object-cover"
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
+                    />
+                  ) : null}
+                  <FormMessage />
+                </FormItem>
+              );
+            }}
           />
 
           <FormField

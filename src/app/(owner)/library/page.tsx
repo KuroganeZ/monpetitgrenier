@@ -14,6 +14,7 @@ import {
   type LibraryFilterValues,
 } from "@/components/game/library-filters";
 import { listGames, type GameWithNote } from "@/server/games";
+import { listGameTypes } from "@/server/game-types";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -57,6 +58,9 @@ function applyFilters(
     if (f.maxComplexity != null) {
       if (g.complexity != null && g.complexity > f.maxComplexity) return false;
     }
+    if (f.typeId != null) {
+      if (g.typeId !== f.typeId) return false;
+    }
     return true;
   });
 }
@@ -68,15 +72,20 @@ export default async function LibraryPage({ searchParams }: Props) {
     players: readNumberParam(sp.players),
     maxDuration: readNumberParam(sp.maxDuration),
     maxComplexity: readNumberParam(sp.maxComplexity),
+    typeId: readStringParam(sp.typeId) || null,
   };
 
-  const allGames = await listGames();
+  const [allGames, allTypes] = await Promise.all([
+    listGames(),
+    listGameTypes(),
+  ]);
   const filtered = applyFilters(allGames, filters);
   const hasAnyFilter =
     filters.q !== "" ||
     filters.players != null ||
     filters.maxDuration != null ||
-    filters.maxComplexity != null;
+    filters.maxComplexity != null ||
+    filters.typeId != null;
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
@@ -102,7 +111,9 @@ export default async function LibraryPage({ searchParams }: Props) {
         </Link>
       </div>
 
-      {allGames.length > 0 ? <LibraryFilters initial={filters} /> : null}
+      {allGames.length > 0 ? (
+        <LibraryFilters initial={filters} availableTypes={allTypes} />
+      ) : null}
 
       {allGames.length === 0 ? (
         <EmptyState

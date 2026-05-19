@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Montserrat, Geist_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { getTheme } from "@/lib/theme-cookie";
@@ -19,6 +19,26 @@ export const metadata: Metadata = {
   title: "Mon Petit Grenier",
   description:
     "Organise tes soirées jeux et gère ta bibliothèque de jeux de société.",
+  // Le manifeste est défini dans app/manifest.ts et servi sur /manifest.webmanifest.
+  // Next attache automatiquement le <link rel="manifest"> ici.
+  manifest: "/manifest.webmanifest",
+  // Meta tags iOS pour que l'app s'installe correctement sur l'écran d'accueil :
+  // mode standalone, titre dédié, statut bar transparente.
+  appleWebApp: {
+    capable: true,
+    title: "Mon Petit Grenier",
+    statusBarStyle: "default",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    // La barre d'adresse du navigateur prend cette couleur. Adaptative
+    // light / dark selon la préférence système (la classe sur <html>
+    // pilote le rendu interne mais ne change pas la color-scheme du browser).
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f172a" },
+  ],
 };
 
 export default async function RootLayout({

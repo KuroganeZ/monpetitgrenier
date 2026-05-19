@@ -5,6 +5,7 @@
 // participants + jeux proposés). Les interactions RSVP / vote viennent
 // aux étapes 7.3 et 8.
 
+import type { Metadata } from "next";
 import {
   Calendar,
   Dices,
@@ -31,7 +32,7 @@ import { RsvpControl } from "@/components/night/rsvp-control";
 import { EmptyState } from "@/components/shared/empty-state";
 import { formatNightDate } from "@/lib/format-date";
 import { computeRecommendation } from "@/lib/recommendation";
-import { getNightForGuest } from "@/server/nights";
+import { getNightByShareCode, getNightForGuest } from "@/server/nights";
 import { getCurrentParticipant } from "@/server/participants";
 import { JoinForm } from "./join-form";
 import {
@@ -45,6 +46,32 @@ import {
 type Props = {
   params: Promise<{ shareCode: string }>;
 };
+
+// Métadonnées dynamiques : génère un titre + description liés à la soirée,
+// pour que le partage du lien (WhatsApp, SMS, etc.) affiche un aperçu sympa.
+// L'image OG est générée par opengraph-image.tsx dans le même dossier — Next
+// l'attache automatiquement comme og:image.
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { shareCode } = await params;
+  const night = await getNightByShareCode(shareCode);
+  if (!night) return { title: "Soirée introuvable — Mon Petit Grenier" };
+
+  const dateStr = formatNightDate(night.date);
+  const description = night.location
+    ? `Le ${dateStr} · ${night.location}`
+    : `Le ${dateStr}`;
+  const title = `Tu es invité·e : ${night.title}`;
+
+  return {
+    title: `${title} — Mon Petit Grenier`,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: "website",
+    },
+  };
+}
 
 export default async function GuestNightPage({ params }: Props) {
   const { shareCode } = await params;

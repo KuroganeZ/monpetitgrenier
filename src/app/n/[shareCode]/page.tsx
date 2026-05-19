@@ -174,6 +174,18 @@ export default async function GuestNightPage({ params }: Props) {
         </Card>
       </section>
 
+      {/* Notes de soirée (read-only, uniquement si soirée passée et notes présentes) */}
+      {isPast && night.recap ? (
+        <section className="space-y-3">
+          <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+            Notes de soirée
+          </h2>
+          <p className="whitespace-pre-line rounded-lg border bg-card p-4 text-sm leading-relaxed">
+            {night.recap}
+          </p>
+        </section>
+      ) : null}
+
       {/* Ce que j'apporte */}
       {!isPast ? (
         <section className="space-y-3">

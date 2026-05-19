@@ -113,6 +113,8 @@ model Night {
   date        DateTime
   location    String?
   description String?
+  // Notes ajoutées a posteriori par l'organisateur (debrief de la soirée).
+  recap       String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

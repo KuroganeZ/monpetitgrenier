@@ -10,6 +10,7 @@ import {
   deleteNight,
   removeGameFromNight,
   setNightGamePlayed,
+  setNightRecap,
 } from "@/server/nights";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
@@ -101,6 +102,28 @@ export async function setNightGamePlayedAction(
   } catch (err) {
     console.error("[setNightGamePlayedAction]", err);
     return { ok: false, error: "Erreur lors de la mise à jour." };
+  }
+}
+
+export async function setNightRecapAction(
+  nightId: string,
+  recap: string,
+): Promise<ActionResult> {
+  const ctx = await requireOwnership(nightId);
+  if (!ctx.ok) return ctx;
+
+  const trimmed = typeof recap === "string" ? recap.trim() : "";
+  if (trimmed.length > 5000) {
+    return { ok: false, error: "Notes trop longues (5000 caractères max)." };
+  }
+
+  try {
+    await setNightRecap(nightId, trimmed === "" ? null : trimmed);
+    revalidatePath(`/nights/${nightId}`);
+    return { ok: true };
+  } catch (err) {
+    console.error("[setNightRecapAction]", err);
+    return { ok: false, error: "Erreur lors de l'enregistrement." };
   }
 }
 

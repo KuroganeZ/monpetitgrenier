@@ -18,6 +18,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { DeleteNightDialog } from "@/components/night/delete-night-dialog";
 import { LivePoller } from "@/components/night/live-poller";
+import { NightRecapEditor } from "@/components/night/night-recap-editor";
 import { OwnerNightGames } from "@/components/night/owner-night-games";
 import { RecommendationCard } from "@/components/night/recommendation-card";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
@@ -29,6 +30,7 @@ import {
   deleteNightAction,
   proposeGameAction,
   setNightGamePlayedAction,
+  setNightRecapAction,
   unproposeGameAction,
 } from "./actions";
 
@@ -142,6 +144,20 @@ export default async function OwnerNightDetailPage({ params }: Props) {
         </h2>
         <RecommendationCard recommendation={recommendation} />
       </section>
+
+      {/* Notes post-soirée (uniquement sur les soirées passées) */}
+      {isPast ? (
+        <section className="space-y-3">
+          <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+            Notes de soirée
+          </h2>
+          <NightRecapEditor
+            nightId={night.id}
+            initial={night.recap ?? ""}
+            action={setNightRecapAction}
+          />
+        </section>
+      ) : null}
 
       {/* Lien partageable */}
       <section className="space-y-2">

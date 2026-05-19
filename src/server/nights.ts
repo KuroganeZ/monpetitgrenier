@@ -96,6 +96,17 @@ export async function removeGameFromNight(nightGameId: string): Promise<void> {
   await db.nightGame.delete({ where: { id: nightGameId } });
 }
 
+/** Met à jour le recap (notes post-soirée) d'une Night. */
+export async function setNightRecap(
+  nightId: string,
+  recap: string | null,
+): Promise<void> {
+  await db.night.update({
+    where: { id: nightId },
+    data: { recap },
+  });
+}
+
 /**
  * Bascule le flag "wasPlayed" sur un NightGame (a posteriori, après la soirée).
  * À appeler depuis une Server Action qui a déjà vérifié l'ownership.

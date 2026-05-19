@@ -14,6 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { LivePoller } from "@/components/night/live-poller";
 import { ProposedGameCard } from "@/components/night/proposed-game-card";
 import { RecommendationCard } from "@/components/night/recommendation-card";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
@@ -75,6 +76,10 @@ export default async function GuestNightPage({ params }: Props) {
 
   return (
     <div className="flex flex-col gap-8 py-2">
+      {/* Polling live des changements (RSVP, votes, nouveaux jeux) — pause
+          quand l'onglet est en arrière-plan. */}
+      {!isPast ? <LivePoller /> : null}
+
       {/* Header soirée */}
       <header className="space-y-2">
         <h1 className="text-3xl font-semibold tracking-tight">{night.title}</h1>

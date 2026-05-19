@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { DeleteNightDialog } from "@/components/night/delete-night-dialog";
+import { LivePoller } from "@/components/night/live-poller";
 import { OwnerNightGames } from "@/components/night/owner-night-games";
 import { RecommendationCard } from "@/components/night/recommendation-card";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
@@ -60,6 +61,10 @@ export default async function OwnerNightDetailPage({ params }: Props) {
 
   return (
     <div className="flex flex-col gap-8 py-4 lg:py-6">
+      {/* Polling live des RSVP / votes / participants — pause quand l'onglet
+          est en arrière-plan, et inactif sur une soirée passée. */}
+      {!isPast ? <LivePoller /> : null}
+
       <Link
         href="/nights"
         className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"

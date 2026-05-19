@@ -2,7 +2,7 @@
 // Server Component — pas d'interactivité, juste de l'affichage.
 
 import Link from "next/link";
-import { Clock, Star, Users } from "lucide-react";
+import { Bookmark, Clock, Star, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ComplexityDots } from "@/components/game/complexity-dots";
@@ -36,11 +36,22 @@ export function GameCard({ game }: Props) {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <CardTitle className="text-base">{game.name}</CardTitle>
-              {game.type ? (
-                <Badge variant="secondary" className="font-normal">
-                  {game.type.name}
-                </Badge>
-              ) : null}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {game.wishlist ? (
+                  <Badge
+                    variant="secondary"
+                    className="gap-1 bg-violet-50 font-normal text-violet-700"
+                  >
+                    <Bookmark className="size-3" />
+                    Wishlist
+                  </Badge>
+                ) : null}
+                {game.type ? (
+                  <Badge variant="secondary" className="font-normal">
+                    {game.type.name}
+                  </Badge>
+                ) : null}
+              </div>
             </div>
             {rating ? (
               <span

@@ -155,6 +155,34 @@ export function GameForm({
 
           <FormField
             control={form.control}
+            name="wishlist"
+            render={({ field }) => (
+              <FormItem className="flex flex-row items-center gap-3 rounded-lg border bg-muted/30 p-3">
+                <FormControl>
+                  <input
+                    type="checkbox"
+                    checked={field.value}
+                    onChange={(e) => field.onChange(e.target.checked)}
+                    disabled={isPending}
+                    className="size-4 rounded border-input accent-amber-600"
+                  />
+                </FormControl>
+                <div className="space-y-0.5 leading-tight">
+                  <FormLabel className="text-sm font-medium">
+                    Dans ma wishlist
+                  </FormLabel>
+                  <FormDescription className="text-xs">
+                    Coche si tu ne possèdes pas (encore) ce jeu mais que tu
+                    veux le suivre.
+                  </FormDescription>
+                </div>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
             name="typeId"
             render={({ field }) => (
               <FormItem>

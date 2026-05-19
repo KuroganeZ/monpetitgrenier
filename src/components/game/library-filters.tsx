@@ -20,6 +20,8 @@ export type LibraryFilterValues = {
   maxDuration: number | null;
   maxComplexity: number | null;
   typeId: string | null;
+  /** "all" (defaut), "owned" (en collection), "wishlist" (souhaite). */
+  status: "all" | "owned" | "wishlist";
 };
 
 type Props = {
@@ -50,6 +52,7 @@ export function LibraryFilters({ initial, availableTypes }: Props) {
     if ("maxDuration" in next) apply("maxDuration", next.maxDuration);
     if ("maxComplexity" in next) apply("maxComplexity", next.maxComplexity);
     if ("typeId" in next) apply("typeId", next.typeId);
+    if ("status" in next) apply("status", next.status === "all" ? null : next.status);
     const qs = sp.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
@@ -77,7 +80,8 @@ export function LibraryFilters({ initial, availableTypes }: Props) {
     initial.players != null ||
     initial.maxDuration != null ||
     initial.maxComplexity != null ||
-    initial.typeId != null;
+    initial.typeId != null ||
+    initial.status !== "all";
 
   return (
     <div className="space-y-3">
@@ -90,6 +94,31 @@ export function LibraryFilters({ initial, availableTypes }: Props) {
           placeholder="Rechercher dans ta bibliothèque..."
           className="pl-9"
         />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1 rounded-lg border bg-muted/30 p-1">
+        {(["all", "owned", "wishlist"] as const).map((s) => {
+          const labels = {
+            all: "Tout",
+            owned: "Collection",
+            wishlist: "Wishlist",
+          };
+          const isActive = initial.status === s;
+          return (
+            <button
+              key={s}
+              type="button"
+              onClick={() => pushParams({ status: s })}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+                isActive
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {labels[s]}
+            </button>
+          );
+        })}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

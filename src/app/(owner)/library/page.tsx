@@ -38,6 +38,8 @@ function applyFilters(
   f: LibraryFilterValues,
 ): GameWithNote[] {
   return games.filter((g) => {
+    if (f.status === "owned" && g.wishlist) return false;
+    if (f.status === "wishlist" && !g.wishlist) return false;
     if (f.q) {
       const needle = f.q.toLowerCase();
       const haystack = [g.name, g.description, g.publisher, g.designer]
@@ -67,12 +69,16 @@ function applyFilters(
 
 export default async function LibraryPage({ searchParams }: Props) {
   const sp = await searchParams;
+  const statusRaw = readStringParam(sp.status);
+  const status: LibraryFilterValues["status"] =
+    statusRaw === "owned" || statusRaw === "wishlist" ? statusRaw : "all";
   const filters: LibraryFilterValues = {
     q: readStringParam(sp.q),
     players: readNumberParam(sp.players),
     maxDuration: readNumberParam(sp.maxDuration),
     maxComplexity: readNumberParam(sp.maxComplexity),
     typeId: readStringParam(sp.typeId) || null,
+    status,
   };
 
   const [allGames, allTypes] = await Promise.all([
@@ -85,7 +91,8 @@ export default async function LibraryPage({ searchParams }: Props) {
     filters.players != null ||
     filters.maxDuration != null ||
     filters.maxComplexity != null ||
-    filters.typeId != null;
+    filters.typeId != null ||
+    filters.status !== "all";
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   Baby,
+  Bookmark,
   Clock,
   Edit,
   Factory,
@@ -85,6 +86,15 @@ export default async function GameDetailPage({ params }: Props) {
             <h1 className="text-3xl font-semibold tracking-tight">
               {game.name}
             </h1>
+            {game.wishlist ? (
+              <Badge
+                variant="secondary"
+                className="gap-1 bg-violet-50 font-normal text-violet-700"
+              >
+                <Bookmark className="size-3" />
+                Wishlist
+              </Badge>
+            ) : null}
             {game.type ? (
               <Badge variant="secondary" className="font-normal">
                 {game.type.name}

@@ -66,11 +66,15 @@ export async function getNightForOwner(
   });
 }
 
-/** Liste les jeux de la bibliothèque qui ne sont PAS encore proposés dans la soirée. */
+/**
+ * Liste les jeux de la bibliothèque qui ne sont PAS encore proposés dans la
+ * soirée. Exclut aussi les jeux marqués comme wishlist (pas possédés).
+ */
 export async function listGamesNotInNight(nightId: string) {
   return db.game.findMany({
     where: {
       nightGames: { none: { nightId } },
+      wishlist: false,
     },
     orderBy: { name: "asc" },
     include: { type: true },

@@ -75,6 +75,7 @@ export async function createGame(
         publisher: data.publisher,
         designer: data.designer,
         typeId: data.typeId,
+        wishlist: data.wishlist,
         imageUrl: data.imageUrl,
       },
       select: { id: true },
@@ -136,6 +137,7 @@ export async function updateGame(
         publisher: data.publisher,
         designer: data.designer,
         typeId: data.typeId,
+        wishlist: data.wishlist,
         imageUrl: data.imageUrl,
       },
     });
@@ -243,6 +245,7 @@ export function gameToFormValues(game: GameWithNote): GameFormValues {
     minAge: game.minAge,
     publisher: game.publisher ?? "",
     designer: game.designer ?? "",
+    wishlist: game.wishlist,
     typeId: game.typeId,
     imageUrl: game.imageUrl ?? "",
     rating: game.personalNote?.rating ?? null,

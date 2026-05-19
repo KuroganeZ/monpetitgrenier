@@ -5,7 +5,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Trash2 } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -83,6 +83,7 @@ export function DeleteNightDialog({ nightId, nightTitle, action }: Props) {
               onClick={handleConfirm}
               disabled={isPending}
             >
+              {isPending ? <Loader2 className="animate-spin" /> : null}
               {isPending ? "Suppression..." : "Oui, supprimer"}
             </Button>
           </DialogFooter>

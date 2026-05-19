@@ -10,6 +10,7 @@ import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -354,6 +355,7 @@ export function GameForm({
             Annuler
           </Button>
           <Button type="submit" disabled={isPending} size="lg">
+            {isPending ? <Loader2 className="animate-spin" /> : null}
             {isPending ? "Enregistrement..." : submitLabel}
           </Button>
         </div>

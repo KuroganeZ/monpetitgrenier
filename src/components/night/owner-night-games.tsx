@@ -7,7 +7,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Game, NightGame } from "@prisma/client";
-import { Clock, Heart, Plus, Trash2, Users } from "lucide-react";
+import { Clock, Heart, Loader2, Plus, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -157,7 +157,11 @@ export function OwnerNightGames({
                     disabled={pendingId === ng.id}
                     className="w-full"
                   >
-                    <Trash2 />
+                    {pendingId === ng.id ? (
+                      <Loader2 className="animate-spin" />
+                    ) : (
+                      <Trash2 />
+                    )}
                     Retirer
                   </Button>
                 </CardContent>
@@ -208,7 +212,11 @@ export function OwnerNightGames({
                         onClick={() => handlePropose(game.id)}
                         disabled={pendingId === game.id}
                       >
-                        <Plus />
+                        {pendingId === game.id ? (
+                          <Loader2 className="animate-spin" />
+                        ) : (
+                          <Plus />
+                        )}
                         Proposer
                       </Button>
                     </li>

@@ -8,7 +8,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, HelpCircle, Save, X } from "lucide-react";
+import { Check, HelpCircle, Loader2, Save, X } from "lucide-react";
 import type { Rsvp } from "@prisma/client";
 import { toast } from "sonner";
 
@@ -70,6 +70,9 @@ export function RsvpControl({
 }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  // Quel bouton RSVP est en cours d'enregistrement (pour afficher le spinner
+  // sur le bon bouton, pas juste un spinner global).
+  const [pendingRsvp, setPendingRsvp] = useState<Rsvp | null>(null);
 
   const initialDateInput = initialAlternativeDate
     ? dateToLocalInput(initialAlternativeDate)
@@ -84,8 +87,10 @@ export function RsvpControl({
 
   function handleSelect(rsvp: Rsvp) {
     if (rsvp === initialRsvp) return;
+    setPendingRsvp(rsvp);
     startTransition(async () => {
       const result = await setRsvpAction(shareCode, rsvp);
+      setPendingRsvp(null);
       if (!result.ok) {
         toast.error(result.error);
         return;
@@ -128,6 +133,7 @@ export function RsvpControl({
       <div className="flex flex-wrap items-center gap-2">
         {RSVP_BUTTONS.map(({ value, label, icon: Icon, selectedClass }) => {
           const isSelected = initialRsvp === value;
+          const isThisPending = pendingRsvp === value;
           return (
             <Button
               key={value}
@@ -138,7 +144,11 @@ export function RsvpControl({
               onClick={() => handleSelect(value)}
               className={cn(isSelected && selectedClass)}
             >
-              <Icon />
+              {isThisPending ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <Icon />
+              )}
               {label}
             </Button>
           );
@@ -165,7 +175,11 @@ export function RsvpControl({
               onClick={handleSaveDate}
               disabled={isSavingDate || !dateChanged || dateInput === ""}
             >
-              <Save />
+              {isSavingDate ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <Save />
+              )}
               Enregistrer
             </Button>
             {initialAlternativeDate ? (

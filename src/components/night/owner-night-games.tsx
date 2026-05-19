@@ -119,8 +119,17 @@ export function OwnerNightGames({
               ng.game.durationMax,
             );
             return (
-              <Card key={ng.id} className="py-5">
-                <CardHeader className="px-5">
+              <Card key={ng.id} className="overflow-hidden pb-5 pt-0">
+                {ng.game.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={ng.game.imageUrl}
+                    alt=""
+                    loading="lazy"
+                    className="h-24 w-full object-cover"
+                  />
+                ) : null}
+                <CardHeader className="px-5 pt-5">
                   <CardTitle className="text-base">{ng.game.name}</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3 px-5">

@@ -66,9 +66,19 @@ export default async function GameDetailPage({ params }: Props) {
         Retour à la bibliothèque
       </Link>
 
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-start gap-4">
+        {game.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={game.imageUrl}
+            alt=""
+            loading="lazy"
+            className="size-28 shrink-0 rounded-xl object-cover ring-1 ring-foreground/10"
+          />
+        ) : null}
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-3xl font-semibold tracking-tight">
               {game.name}
             </h1>

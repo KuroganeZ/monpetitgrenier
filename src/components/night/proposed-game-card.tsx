@@ -77,11 +77,20 @@ export function ProposedGameCard({
   return (
     <Card
       className={cn(
-        "h-full py-5 transition",
+        "h-full overflow-hidden pb-5 pt-0 transition",
         optimistic.iVoted && "ring-2 ring-rose-300",
       )}
     >
-      <CardHeader className="px-5">
+      {game.imageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={game.imageUrl}
+          alt=""
+          loading="lazy"
+          className="h-24 w-full object-cover"
+        />
+      ) : null}
+      <CardHeader className="px-5 pt-5">
         <div className="flex items-start justify-between gap-3">
           <CardTitle className="text-base">{game.name}</CardTitle>
           <button

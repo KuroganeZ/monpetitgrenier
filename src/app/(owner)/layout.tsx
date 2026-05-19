@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Dices, LogOut, Settings } from "lucide-react";
+import { Dices, History, LogOut, Settings } from "lucide-react";
 import { auth, signOut } from "@/auth";
 import { Button, buttonVariants } from "@/components/ui/button";
 
@@ -34,6 +34,14 @@ export default async function OwnerLayout({
             Mon Petit Grenier
           </Link>
           <div className="flex items-center gap-2 text-sm">
+            <Link
+              href="/history"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+              aria-label="Historique"
+            >
+              <History />
+              <span className="hidden sm:inline">Historique</span>
+            </Link>
             <Link
               href="/settings"
               className={buttonVariants({ variant: "ghost", size: "sm" })}

@@ -8,6 +8,7 @@ import {
   Clock,
   Edit,
   Factory,
+  History,
   PenLine,
   Star,
   Users,
@@ -24,6 +25,7 @@ import { ComplexityDots } from "@/components/game/complexity-dots";
 import { DeleteGameDialog } from "@/components/game/delete-game-dialog";
 import { formatDuration, formatPlayersLong } from "@/lib/format-game";
 import { getGameById } from "@/server/games";
+import { getGamePlayCount } from "@/server/history";
 import { deleteGameAction } from "./actions";
 
 type Props = {
@@ -55,6 +57,7 @@ export default async function GameDetailPage({ params }: Props) {
 
   const duration = formatDuration(game.durationMin, game.durationMax);
   const note = game.personalNote;
+  const playCount = await getGamePlayCount(id);
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
@@ -167,6 +170,13 @@ export default async function GameDetailPage({ params }: Props) {
                   icon={Factory}
                   label="Éditeur"
                   value={game.publisher}
+                />
+              ) : null}
+              {playCount > 0 ? (
+                <StatRow
+                  icon={History}
+                  label="Parties jouées"
+                  value={`${playCount} fois`}
                 />
               ) : null}
             </div>

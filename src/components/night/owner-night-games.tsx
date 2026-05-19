@@ -7,12 +7,22 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Game, NightGame } from "@prisma/client";
-import { Clock, Heart, Loader2, Plus, Trash2, Users } from "lucide-react";
+import {
+  Check,
+  Circle,
+  Clock,
+  Heart,
+  Loader2,
+  Plus,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
@@ -36,10 +46,17 @@ type Props = {
   nightId: string;
   nightGames: NightGameWithVotes[];
   availableGames: Game[];
+  /** Soirée passée : on affiche en plus le bouton "marquer comme joué". */
+  isPast: boolean;
   proposeAction: (nightId: string, gameId: string) => Promise<ActionResult>;
   unproposeAction: (
     nightId: string,
     nightGameId: string,
+  ) => Promise<ActionResult>;
+  setPlayedAction: (
+    nightId: string,
+    nightGameId: string,
+    played: boolean,
   ) => Promise<ActionResult>;
 };
 
@@ -47,8 +64,10 @@ export function OwnerNightGames({
   nightId,
   nightGames,
   availableGames,
+  isPast,
   proposeAction,
   unproposeAction,
+  setPlayedAction,
 }: Props) {
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -87,6 +106,20 @@ export function OwnerNightGames({
     });
   }
 
+  function handleTogglePlayed(nightGameId: string, current: boolean) {
+    setPendingId(nightGameId);
+    startTransition(async () => {
+      const result = await setPlayedAction(nightId, nightGameId, !current);
+      setPendingId(null);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(current ? "Marqué non joué" : "Marqué comme joué");
+      router.refresh();
+    });
+  }
+
   return (
     <>
       <div className="flex items-center justify-between gap-3">
@@ -119,7 +152,13 @@ export function OwnerNightGames({
               ng.game.durationMax,
             );
             return (
-              <Card key={ng.id} className="overflow-hidden pb-5 pt-0">
+              <Card
+                key={ng.id}
+                className={cn(
+                  "overflow-hidden pb-5 pt-0 transition",
+                  ng.wasPlayed && "ring-2 ring-emerald-300",
+                )}
+              >
                 {ng.game.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -130,7 +169,18 @@ export function OwnerNightGames({
                   />
                 ) : null}
                 <CardHeader className="px-5 pt-5">
-                  <CardTitle className="text-base">{ng.game.name}</CardTitle>
+                  <div className="flex items-start justify-between gap-2">
+                    <CardTitle className="text-base">{ng.game.name}</CardTitle>
+                    {ng.wasPlayed ? (
+                      <Badge
+                        variant="secondary"
+                        className="gap-1 bg-emerald-50 font-normal text-emerald-700"
+                      >
+                        <Check className="size-3" />
+                        Joué
+                      </Badge>
+                    ) : null}
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-3 px-5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -158,21 +208,46 @@ export function OwnerNightGames({
                       />
                     ) : null}
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleRemove(ng.id, ng.game.name)}
-                    disabled={pendingId === ng.id}
-                    className="w-full"
-                  >
-                    {pendingId === ng.id ? (
-                      <Loader2 className="animate-spin" />
-                    ) : (
-                      <Trash2 />
-                    )}
-                    Retirer
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    {isPast ? (
+                      <Button
+                        type="button"
+                        variant={ng.wasPlayed ? "secondary" : "outline"}
+                        size="sm"
+                        onClick={() => handleTogglePlayed(ng.id, ng.wasPlayed)}
+                        disabled={pendingId === ng.id}
+                        className={cn(
+                          "flex-1",
+                          ng.wasPlayed &&
+                            "bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
+                        )}
+                      >
+                        {pendingId === ng.id ? (
+                          <Loader2 className="animate-spin" />
+                        ) : ng.wasPlayed ? (
+                          <Check />
+                        ) : (
+                          <Circle />
+                        )}
+                        {ng.wasPlayed ? "Joué" : "Marquer joué"}
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleRemove(ng.id, ng.game.name)}
+                      disabled={pendingId === ng.id}
+                      className={isPast ? "flex-1" : "w-full"}
+                    >
+                      {pendingId === ng.id ? (
+                        <Loader2 className="animate-spin" />
+                      ) : (
+                        <Trash2 />
+                      )}
+                      Retirer
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             );

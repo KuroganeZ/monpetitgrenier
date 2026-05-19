@@ -95,6 +95,20 @@ export async function removeGameFromNight(nightGameId: string): Promise<void> {
   await db.nightGame.delete({ where: { id: nightGameId } });
 }
 
+/**
+ * Bascule le flag "wasPlayed" sur un NightGame (a posteriori, après la soirée).
+ * À appeler depuis une Server Action qui a déjà vérifié l'ownership.
+ */
+export async function setNightGamePlayed(
+  nightGameId: string,
+  played: boolean,
+): Promise<void> {
+  await db.nightGame.update({
+    where: { id: nightGameId },
+    data: { wasPlayed: played },
+  });
+}
+
 /** Génère un shareCode court (8 chars base64url) garanti unique. */
 async function generateShareCode(): Promise<string> {
   for (let i = 0; i < 5; i++) {

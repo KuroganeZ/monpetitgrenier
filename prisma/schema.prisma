@@ -133,6 +133,9 @@ model NightGame {
   id        String   @id @default(cuid())
   nightId   String
   gameId    String
+  // Marqué a posteriori par l'organisateur : ce jeu a effectivement été joué
+  // pendant la soirée. Sert à construire l'historique des parties.
+  wasPlayed Boolean  @default(false)
   createdAt DateTime @default(now())
 
   night Night @relation(fields: [nightId], references: [id], onDelete: Cascade)

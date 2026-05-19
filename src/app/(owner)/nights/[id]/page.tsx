@@ -28,6 +28,7 @@ import { getNightForOwner, listGamesNotInNight } from "@/server/nights";
 import {
   deleteNightAction,
   proposeGameAction,
+  setNightGamePlayedAction,
   unproposeGameAction,
 } from "./actions";
 
@@ -222,8 +223,10 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           nightId={night.id}
           nightGames={night.nightGames}
           availableGames={availableGames}
+          isPast={isPast}
           proposeAction={proposeGameAction}
           unproposeAction={unproposeGameAction}
+          setPlayedAction={setNightGamePlayedAction}
         />
       </section>
     </div>

@@ -9,6 +9,7 @@ import {
   addGameToNight,
   deleteNight,
   removeGameFromNight,
+  setNightGamePlayed,
 } from "@/server/nights";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
@@ -78,6 +79,28 @@ export async function unproposeGameAction(
   } catch (err) {
     console.error("[unproposeGameAction]", err);
     return { ok: false, error: "Erreur lors du retrait." };
+  }
+}
+
+export async function setNightGamePlayedAction(
+  nightId: string,
+  nightGameId: string,
+  played: boolean,
+): Promise<ActionResult> {
+  const ctx = await requireOwnership(nightId);
+  if (!ctx.ok) return ctx;
+
+  if (typeof nightGameId !== "string" || nightGameId.length === 0) {
+    return { ok: false, error: "Jeu invalide." };
+  }
+
+  try {
+    await setNightGamePlayed(nightGameId, played);
+    revalidatePath(`/nights/${nightId}`);
+    return { ok: true };
+  } catch (err) {
+    console.error("[setNightGamePlayedAction]", err);
+    return { ok: false, error: "Erreur lors de la mise à jour." };
   }
 }
 

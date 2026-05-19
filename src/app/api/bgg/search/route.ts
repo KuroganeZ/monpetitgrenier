@@ -1,0 +1,32 @@
+// GET /api/bgg/search?q=catan — proxy authentifié vers BGG.
+//
+// Le client n'appelle jamais BGG directement (pas de CORS, et on ne veut pas
+// exposer notre source de données). Tout passe par ce handler.
+
+import { NextResponse } from "next/server";
+import { auth } from "@/auth";
+import { searchGames } from "@/lib/bgg";
+
+export async function GET(request: Request) {
+  const session = await auth();
+  if (!session?.user) {
+    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  }
+
+  const url = new URL(request.url);
+  const q = url.searchParams.get("q")?.trim() ?? "";
+  if (q.length < 2) {
+    return NextResponse.json({ results: [] });
+  }
+
+  try {
+    const results = await searchGames(q);
+    return NextResponse.json({ results });
+  } catch (err) {
+    console.error("[/api/bgg/search]", err);
+    return NextResponse.json(
+      { error: "BGG indisponible. Réessaie dans quelques instants." },
+      { status: 502 },
+    );
+  }
+}

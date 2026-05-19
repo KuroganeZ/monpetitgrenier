@@ -5,6 +5,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { Dices } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -29,7 +30,10 @@ export default function LoginPage() {
     <main className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
       <Card className="w-full max-w-sm py-6">
         <CardHeader className="px-6">
-          <CardTitle className="text-lg">Mon Petit Grenier</CardTitle>
+          <CardTitle className="inline-flex items-center gap-2 text-lg">
+            <Dices className="size-5 text-amber-600" />
+            Mon Petit Grenier
+          </CardTitle>
           <CardDescription>Connexion propriétaire</CardDescription>
         </CardHeader>
 

@@ -1,6 +1,7 @@
 // Layout des pages invité. Header minimal (pas de nav, pas de logout).
 
 import type { ReactNode } from "react";
+import { Dices } from "lucide-react";
 import { getCurrentParticipant } from "@/server/participants";
 
 type Props = {
@@ -16,7 +17,10 @@ export default async function GuestLayout({ children, params }: Props) {
     <div className="min-h-screen bg-muted/30">
       <header className="border-b bg-background">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
-          <span className="font-semibold tracking-tight">Mon Petit Grenier</span>
+          <span className="inline-flex items-center gap-2 font-semibold tracking-tight">
+            <Dices className="size-5 text-amber-600" />
+            Mon Petit Grenier
+          </span>
           {participant ? (
             <span className="text-sm text-muted-foreground">
               {participant.name}

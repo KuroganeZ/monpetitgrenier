@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { Dices, LogOut } from "lucide-react";
 import { auth, signOut } from "@/auth";
 import { Button } from "@/components/ui/button";
 
@@ -26,7 +26,11 @@ export default async function OwnerLayout({
     <div className="min-h-screen bg-muted/30">
       <header className="border-b bg-background">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <Link href="/" className="font-semibold tracking-tight">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 font-semibold tracking-tight"
+          >
+            <Dices className="size-5 text-amber-600" />
             Mon Petit Grenier
           </Link>
           <div className="flex items-center gap-3 text-sm">

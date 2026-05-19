@@ -30,7 +30,7 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
   return (
     <Link
       href={`/nights/${night.id}`}
-      className="group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group rounded-xl [-webkit-touch-callout:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Card
         className={

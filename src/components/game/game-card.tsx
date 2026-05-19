@@ -22,7 +22,7 @@ export function GameCard({ game }: Props) {
       href={`/library/${game.id}`}
       className="group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <Card className="h-full py-5 transition group-hover:ring-2 group-hover:ring-foreground/30">
+      <Card className="h-full py-5 transition group-hover:ring-2 group-hover:ring-foreground/30 group-active:ring-2 group-active:ring-foreground/30">
         <CardHeader className="px-5">
           <div className="flex items-start justify-between gap-3">
             <CardTitle className="text-base">{game.name}</CardTitle>

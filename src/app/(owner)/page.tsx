@@ -32,7 +32,7 @@ export default async function DashboardPage() {
           href="/library"
           className="group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Card className="h-full min-h-[220px] py-6 transition group-hover:ring-2 group-hover:ring-amber-400">
+          <Card className="h-full min-h-[220px] py-6 transition group-hover:ring-2 group-hover:ring-amber-400 group-active:ring-2 group-active:ring-amber-400">
             <CardHeader className="px-6">
               <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
                 <Library className="size-6" />
@@ -55,7 +55,7 @@ export default async function DashboardPage() {
           href="/nights"
           className="group rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Card className="h-full min-h-[220px] py-6 transition group-hover:ring-2 group-hover:ring-emerald-500">
+          <Card className="h-full min-h-[220px] py-6 transition group-hover:ring-2 group-hover:ring-emerald-500 group-active:ring-2 group-active:ring-emerald-500">
             <CardHeader className="px-6">
               <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
                 <PartyPopper className="size-6" />

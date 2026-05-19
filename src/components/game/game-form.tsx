@@ -10,7 +10,7 @@ import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { StarRating } from "@/components/game/star-rating";
+import { cn } from "@/lib/utils";
+import { typeColorClasses } from "@/lib/type-colors";
 import {
   defaultGameFormValues,
   gameFormSchema,
@@ -183,42 +185,73 @@ export function GameForm({
 
           <FormField
             control={form.control}
-            name="typeId"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Type</FormLabel>
-                <FormControl>
-                  <select
-                    value={field.value ?? ""}
-                    onChange={(e) =>
-                      field.onChange(
-                        e.target.value === "" ? null : e.target.value,
-                      )
-                    }
-                    disabled={isPending}
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <option value="">(aucun)</option>
-                    {availableTypes.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
-                </FormControl>
-                <FormDescription>
-                  Catégorise ton jeu. Gère la liste depuis{" "}
-                  <a
-                    href="/settings"
-                    className="underline underline-offset-2 hover:text-foreground"
-                  >
-                    Paramètres
-                  </a>
-                  .
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
+            name="typeIds"
+            render={({ field }) => {
+              const selected = new Set(field.value);
+              const toggle = (id: string) => {
+                const next = new Set(selected);
+                if (next.has(id)) next.delete(id);
+                else next.add(id);
+                field.onChange([...next]);
+              };
+              return (
+                <FormItem>
+                  <FormLabel>Tags</FormLabel>
+                  <FormControl>
+                    {availableTypes.length === 0 ? (
+                      <p className="rounded-md border border-dashed bg-muted/30 p-3 text-sm italic text-muted-foreground">
+                        Aucun tag défini. Crée-en depuis{" "}
+                        <a
+                          href="/settings"
+                          className="underline underline-offset-2 hover:text-foreground"
+                        >
+                          Paramètres
+                        </a>
+                        .
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {availableTypes.map((t) => {
+                          const isSelected = selected.has(t.id);
+                          const colors = typeColorClasses(t.name);
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => toggle(t.id)}
+                              disabled={isPending}
+                              className={cn(
+                                "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm transition",
+                                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                isSelected
+                                  ? `${colors} border-transparent shadow-sm`
+                                  : "border-input bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                              )}
+                            >
+                              {isSelected ? (
+                                <Check className="size-3.5" />
+                              ) : null}
+                              {t.name}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </FormControl>
+                  <FormDescription>
+                    Plusieurs tags possibles. Gère la liste depuis{" "}
+                    <a
+                      href="/settings"
+                      className="underline underline-offset-2 hover:text-foreground"
+                    >
+                      Paramètres
+                    </a>
+                    .
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              );
+            }}
           />
 
           <div className="grid grid-cols-2 gap-4">

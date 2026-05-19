@@ -7,6 +7,7 @@ import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Baby, Clock, Factory, Heart, PenLine, Users } from "lucide-react";
 import type { Game, GameType } from "@prisma/client";
+import { typeColorClasses } from "@/lib/type-colors";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +27,7 @@ type ToggleResult =
   | { ok: false; error: string };
 
 type Props = {
-  game: Game & { type: GameType | null };
+  game: Game & { types: GameType[] };
   nightGameId: string;
   shareCode: string;
   voteCount: number;
@@ -144,10 +145,18 @@ export function ProposedGameCard({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
               <CardTitle className="text-base">{game.name}</CardTitle>
-              {game.type ? (
-                <Badge variant="secondary" className="font-normal">
-                  {game.type.name}
-                </Badge>
+              {game.types.length > 0 ? (
+                <div className="flex flex-wrap gap-1">
+                  {game.types.map((t) => (
+                    <Badge
+                      key={t.id}
+                      variant="secondary"
+                      className={`font-normal ${typeColorClasses(t.name)}`}
+                    >
+                      {t.name}
+                    </Badge>
+                  ))}
+                </div>
               ) : null}
             </div>
             {heartButton}

@@ -61,7 +61,7 @@ function applyFilters(
       if (g.complexity != null && g.complexity > f.maxComplexity) return false;
     }
     if (f.typeId != null) {
-      if (g.typeId !== f.typeId) return false;
+      if (!g.types.some((t) => t.id === f.typeId)) return false;
     }
     return true;
   });

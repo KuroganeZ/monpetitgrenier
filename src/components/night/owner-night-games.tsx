@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { typeColorClasses } from "@/lib/type-colors";
 import {
   Dialog,
   DialogContent,
@@ -37,7 +38,7 @@ import { Gamepad2 } from "lucide-react";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
-type GameWithType = Game & { type: GameType | null };
+type GameWithType = Game & { types: GameType[] };
 
 type NightGameWithVotes = NightGame & {
   game: GameWithType;
@@ -183,10 +184,18 @@ export function OwnerNightGames({
                       <CardTitle className="text-base">
                         {ng.game.name}
                       </CardTitle>
-                      {ng.game.type ? (
-                        <Badge variant="secondary" className="font-normal">
-                          {ng.game.type.name}
-                        </Badge>
+                      {ng.game.types.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {ng.game.types.map((t) => (
+                            <Badge
+                              key={t.id}
+                              variant="secondary"
+                              className={`font-normal ${typeColorClasses(t.name)}`}
+                            >
+                              {t.name}
+                            </Badge>
+                          ))}
+                        </div>
                       ) : null}
                     </div>
                     {ng.wasPlayed ? (

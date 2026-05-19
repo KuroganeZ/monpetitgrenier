@@ -25,6 +25,7 @@ import {
 import { ComplexityDots } from "@/components/game/complexity-dots";
 import { DeleteGameDialog } from "@/components/game/delete-game-dialog";
 import { formatDuration, formatPlayersLong } from "@/lib/format-game";
+import { typeColorClasses } from "@/lib/type-colors";
 import { getGameById } from "@/server/games";
 import { getGamePlayCount } from "@/server/history";
 import { deleteGameAction } from "./actions";
@@ -95,11 +96,15 @@ export default async function GameDetailPage({ params }: Props) {
                 Wishlist
               </Badge>
             ) : null}
-            {game.type ? (
-              <Badge variant="secondary" className="font-normal">
-                {game.type.name}
+            {game.types.map((t) => (
+              <Badge
+                key={t.id}
+                variant="secondary"
+                className={`font-normal ${typeColorClasses(t.name)}`}
+              >
+                {t.name}
               </Badge>
-            ) : null}
+            ))}
             <Badge variant="outline" className="font-normal">
               {game.source === "BGG" ? "BGG" : "Manuel"}
             </Badge>

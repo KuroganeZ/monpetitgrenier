@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ComplexityDots } from "@/components/game/complexity-dots";
 import { formatDuration, formatPlayers } from "@/lib/format-game";
+import { typeColorClasses } from "@/lib/type-colors";
 import type { GameWithNote } from "@/server/games";
 
 type Props = {
@@ -46,11 +47,15 @@ export function GameCard({ game }: Props) {
                     Wishlist
                   </Badge>
                 ) : null}
-                {game.type ? (
-                  <Badge variant="secondary" className="font-normal">
-                    {game.type.name}
+                {game.types.map((t) => (
+                  <Badge
+                    key={t.id}
+                    variant="secondary"
+                    className={`font-normal ${typeColorClasses(t.name)}`}
+                  >
+                    {t.name}
                   </Badge>
-                ) : null}
+                ))}
               </div>
             </div>
             {rating ? (

@@ -67,10 +67,10 @@ model Game {
   // (en collection).
   wishlist Boolean @default(false)
 
-  // Type du jeu (Famille, Stratégie, Coopératif...) — défini par l'utilisateur
-  // dans la page paramètres. Optionnel. SetNull si le type est supprimé.
-  typeId String?
-  type   GameType? @relation(fields: [typeId], references: [id], onDelete: SetNull)
+  // Types/tags du jeu (Famille, Stratégie, Coopératif...) — défini par
+  // l'utilisateur dans la page paramètres. Relation many-to-many : un jeu
+  // peut avoir plusieurs tags, et un tag peut être assigné à plusieurs jeux.
+  types GameType[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

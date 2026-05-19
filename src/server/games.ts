@@ -14,20 +14,20 @@ import { slugify } from "@/lib/slug";
 import { normalizeForDb, type GameFormValues } from "@/lib/validation/game";
 
 export type GameWithNote = Prisma.GameGetPayload<{
-  include: { personalNote: true; type: true };
+  include: { personalNote: true; types: true };
 }>;
 
 export async function listGames(): Promise<GameWithNote[]> {
   return db.game.findMany({
     orderBy: { name: "asc" },
-    include: { personalNote: true, type: true },
+    include: { personalNote: true, types: true },
   });
 }
 
 export async function getGameById(id: string): Promise<GameWithNote | null> {
   return db.game.findUnique({
     where: { id },
-    include: { personalNote: true, type: true },
+    include: { personalNote: true, types: true },
   });
 }
 
@@ -74,9 +74,11 @@ export async function createGame(
         description: data.description,
         publisher: data.publisher,
         designer: data.designer,
-        typeId: data.typeId,
         wishlist: data.wishlist,
         imageUrl: data.imageUrl,
+        types: data.typeIds.length
+          ? { connect: data.typeIds.map((id) => ({ id })) }
+          : undefined,
       },
       select: { id: true },
     });
@@ -136,9 +138,11 @@ export async function updateGame(
         description: data.description,
         publisher: data.publisher,
         designer: data.designer,
-        typeId: data.typeId,
         wishlist: data.wishlist,
         imageUrl: data.imageUrl,
+        // set: remplace les types par la nouvelle liste (utile aussi pour
+        // vider via [] si l'utilisateur a tout décoché).
+        types: { set: data.typeIds.map((id) => ({ id })) },
       },
     });
 
@@ -246,7 +250,7 @@ export function gameToFormValues(game: GameWithNote): GameFormValues {
     publisher: game.publisher ?? "",
     designer: game.designer ?? "",
     wishlist: game.wishlist,
-    typeId: game.typeId,
+    typeIds: game.types.map((t) => t.id),
     imageUrl: game.imageUrl ?? "",
     rating: game.personalNote?.rating ?? null,
     comment: game.personalNote?.comment ?? "",

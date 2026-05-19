@@ -14,6 +14,7 @@ import {
   Heart,
   Loader2,
   Plus,
+  Search,
   Trash2,
   Users,
 } from "lucide-react";
@@ -22,6 +23,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { typeColorClasses } from "@/lib/type-colors";
 import {
@@ -75,7 +77,26 @@ export function OwnerNightGames({
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
   const [, startTransition] = useTransition();
+
+  // Filtrage live de la liste des jeux disponibles dans le dialog.
+  const filteredAvailable = (() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (q === "") return availableGames;
+    return availableGames.filter((g) => {
+      const haystack = [
+        g.name,
+        g.publisher,
+        g.designer,
+        ...g.types.map((t) => t.name),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  })();
 
   function handlePropose(gameId: string) {
     setPendingId(gameId);
@@ -282,60 +303,114 @@ export function OwnerNightGames({
         </div>
       )}
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-h-[80vh] overflow-hidden">
+      <Dialog
+        open={dialogOpen}
+        onOpenChange={(o) => {
+          setDialogOpen(o);
+          if (!o) setSearchQuery("");
+        }}
+      >
+        <DialogContent className="max-h-[85vh] overflow-hidden sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Ajouter un jeu à la soirée</DialogTitle>
             <DialogDescription>
-              Choisis dans ta bibliothèque ({availableGames.length} disponible
-              {availableGames.length > 1 ? "s" : ""}).
+              {availableGames.length} jeu
+              {availableGames.length > 1 ? "x" : ""} disponible
+              {availableGames.length > 1 ? "s" : ""} dans ta bibliothèque.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="-mx-1 max-h-[50vh] overflow-y-auto px-1">
-            {availableGames.length === 0 ? (
-              <p className="py-6 text-center text-sm italic text-muted-foreground">
-                Tous tes jeux sont déjà proposés.
-              </p>
-            ) : (
-              <ul className="divide-y">
-                {availableGames.map((game) => {
-                  const duration = formatDuration(
-                    game.durationMin,
-                    game.durationMax,
-                  );
-                  return (
-                    <li
-                      key={game.id}
-                      className="flex items-center justify-between gap-3 py-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-medium">{game.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {formatPlayers(game.minPlayers, game.maxPlayers)}{" "}
-                          joueurs
-                          {duration ? ` · ${duration}` : ""}
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => handlePropose(game.id)}
-                        disabled={pendingId === game.id}
-                      >
-                        {pendingId === game.id ? (
-                          <Loader2 className="animate-spin" />
-                        ) : (
-                          <Plus />
-                        )}
-                        Proposer
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
+          {availableGames.length === 0 ? (
+            <p className="py-6 text-center text-sm italic text-muted-foreground">
+              Tous tes jeux sont déjà proposés.
+            </p>
+          ) : (
+            <>
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Rechercher un jeu, un tag..."
+                  className="pl-9"
+                  autoFocus
+                />
+              </div>
+
+              {filteredAvailable.length === 0 ? (
+                <p className="py-6 text-center text-sm italic text-muted-foreground">
+                  Aucun résultat pour « {searchQuery.trim()} ».
+                </p>
+              ) : (
+                <div className="-mx-1 max-h-[50vh] overflow-y-auto px-1">
+                  <ul className="divide-y">
+                    {filteredAvailable.map((game) => {
+                      const duration = formatDuration(
+                        game.durationMin,
+                        game.durationMax,
+                      );
+                      return (
+                        <li
+                          key={game.id}
+                          className="flex items-center gap-3 py-3"
+                        >
+                          {game.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={game.imageUrl}
+                              alt=""
+                              loading="lazy"
+                              className="size-10 shrink-0 rounded-md object-cover"
+                            />
+                          ) : (
+                            <div className="size-10 shrink-0 rounded-md bg-muted" />
+                          )}
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <p className="truncate font-medium">{game.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {formatPlayers(
+                                game.minPlayers,
+                                game.maxPlayers,
+                              )}{" "}
+                              joueurs
+                              {duration ? ` · ${duration}` : ""}
+                            </p>
+                            {game.types.length > 0 ? (
+                              <div className="flex flex-wrap gap-1 pt-0.5">
+                                {game.types.map((t) => (
+                                  <Badge
+                                    key={t.id}
+                                    variant="secondary"
+                                    className={`font-normal ${typeColorClasses(t.name)}`}
+                                  >
+                                    {t.name}
+                                  </Badge>
+                                ))}
+                              </div>
+                            ) : null}
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => handlePropose(game.id)}
+                            disabled={pendingId === game.id}
+                          >
+                            {pendingId === game.id ? (
+                              <Loader2 className="animate-spin" />
+                            ) : (
+                              <Plus />
+                            )}
+                            Proposer
+                          </Button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </>

@@ -2,7 +2,7 @@
 
 "use client";
 
-import { useTransition } from "react";
+import { useOptimistic, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Clock, Heart, Users } from "lucide-react";
 import type { Game } from "@prisma/client";
@@ -45,6 +45,17 @@ export function ProposedGameCard({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
+  // Optimistic UI : on flippe l'état du cœur immédiatement au clic.
+  // Si l'action échoue, le prochain render utilisera les props serveur
+  // (inchangées) et React supprimera automatiquement l'état optimiste.
+  const [optimistic, applyOptimistic] = useOptimistic(
+    { voteCount, iVoted },
+    (_current, nextVoted: boolean) => ({
+      iVoted: nextVoted,
+      voteCount: nextVoted ? voteCount + 1 : voteCount - 1,
+    }),
+  );
+
   const duration = formatDuration(game.durationMin, game.durationMax);
 
   function handleToggle() {
@@ -53,6 +64,7 @@ export function ProposedGameCard({
       return;
     }
     startTransition(async () => {
+      applyOptimistic(!optimistic.iVoted);
       const result = await toggleVoteAction(shareCode, nightGameId);
       if (!result.ok) {
         toast.error(result.error);
@@ -66,7 +78,7 @@ export function ProposedGameCard({
     <Card
       className={cn(
         "h-full py-5 transition",
-        iVoted && "ring-2 ring-rose-300",
+        optimistic.iVoted && "ring-2 ring-rose-300",
       )}
     >
       <CardHeader className="px-5">
@@ -76,25 +88,26 @@ export function ProposedGameCard({
             type="button"
             onClick={handleToggle}
             disabled={isPending}
-            aria-label={iVoted ? "Retirer mon vote" : "Voter pour ce jeu"}
-            aria-pressed={iVoted}
+            aria-label={
+              optimistic.iVoted ? "Retirer mon vote" : "Voter pour ce jeu"
+            }
+            aria-pressed={optimistic.iVoted}
             className={cn(
               "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              iVoted
+              optimistic.iVoted
                 ? "bg-rose-50 text-rose-700 hover:bg-rose-100"
                 : "bg-muted text-muted-foreground hover:bg-muted/70",
               !canVote && "cursor-not-allowed opacity-60",
-              isPending && "opacity-50",
             )}
           >
             <Heart
               className={cn(
                 "size-4 transition",
-                iVoted && "fill-rose-500 text-rose-500",
+                optimistic.iVoted && "fill-rose-500 text-rose-500",
               )}
             />
-            <span>{voteCount}</span>
+            <span>{optimistic.voteCount}</span>
           </button>
         </div>
       </CardHeader>

@@ -18,6 +18,7 @@ import { ProposedGameCard } from "@/components/night/proposed-game-card";
 import { RecommendationCard } from "@/components/night/recommendation-card";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
 import { RsvpControl } from "@/components/night/rsvp-control";
+import { EmptyState } from "@/components/shared/empty-state";
 import { formatNightDate } from "@/lib/format-date";
 import { computeRecommendation } from "@/lib/recommendation";
 import { getNightForGuest } from "@/server/nights";
@@ -137,9 +138,19 @@ export default async function GuestNightPage({ params }: Props) {
           Les autres invités ({others.length})
         </h2>
         {others.length === 0 ? (
-          <p className="text-sm italic text-muted-foreground">
-            Tu es le premier à rejoindre cette soirée.
-          </p>
+          <Card className="py-6">
+            <CardContent className="flex flex-col items-center gap-2 px-5 text-center">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted">
+                <Users className="size-5 text-muted-foreground" />
+              </div>
+              <p className="text-sm font-medium">
+                Personne d&apos;autre pour l&apos;instant
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Partage le lien de cette page pour inviter du monde.
+              </p>
+            </CardContent>
+          </Card>
         ) : (
           <ul className="divide-y rounded-lg border bg-card">
             {others.map((p) => (
@@ -161,15 +172,25 @@ export default async function GuestNightPage({ params }: Props) {
           <Gamepad2 className="size-4" />
           Jeux proposés ({night.nightGames.length})
         </h2>
-        {!isPast && me.rsvp !== "YES" && me.rsvp !== "MAYBE" ? (
-          <p className="text-xs italic text-muted-foreground">
-            Réponds oui ou peut-être pour pouvoir voter sur les jeux.
-          </p>
+        {night.nightGames.length > 0 &&
+        !isPast &&
+        me.rsvp !== "YES" &&
+        me.rsvp !== "MAYBE" ? (
+          <div className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900">
+            <p>
+              <span aria-hidden>↑ </span>Réponds{" "}
+              <span className="font-medium">oui</span> ou{" "}
+              <span className="font-medium">peut-être</span> ci-dessus pour
+              pouvoir voter sur les jeux.
+            </p>
+          </div>
         ) : null}
         {night.nightGames.length === 0 ? (
-          <p className="text-sm italic text-muted-foreground">
-            Aucun jeu proposé pour le moment.
-          </p>
+          <EmptyState
+            icon={Gamepad2}
+            title="Aucun jeu proposé pour le moment"
+            description="L'organisateur en ajoutera bientôt — repasse plus tard."
+          />
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {night.nightGames.map((ng) => {

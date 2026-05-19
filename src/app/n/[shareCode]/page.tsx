@@ -66,7 +66,6 @@ export default async function GuestNightPage({ params }: Props) {
     );
   }
 
-  const others = night.participants.filter((p) => p.id !== me.id);
   const isPast = night.date.getTime() < Date.now();
 
   const recommendation = computeRecommendation({
@@ -172,60 +171,52 @@ export default async function GuestNightPage({ params }: Props) {
       <section className="space-y-3">
         <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
           <Users className="size-4" />
-          Les autres invités ({others.length})
+          Invités ({night.participants.length})
         </h2>
-        {others.length === 0 ? (
-          <Card className="py-6">
-            <CardContent className="flex flex-col items-center gap-2 px-5 text-center">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted">
-                <Users className="size-5 text-muted-foreground" />
-              </div>
-              <p className="text-sm font-medium">
-                Personne d&apos;autre pour l&apos;instant
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Partage le lien de cette page pour inviter du monde.
-              </p>
-            </CardContent>
-          </Card>
-        ) : (
-          <ul className="divide-y rounded-lg border bg-card">
-            {others.map((p) => {
-              const hasContrib =
-                p.proposedGameName || p.foodContribution || p.drinkContribution;
-              return (
-                <li key={p.id} className="space-y-1 px-4 py-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium">{p.name}</span>
-                    <RsvpBadge rsvp={p.rsvp} />
+        <ul className="divide-y rounded-lg border bg-card">
+          {night.participants.map((p) => {
+            const isMe = p.id === me.id;
+            const hasContrib =
+              p.proposedGameName || p.foodContribution || p.drinkContribution;
+            return (
+              <li key={p.id} className="space-y-1 px-4 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 font-medium">
+                    {p.name}
+                    {isMe ? (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
+                        toi
+                      </span>
+                    ) : null}
+                  </span>
+                  <RsvpBadge rsvp={p.rsvp} />
+                </div>
+                {hasContrib ? (
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    {p.proposedGameName ? (
+                      <span className="inline-flex items-center gap-1">
+                        <Dices className="size-3" />
+                        {p.proposedGameName}
+                      </span>
+                    ) : null}
+                    {p.foodContribution ? (
+                      <span className="inline-flex items-center gap-1">
+                        <UtensilsCrossed className="size-3" />
+                        {p.foodContribution}
+                      </span>
+                    ) : null}
+                    {p.drinkContribution ? (
+                      <span className="inline-flex items-center gap-1">
+                        <GlassWater className="size-3" />
+                        {p.drinkContribution}
+                      </span>
+                    ) : null}
                   </div>
-                  {hasContrib ? (
-                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                      {p.proposedGameName ? (
-                        <span className="inline-flex items-center gap-1">
-                          <Dices className="size-3" />
-                          {p.proposedGameName}
-                        </span>
-                      ) : null}
-                      {p.foodContribution ? (
-                        <span className="inline-flex items-center gap-1">
-                          <UtensilsCrossed className="size-3" />
-                          {p.foodContribution}
-                        </span>
-                      ) : null}
-                      {p.drinkContribution ? (
-                        <span className="inline-flex items-center gap-1">
-                          <GlassWater className="size-3" />
-                          {p.drinkContribution}
-                        </span>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        )}
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
       </section>
 
       {/* Jeux proposés */}

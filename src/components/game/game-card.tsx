@@ -22,7 +22,7 @@ export function GameCard({ game }: Props) {
       href={`/library/${game.id}`}
       className="group rounded-xl [-webkit-touch-callout:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <Card className="h-full overflow-hidden pb-5 pt-0 transition group-hover:ring-2 group-hover:ring-foreground/30 group-active:ring-2 group-active:ring-foreground/30">
+      <Card className="h-full overflow-hidden pb-5 pt-0 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:scale-[1.02] group-hover:shadow-lg group-hover:ring-2 group-hover:ring-foreground/30 group-active:scale-[0.99] group-active:ring-2 group-active:ring-foreground/30">
         {game.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img

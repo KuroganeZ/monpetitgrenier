@@ -1,0 +1,12 @@
+# Force les fins de ligne LF pour les fichiers qui doivent tourner sous
+# Linux (containers Docker). Sans ça, Git côté Windows peut convertir en
+# CRLF au checkout, ce qui casse les scripts shell (`#!/bin/sh\r` → erreur
+# "no such file or directory").
+
+# Scripts shell — toujours LF.
+*.sh text eol=lf
+
+# Dockerfile et docker-compose — toujours LF pour cohérence multi-OS.
+Dockerfile text eol=lf
+docker-compose.yml text eol=lf
+.dockerignore text eol=lf

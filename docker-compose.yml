@@ -1,0 +1,91 @@
+# Docker Compose pour Mon Petit Grenier en production sur NAS UGREEN.
+#
+# Architecture :
+#
+#   Internet ──▶ Box ──▶ Caddy (container budgetduo-caddy)
+#                          │
+#                          │ via budgetduo-network (external)
+#                          ▼
+#                       app (Next.js)
+#                          │
+#                          │ via default network (privé MPG)
+#                          ▼
+#                       postgres
+#
+# Le service `postgres` n'est PAS exposé sur budgetduo-network — il est
+# uniquement joignable depuis le service `app` via le default network du
+# compose. Isolation propre.
+#
+# Démarrage :
+#   1. cp .env.example .env  (puis remplir)
+#   2. docker compose up -d --build
+#   3. docker compose logs -f app   (vérifier que les migrations passent)
+#   4. docker compose exec app npx tsx scripts/create-owner.ts
+#      (à faire une seule fois pour créer le compte propriétaire)
+
+services:
+  # ─── Base de données ────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: monpetitgrenier-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      # Volume nommé : les données survivent à `docker compose down`.
+      # Sauvegardable via les snapshots du NAS sur /var/lib/docker/volumes/.
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # `pg_isready` retourne 0 quand Postgres accepte les connexions.
+      # On l'utilise pour bloquer le démarrage de l'app tant que la DB
+      # n'est pas prête (cf. depends_on/condition: service_healthy ci-dessous).
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # Optionnel : exposer le port en localhost pour utiliser un client SQL
+    # depuis le NAS (psql, DBeaver via tunnel SSH...).
+    # 5433 pour éviter tout conflit avec le Postgres système (qui écoute en 5432).
+    # ports:
+    #   - "127.0.0.1:5433:5432"
+
+  # ─── Application Next.js ────────────────────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: monpetitgrenier:latest
+    container_name: monpetitgrenier
+    restart: unless-stopped
+
+    # Toutes les variables d'env viennent du .env (DATABASE_URL, AUTH_SECRET,
+    # AUTH_URL, AUTH_TRUST_HOST, OWNER_*, BGG_TOKEN).
+    env_file:
+      - .env
+
+    depends_on:
+      postgres:
+        # L'app n'est démarrée qu'une fois postgres healthy : `migrate deploy`
+        # ne tentera donc pas de se connecter à une DB pas prête.
+        condition: service_healthy
+
+    networks:
+      # default : pour parler à postgres (privé).
+      - default
+      # budgetduo-network : pour que Caddy puisse joindre l'app via
+      # `reverse_proxy monpetitgrenier:3000` dans le Caddyfile.
+      - budgetduo-network
+
+volumes:
+  postgres-data:
+
+networks:
+  # Réseau privé MPG — créé automatiquement par compose. `postgres` n'est
+  # rattaché qu'à celui-ci, donc invisible des autres apps du NAS.
+  default:
+    name: monpetitgrenier-default
+  # Réseau partagé avec Caddy (déjà créé par le compose BudgetDuo).
+  budgetduo-network:
+    external: true

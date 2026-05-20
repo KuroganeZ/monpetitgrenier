@@ -65,13 +65,19 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 
-# Prisma : on a besoin de la CLI + du schéma pour pouvoir lancer
-# `prisma migrate deploy` au démarrage du container (cf. docker-entrypoint.sh).
-# Le client Prisma généré est déjà inclus dans .next/standalone/node_modules
-# (tracé par @vercel/nft), donc rien à copier pour lui.
+# Prisma : pour lancer `prisma migrate deploy` au démarrage (cf.
+# docker-entrypoint.sh), on a besoin du CLI complet + de toutes ses deps
+# transitives (@prisma/migrate, @prisma/internals, etc.). Tenter de
+# copier sélectivement les packages Prisma est fragile — on copie donc
+# l'intégralité du node_modules du builder par-dessus le standalone.
+#
+# Le merge est sans risque : c'est le MÊME `npm ci` qui les a tous
+# générés, les versions sont strictement identiques entre standalone et
+# builder. L'image finale fait ~700 Mo au lieu de ~200, acceptable pour
+# un déploiement perso.
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
+
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/prisma ./node_modules/prisma
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/@prisma/engines ./node_modules/@prisma/engines
 
 # Scripts utilitaires (création du compte propriétaire, etc.) — en JS pur
 # pour pouvoir tourner via `node` sans tsx. Lancés à la demande via

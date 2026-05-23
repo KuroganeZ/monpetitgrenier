@@ -17,8 +17,17 @@ export type GameWithNote = Prisma.GameGetPayload<{
   include: { personalNote: true; types: true };
 }>;
 
-export async function listGames(): Promise<GameWithNote[]> {
+/**
+ * Liste les jeux, avec filtre optionnel sur `wishlist`.
+ * - `wishlist: false` → uniquement les jeux possédés (bibliothèque)
+ * - `wishlist: true`  → uniquement les jeux en wishlist
+ * - filtre absent     → tous les jeux confondus
+ */
+export async function listGames(
+  filter?: { wishlist?: boolean },
+): Promise<GameWithNote[]> {
   return db.game.findMany({
+    where: filter?.wishlist != null ? { wishlist: filter.wishlist } : undefined,
     orderBy: { name: "asc" },
     include: { personalNote: true, types: true },
   });
@@ -168,9 +177,13 @@ export async function updateGame(
 /**
  * Crée un jeu à partir des détails BGG.
  * Le caller doit avoir déjà vérifié qu'aucun Game avec ce bggId n'existe.
+ *
+ * `wishlist` permet de pré-classer le jeu dans la wishlist au moment de
+ * l'import — utile quand l'import est déclenché depuis la page /wishlist.
  */
 export async function createGameFromBgg(
   details: BggGameDetails,
+  options: { wishlist?: boolean } = {},
 ): Promise<{ id: string }> {
   const slug = await findFreeSlug(slugify(details.name));
 
@@ -190,10 +203,35 @@ export async function createGameFromBgg(
       imageUrl: details.imageUrl,
       publisher: details.publisher,
       designer: details.designer,
+      wishlist: options.wishlist ?? false,
     },
     select: { id: true },
   });
   return game;
+}
+
+/**
+ * Bascule le statut wishlist d'un jeu (inverse le flag actuel).
+ * Retourne le nouveau statut. Idempotent côté caller : un second appel
+ * remet dans l'état initial.
+ *
+ * Levé en erreur si le jeu n'existe pas.
+ */
+export async function toggleGameWishlist(
+  id: string,
+): Promise<{ wishlist: boolean }> {
+  const game = await db.game.findUnique({
+    where: { id },
+    select: { wishlist: true },
+  });
+  if (!game) throw new Error("Jeu introuvable");
+
+  const updated = await db.game.update({
+    where: { id },
+    data: { wishlist: !game.wishlist },
+    select: { wishlist: true },
+  });
+  return { wishlist: updated.wishlist };
 }
 
 /**

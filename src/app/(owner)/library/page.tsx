@@ -1,8 +1,9 @@
-// Page bibliothèque — liste de tous les jeux du propriétaire, filtrables.
+// Page bibliothèque — liste des jeux possédés (la wishlist a sa propre
+// page /wishlist).
 //
-// Les filtres sont des query params (q, players, maxDuration, maxComplexity).
-// On fetch tous les jeux puis on filtre en JS — le volume reste petit
-// (< 100 jeux typiquement) donc inutile de filtrer en SQL.
+// Les filtres sont des query params (q, players, maxDuration, maxComplexity,
+// typeId). On fetch tous les jeux possédés puis on filtre en JS — le volume
+// reste petit (< 100 jeux typiquement) donc inutile de filtrer en SQL.
 
 import Link from "next/link";
 import { Library, Plus, SearchX } from "lucide-react";
@@ -38,8 +39,6 @@ function applyFilters(
   f: LibraryFilterValues,
 ): GameWithNote[] {
   return games.filter((g) => {
-    if (f.status === "owned" && g.wishlist) return false;
-    if (f.status === "wishlist" && !g.wishlist) return false;
     if (f.q) {
       const needle = f.q.toLowerCase();
       const haystack = [g.name, g.description, g.publisher, g.designer]
@@ -69,20 +68,19 @@ function applyFilters(
 
 export default async function LibraryPage({ searchParams }: Props) {
   const sp = await searchParams;
-  const statusRaw = readStringParam(sp.status);
-  const status: LibraryFilterValues["status"] =
-    statusRaw === "owned" || statusRaw === "wishlist" ? statusRaw : "all";
   const filters: LibraryFilterValues = {
     q: readStringParam(sp.q),
     players: readNumberParam(sp.players),
     maxDuration: readNumberParam(sp.maxDuration),
     maxComplexity: readNumberParam(sp.maxComplexity),
     typeId: readStringParam(sp.typeId) || null,
-    status,
+    // status n'est pas exposé dans l'UI ici (on est forcément en collection),
+    // mais on garde le type cohérent avec /wishlist.
+    status: "owned",
   };
 
   const [allGames, allTypes] = await Promise.all([
-    listGames(),
+    listGames({ wishlist: false }),
     listGameTypes(),
   ]);
   const filtered = applyFilters(allGames, filters);
@@ -91,8 +89,7 @@ export default async function LibraryPage({ searchParams }: Props) {
     filters.players != null ||
     filters.maxDuration != null ||
     filters.maxComplexity != null ||
-    filters.typeId != null ||
-    filters.status !== "all";
+    filters.typeId != null;
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
@@ -114,12 +111,16 @@ export default async function LibraryPage({ searchParams }: Props) {
 
         <Link href="/library/new" className={buttonVariants({ size: "lg" })}>
           <Plus />
-          Ajouter un jeu
+          Ajouter à ma bibliothèque
         </Link>
       </div>
 
       {allGames.length > 0 ? (
-        <LibraryFilters initial={filters} availableTypes={allTypes} />
+        <LibraryFilters
+          initial={filters}
+          availableTypes={allTypes}
+          hideStatusToggle
+        />
       ) : null}
 
       {allGames.length === 0 ? (
@@ -133,7 +134,7 @@ export default async function LibraryPage({ searchParams }: Props) {
               className={buttonVariants({ size: "default" })}
             >
               <Plus />
-              Ajouter un jeu
+              Ajouter à ma bibliothèque
             </Link>
           }
         />

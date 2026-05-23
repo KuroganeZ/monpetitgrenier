@@ -2,7 +2,7 @@
 // La protection auth est faite par le layout (owner) parent.
 
 import Link from "next/link";
-import { ArrowRight, Library, PartyPopper } from "lucide-react";
+import { ArrowRight, Bookmark, Library, PartyPopper } from "lucide-react";
 import { auth } from "@/auth";
 import {
   Card,
@@ -18,12 +18,15 @@ export default async function DashboardPage() {
   const name = session?.user?.name ?? "";
 
   // Stats minimales en parallèle pour ne pas bloquer l'affichage.
+  // Le compteur "bibliothèque" exclut la wishlist (qui a sa propre carte).
   const now = new Date();
-  const [gameCount, upcomingCount, pastCount] = await Promise.all([
-    db.game.count(),
-    db.night.count({ where: { date: { gte: now } } }),
-    db.night.count({ where: { date: { lt: now } } }),
-  ]);
+  const [collectionCount, wishlistCount, upcomingCount, pastCount] =
+    await Promise.all([
+      db.game.count({ where: { wishlist: false } }),
+      db.game.count({ where: { wishlist: true } }),
+      db.night.count({ where: { date: { gte: now } } }),
+      db.night.count({ where: { date: { lt: now } } }),
+    ]);
 
   return (
     <div className="flex flex-col gap-8 py-4 lg:py-8">
@@ -36,7 +39,7 @@ export default async function DashboardPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         <Link
           href="/library"
           className="group rounded-xl [-webkit-touch-callout:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -48,14 +51,39 @@ export default async function DashboardPage() {
               </div>
               <CardTitle className="text-xl">Ma bibliothèque</CardTitle>
               <CardDescription>
-                {gameCount === 0
+                {collectionCount === 0
                   ? "Aucun jeu pour l'instant — ajoute-en un."
-                  : `${gameCount} jeu${gameCount > 1 ? "x" : ""} dans ta collection.`}
+                  : `${collectionCount} jeu${collectionCount > 1 ? "x" : ""} dans ta collection.`}
               </CardDescription>
             </CardHeader>
             <CardContent className="px-6">
               <span className="inline-flex items-center gap-1 text-sm font-medium text-amber-700 transition group-hover:gap-2 dark:text-amber-300">
                 Explorer
+                <ArrowRight className="size-4" />
+              </span>
+            </CardContent>
+          </Card>
+        </Link>
+
+        <Link
+          href="/wishlist"
+          className="group rounded-xl [-webkit-touch-callout:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Card className="h-full min-h-[220px] py-6 transition group-hover:ring-2 group-hover:ring-violet-400 group-active:ring-2 group-active:ring-violet-400">
+            <CardHeader className="px-6">
+              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                <Bookmark className="size-6" />
+              </div>
+              <CardTitle className="text-xl">Ma wishlist</CardTitle>
+              <CardDescription>
+                {wishlistCount === 0
+                  ? "Pas encore de jeu à suivre."
+                  : `${wishlistCount} jeu${wishlistCount > 1 ? "x" : ""} à suivre.`}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="px-6">
+              <span className="inline-flex items-center gap-1 text-sm font-medium text-violet-700 transition group-hover:gap-2 dark:text-violet-300">
+                Découvrir
                 <ArrowRight className="size-4" />
               </span>
             </CardContent>

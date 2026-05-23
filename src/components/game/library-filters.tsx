@@ -27,9 +27,18 @@ export type LibraryFilterValues = {
 type Props = {
   initial: LibraryFilterValues;
   availableTypes: Array<{ id: string; name: string }>;
+  /**
+   * Cache le toggle Tout/Collection/Wishlist. Utile sur les pages où le
+   * statut est implicite (par exemple /wishlist : forcément wishlist).
+   */
+  hideStatusToggle?: boolean;
 };
 
-export function LibraryFilters({ initial, availableTypes }: Props) {
+export function LibraryFilters({
+  initial,
+  availableTypes,
+  hideStatusToggle = false,
+}: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -81,7 +90,7 @@ export function LibraryFilters({ initial, availableTypes }: Props) {
     initial.maxDuration != null ||
     initial.maxComplexity != null ||
     initial.typeId != null ||
-    initial.status !== "all";
+    (!hideStatusToggle && initial.status !== "all");
 
   return (
     <div className="space-y-3">
@@ -96,30 +105,32 @@ export function LibraryFilters({ initial, availableTypes }: Props) {
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-1 rounded-lg border bg-muted/30 p-1">
-        {(["all", "owned", "wishlist"] as const).map((s) => {
-          const labels = {
-            all: "Tout",
-            owned: "Collection",
-            wishlist: "Wishlist",
-          };
-          const isActive = initial.status === s;
-          return (
-            <button
-              key={s}
-              type="button"
-              onClick={() => pushParams({ status: s })}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                isActive
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {labels[s]}
-            </button>
-          );
-        })}
-      </div>
+      {hideStatusToggle ? null : (
+        <div className="flex flex-wrap items-center gap-1 rounded-lg border bg-muted/30 p-1">
+          {(["all", "owned", "wishlist"] as const).map((s) => {
+            const labels = {
+              all: "Tout",
+              owned: "Collection",
+              wishlist: "Wishlist",
+            };
+            const isActive = initial.status === s;
+            return (
+              <button
+                key={s}
+                type="button"
+                onClick={() => pushParams({ status: s })}
+                className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+                  isActive
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {labels[s]}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         {availableTypes.length > 0 ? (

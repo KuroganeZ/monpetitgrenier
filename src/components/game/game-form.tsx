@@ -48,9 +48,11 @@ type Props = {
   successMessage: string;
   /**
    * Destination après succès. Si une fonction est passée, elle reçoit l'id
-   * du jeu créé/édité. Par défaut on va sur la fiche du jeu.
+   * du jeu créé/édité et le statut wishlist choisi dans le formulaire (utile
+   * pour rediriger vers /library/[id] ou /wishlist/[id] selon le cas).
+   * Par défaut on va sur la fiche du jeu, en respectant son statut wishlist.
    */
-  successRedirect?: string | ((id: string) => string);
+  successRedirect?: string | ((id: string, wishlist: boolean) => string);
 };
 
 export function GameForm({
@@ -59,7 +61,8 @@ export function GameForm({
   action,
   submitLabel,
   successMessage,
-  successRedirect = (id) => `/library/${id}`,
+  successRedirect = (id, wishlist) =>
+    wishlist ? `/wishlist/${id}` : `/library/${id}`,
 }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -79,7 +82,7 @@ export function GameForm({
       toast.success(successMessage);
       const dest =
         typeof successRedirect === "function"
-          ? successRedirect(result.id)
+          ? successRedirect(result.id, values.wishlist)
           : successRedirect;
       router.push(dest);
       router.refresh();

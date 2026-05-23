@@ -29,9 +29,19 @@ type Props = {
   gameId: string;
   gameName: string;
   action: DeleteGameAction;
+  /**
+   * URL où rediriger après une suppression réussie. Par défaut /library,
+   * mais une fiche wishlist passera /wishlist.
+   */
+  redirectAfterDelete?: string;
 };
 
-export function DeleteGameDialog({ gameId, gameName, action }: Props) {
+export function DeleteGameDialog({
+  gameId,
+  gameName,
+  action,
+  redirectAfterDelete = "/library",
+}: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -46,7 +56,7 @@ export function DeleteGameDialog({ gameId, gameName, action }: Props) {
       }
       toast.success("Jeu supprimé");
       setOpen(false);
-      router.push("/library");
+      router.push(redirectAfterDelete);
       router.refresh();
     });
   }

@@ -36,6 +36,7 @@ export async function createGameAction(
   try {
     const { id } = await createGame(parsed.data, session.user.id);
     revalidatePath("/library");
+    revalidatePath("/wishlist");
     return { ok: true, id };
   } catch (err) {
     console.error("[createGameAction]", err);
@@ -48,9 +49,10 @@ export async function createGameAction(
 
 export async function importFromBggAction(
   bggId: number,
+  options: { wishlist?: boolean } = {},
 ):
   Promise<
-    | { ok: true; id: string }
+    | { ok: true; id: string; wishlist: boolean }
     | { ok: false; error: string; existingId?: string }
   > {
   const session = await auth();
@@ -80,9 +82,11 @@ export async function importFromBggAction(
     if (!details || !details.name) {
       return { ok: false, error: "Jeu introuvable sur BGG." };
     }
-    const { id } = await createGameFromBgg(details);
+    const wishlist = options.wishlist === true;
+    const { id } = await createGameFromBgg(details, { wishlist });
     revalidatePath("/library");
-    return { ok: true, id };
+    revalidatePath("/wishlist");
+    return { ok: true, id, wishlist };
   } catch (err) {
     if (err instanceof BggAuthError) {
       return { ok: false, error: err.message };

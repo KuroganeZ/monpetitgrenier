@@ -1,5 +1,9 @@
 // Page d'ajout d'un jeu — flux BGG par défaut.
 // Saisie manuelle accessible via le sous-chemin /library/new/manual.
+//
+// Quand on arrive avec ?wishlist=1 (par exemple depuis /wishlist),
+// l'ajout cible la wishlist : titre adapté, BggSearch en mode wishlist,
+// lien vers le formulaire manuel qui propage le flag.
 
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, PenLine } from "lucide-react";
@@ -13,20 +17,31 @@ import {
 import { BggSearch } from "@/components/game/bgg-search";
 import { importFromBggAction } from "./actions";
 
-export default function NewGamePage() {
+type Props = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default async function NewGamePage({ searchParams }: Props) {
+  const sp = await searchParams;
+  const wishlist = sp.wishlist === "1";
+  const backHref = wishlist ? "/wishlist" : "/library";
+  const backLabel = wishlist
+    ? "Retour à la wishlist"
+    : "Retour à la bibliothèque";
+
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
       <Link
-        href="/library"
+        href={backHref}
         className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
-        Retour à la bibliothèque
+        {backLabel}
       </Link>
 
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">
-          Ajouter un jeu
+          {wishlist ? "Ajouter à la wishlist" : "Ajouter un jeu"}
         </h1>
         <p className="mt-1 text-muted-foreground">
           Recherche-le sur BoardGameGeek pour importer toutes ses infos d&apos;un
@@ -45,7 +60,10 @@ export default function NewGamePage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="px-5">
-          <BggSearch importAction={importFromBggAction} />
+          <BggSearch
+            importAction={importFromBggAction}
+            addToWishlist={wishlist}
+          />
         </CardContent>
       </Card>
 
@@ -56,7 +74,7 @@ export default function NewGamePage() {
       </div>
 
       <Link
-        href="/library/new/manual"
+        href={wishlist ? "/library/new/manual?wishlist=1" : "/library/new/manual"}
         className="group flex items-center justify-between gap-3 rounded-xl border border-dashed bg-card px-5 py-4 transition hover:border-foreground/40 hover:bg-muted/50"
       >
         <div className="flex items-center gap-3">

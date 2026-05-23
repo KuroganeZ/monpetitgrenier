@@ -26,14 +26,26 @@ type BggSearchResult = {
 };
 
 type ImportResult =
-  | { ok: true; id: string }
+  | { ok: true; id: string; wishlist: boolean }
   | { ok: false; error: string; existingId?: string };
 
 type Props = {
-  importAction: (bggId: number) => Promise<ImportResult>;
+  importAction: (
+    bggId: number,
+    options?: { wishlist?: boolean },
+  ) => Promise<ImportResult>;
+  /**
+   * Si true, le jeu importé sera classé en wishlist et la redirection
+   * pointera vers /wishlist/[id]. Utilisé quand on accède à /library/new
+   * avec ?wishlist=1.
+   */
+  addToWishlist?: boolean;
 };
 
-export function BggSearch({ importAction }: Props) {
+export function BggSearch({
+  importAction,
+  addToWishlist = false,
+}: Props) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<BggSearchResult[]>([]);
@@ -98,7 +110,7 @@ export function BggSearch({ importAction }: Props) {
   function handleImport(bggId: number) {
     setImportingId(bggId);
     startTransition(async () => {
-      const result = await importAction(bggId);
+      const result = await importAction(bggId, { wishlist: addToWishlist });
       setImportingId(null);
 
       if (!result.ok) {
@@ -106,6 +118,9 @@ export function BggSearch({ importAction }: Props) {
           toast.error(result.error, {
             action: {
               label: "Voir le jeu",
+              // Le jeu existant peut être en collection ou en wishlist :
+              // /library/[id] redirige automatiquement vers /wishlist/[id]
+              // si besoin (cf. cross-redirect dans les pages fiche).
               onClick: () =>
                 router.push(`/library/${result.existingId}`),
             },
@@ -116,8 +131,16 @@ export function BggSearch({ importAction }: Props) {
         return;
       }
 
-      toast.success("Jeu importé depuis BGG");
-      router.push(`/library/${result.id}`);
+      toast.success(
+        result.wishlist
+          ? "Jeu ajouté à ta wishlist"
+          : "Jeu importé depuis BGG",
+      );
+      router.push(
+        result.wishlist
+          ? `/wishlist/${result.id}`
+          : `/library/${result.id}`,
+      );
     });
   }
 

@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
+  ArrowRight,
   Baby,
   Bookmark,
   Clock,
@@ -243,7 +244,7 @@ export function GameCard({ game }: Props) {
           ) : null}
 
           {/* Actions */}
-          <div className="flex justify-end gap-2 border-t pt-3">
+          <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
             <Button
               type="button"
               variant="ghost"
@@ -258,6 +259,20 @@ export function GameCard({ game }: Props) {
             >
               <Edit />
               Éditer
+            </Link>
+            {/* L'URL canonique de la fiche dépend du statut wishlist. Si on
+                se trompe (ex: jeu déplacé dans un autre onglet), la page
+                fait un cross-redirect automatique. */}
+            <Link
+              href={
+                game.wishlist
+                  ? `/wishlist/${game.id}`
+                  : `/library/${game.id}`
+              }
+              className={buttonVariants({ size: "sm" })}
+            >
+              Voir la fiche
+              <ArrowRight />
             </Link>
           </div>
         </DialogContent>

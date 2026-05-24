@@ -9,6 +9,7 @@ import { useState } from "react";
 import {
   ArrowRight,
   Baby,
+  BookOpen,
   Bookmark,
   Clock,
   Dices,
@@ -27,6 +28,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { MarkdownContent } from "@/components/shared/markdown-content";
 import { ComplexityDots } from "@/components/game/complexity-dots";
 import { StatCard } from "@/components/game/stat-card";
 import { formatDuration, formatPlayers } from "@/lib/format-game";
@@ -234,6 +236,19 @@ export function GameCard({ game }: Props) {
               Aucune description.
             </p>
           )}
+
+          {/* Règles (markdown) — affichées seulement si renseignées.
+              Le Dialog est déjà scrollable (max-h-[85vh] overflow-y-auto),
+              donc pas besoin de troncature même si les règles sont longues. */}
+          {game.rules ? (
+            <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
+              <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <BookOpen className="size-3.5" />
+                Règles
+              </p>
+              <MarkdownContent value={game.rules} />
+            </div>
+          ) : null}
 
           {/* Note perso */}
           {note?.rating || note?.comment ? (

@@ -81,6 +81,7 @@ export async function createGame(
         complexity: data.complexity,
         minAge: data.minAge,
         description: data.description,
+        rules: data.rules,
         publisher: data.publisher,
         designer: data.designer,
         wishlist: data.wishlist,
@@ -145,6 +146,7 @@ export async function updateGame(
         complexity: data.complexity,
         minAge: data.minAge,
         description: data.description,
+        rules: data.rules,
         publisher: data.publisher,
         designer: data.designer,
         wishlist: data.wishlist,
@@ -279,6 +281,7 @@ export function gameToFormValues(game: GameWithNote): GameFormValues {
   return {
     name: game.name,
     description: game.description ?? "",
+    rules: game.rules ?? "",
     minPlayers: game.minPlayers,
     maxPlayers: game.maxPlayers,
     durationMin: game.durationMin,

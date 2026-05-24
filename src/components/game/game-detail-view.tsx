@@ -14,6 +14,7 @@ import Link from "next/link";
 import {
   ArrowLeft,
   Baby,
+  BookOpen,
   Bookmark,
   Clock,
   Dices,
@@ -26,6 +27,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { MarkdownContent } from "@/components/shared/markdown-content";
 import { ComplexityDots } from "@/components/game/complexity-dots";
 import {
   DeleteGameDialog,
@@ -298,6 +300,20 @@ export function GameDetailView({
           </div>
         </div>
       </section>
+
+      {/* Règles — section pleine largeur, affichée seulement si remplie.
+          Rendue en Markdown léger (gras, italique, listes, liens). */}
+      {game.rules ? (
+        <section className="space-y-3">
+          <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
+            <BookOpen className="size-4" />
+            Règles
+          </h2>
+          <div className="rounded-xl border bg-card p-5">
+            <MarkdownContent value={game.rules} />
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

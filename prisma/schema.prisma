@@ -58,6 +58,10 @@ model Game {
   minAge      Int?
 
   description String?
+  // Règles / explication libre du jeu, rédigées par le propriétaire en
+  // Markdown léger (gras, italique, listes, liens). Pas importé depuis
+  // BGG (BGG n'expose pas de règles structurées).
+  rules       String?
   imageUrl    String?
   publisher   String?
   designer    String?

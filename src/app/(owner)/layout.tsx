@@ -15,6 +15,7 @@ import {
   LogOut,
   PartyPopper,
   Settings,
+  Trophy,
 } from "lucide-react";
 import { auth, signOut } from "@/auth";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -71,6 +72,14 @@ export default async function OwnerLayout({
             >
               <PartyPopper />
               <span className="hidden md:inline">Soirées</span>
+            </Link>
+            <Link
+              href="/leaderboard"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+              aria-label="Classements"
+            >
+              <Trophy />
+              <span className="hidden md:inline">Classements</span>
             </Link>
           </nav>
 

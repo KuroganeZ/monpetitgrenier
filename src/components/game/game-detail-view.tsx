@@ -1,8 +1,14 @@
 // Vue détaillée d'un jeu — partagée entre /library/[id] et /wishlist/[id].
 //
-// La fiche elle-même est identique pour un jeu en collection ou en
-// wishlist (mêmes infos, mêmes notes). Seul change le lien de retour
-// (vers /library ou /wishlist), passé en prop par la page hôte.
+// Layout type "page produit" :
+//   - Hero : image (ratio 4:3) + titre/badges/actions
+//   - Stats cards : joueurs, durée, complexité, âge — chaque stat dans une
+//     mini card avec icône colorée
+//   - Contenu : description et notes personnelles côte à côte sur desktop
+//
+// La fiche est identique pour un jeu en collection ou en wishlist. Seuls
+// changent le lien de retour et la destination après suppression — passés
+// en prop par la page hôte.
 
 import Link from "next/link";
 import {
@@ -10,8 +16,9 @@ import {
   Baby,
   Bookmark,
   Clock,
+  Dices,
   Edit,
-  Factory,
+  ExternalLink,
   History,
   PenLine,
   Star,
@@ -19,22 +26,21 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { ComplexityDots } from "@/components/game/complexity-dots";
 import {
   DeleteGameDialog,
   type DeleteGameAction,
 } from "@/components/game/delete-game-dialog";
+import { StatCard } from "@/components/game/stat-card";
 import {
   ToggleWishlistButton,
   type ToggleWishlistAction,
 } from "@/components/game/toggle-wishlist-button";
-import { formatDuration, formatPlayersLong } from "@/lib/format-game";
+import {
+  formatDuration,
+  formatPlayers,
+  formatPlayersLong,
+} from "@/lib/format-game";
 import { typeColorClasses } from "@/lib/type-colors";
 import type { GameWithNote } from "@/server/games";
 
@@ -54,28 +60,10 @@ type Props = {
   redirectAfterDelete: string;
   /**
    * Action de bascule wishlist ↔ collection. Le bouton correspondant est
-   * affiché en haut de la fiche.
+   * affiché dans la barre d'actions.
    */
   toggleWishlistAction: ToggleWishlistAction;
 };
-
-function StatRow({
-  icon: Icon,
-  label,
-  value,
-}: {
-  icon: typeof Users;
-  label: string;
-  value: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-center gap-3 text-sm">
-      <Icon className="size-4 shrink-0 text-muted-foreground" />
-      <span className="text-muted-foreground">{label}</span>
-      <span className="ml-auto font-medium">{value}</span>
-    </div>
-  );
-}
 
 export function GameDetailView({
   game,
@@ -99,144 +87,183 @@ export function GameDetailView({
         {backLabel}
       </Link>
 
-      <div className="flex flex-wrap items-start gap-4">
-        {game.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={game.imageUrl}
-            alt=""
-            loading="lazy"
-            className="size-28 shrink-0 rounded-xl object-cover ring-1 ring-foreground/10"
-          />
-        ) : null}
+      {/* Hero : image + identité + actions */}
+      <section className="grid grid-cols-1 gap-6 sm:grid-cols-[minmax(180px,260px)_1fr] sm:items-start">
+        {/* Image (ou placeholder si absente) */}
+        <div className="overflow-hidden rounded-xl border bg-muted shadow-sm">
+          {game.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={game.imageUrl}
+              alt={game.name}
+              loading="lazy"
+              className="aspect-[4/3] w-full object-cover"
+            />
+          ) : (
+            <div className="flex aspect-[4/3] w-full items-center justify-center bg-gradient-to-br from-amber-50 to-amber-100 text-amber-700 dark:from-amber-950 dark:to-amber-900 dark:text-amber-300">
+              <Dices className="size-16 opacity-60" />
+            </div>
+          )}
+        </div>
 
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-3xl font-semibold tracking-tight">
+        {/* Identité + actions */}
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="space-y-2">
+            <h1 className="text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
               {game.name}
             </h1>
-            {game.wishlist ? (
-              <Badge
-                variant="secondary"
-                className="gap-1 bg-violet-50 font-normal text-violet-700 dark:bg-violet-950 dark:text-violet-300"
-              >
-                <Bookmark className="size-3" />
-                Wishlist
-              </Badge>
+            {game.publisher || game.designer ? (
+              <p className="text-sm text-muted-foreground">
+                {game.designer ? <>par {game.designer}</> : null}
+                {game.designer && game.publisher ? " · " : null}
+                {game.publisher ? <>{game.publisher}</> : null}
+              </p>
             ) : null}
-            {game.types.map((t) => (
-              <Badge
-                key={t.id}
-                variant="secondary"
-                className={`font-normal ${typeColorClasses(t.name)}`}
-              >
-                {t.name}
-              </Badge>
-            ))}
-            <Badge variant="outline" className="font-normal">
-              {game.source === "BGG" ? "BGG" : "Manuel"}
-            </Badge>
-          </div>
-          {game.publisher || game.designer ? (
-            <p className="mt-1 text-sm text-muted-foreground">
-              {game.designer ? <>par {game.designer}</> : null}
-              {game.designer && game.publisher ? " · " : null}
-              {game.publisher ? <>{game.publisher}</> : null}
-            </p>
-          ) : null}
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <ToggleWishlistButton
-            gameId={game.id}
-            isWishlist={game.wishlist}
-            action={toggleWishlistAction}
-          />
-          <Link
-            href={`/library/${game.id}/edit`}
-            className={buttonVariants({ variant: "outline", size: "default" })}
-          >
-            <Edit />
-            Éditer
-          </Link>
-          <DeleteGameDialog
-            gameId={game.id}
-            gameName={game.name}
-            action={deleteAction}
-            redirectAfterDelete={redirectAfterDelete}
-          />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card className="py-5 lg:col-span-2">
-          <CardHeader className="px-5">
-            <CardTitle className="text-base">À propos</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4 px-5 text-sm">
-            {game.description ? (
-              <p className="leading-relaxed text-foreground">
-                {game.description}
-              </p>
-            ) : (
-              <p className="italic text-muted-foreground">
-                Aucune description pour ce jeu.
-              </p>
-            )}
-
-            <div className="space-y-2 border-t pt-4">
-              <StatRow
-                icon={Users}
-                label="Joueurs"
-                value={formatPlayersLong(game.minPlayers, game.maxPlayers)}
-              />
-              {duration ? (
-                <StatRow icon={Clock} label="Durée" value={duration} />
+            {/* Badges : statut, tags, source */}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {game.wishlist ? (
+                <Badge
+                  variant="secondary"
+                  className="gap-1 bg-violet-100 font-normal text-violet-800 dark:bg-violet-950 dark:text-violet-200"
+                >
+                  <Bookmark className="size-3" />
+                  Wishlist
+                </Badge>
               ) : null}
-              {game.complexity != null ? (
-                <StatRow
-                  icon={PenLine}
-                  label="Complexité"
-                  value={
-                    <span className="inline-flex items-center gap-2">
-                      <ComplexityDots value={game.complexity} />
-                      <span className="text-xs text-muted-foreground">
-                        {game.complexity.toFixed(1)} / 5
-                      </span>
-                    </span>
-                  }
-                />
+              {game.types.map((t) => (
+                <Badge
+                  key={t.id}
+                  variant="secondary"
+                  className={`font-normal ${typeColorClasses(t.name)}`}
+                >
+                  {t.name}
+                </Badge>
+              ))}
+              {game.source === "BGG" && game.bggId ? (
+                <a
+                  href={`https://boardgamegeek.com/boardgame/${game.bggId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-full border border-input bg-background px-2.5 py-0.5 text-xs font-normal text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                >
+                  BGG
+                  <ExternalLink className="size-3" />
+                </a>
               ) : null}
-              {game.minAge != null ? (
-                <StatRow
-                  icon={Baby}
-                  label="Âge"
-                  value={`${game.minAge}+`}
-                />
-              ) : null}
-              {game.publisher ? (
-                <StatRow
-                  icon={Factory}
-                  label="Éditeur"
-                  value={game.publisher}
-                />
-              ) : null}
-              {playCount > 0 ? (
-                <StatRow
-                  icon={History}
-                  label="Parties jouées"
-                  value={`${playCount} fois`}
-                />
+              {game.source === "MANUAL" ? (
+                <Badge variant="outline" className="font-normal">
+                  Saisie manuelle
+                </Badge>
               ) : null}
             </div>
-          </CardContent>
-        </Card>
+          </div>
 
-        <Card className="py-5">
-          <CardHeader className="px-5">
-            <CardTitle className="text-base">Mes notes</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 px-5">
+          {/* Actions */}
+          <div className="flex flex-wrap items-center gap-2">
+            <ToggleWishlistButton
+              gameId={game.id}
+              isWishlist={game.wishlist}
+              action={toggleWishlistAction}
+            />
+            <Link
+              href={`/library/${game.id}/edit`}
+              className={buttonVariants({
+                variant: "outline",
+                size: "default",
+              })}
+            >
+              <Edit />
+              Éditer
+            </Link>
+            <DeleteGameDialog
+              gameId={game.id}
+              gameName={game.name}
+              action={deleteAction}
+              redirectAfterDelete={redirectAfterDelete}
+            />
+          </div>
+
+          {/* Indicateur "déjà joué N fois" — seulement si pertinent */}
+          {playCount > 0 ? (
+            <div className="inline-flex w-fit items-center gap-2 rounded-lg bg-muted px-3 py-1.5 text-xs text-muted-foreground">
+              <History className="size-3.5" />
+              Joué {playCount} fois en soirée
+            </div>
+          ) : null}
+        </div>
+      </section>
+
+      {/* Stats cards : joueurs, durée, complexité, âge */}
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatCard
+          icon={Users}
+          label="Joueurs"
+          value={formatPlayers(game.minPlayers, game.maxPlayers)}
+          accent="bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+        />
+        <StatCard
+          icon={Clock}
+          label="Durée"
+          value={duration ?? "—"}
+          accent="bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300"
+        />
+        <StatCard
+          icon={PenLine}
+          label="Complexité"
+          value={
+            game.complexity != null ? (
+              <span className="inline-flex items-center gap-1.5">
+                <ComplexityDots value={game.complexity} />
+                <span className="text-xs text-muted-foreground">
+                  {game.complexity.toFixed(1)}
+                </span>
+              </span>
+            ) : (
+              "—"
+            )
+          }
+          accent="bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
+        />
+        <StatCard
+          icon={Baby}
+          label="Âge"
+          value={game.minAge != null ? `${game.minAge}+` : "—"}
+          accent="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+        />
+      </section>
+
+      {/* Contenu : description + notes personnelles côte à côte */}
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        {/* Description (2/3 sur desktop) */}
+        <div className="space-y-3 lg:col-span-2">
+          <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+            À propos
+          </h2>
+          <div className="rounded-xl border bg-card p-5 text-sm leading-relaxed">
+            {game.description ? (
+              <p className="text-foreground">{game.description}</p>
+            ) : (
+              <p className="italic text-muted-foreground">
+                Aucune description pour ce jeu. Édite-le pour en ajouter une.
+              </p>
+            )}
+            {/* Fallback : si on a min/max joueurs verbeux ou éditeur que
+                les stats cards ne montrent pas en clair, on les affiche
+                ici en complément (rarement utile mais cohérent). */}
+            <p className="mt-3 text-xs text-muted-foreground">
+              {formatPlayersLong(game.minPlayers, game.maxPlayers)}
+              {game.publisher ? <> · Édité par {game.publisher}</> : null}
+            </p>
+          </div>
+        </div>
+
+        {/* Mes notes (1/3 sur desktop) */}
+        <div className="space-y-3">
+          <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+            Mes notes
+          </h2>
+          <div className="space-y-3 rounded-xl border bg-card p-5">
             {note?.rating ? (
               <div
                 className="inline-flex items-center gap-1 text-amber-600"
@@ -264,11 +291,13 @@ export function GameDetailView({
             )}
 
             {note?.comment ? (
-              <p className="text-sm leading-relaxed">{note.comment}</p>
+              <p className="border-t pt-3 text-sm leading-relaxed">
+                {note.comment}
+              </p>
             ) : null}
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

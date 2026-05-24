@@ -11,8 +11,9 @@ import {
   Baby,
   Bookmark,
   Clock,
+  Dices,
   Edit,
-  Factory,
+  ExternalLink,
   PenLine,
   Star,
   Users,
@@ -27,11 +28,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ComplexityDots } from "@/components/game/complexity-dots";
-import {
-  formatDuration,
-  formatPlayers,
-  formatPlayersLong,
-} from "@/lib/format-game";
+import { StatCard } from "@/components/game/stat-card";
+import { formatDuration, formatPlayers } from "@/lib/format-game";
 import { typeColorClasses } from "@/lib/type-colors";
 import type { GameWithNote } from "@/server/games";
 
@@ -118,30 +116,47 @@ export function GameCard({ game }: Props) {
         </Card>
       </button>
 
-      {/* Dialog de récap au clic */}
+      {/* Dialog de récap au clic — preview riche, cohérent avec la fiche
+          détaillée (mêmes stat cards, mêmes badges, même placeholder). */}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-[85vh] gap-4 overflow-y-auto sm:max-w-xl">
+          {/* Image (ou placeholder gradient) en hero */}
           {game.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={game.imageUrl}
               alt=""
               loading="lazy"
-              className="-mx-4 -mt-4 mb-2 h-52 w-[calc(100%+2rem)] rounded-t-xl object-cover"
+              className="-mx-6 -mt-6 mb-1 h-56 w-[calc(100%+3rem)] rounded-t-xl object-cover"
             />
-          ) : null}
+          ) : (
+            <div className="-mx-6 -mt-6 mb-1 flex h-56 w-[calc(100%+3rem)] items-center justify-center rounded-t-xl bg-gradient-to-br from-amber-50 to-amber-100 text-amber-700 dark:from-amber-950 dark:to-amber-900 dark:text-amber-300">
+              <Dices className="size-16 opacity-60" />
+            </div>
+          )}
 
-          <DialogHeader>
-            <DialogTitle className="text-xl">{game.name}</DialogTitle>
+          <DialogHeader className="space-y-2">
+            <DialogTitle className="text-2xl leading-tight">
+              {game.name}
+            </DialogTitle>
+            {game.publisher || game.designer ? (
+              <p className="text-sm text-muted-foreground">
+                {game.designer ? <>par {game.designer}</> : null}
+                {game.designer && game.publisher ? " · " : null}
+                {game.publisher ? <>{game.publisher}</> : null}
+              </p>
+            ) : null}
           </DialogHeader>
 
-          {/* Tags + wishlist */}
-          {game.wishlist || game.types.length > 0 ? (
+          {/* Badges : statut, tags, source */}
+          {game.wishlist ||
+          game.types.length > 0 ||
+          game.source === "BGG" ? (
             <div className="flex flex-wrap items-center gap-1.5">
               {game.wishlist ? (
                 <Badge
                   variant="secondary"
-                  className="gap-1 bg-violet-50 font-normal text-violet-700 dark:bg-violet-950 dark:text-violet-300"
+                  className="gap-1 bg-violet-100 font-normal text-violet-800 dark:bg-violet-950 dark:text-violet-200"
                 >
                   <Bookmark className="size-3" />
                   Wishlist
@@ -156,47 +171,57 @@ export function GameCard({ game }: Props) {
                   {t.name}
                 </Badge>
               ))}
+              {game.source === "BGG" && game.bggId ? (
+                <a
+                  href={`https://boardgamegeek.com/boardgame/${game.bggId}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-full border border-input bg-background px-2.5 py-0.5 text-xs font-normal text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                >
+                  BGG
+                  <ExternalLink className="size-3" />
+                </a>
+              ) : null}
             </div>
           ) : null}
 
-          {/* Auteur / éditeur */}
-          {game.publisher || game.designer ? (
-            <p className="text-xs text-muted-foreground">
-              {game.designer ? <>par {game.designer}</> : null}
-              {game.designer && game.publisher ? " · " : null}
-              {game.publisher ? (
-                <span className="inline-flex items-center gap-1">
-                  <Factory className="size-3" />
-                  {game.publisher}
-                </span>
-              ) : null}
-            </p>
-          ) : null}
-
-          {/* Stats */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary" className="gap-1 font-normal">
-              <Users className="size-3" />
-              {formatPlayersLong(game.minPlayers, game.maxPlayers)}
-            </Badge>
-            {duration ? (
-              <Badge variant="secondary" className="gap-1 font-normal">
-                <Clock className="size-3" />
-                {duration}
-              </Badge>
-            ) : null}
-            {game.minAge != null ? (
-              <Badge variant="secondary" className="gap-1 font-normal">
-                <Baby className="size-3" />
-                {game.minAge}+
-              </Badge>
-            ) : null}
-            {game.complexity != null ? (
-              <Badge variant="secondary" className="gap-1 font-normal">
-                <PenLine className="size-3" />
-                <ComplexityDots value={game.complexity} />
-              </Badge>
-            ) : null}
+          {/* Stats cards : grille 2×2 dans un Dialog (étroit) */}
+          <div className="grid grid-cols-2 gap-3">
+            <StatCard
+              icon={Users}
+              label="Joueurs"
+              value={formatPlayers(game.minPlayers, game.maxPlayers)}
+              accent="bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+            />
+            <StatCard
+              icon={Clock}
+              label="Durée"
+              value={duration ?? "—"}
+              accent="bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300"
+            />
+            <StatCard
+              icon={PenLine}
+              label="Complexité"
+              value={
+                game.complexity != null ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <ComplexityDots value={game.complexity} />
+                    <span className="text-xs text-muted-foreground">
+                      {game.complexity.toFixed(1)}
+                    </span>
+                  </span>
+                ) : (
+                  "—"
+                )
+              }
+              accent="bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
+            />
+            <StatCard
+              icon={Baby}
+              label="Âge"
+              value={game.minAge != null ? `${game.minAge}+` : "—"}
+              accent="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+            />
           </div>
 
           {/* Description */}
@@ -212,7 +237,7 @@ export function GameCard({ game }: Props) {
 
           {/* Note perso */}
           {note?.rating || note?.comment ? (
-            <div className="space-y-2 rounded-lg bg-muted/30 p-3">
+            <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 Mes notes
               </p>

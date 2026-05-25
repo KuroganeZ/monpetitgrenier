@@ -122,15 +122,31 @@ export function GameCard({ game }: Props) {
           détaillée (mêmes stat cards, mêmes badges, même placeholder). */}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[85vh] gap-4 overflow-y-auto sm:max-w-xl">
-          {/* Image (ou placeholder gradient) en hero */}
+          {/* Image (ou placeholder gradient) en hero.
+              Pattern "image + background flou de la même image" :
+                - object-contain pour ne pas rogner les côtés (visuel
+                  type "Spotify cover")
+                - une copie floutée + scale derrière remplit le cadre
+                  sans bandes neutres moches
+              Sécurité : la copie floutée est aria-hidden (décorative). */}
           {game.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={game.imageUrl}
-              alt=""
-              loading="lazy"
-              className="-mx-6 -mt-6 mb-1 h-56 w-[calc(100%+3rem)] rounded-t-xl object-cover"
-            />
+            <div className="-mx-6 -mt-6 mb-1 relative h-56 w-[calc(100%+3rem)] overflow-hidden rounded-t-xl bg-muted">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={game.imageUrl}
+                alt=""
+                aria-hidden
+                loading="lazy"
+                className="absolute inset-0 size-full scale-110 object-cover opacity-40 blur-xl"
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={game.imageUrl}
+                alt=""
+                loading="lazy"
+                className="relative size-full object-contain"
+              />
+            </div>
           ) : (
             <div className="-mx-6 -mt-6 mb-1 flex h-56 w-[calc(100%+3rem)] items-center justify-center rounded-t-xl bg-gradient-to-br from-amber-50 to-amber-100 text-amber-700 dark:from-amber-950 dark:to-amber-900 dark:text-amber-300">
               <Dices className="size-16 opacity-60" />

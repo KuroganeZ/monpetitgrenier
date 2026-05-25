@@ -91,16 +91,29 @@ export function GameDetailView({
 
       {/* Hero : image + identité + actions */}
       <section className="grid grid-cols-1 gap-6 sm:grid-cols-[minmax(180px,260px)_1fr] sm:items-start">
-        {/* Image (ou placeholder si absente) */}
+        {/* Image (ou placeholder si absente).
+            Pattern "image + blur background" pour ne rien rogner même
+            si l'image source a un ratio différent du conteneur 4:3
+            (cas typique des couvertures de boîte ~16:10). */}
         <div className="overflow-hidden rounded-xl border bg-muted shadow-sm">
           {game.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={game.imageUrl}
-              alt={game.name}
-              loading="lazy"
-              className="aspect-[4/3] w-full object-cover"
-            />
+            <div className="relative aspect-[4/3] w-full">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={game.imageUrl}
+                alt=""
+                aria-hidden
+                loading="lazy"
+                className="absolute inset-0 size-full scale-110 object-cover opacity-40 blur-xl"
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={game.imageUrl}
+                alt={game.name}
+                loading="lazy"
+                className="relative size-full object-contain"
+              />
+            </div>
           ) : (
             <div className="flex aspect-[4/3] w-full items-center justify-center bg-gradient-to-br from-amber-50 to-amber-100 text-amber-700 dark:from-amber-950 dark:to-amber-900 dark:text-amber-300">
               <Dices className="size-16 opacity-60" />

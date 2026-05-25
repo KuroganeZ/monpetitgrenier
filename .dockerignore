@@ -22,6 +22,9 @@ Thumbs.db
 .env.*
 !.env.example
 
+# Dumps Postgres — JAMAIS dans l'image (données utilisateur sensibles).
+backups
+
 # Fichiers Docker eux-mêmes (le build n'en a pas besoin pour tourner).
 Dockerfile*
 .dockerignore

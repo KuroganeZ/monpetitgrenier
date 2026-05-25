@@ -34,6 +34,10 @@ yarn-error.log*
 .env*
 !.env.example
 
+# Backups Postgres (dumps de la DB) — JAMAIS committer, contient des
+# données utilisateur. Créés par le container postgres-backup côté NAS.
+backups/
+
 # vercel
 .vercel
 

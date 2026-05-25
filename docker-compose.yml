@@ -51,6 +51,49 @@ services:
     # ports:
     #   - "127.0.0.1:5433:5432"
 
+  # ─── Backup automatisé de la base ────────────────────────────────────────
+  # Container sidecar qui dump postgres toutes les nuits. Les fichiers
+  # atterrissent dans ./backups (bind mount, visible depuis le NAS) — ils
+  # sont donc inclus dans les snapshots UGREEN qui prennent ensuite le
+  # relais pour une 2e couche de protection.
+  #
+  # Rotation auto : 7 quotidiens + 4 hebdomadaires + 6 mensuels = ~17
+  # fichiers historiques au total, ~10-50 Mo chacun pour une DB MVP.
+  #
+  # ⚠️ Pour RESTAURER un dump :
+  #   1. Décompresser : gunzip backups/last/monpetitgrenier-AAAAMMJJ-HHMMSS.sql.gz
+  #   2. docker compose stop app
+  #   3. cat backup.sql | docker compose exec -T postgres \
+  #        psql -U $POSTGRES_USER -d $POSTGRES_DB
+  #   4. docker compose start app
+  #
+  # Pour forcer un backup manuel immédiat :
+  #   docker compose exec postgres-backup /backup.sh
+  postgres-backup:
+    image: prodrigestivill/postgres-backup-local:16-alpine
+    container_name: monpetitgrenier-postgres-backup
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      # Cron-style. "@daily" = tous les jours à 00:00. Voir le README de
+      # l'image pour d'autres patterns (@hourly, "0 3 * * *", etc.).
+      SCHEDULE: "@daily"
+      BACKUP_KEEP_DAYS: 7
+      BACKUP_KEEP_WEEKS: 4
+      BACKUP_KEEP_MONTHS: 6
+      BACKUP_DIR: /backups
+    volumes:
+      # Bind mount : les dumps sont sur le NAS, accessibles aux snapshots.
+      - ./backups:/backups
+    # Ce service n'a besoin que du default network (pour parler à postgres) —
+    # pas d'exposition externe, pas de Caddy.
+
   # ─── Application Next.js ────────────────────────────────────────────────
   app:
     build:

@@ -171,7 +171,12 @@ export default async function OwnerNightDetailPage({ params }: Props) {
         <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
           Lien d&apos;invitation
         </h2>
-        <ShareLink shareCode={night.shareCode} />
+        <ShareLink
+          shareCode={night.shareCode}
+          title={night.title}
+          date={night.date}
+          location={night.location}
+        />
       </section>
 
       {/* Participants */}

@@ -68,6 +68,29 @@ export async function getNightForGuest(
   });
 }
 
+/**
+ * Incrémente le compteur d'ouvertures du lien partageable. Best-effort :
+ * silent fail si la soirée n'existe pas (la page hôte fera déjà notFound).
+ *
+ * À appeler au début du rendu de /n/[shareCode] (en parallèle du fetch
+ * principal pour ne pas pénaliser la latence).
+ *
+ * Note : on compte CHAQUE GET (incluant refreshes navigateur et visites
+ * du owner lui-même). Métrique grossière mais suffisante pour répondre
+ * à "est-ce que mes invités cliquent vraiment sur le lien ?".
+ */
+export async function trackNightView(shareCode: string): Promise<void> {
+  try {
+    await db.night.update({
+      where: { shareCode },
+      data: { linkOpenedCount: { increment: 1 } },
+      select: { id: true },
+    });
+  } catch {
+    // Silent : ne doit jamais casser le rendu de la page invité.
+  }
+}
+
 /** Vue détaillée d'une soirée pour le propriétaire (lookup par id). */
 export async function getNightForOwner(
   id: string,

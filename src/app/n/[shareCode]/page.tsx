@@ -38,7 +38,11 @@ import {
   formatMinutesAsDuration,
 } from "@/lib/format-game";
 import { computeRecommendation } from "@/lib/recommendation";
-import { getNightByShareCode, getNightForGuest } from "@/server/nights";
+import {
+  getNightByShareCode,
+  getNightForGuest,
+  trackNightView,
+} from "@/server/nights";
 import { getCurrentParticipant } from "@/server/participants";
 import { getRecommendationContext } from "@/server/recommendation-context";
 import { JoinForm } from "./join-form";
@@ -83,11 +87,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function GuestNightPage({ params }: Props) {
   const { shareCode } = await params;
 
-  // Parallélisé : 3 requêtes indépendantes.
+  // Parallélisé : 4 requêtes indépendantes. trackNightView est en
+  // best-effort (silent fail interne), elle ne bloque jamais le rendu.
   const [night, me, recoContext] = await Promise.all([
     getNightForGuest(shareCode),
     getCurrentParticipant(shareCode),
     getRecommendationContext(),
+    trackNightView(shareCode),
   ]);
   if (!night) notFound();
 

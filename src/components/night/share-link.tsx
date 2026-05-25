@@ -57,7 +57,7 @@ function buildShareMessage(
     `📅 ${formatNightDate(date)}`,
     ...(location ? [`📍 ${location}`] : []),
     "",
-    `Réponds ici : ${url}`,
+    `Tu en es ? 👉 ${url}`,
   ];
   return lines.join("\n");
 }

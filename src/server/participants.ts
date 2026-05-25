@@ -56,7 +56,9 @@ export async function createParticipant(
   const cookieId = randomBytes(16).toString("hex");
 
   const created = await db.participant.create({
-    data: { nightId, name: finalName, cookieId },
+    // lastSeenAt = now() à la création : un participant qui vient de
+    // rejoindre est par définition actif maintenant.
+    data: { nightId, name: finalName, cookieId, lastSeenAt: new Date() },
     select: { id: true, cookieId: true },
   });
 
@@ -73,14 +75,17 @@ export async function setParticipantRsvp(
   if (rsvp === "NO") {
     await db.$transaction([
       db.vote.deleteMany({ where: { participantId } }),
-      db.participant.update({ where: { id: participantId }, data: { rsvp } }),
+      db.participant.update({
+        where: { id: participantId },
+        data: { rsvp, lastSeenAt: new Date() },
+      }),
     ]);
     return;
   }
 
   await db.participant.update({
     where: { id: participantId },
-    data: { rsvp },
+    data: { rsvp, lastSeenAt: new Date() },
   });
 }
 
@@ -90,7 +95,7 @@ export async function setParticipantAlternativeDate(
 ): Promise<void> {
   await db.participant.update({
     where: { id: participantId },
-    data: { alternativeDate: date },
+    data: { alternativeDate: date, lastSeenAt: new Date() },
   });
 }
 
@@ -112,6 +117,7 @@ export async function setParticipantContributions(
       proposedGameName: input.proposedGameName || null,
       foodContribution: input.foodContribution || null,
       drinkContribution: input.drinkContribution || null,
+      lastSeenAt: new Date(),
     },
   });
 }

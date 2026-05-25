@@ -155,6 +155,12 @@ model Night {
   description String?
   // Notes ajoutées a posteriori par l'organisateur (debrief de la soirée).
   recap       String?
+  // Compteur incrémenté à chaque GET de la page /n/[shareCode] (vue
+  // invité). Métrique d'engagement basique pour aider l'owner à
+  // comprendre si ses invités cliquent vraiment sur le lien.
+  // Pas d'identification ni de tracking individuel — juste un compteur
+  // agrégé. Inclut les visites du owner lui-même.
+  linkOpenedCount Int @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -178,6 +184,10 @@ model Participant {
   foodContribution  String?
   drinkContribution String?
   joinedAt          DateTime @default(now())
+  // Dernière action serveur faite par cet invité (RSVP, vote,
+  // contribution…). Permet à l'owner de voir qui est actif récemment
+  // sans tracker quoi que ce soit d'identifiant supplémentaire.
+  lastSeenAt        DateTime?
   updatedAt         DateTime @updatedAt
 
   night Night  @relation(fields: [nightId], references: [id], onDelete: Cascade)

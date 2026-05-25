@@ -29,13 +29,25 @@ export async function toggleVote(
     select: { id: true },
   });
 
+  // Toute action de vote touche aussi lastSeenAt du participant.
+  // Atomique avec le toggle pour rester cohérent.
   if (existing) {
-    await db.vote.delete({ where: { id: existing.id } });
+    await db.$transaction([
+      db.vote.delete({ where: { id: existing.id } }),
+      db.participant.update({
+        where: { id: participantId },
+        data: { lastSeenAt: new Date() },
+      }),
+    ]);
     return "removed";
   }
 
-  await db.vote.create({
-    data: { nightGameId, participantId },
-  });
+  await db.$transaction([
+    db.vote.create({ data: { nightGameId, participantId } }),
+    db.participant.update({
+      where: { id: participantId },
+      data: { lastSeenAt: new Date() },
+    }),
+  ]);
   return "created";
 }

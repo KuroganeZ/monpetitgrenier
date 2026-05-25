@@ -23,7 +23,8 @@ import { OwnerNightGames } from "@/components/night/owner-night-games";
 import { RecommendationCard } from "@/components/night/recommendation-card";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
 import { ShareLink } from "@/components/night/share-link";
-import { formatNightDate } from "@/lib/format-date";
+import { formatNightDate, formatRelativeTime } from "@/lib/format-date";
+import { Eye } from "lucide-react";
 import { computeRecommendation } from "@/lib/recommendation";
 import { getNightForOwner, listGamesNotInNight } from "@/server/nights";
 import { getRecommendationContext } from "@/server/recommendation-context";
@@ -177,6 +178,14 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           date={night.date}
           location={night.location}
         />
+        {/* Métrique d'engagement : nombre d'ouvertures du lien.
+            Compteur agrégé (chaque GET sur /n/[shareCode]), inclut
+            les visites du owner lui-même et les refreshes. Suffisant
+            pour répondre à "est-ce que les invités cliquent vraiment ?". */}
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Eye className="size-3.5" />
+          Lien ouvert {night.linkOpenedCount} fois
+        </p>
       </section>
 
       {/* Participants */}
@@ -207,6 +216,11 @@ export default async function OwnerNightDetailPage({ params }: Props) {
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="font-medium">{p.name}</span>
                     <RsvpBadge rsvp={p.rsvp} />
+                    {p.lastSeenAt ? (
+                      <span className="text-xs text-muted-foreground">
+                        · {formatRelativeTime(p.lastSeenAt)}
+                      </span>
+                    ) : null}
                     {p.alternativeDate ? (
                       <span className="ml-auto text-xs text-muted-foreground">
                         propose :{" "}

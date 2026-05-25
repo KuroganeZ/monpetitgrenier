@@ -7,5 +7,7 @@
 
 export {
   deleteGameAction,
+  linkExtensionAction,
   toggleWishlistAction,
+  unlinkExtensionAction,
 } from "../../library/[id]/actions";

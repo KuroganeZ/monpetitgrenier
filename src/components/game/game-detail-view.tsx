@@ -22,6 +22,7 @@ import {
   ExternalLink,
   History,
   PenLine,
+  Puzzle,
   Star,
   Users,
 } from "lucide-react";
@@ -34,6 +35,12 @@ import {
   DeleteGameDialog,
   type DeleteGameAction,
 } from "@/components/game/delete-game-dialog";
+import {
+  ExtensionsSection,
+  type LinkExtensionAction,
+  type LinkableGame,
+  type UnlinkExtensionAction,
+} from "@/components/game/extensions-section";
 import { StatCard } from "@/components/game/stat-card";
 import {
   ToggleWishlistButton,
@@ -65,6 +72,15 @@ type Props = {
    * affiché dans la barre d'actions.
    */
   toggleWishlistAction: ToggleWishlistAction;
+  /**
+   * Jeux candidats pour la liaison d'extension : selon que le jeu courant
+   * est lui-même une extension ou non, ces candidats sont soit des jeux
+   * de base potentiels, soit des extensions potentielles. Filtré côté
+   * serveur (cf. listGamesLinkableAsExtension / AsParent).
+   */
+  linkableGames: LinkableGame[];
+  linkExtensionAction: LinkExtensionAction;
+  unlinkExtensionAction: UnlinkExtensionAction;
 };
 
 export function GameDetailView({
@@ -75,6 +91,9 @@ export function GameDetailView({
   deleteAction,
   redirectAfterDelete,
   toggleWishlistAction,
+  linkableGames,
+  linkExtensionAction,
+  unlinkExtensionAction,
 }: Props) {
   const duration = formatDuration(game.durationMin, game.durationMax);
   const note = game.personalNote;
@@ -127,6 +146,22 @@ export function GameDetailView({
             <h1 className="text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
               {game.name}
             </h1>
+            {game.parentGame ? (
+              <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                <Puzzle className="size-3.5" />
+                Extension de{" "}
+                <Link
+                  href={
+                    game.parentGame.wishlist
+                      ? `/wishlist/${game.parentGame.id}`
+                      : `/library/${game.parentGame.id}`
+                  }
+                  className="font-medium text-foreground underline underline-offset-2 hover:text-amber-700 dark:hover:text-amber-400"
+                >
+                  {game.parentGame.name}
+                </Link>
+              </p>
+            ) : null}
             {game.publisher || game.designer ? (
               <p className="text-sm text-muted-foreground">
                 {game.designer ? <>par {game.designer}</> : null}
@@ -321,6 +356,22 @@ export function GameDetailView({
           </div>
         </section>
       ) : null}
+
+      {/* Extensions / Jeu de base — section pleine largeur. Le composant
+          se charge de décider quoi afficher selon le statut du jeu. */}
+      <ExtensionsSection
+        gameId={game.id}
+        parentGame={game.parentGame}
+        extensions={game.extensions.map((e) => ({
+          id: e.id,
+          name: e.name,
+          imageUrl: e.imageUrl,
+          wishlist: e.wishlist,
+        }))}
+        linkableGames={linkableGames}
+        linkAction={linkExtensionAction}
+        unlinkAction={unlinkExtensionAction}
+      />
     </div>
   );
 }

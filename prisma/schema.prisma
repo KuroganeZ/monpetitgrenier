@@ -88,11 +88,22 @@ model Game {
   // peut avoir plusieurs tags, et un tag peut être assigné à plusieurs jeux.
   types GameType[]
 
+  // Si non-null, ce Game est une EXTENSION du Game pointé par parentGameId.
+  // Profondeur limitée à 1 niveau (une extension ne peut pas avoir
+  // d'extensions) — enforcé côté serveur, pas par la DB.
+  // onDelete SetNull : si le jeu de base est supprimé, ses extensions
+  // deviennent orphelines (ré-attachables ailleurs).
+  parentGameId String?
+  parentGame   Game?   @relation("GameExtensions", fields: [parentGameId], references: [id], onDelete: SetNull)
+  extensions   Game[]  @relation("GameExtensions")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   personalNote PersonalGameNote?
   nightGames   NightGame[]
+
+  @@index([parentGameId])
 }
 
 /// Tag d'un jeu, classé par catégorie. Plusieurs tags par jeu via une

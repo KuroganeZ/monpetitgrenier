@@ -13,9 +13,35 @@ import type { BggGameDetails } from "@/lib/bgg";
 import { slugify } from "@/lib/slug";
 import { normalizeForDb, type GameFormValues } from "@/lib/validation/game";
 
+// Type utilisé partout où on manipule un jeu côté UI.
+// Inclut :
+//   - personalNote : note + commentaire perso de l'owner
+//   - types        : tags catégorisés
+//   - parentGame   : (select étroit) si le jeu est une extension, info
+//                    minimale du jeu de base pour afficher "Extension de X"
+//   - extensions   : la liste des extensions liées (vide si c'est lui-
+//                    même une extension, ou si pas d'extensions)
 export type GameWithNote = Prisma.GameGetPayload<{
-  include: { personalNote: true; types: true };
+  include: {
+    personalNote: true;
+    types: true;
+    parentGame: { select: { id: true; name: true; wishlist: true } };
+    extensions: {
+      include: { types: true; personalNote: true };
+      orderBy: { name: "asc" };
+    };
+  };
 }>;
+
+const GAME_INCLUDE = {
+  personalNote: true,
+  types: true,
+  parentGame: { select: { id: true, name: true, wishlist: true } },
+  extensions: {
+    include: { types: true, personalNote: true },
+    orderBy: { name: "asc" as const },
+  },
+} satisfies Prisma.GameInclude;
 
 /**
  * Liste les jeux, avec filtre optionnel sur `wishlist`.
@@ -29,14 +55,14 @@ export async function listGames(
   return db.game.findMany({
     where: filter?.wishlist != null ? { wishlist: filter.wishlist } : undefined,
     orderBy: { name: "asc" },
-    include: { personalNote: true, types: true },
+    include: GAME_INCLUDE,
   });
 }
 
 export async function getGameById(id: string): Promise<GameWithNote | null> {
   return db.game.findUnique({
     where: { id },
-    include: { personalNote: true, types: true },
+    include: GAME_INCLUDE,
   });
 }
 
@@ -210,6 +236,116 @@ export async function createGameFromBgg(
     select: { id: true },
   });
   return game;
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+//   Extensions (relation Game ↔ Game via parentGameId)
+// ──────────────────────────────────────────────────────────────────────────
+
+/**
+ * Lie un Game comme extension d'un autre Game (le "parent").
+ *
+ * Règles de validation (profondeur 1 — pas d'extension d'extension) :
+ *   - le parent et l'extension doivent être deux Game distincts
+ *   - le parent ne doit pas être lui-même une extension (parentGameId null)
+ *   - l'extension ne doit pas avoir elle-même des extensions liées
+ *
+ * Si l'extension est déjà liée à un autre parent, la liaison bascule
+ * vers le nouveau parent (pas d'erreur, comportement "déplacer").
+ */
+export async function linkExtensionToGame(
+  parentId: string,
+  extensionId: string,
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  if (parentId === extensionId) {
+    return { ok: false, reason: "Un jeu ne peut pas être sa propre extension." };
+  }
+
+  const [parent, extension] = await Promise.all([
+    db.game.findUnique({
+      where: { id: parentId },
+      select: { id: true, parentGameId: true },
+    }),
+    db.game.findUnique({
+      where: { id: extensionId },
+      select: { id: true, _count: { select: { extensions: true } } },
+    }),
+  ]);
+
+  if (!parent) return { ok: false, reason: "Jeu de base introuvable." };
+  if (!extension) return { ok: false, reason: "Extension introuvable." };
+
+  if (parent.parentGameId !== null) {
+    return {
+      ok: false,
+      reason: "Le jeu de base est déjà une extension d'un autre jeu.",
+    };
+  }
+  if (extension._count.extensions > 0) {
+    return {
+      ok: false,
+      reason: "Ce jeu a déjà des extensions liées — il ne peut pas devenir lui-même une extension.",
+    };
+  }
+
+  await db.game.update({
+    where: { id: extensionId },
+    data: { parentGameId: parentId },
+  });
+  return { ok: true };
+}
+
+/** Délie une extension de son jeu de base (parentGameId = null). */
+export async function unlinkExtensionFromGame(
+  extensionId: string,
+): Promise<{ ok: true }> {
+  await db.game.update({
+    where: { id: extensionId },
+    data: { parentGameId: null },
+  });
+  return { ok: true };
+}
+
+/**
+ * Liste les jeux qui peuvent être ajoutés comme extension du `parentId`.
+ * Critères : ≠ parent, pas un jeu qui a lui-même des extensions liées
+ * (profondeur 1 oblige).
+ *
+ * Note : on ne filtre pas `parentGameId != parentId` côté SQL — en
+ * Postgres `NULL != X` renvoie NULL (= false en WHERE), ce qui exclurait
+ * tous les jeux non-liés. Les jeux déjà extension de ce même parent
+ * apparaissent donc dans la liste — re-cliquer dessus est idempotent
+ * (Prisma update vers la même valeur, pas d'erreur).
+ */
+export async function listGamesLinkableAsExtension(
+  parentId: string,
+): Promise<Array<{ id: string; name: string; imageUrl: string | null; wishlist: boolean }>> {
+  return db.game.findMany({
+    where: {
+      id: { not: parentId },
+      // Pas un jeu qui a lui-même des extensions
+      extensions: { none: {} },
+    },
+    select: { id: true, name: true, imageUrl: true, wishlist: true },
+    orderBy: { name: "asc" },
+  });
+}
+
+/**
+ * Liste les jeux qui peuvent devenir le jeu de base de l'extension passée.
+ * Critères : ≠ l'extension elle-même, et pas lui-même une extension.
+ */
+export async function listGamesLinkableAsParent(
+  extensionId: string,
+): Promise<Array<{ id: string; name: string; imageUrl: string | null; wishlist: boolean }>> {
+  return db.game.findMany({
+    where: {
+      id: { not: extensionId },
+      parentGameId: null,
+    },
+    select: { id: true, name: true, imageUrl: true, wishlist: true },
+    orderBy: { name: "asc" },
+  });
 }
 
 /**

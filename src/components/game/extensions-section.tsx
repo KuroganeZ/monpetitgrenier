@@ -1,0 +1,328 @@
+// Section "Extensions" affichée sur la fiche d'un jeu.
+//
+// Deux cas d'usage selon le statut du jeu courant :
+//
+//   1. Le jeu est lui-même une extension (parentGameId ≠ null)
+//      → bandeau "Extension de [parent]" + lien vers la fiche parent
+//      → bouton "Lier à un autre jeu de base" (change de parent)
+//      → bouton "Délier" (devient un jeu standalone)
+//
+//   2. Le jeu est un jeu de base potentiel (parentGameId = null)
+//      → liste des extensions liées (mini-cards)
+//      → bouton "Ajouter une extension"
+//
+// Le sélecteur de jeu (Dialog modal avec recherche) est intégré dans ce
+// même composant — pas besoin de Popover/Command externes.
+
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Bookmark,
+  Dices,
+  Link as LinkIcon,
+  Loader2,
+  Plus,
+  Puzzle,
+  Search,
+  Unlink,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+
+export type LinkableGame = {
+  id: string;
+  name: string;
+  imageUrl: string | null;
+  wishlist: boolean;
+};
+
+export type Extension = {
+  id: string;
+  name: string;
+  imageUrl: string | null;
+  wishlist: boolean;
+};
+
+export type LinkExtensionAction = (
+  parentId: string,
+  extensionId: string,
+) => Promise<{ ok: true } | { ok: false; error: string }>;
+
+export type UnlinkExtensionAction = (
+  extensionId: string,
+) => Promise<{ ok: true } | { ok: false; error: string }>;
+
+type Props = {
+  gameId: string;
+  parentGame: { id: string; name: string; wishlist: boolean } | null;
+  extensions: Extension[];
+  /** Liste des jeux candidats pour être ajoutés/changés. Filtrée serveur. */
+  linkableGames: LinkableGame[];
+  linkAction: LinkExtensionAction;
+  unlinkAction: UnlinkExtensionAction;
+};
+
+export function ExtensionsSection({
+  gameId,
+  parentGame,
+  extensions,
+  linkableGames,
+  linkAction,
+  unlinkAction,
+}: Props) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [pendingId, setPendingId] = useState<string | null>(null);
+
+  const isExtension = parentGame !== null;
+
+  // Filtre simple en JS (volume faible : la collection complète).
+  const filtered = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    if (needle === "") return linkableGames;
+    return linkableGames.filter((g) =>
+      g.name.toLowerCase().includes(needle),
+    );
+  }, [search, linkableGames]);
+
+  function handleSelect(targetId: string) {
+    setPendingId(targetId);
+    startTransition(async () => {
+      const result = isExtension
+        ? // Sur la fiche d'une extension, "targetId" = nouveau parent.
+          await linkAction(targetId, gameId)
+        : // Sur la fiche d'un jeu de base, "targetId" = nouvelle extension.
+          await linkAction(gameId, targetId);
+      setPendingId(null);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(
+        isExtension
+          ? "Lien vers le jeu de base mis à jour"
+          : "Extension ajoutée",
+      );
+      setDialogOpen(false);
+      setSearch("");
+      router.refresh();
+    });
+  }
+
+  function handleUnlink() {
+    if (!isExtension) return;
+    setPendingId("unlink");
+    startTransition(async () => {
+      const result = await unlinkAction(gameId);
+      setPendingId(null);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success("Lien retiré");
+      router.refresh();
+    });
+  }
+
+  // Section toujours visible : même sans extensions liées et sans
+  // candidats, on affiche la zone pour que l'utilisateur comprenne où
+  // gérer les extensions sur la fiche.
+
+  return (
+    <section className="space-y-3">
+      <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
+        <Puzzle className="size-4" />
+        {isExtension ? "Jeu de base" : "Extensions"}
+      </h2>
+
+      {isExtension && parentGame ? (
+        // Cas "ce jeu est une extension" — bandeau parent + actions.
+        <div className="rounded-xl border bg-card p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <LinkIcon className="size-4 shrink-0 text-muted-foreground" />
+            <p className="flex-1 text-sm">
+              Extension de{" "}
+              <Link
+                href={
+                  parentGame.wishlist
+                    ? `/wishlist/${parentGame.id}`
+                    : `/library/${parentGame.id}`
+                }
+                className="font-medium text-foreground underline underline-offset-2 hover:text-amber-700 dark:hover:text-amber-400"
+              >
+                {parentGame.name}
+              </Link>
+            </p>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setDialogOpen(true)}
+                disabled={isPending || linkableGames.length === 0}
+              >
+                <LinkIcon className="size-3.5" />
+                Changer
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleUnlink}
+                disabled={isPending}
+              >
+                {pendingId === "unlink" ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  <Unlink className="size-3.5" />
+                )}
+                Délier
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        // Cas "ce jeu est un jeu de base potentiel" — liste des extensions
+        // liées + bouton d'ajout.
+        <div className="space-y-2">
+          {extensions.length > 0 ? (
+            <ul className="divide-y rounded-xl border bg-card">
+              {extensions.map((ext) => (
+                <li key={ext.id}>
+                  <Link
+                    href={
+                      ext.wishlist
+                        ? `/wishlist/${ext.id}`
+                        : `/library/${ext.id}`
+                    }
+                    className="flex items-center gap-3 px-4 py-3 transition hover:bg-muted/50"
+                  >
+                    {ext.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={ext.imageUrl}
+                        alt=""
+                        loading="lazy"
+                        className="size-10 shrink-0 rounded-md object-cover"
+                      />
+                    ) : (
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                        <Dices className="size-4" />
+                      </div>
+                    )}
+                    <span className="flex flex-1 items-center gap-2 truncate font-medium">
+                      {ext.name}
+                      {ext.wishlist ? (
+                        <Bookmark
+                          className="size-3.5 shrink-0 text-violet-600 dark:text-violet-400"
+                          aria-label="En wishlist"
+                        />
+                      ) : null}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm italic text-muted-foreground">
+              Aucune extension liée à ce jeu.
+            </p>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setDialogOpen(true)}
+            disabled={isPending || linkableGames.length === 0}
+            className="w-full"
+          >
+            <Plus />
+            Ajouter une extension
+          </Button>
+        </div>
+      )}
+
+      {/* Dialog de sélection — affiche la liste linkable + recherche */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-h-[80vh] gap-4 overflow-hidden sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {isExtension
+                ? "Lier à un jeu de base"
+                : "Ajouter une extension"}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Rechercher un jeu..."
+              className="pl-9"
+              autoFocus
+            />
+          </div>
+
+          {filtered.length === 0 ? (
+            <p className="py-8 text-center text-sm italic text-muted-foreground">
+              Aucun jeu ne correspond.
+            </p>
+          ) : (
+            <ul className="-mx-2 max-h-96 overflow-y-auto">
+              {filtered.map((g) => (
+                <li key={g.id}>
+                  <button
+                    type="button"
+                    onClick={() => handleSelect(g.id)}
+                    disabled={isPending}
+                    className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left transition hover:bg-muted disabled:opacity-50"
+                  >
+                    {g.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={g.imageUrl}
+                        alt=""
+                        loading="lazy"
+                        className="size-10 shrink-0 rounded-md object-cover"
+                      />
+                    ) : (
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                        <Dices className="size-4" />
+                      </div>
+                    )}
+                    <span className="flex flex-1 items-center gap-2 truncate font-medium">
+                      {g.name}
+                      {g.wishlist ? (
+                        <Bookmark
+                          className="size-3.5 shrink-0 text-violet-600 dark:text-violet-400"
+                          aria-label="En wishlist"
+                        />
+                      ) : null}
+                    </span>
+                    {pendingId === g.id ? (
+                      <Loader2 className="size-4 animate-spin text-muted-foreground" />
+                    ) : null}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}

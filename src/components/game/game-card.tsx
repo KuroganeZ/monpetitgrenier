@@ -16,6 +16,7 @@ import {
   Edit,
   ExternalLink,
   PenLine,
+  Puzzle,
   Star,
   Users,
 } from "lucide-react";
@@ -66,7 +67,20 @@ export function GameCard({ game }: Props) {
           <CardHeader className="px-5 pt-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
-                <CardTitle className="text-base">{game.name}</CardTitle>
+                <CardTitle className="flex items-center gap-1.5 text-base">
+                  {game.parentGame ? (
+                    <Puzzle
+                      className="size-3.5 shrink-0 text-muted-foreground"
+                      aria-label={`Extension de ${game.parentGame.name}`}
+                    />
+                  ) : null}
+                  <span className="truncate">{game.name}</span>
+                </CardTitle>
+                {game.parentGame ? (
+                  <p className="truncate text-xs text-muted-foreground">
+                    Extension de {game.parentGame.name}
+                  </p>
+                ) : null}
                 <div className="flex flex-wrap items-center gap-1.5">
                   {game.wishlist ? (
                     <Badge
@@ -151,6 +165,22 @@ export function GameCard({ game }: Props) {
             <DialogTitle className="text-2xl leading-tight">
               {game.name}
             </DialogTitle>
+            {game.parentGame ? (
+              <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                <Puzzle className="size-3.5" />
+                Extension de{" "}
+                <Link
+                  href={
+                    game.parentGame.wishlist
+                      ? `/wishlist/${game.parentGame.id}`
+                      : `/library/${game.parentGame.id}`
+                  }
+                  className="font-medium text-foreground underline underline-offset-2 hover:text-amber-700 dark:hover:text-amber-400"
+                >
+                  {game.parentGame.name}
+                </Link>
+              </p>
+            ) : null}
             {game.publisher || game.designer ? (
               <p className="text-sm text-muted-foreground">
                 {game.designer ? <>par {game.designer}</> : null}

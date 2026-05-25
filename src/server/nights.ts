@@ -28,7 +28,12 @@ export type NightWithDetails = Prisma.NightGetPayload<{
     participants: true;
     nightGames: {
       include: {
-        game: { include: { types: true } };
+        game: {
+          include: {
+            types: true;
+            parentGame: { select: { id: true; name: true; wishlist: true } };
+          };
+        };
         votes: { select: { participantId: true } };
       };
     };
@@ -39,7 +44,14 @@ const DETAILS_INCLUDE = {
   participants: { orderBy: { joinedAt: "asc" } },
   nightGames: {
     include: {
-      game: { include: { types: true } },
+      // Inclut parentGame pour pouvoir afficher "Extension de X" sur les
+      // cards de jeux proposés (côté owner et côté invité).
+      game: {
+        include: {
+          types: true,
+          parentGame: { select: { id: true, name: true, wishlist: true } },
+        },
+      },
       votes: { select: { participantId: true } },
     },
     orderBy: { createdAt: "asc" },
@@ -77,7 +89,12 @@ export async function listGamesNotInNight(nightId: string) {
       wishlist: false,
     },
     orderBy: { name: "asc" },
-    include: { types: true },
+    include: {
+      types: true,
+      // Inclus pour pouvoir afficher "Extension de X" dans le picker
+      // "ajouter un jeu" côté owner.
+      parentGame: { select: { id: true, name: true, wishlist: true } },
+    },
   });
 }
 

@@ -8,7 +8,12 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
-import { deleteGame, toggleGameWishlist } from "@/server/games";
+import {
+  deleteGame,
+  linkExtensionToGame,
+  toggleGameWishlist,
+  unlinkExtensionFromGame,
+} from "@/server/games";
 
 export async function deleteGameAction(
   id: string,
@@ -28,6 +33,63 @@ export async function deleteGameAction(
   } catch (err) {
     console.error("[deleteGameAction]", err);
     return { ok: false, reason: "Erreur lors de la suppression. Réessaie." };
+  }
+}
+
+/**
+ * Lie un Game comme extension d'un autre Game (jeu de base).
+ *
+ * Validations métier dans linkExtensionToGame (profondeur 1, pas de
+ * self-référence, etc.) — on remonte juste le résultat au client.
+ *
+ * Revalide les fiches du parent ET de l'extension (les deux changent
+ * d'affichage : le parent gagne une extension, l'extension affiche
+ * "Extension de…").
+ */
+export async function linkExtensionAction(
+  parentId: string,
+  extensionId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { ok: false, error: "Non authentifié" };
+  }
+
+  try {
+    const result = await linkExtensionToGame(parentId, extensionId);
+    if (!result.ok) return { ok: false, error: result.reason };
+    revalidatePath(`/library/${parentId}`);
+    revalidatePath(`/library/${extensionId}`);
+    revalidatePath(`/wishlist/${parentId}`);
+    revalidatePath(`/wishlist/${extensionId}`);
+    revalidatePath("/library");
+    revalidatePath("/wishlist");
+    return { ok: true };
+  } catch (err) {
+    console.error("[linkExtensionAction]", err);
+    return { ok: false, error: "Erreur lors de la liaison." };
+  }
+}
+
+/** Délie une extension de son jeu de base. */
+export async function unlinkExtensionAction(
+  extensionId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { ok: false, error: "Non authentifié" };
+  }
+
+  try {
+    await unlinkExtensionFromGame(extensionId);
+    revalidatePath(`/library/${extensionId}`);
+    revalidatePath(`/wishlist/${extensionId}`);
+    revalidatePath("/library");
+    revalidatePath("/wishlist");
+    return { ok: true };
+  } catch (err) {
+    console.error("[unlinkExtensionAction]", err);
+    return { ok: false, error: "Erreur lors du déliage." };
   }
 }
 

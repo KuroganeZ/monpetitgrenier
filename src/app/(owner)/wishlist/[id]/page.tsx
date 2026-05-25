@@ -5,9 +5,18 @@
 
 import { notFound, redirect } from "next/navigation";
 import { GameDetailView } from "@/components/game/game-detail-view";
-import { getGameById } from "@/server/games";
+import {
+  getGameById,
+  listGamesLinkableAsExtension,
+  listGamesLinkableAsParent,
+} from "@/server/games";
 import { getGamePlayCount } from "@/server/history";
-import { deleteGameAction, toggleWishlistAction } from "./actions";
+import {
+  deleteGameAction,
+  linkExtensionAction,
+  toggleWishlistAction,
+  unlinkExtensionAction,
+} from "./actions";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -15,14 +24,19 @@ type Props = {
 
 export default async function WishlistGameDetailPage({ params }: Props) {
   const { id } = await params;
-  const [game, playCount] = await Promise.all([
-    getGameById(id),
-    getGamePlayCount(id),
-  ]);
+  const game = await getGameById(id);
   if (!game) notFound();
 
   // Redirect cross-section : un jeu non-wishlist n'a pas sa place ici.
   if (!game.wishlist) redirect(`/library/${id}`);
+
+  const isExtension = game.parentGameId !== null;
+  const [playCount, linkableGames] = await Promise.all([
+    getGamePlayCount(id),
+    isExtension
+      ? listGamesLinkableAsParent(id)
+      : listGamesLinkableAsExtension(id),
+  ]);
 
   return (
     <GameDetailView
@@ -33,6 +47,9 @@ export default async function WishlistGameDetailPage({ params }: Props) {
       deleteAction={deleteGameAction}
       redirectAfterDelete="/wishlist"
       toggleWishlistAction={toggleWishlistAction}
+      linkableGames={linkableGames}
+      linkExtensionAction={linkExtensionAction}
+      unlinkExtensionAction={unlinkExtensionAction}
     />
   );
 }

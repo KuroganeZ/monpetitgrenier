@@ -5,7 +5,7 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Baby, Clock, Factory, Heart, PenLine, Users } from "lucide-react";
+import { Baby, Clock, Factory, Heart, PenLine, Puzzle, Users } from "lucide-react";
 import type { Game, GameType } from "@prisma/client";
 import { toast } from "sonner";
 
@@ -27,7 +27,10 @@ type ToggleResult =
   | { ok: false; error: string };
 
 type Props = {
-  game: Game & { types: GameType[] };
+  game: Game & {
+    types: GameType[];
+    parentGame: { id: string; name: string; wishlist: boolean } | null;
+  };
   nightGameId: string;
   shareCode: string;
   voteCount: number;
@@ -144,7 +147,20 @@ export function ProposedGameCard({
         <CardHeader className="px-5 pt-5">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 space-y-1">
-              <CardTitle className="text-base">{game.name}</CardTitle>
+              <CardTitle className="flex items-center gap-1.5 text-base">
+                {game.parentGame ? (
+                  <Puzzle
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                    aria-label={`Extension de ${game.parentGame.name}`}
+                  />
+                ) : null}
+                <span className="truncate">{game.name}</span>
+              </CardTitle>
+              {game.parentGame ? (
+                <p className="truncate text-xs text-muted-foreground">
+                  Extension de {game.parentGame.name}
+                </p>
+              ) : null}
               {game.types.length > 0 ? (
                 <div className="flex flex-wrap gap-1">
                   {game.types.map((t) => (

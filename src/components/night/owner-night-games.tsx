@@ -14,6 +14,7 @@ import {
   Heart,
   Loader2,
   Plus,
+  Puzzle,
   Search,
   Trash2,
   Users,
@@ -45,7 +46,10 @@ import { Gamepad2 } from "lucide-react";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
-type GameWithType = Game & { types: GameType[] };
+type GameWithType = Game & {
+  types: GameType[];
+  parentGame: { id: string; name: string; wishlist: boolean } | null;
+};
 
 type NightGameWithVotes = NightGame & {
   game: GameWithType;
@@ -219,9 +223,20 @@ export function OwnerNightGames({
                 <CardHeader className="px-5 pt-5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 space-y-1">
-                      <CardTitle className="text-base">
-                        {ng.game.name}
+                      <CardTitle className="flex items-center gap-1.5 text-base">
+                        {ng.game.parentGame ? (
+                          <Puzzle
+                            className="size-3.5 shrink-0 text-muted-foreground"
+                            aria-label={`Extension de ${ng.game.parentGame.name}`}
+                          />
+                        ) : null}
+                        <span className="truncate">{ng.game.name}</span>
                       </CardTitle>
+                      {ng.game.parentGame ? (
+                        <p className="truncate text-xs text-muted-foreground">
+                          Extension de {ng.game.parentGame.name}
+                        </p>
+                      ) : null}
                       {ng.game.types.length > 0 ? (
                         <div className="flex flex-wrap gap-1">
                           {ng.game.types.map((t) => (
@@ -378,8 +393,19 @@ export function OwnerNightGames({
                             <div className="size-10 shrink-0 rounded-md bg-muted" />
                           )}
                           <div className="min-w-0 flex-1 space-y-0.5">
-                            <p className="truncate font-medium">{game.name}</p>
+                            <p className="flex items-center gap-1.5 truncate font-medium">
+                              {game.parentGame ? (
+                                <Puzzle
+                                  className="size-3 shrink-0 text-muted-foreground"
+                                  aria-label={`Extension de ${game.parentGame.name}`}
+                                />
+                              ) : null}
+                              <span className="truncate">{game.name}</span>
+                            </p>
                             <p className="text-xs text-muted-foreground">
+                              {game.parentGame ? (
+                                <>Extension de {game.parentGame.name} · </>
+                              ) : null}
                               {formatPlayers(
                                 game.minPlayers,
                                 game.maxPlayers,

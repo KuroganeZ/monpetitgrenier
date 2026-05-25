@@ -2,18 +2,21 @@
 #
 # Dockerfile multi-stage pour Mon Petit Grenier (Next.js 16 + Prisma).
 #
-# Trois stages pour minimiser la taille de l'image finale :
-#   1. deps    → installe toutes les dépendances (incluant devDeps pour builder)
-#   2. builder → lance `next build` qui produit .next/standalone (server.js minimal)
-#   3. runner  → image finale légère, contient juste ce qu'il faut pour `node server.js`
+# Trois stages :
+#   1. deps    → installe toutes les dépendances (incluant devDeps)
+#   2. builder → lance `next build` qui produit .next/standalone
+#   3. runner  → image finale minimaliste (~250 Mo)
 #
-# Pourquoi alpine ?  Image très légère (~5 Mo de base) — combinée avec
-# output: "standalone" de Next, l'image finale tourne autour de 200 Mo.
-#
-# Pourquoi libc6-compat + openssl ?  Prisma a besoin d'OpenSSL et de la libc
-# glibc-compat pour ses binaires natifs sur Alpine (musl).
+# Optimisations clés (cf. commit history pour le contexte) :
+#   - COPY --link partout entre stages : BuildKit crée des hardlinks
+#     au lieu de matérialiser les fichiers (massivement plus rapide
+#     sur disques lents, NAS notamment).
+#   - Au runner : installation globale de la CLI Prisma (~15 Mo) au
+#     lieu de copier le node_modules complet du builder (~500 Mo).
+#     L'image finale passe à ~250 Mo (vs ~700 Mo avant) et le COPY
+#     entre stages devient quasi-instantané.
 
-# ─── Stage 1 : deps ──────────────────────────────────────────────────────────
+# ─── Stage 1 : deps ──────────────────────────────────────────────────────
 FROM node:22-alpine AS deps
 RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
@@ -26,13 +29,13 @@ COPY prisma ./prisma
 
 RUN npm ci
 
-# ─── Stage 2 : builder ───────────────────────────────────────────────────────
+# ─── Stage 2 : builder ───────────────────────────────────────────────────
 FROM node:22-alpine AS builder
 RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
 
-COPY --from=deps /app/node_modules ./node_modules
-COPY . .
+COPY --link --from=deps /app/node_modules ./node_modules
+COPY --link . .
 
 # Désactive la télémétrie Next pendant le build.
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -44,7 +47,7 @@ ENV DATABASE_URL="postgresql://build:build@localhost:5432/build"
 
 RUN npm run build
 
-# ─── Stage 3 : runner ────────────────────────────────────────────────────────
+# ─── Stage 3 : runner ────────────────────────────────────────────────────
 FROM node:22-alpine AS runner
 RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
@@ -58,33 +61,31 @@ ENV HOSTNAME=0.0.0.0
 RUN addgroup --system --gid 1001 nodejs \
  && adduser --system --uid 1001 nextjs
 
-# Sortie standalone de Next : server.js + node_modules tracés (minimaux).
-COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+# Installation globale de la CLI Prisma uniquement (pour `migrate deploy`
+# au démarrage du container, cf. docker-entrypoint.sh).
+# La version DOIT matcher celle du devDependency (package.json) pour
+# rester compatible avec le client Prisma déjà inclus dans le standalone.
+RUN npm install -g --no-audit --no-fund prisma@6.19.3
+
+# Sortie standalone de Next : server.js minimal + node_modules tracés
+# par @vercel/nft (uniquement ce que l'app utilise réellement, dont
+# @prisma/client et son client généré). C'est ce qui sert au runtime.
+COPY --link --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 # `next build` ne copie PAS automatiquement public/ et .next/static/ dans
 # standalone — c'est documenté, à faire à la main.
-COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
-COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+COPY --link --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --link --from=builder --chown=nextjs:nodejs /app/public ./public
 
-# Prisma : pour lancer `prisma migrate deploy` au démarrage (cf.
-# docker-entrypoint.sh), on a besoin du CLI complet + de toutes ses deps
-# transitives (@prisma/migrate, @prisma/internals, etc.). Tenter de
-# copier sélectivement les packages Prisma est fragile — on copie donc
-# l'intégralité du node_modules du builder par-dessus le standalone.
-#
-# Le merge est sans risque : c'est le MÊME `npm ci` qui les a tous
-# générés, les versions sont strictement identiques entre standalone et
-# builder. L'image finale fait ~700 Mo au lieu de ~200, acceptable pour
-# un déploiement perso.
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
-
-COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
+# Schéma Prisma : nécessaire à `prisma migrate deploy` (l'entrypoint
+# le lit pour savoir quelles migrations appliquer).
+COPY --link --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 
 # Scripts utilitaires (création du compte propriétaire, etc.) — en JS pur
 # pour pouvoir tourner via `node` sans tsx. Lancés à la demande via
 # `docker compose exec app node scripts/<nom>.js`.
-COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
+COPY --link --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
 
-COPY --chown=nextjs:nodejs docker-entrypoint.sh ./
+COPY --link --chown=nextjs:nodejs docker-entrypoint.sh ./
 RUN chmod +x ./docker-entrypoint.sh
 
 USER nextjs

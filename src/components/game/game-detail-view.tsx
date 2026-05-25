@@ -29,6 +29,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { MarkdownContent } from "@/components/shared/markdown-content";
 import { ComplexityDots } from "@/components/game/complexity-dots";
+import { TagBadge } from "@/components/game/tag-badge";
 import {
   DeleteGameDialog,
   type DeleteGameAction,
@@ -43,7 +44,6 @@ import {
   formatPlayers,
   formatPlayersLong,
 } from "@/lib/format-game";
-import { typeColorClasses } from "@/lib/type-colors";
 import type { GameWithNote } from "@/server/games";
 
 type Props = {
@@ -147,13 +147,7 @@ export function GameDetailView({
                 </Badge>
               ) : null}
               {game.types.map((t) => (
-                <Badge
-                  key={t.id}
-                  variant="secondary"
-                  className={`font-normal ${typeColorClasses(t.name)}`}
-                >
-                  {t.name}
-                </Badge>
+                <TagBadge key={t.id} tag={t} />
               ))}
               {game.source === "BGG" && game.bggId ? (
                 <a

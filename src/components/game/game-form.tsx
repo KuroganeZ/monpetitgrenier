@@ -10,7 +10,7 @@ import { useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { Check, Loader2 } from "lucide-react";
+import { Check, ChevronDown, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -29,16 +29,27 @@ import { StarRating } from "@/components/game/star-rating";
 import { cn } from "@/lib/utils";
 import { typeColorClasses } from "@/lib/type-colors";
 import {
+  CATEGORY_EMOJIS,
+  CATEGORY_LABELS,
+  CATEGORY_ORDER,
+} from "@/lib/default-game-types";
+import {
   defaultGameFormValues,
   gameFormSchema,
   type GameFormValues,
 } from "@/lib/validation/game";
+import type { GameTypeCategory } from "@prisma/client";
 
 export type GameFormAction = (
   values: GameFormValues,
 ) => Promise<{ ok: true; id: string } | { ok: false; error: string }>;
 
-type GameTypeOption = { id: string; name: string };
+type GameTypeOption = {
+  id: string;
+  name: string;
+  category: GameTypeCategory;
+  emoji: string | null;
+};
 
 type Props = {
   defaultValues?: Partial<GameFormValues>;
@@ -232,13 +243,30 @@ export function GameForm({
                 else next.add(id);
                 field.onChange([...next]);
               };
+
+              // Groupe les tags disponibles par catégorie pour les 4 sections.
+              const grouped: Record<GameTypeCategory, GameTypeOption[]> = {
+                TYPE: [],
+                MECHANIC: [],
+                STYLE: [],
+                THEME: [],
+              };
+              for (const t of availableTypes) grouped[t.category].push(t);
+
+              // Liste des tags sélectionnés, dans l'ordre des catégories
+              // puis alphabétique (cohérent avec listGameTypes serveur).
+              const selectedTags = availableTypes.filter((t) =>
+                selected.has(t.id),
+              );
+
               return (
                 <FormItem>
                   <FormLabel>Tags</FormLabel>
                   <FormControl>
                     {availableTypes.length === 0 ? (
                       <p className="rounded-md border border-dashed bg-muted/30 p-3 text-sm italic text-muted-foreground">
-                        Aucun tag défini. Crée-en depuis{" "}
+                        Aucun tag défini. Charge les défauts ou crée-en
+                        depuis{" "}
                         <a
                           href="/settings"
                           className="underline underline-offset-2 hover:text-foreground"
@@ -248,36 +276,115 @@ export function GameForm({
                         .
                       </p>
                     ) : (
-                      <div className="flex flex-wrap gap-2">
-                        {availableTypes.map((t) => {
-                          const isSelected = selected.has(t.id);
-                          const colors = typeColorClasses(t.name);
-                          return (
-                            <button
-                              key={t.id}
-                              type="button"
-                              onClick={() => toggle(t.id)}
-                              disabled={isPending}
-                              className={cn(
-                                "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm transition",
-                                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                isSelected
-                                  ? `${colors} border-transparent shadow-sm`
-                                  : "border-input bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
-                              )}
-                            >
-                              {isSelected ? (
-                                <Check className="size-3.5" />
-                              ) : null}
-                              {t.name}
-                            </button>
-                          );
-                        })}
+                      <div className="space-y-3">
+                        {/* Récap des tags sélectionnés — toujours visible.
+                            Clic sur un chip pour le retirer rapidement. */}
+                        <div className="min-h-9 rounded-md border bg-muted/20 p-2">
+                          {selectedTags.length === 0 ? (
+                            <p className="px-1 text-xs italic text-muted-foreground">
+                              Aucun tag sélectionné — choisis-en dans les
+                              sections ci-dessous.
+                            </p>
+                          ) : (
+                            <div className="flex flex-wrap gap-1.5">
+                              {selectedTags.map((t) => {
+                                const colors = typeColorClasses(t.category);
+                                return (
+                                  <button
+                                    key={t.id}
+                                    type="button"
+                                    onClick={() => toggle(t.id)}
+                                    disabled={isPending}
+                                    className={cn(
+                                      "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium transition",
+                                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                      colors,
+                                      "hover:opacity-80",
+                                    )}
+                                    aria-label={`Retirer ${t.name}`}
+                                  >
+                                    {t.emoji ? (
+                                      <span aria-hidden>{t.emoji}</span>
+                                    ) : null}
+                                    {t.name}
+                                    <X className="size-3" />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Sections pliables — une par catégorie. Repliées
+                            par défaut, on déplie celle qu'on veut éditer. */}
+                        <div className="space-y-2">
+                          {CATEGORY_ORDER.map((cat) => {
+                            const tagsInCat = grouped[cat];
+                            if (tagsInCat.length === 0) return null;
+                            const selectedInCat = tagsInCat.filter((t) =>
+                              selected.has(t.id),
+                            ).length;
+                            return (
+                              <details
+                                key={cat}
+                                className="group rounded-md border bg-card"
+                              >
+                                <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm font-medium hover:bg-muted/40">
+                                  <ChevronDown className="size-4 shrink-0 text-muted-foreground transition group-open:rotate-180" />
+                                  <span aria-hidden>{CATEGORY_EMOJIS[cat]}</span>
+                                  <span className="flex-1">
+                                    {CATEGORY_LABELS[cat]}
+                                  </span>
+                                  {selectedInCat > 0 ? (
+                                    <span className="text-xs text-muted-foreground">
+                                      {selectedInCat} sélectionné
+                                      {selectedInCat > 1 ? "s" : ""}
+                                    </span>
+                                  ) : (
+                                    <span className="text-xs text-muted-foreground">
+                                      {tagsInCat.length} dispo
+                                      {tagsInCat.length > 1 ? "s" : ""}
+                                    </span>
+                                  )}
+                                </summary>
+                                <div className="flex flex-wrap gap-2 border-t p-3">
+                                  {tagsInCat.map((t) => {
+                                    const isSelected = selected.has(t.id);
+                                    const colors = typeColorClasses(t.category);
+                                    return (
+                                      <button
+                                        key={t.id}
+                                        type="button"
+                                        onClick={() => toggle(t.id)}
+                                        disabled={isPending}
+                                        className={cn(
+                                          "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm transition",
+                                          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                          isSelected
+                                            ? `${colors} border-transparent shadow-sm`
+                                            : "border-input bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                                        )}
+                                      >
+                                        {isSelected ? (
+                                          <Check className="size-3.5" />
+                                        ) : t.emoji ? (
+                                          <span aria-hidden>{t.emoji}</span>
+                                        ) : null}
+                                        {t.name}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </details>
+                            );
+                          })}
+                        </div>
                       </div>
                     )}
                   </FormControl>
                   <FormDescription>
-                    Plusieurs tags possibles. Gère la liste depuis{" "}
+                    Plusieurs tags possibles par catégorie. Gère la liste
+                    depuis{" "}
                     <a
                       href="/settings"
                       className="underline underline-offset-2 hover:text-foreground"

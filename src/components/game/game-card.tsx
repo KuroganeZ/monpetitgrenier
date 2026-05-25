@@ -31,8 +31,8 @@ import {
 import { MarkdownContent } from "@/components/shared/markdown-content";
 import { ComplexityDots } from "@/components/game/complexity-dots";
 import { StatCard } from "@/components/game/stat-card";
+import { TagBadge } from "@/components/game/tag-badge";
 import { formatDuration, formatPlayers } from "@/lib/format-game";
-import { typeColorClasses } from "@/lib/type-colors";
 import type { GameWithNote } from "@/server/games";
 
 type Props = {
@@ -78,13 +78,7 @@ export function GameCard({ game }: Props) {
                     </Badge>
                   ) : null}
                   {game.types.map((t) => (
-                    <Badge
-                      key={t.id}
-                      variant="secondary"
-                      className={`font-normal ${typeColorClasses(t.name)}`}
-                    >
-                      {t.name}
-                    </Badge>
+                    <TagBadge key={t.id} tag={t} />
                   ))}
                 </div>
               </div>
@@ -181,13 +175,7 @@ export function GameCard({ game }: Props) {
                 </Badge>
               ) : null}
               {game.types.map((t) => (
-                <Badge
-                  key={t.id}
-                  variant="secondary"
-                  className={`font-normal ${typeColorClasses(t.name)}`}
-                >
-                  {t.name}
-                </Badge>
+                <TagBadge key={t.id} tag={t} />
               ))}
               {game.source === "BGG" && game.bggId ? (
                 <a

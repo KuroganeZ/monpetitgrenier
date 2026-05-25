@@ -25,6 +25,18 @@ enum GameSource {
   BGG
 }
 
+/// Catégorie d'un GameType. Permet de grouper les tags par axe :
+///   - TYPE     : type de jeu (Deckbuilding, Eurogame, Dungeon crawler…)
+///   - MECHANIC : mécanique principale (Pose d'ouvriers, Enchères…)
+///   - STYLE    : ambiance / style de jeu (Coopératif, Familial, Filler…)
+///   - THEME    : thème ou univers (Fantasy, SF, Horreur…)
+enum GameTypeCategory {
+  TYPE
+  MECHANIC
+  STYLE
+  THEME
+}
+
 // ──────────────────────────────────────────────────────────────────────────
 //   Modèles
 // ──────────────────────────────────────────────────────────────────────────
@@ -83,15 +95,23 @@ model Game {
   nightGames   NightGame[]
 }
 
-/// Catégorie de jeu définie par l'utilisateur (Famille, Stratégie, Coopératif...).
-/// Gérée depuis la page /settings.
+/// Tag d'un jeu, classé par catégorie. Plusieurs tags par jeu via une
+/// relation many-to-many sur Game.types. Géré depuis la page /settings.
+///
+/// L'unicité est sur (name, category) pour permettre un même mot dans
+/// plusieurs catégories quand le sens diffère (ex: "Party game" peut
+/// être un TYPE et aussi un STYLE).
 model GameType {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id        String           @id @default(cuid())
+  name      String
+  category  GameTypeCategory @default(TYPE)
+  emoji     String?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
 
   games Game[]
+
+  @@unique([name, category])
 }
 
 /// Données personnelles du propriétaire sur un Game (note, commentaire, corrections manuelles).

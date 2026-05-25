@@ -7,7 +7,6 @@ import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Baby, Clock, Factory, Heart, PenLine, Users } from "lucide-react";
 import type { Game, GameType } from "@prisma/client";
-import { typeColorClasses } from "@/lib/type-colors";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ComplexityDots } from "@/components/game/complexity-dots";
+import { TagBadge } from "@/components/game/tag-badge";
 import { cn } from "@/lib/utils";
 import { formatDuration, formatPlayers, formatPlayersLong } from "@/lib/format-game";
 
@@ -148,13 +148,7 @@ export function ProposedGameCard({
               {game.types.length > 0 ? (
                 <div className="flex flex-wrap gap-1">
                   {game.types.map((t) => (
-                    <Badge
-                      key={t.id}
-                      variant="secondary"
-                      className={`font-normal ${typeColorClasses(t.name)}`}
-                    >
-                      {t.name}
-                    </Badge>
+                    <TagBadge key={t.id} tag={t} />
                   ))}
                 </div>
               ) : null}

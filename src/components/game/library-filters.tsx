@@ -7,8 +7,14 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
+import type { GameTypeCategory } from "@prisma/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import {
+  CATEGORY_EMOJIS,
+  CATEGORY_LABELS,
+  CATEGORY_ORDER,
+} from "@/lib/default-game-types";
 
 const PLAYER_OPTIONS = [2, 3, 4, 5, 6, 7, 8];
 const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
@@ -24,9 +30,16 @@ export type LibraryFilterValues = {
   status: "all" | "owned" | "wishlist";
 };
 
+type AvailableType = {
+  id: string;
+  name: string;
+  category: GameTypeCategory;
+  emoji: string | null;
+};
+
 type Props = {
   initial: LibraryFilterValues;
-  availableTypes: Array<{ id: string; name: string }>;
+  availableTypes: AvailableType[];
   /**
    * Cache le toggle Tout/Collection/Wishlist. Utile sur les pages où le
    * statut est implicite (par exemple /wishlist : forcément wishlist).
@@ -135,7 +148,7 @@ export function LibraryFilters({
       <div className="flex flex-wrap items-center gap-2">
         {availableTypes.length > 0 ? (
           <label className="inline-flex items-center gap-2 text-sm">
-            <span className="text-muted-foreground">Type</span>
+            <span className="text-muted-foreground">Tag</span>
             <select
               value={initial.typeId ?? ""}
               onChange={(e) =>
@@ -144,11 +157,27 @@ export function LibraryFilters({
               className="rounded-md border border-input bg-background px-2 py-1.5 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">Tous</option>
-              {availableTypes.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
+              {/* Grouper par catégorie via <optgroup>. Les navigateurs
+                  affichent le label en gras et indentent les options. */}
+              {CATEGORY_ORDER.map((cat) => {
+                const tagsInCat = availableTypes.filter(
+                  (t) => t.category === cat,
+                );
+                if (tagsInCat.length === 0) return null;
+                return (
+                  <optgroup
+                    key={cat}
+                    label={`${CATEGORY_EMOJIS[cat]} ${CATEGORY_LABELS[cat]}`}
+                  >
+                    {tagsInCat.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.emoji ? `${t.emoji} ` : ""}
+                        {t.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                );
+              })}
             </select>
           </label>
         ) : null}

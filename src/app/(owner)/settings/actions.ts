@@ -1,4 +1,4 @@
-// Server Actions pour la page Paramètres : CRUD des types de jeux.
+// Server Actions pour la page Paramètres : CRUD des tags + seed.
 
 "use server";
 
@@ -8,7 +8,8 @@ import { gameTypeFormSchema } from "@/lib/validation/game-type";
 import {
   createGameType,
   deleteGameType,
-  getGameTypeByName,
+  getGameTypeByNameAndCategory,
+  seedDefaultGameTypes,
   updateGameType,
 } from "@/server/game-types";
 
@@ -35,19 +36,32 @@ export async function createGameTypeAction(
   if (!parsed.success) {
     return {
       ok: false,
-      error: parsed.error.issues[0]?.message ?? "Nom invalide.",
+      error: parsed.error.issues[0]?.message ?? "Données invalides.",
     };
   }
 
-  const existing = await getGameTypeByName(parsed.data.name);
+  // Unicité sur (name, category) — un même nom est OK dans une autre
+  // catégorie.
+  const existing = await getGameTypeByNameAndCategory(
+    parsed.data.name,
+    parsed.data.category,
+  );
   if (existing) {
-    return { ok: false, error: "Ce type existe déjà." };
+    return {
+      ok: false,
+      error: "Ce tag existe déjà dans cette catégorie.",
+    };
   }
 
   try {
-    await createGameType(parsed.data.name);
+    await createGameType({
+      name: parsed.data.name,
+      category: parsed.data.category,
+      emoji: parsed.data.emoji || null,
+    });
     revalidatePath("/settings");
     revalidatePath("/library");
+    revalidatePath("/wishlist");
     return { ok: true };
   } catch (err) {
     console.error("[createGameTypeAction]", err);
@@ -66,20 +80,31 @@ export async function updateGameTypeAction(
   if (!parsed.success) {
     return {
       ok: false,
-      error: parsed.error.issues[0]?.message ?? "Nom invalide.",
+      error: parsed.error.issues[0]?.message ?? "Données invalides.",
     };
   }
 
-  // Vérifier qu'aucun autre type n'a déjà ce nom
-  const existing = await getGameTypeByName(parsed.data.name);
+  // Conflit potentiel avec un AUTRE tag (même name+category, id différent).
+  const existing = await getGameTypeByNameAndCategory(
+    parsed.data.name,
+    parsed.data.category,
+  );
   if (existing && existing.id !== id) {
-    return { ok: false, error: "Un autre type a déjà ce nom." };
+    return {
+      ok: false,
+      error: "Un autre tag a déjà ce nom dans cette catégorie.",
+    };
   }
 
   try {
-    await updateGameType(id, parsed.data.name);
+    await updateGameType(id, {
+      name: parsed.data.name,
+      category: parsed.data.category,
+      emoji: parsed.data.emoji || null,
+    });
     revalidatePath("/settings");
     revalidatePath("/library");
+    revalidatePath("/wishlist");
     return { ok: true };
   } catch (err) {
     console.error("[updateGameTypeAction]", err);
@@ -97,9 +122,33 @@ export async function deleteGameTypeAction(
     await deleteGameType(id);
     revalidatePath("/settings");
     revalidatePath("/library");
+    revalidatePath("/wishlist");
     return { ok: true };
   } catch (err) {
     console.error("[deleteGameTypeAction]", err);
     return { ok: false, error: "Erreur lors de la suppression." };
+  }
+}
+
+/**
+ * Charge les 56 tags par défaut. DESTRUCTIF : supprime tous les tags
+ * existants puis insère les défauts. Les associations Game ↔ Tag sont
+ * perdues. À confirmer côté UI avant d'appeler.
+ */
+export async function seedDefaultGameTypesAction(): Promise<
+  ActionResult & { count?: number }
+> {
+  const ctx = await requireAuth();
+  if (!ctx.ok) return ctx;
+
+  try {
+    const { count } = await seedDefaultGameTypes();
+    revalidatePath("/settings");
+    revalidatePath("/library");
+    revalidatePath("/wishlist");
+    return { ok: true, count };
+  } catch (err) {
+    console.error("[seedDefaultGameTypesAction]", err);
+    return { ok: false, error: "Erreur lors du chargement des défauts." };
   }
 }

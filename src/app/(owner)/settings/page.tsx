@@ -9,6 +9,7 @@ import { toggleThemeAction } from "@/app/theme-actions";
 import {
   createGameTypeAction,
   deleteGameTypeAction,
+  seedDefaultGameTypesAction,
   updateGameTypeAction,
 } from "./actions";
 
@@ -39,10 +40,11 @@ export default async function SettingsPage() {
 
       <section className="space-y-3">
         <div>
-          <h2 className="text-lg font-medium">Types de jeux</h2>
+          <h2 className="text-lg font-medium">Tags de jeux</h2>
           <p className="text-sm text-muted-foreground">
-            Catégorise tes jeux (Famille, Stratégie, Coopératif...). Affiché en
-            badge sur chaque jeu et utilisable comme filtre.
+            Classe tes jeux par <em>Type de jeu</em>, <em>Mécaniques</em>,{" "}
+            <em>Ambiance</em> et <em>Univers</em>. Affichés en badge sur
+            chaque jeu et utilisables comme filtre dans la bibliothèque.
           </p>
         </div>
         <GameTypesManager
@@ -50,6 +52,7 @@ export default async function SettingsPage() {
           createAction={createGameTypeAction}
           updateAction={updateGameTypeAction}
           deleteAction={deleteGameTypeAction}
+          seedDefaultsAction={seedDefaultGameTypesAction}
         />
       </section>
     </div>

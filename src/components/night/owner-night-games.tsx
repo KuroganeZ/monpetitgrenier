@@ -25,7 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { typeColorClasses } from "@/lib/type-colors";
+import { TagBadge } from "@/components/game/tag-badge";
 import {
   Dialog,
   DialogContent,
@@ -225,13 +225,7 @@ export function OwnerNightGames({
                       {ng.game.types.length > 0 ? (
                         <div className="flex flex-wrap gap-1">
                           {ng.game.types.map((t) => (
-                            <Badge
-                              key={t.id}
-                              variant="secondary"
-                              className={`font-normal ${typeColorClasses(t.name)}`}
-                            >
-                              {t.name}
-                            </Badge>
+                            <TagBadge key={t.id} tag={t} />
                           ))}
                         </div>
                       ) : null}
@@ -396,13 +390,7 @@ export function OwnerNightGames({
                             {game.types.length > 0 ? (
                               <div className="flex flex-wrap gap-1 pt-0.5">
                                 {game.types.map((t) => (
-                                  <Badge
-                                    key={t.id}
-                                    variant="secondary"
-                                    className={`font-normal ${typeColorClasses(t.name)}`}
-                                  >
-                                    {t.name}
-                                  </Badge>
+                                  <TagBadge key={t.id} tag={t} />
                                 ))}
                               </div>
                             ) : null}

@@ -214,7 +214,7 @@ export function ProposedGameCard({
                   aria-label={`Extension de ${game.parentGame.name}`}
                 />
               ) : null}
-              <span className="truncate">{game.name}</span>
+              <span className="min-w-0 flex-1 truncate">{game.name}</span>
             </CardTitle>
             {game.parentGame ? (
               <p className="truncate text-xs text-muted-foreground">

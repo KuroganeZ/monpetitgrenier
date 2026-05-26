@@ -284,7 +284,7 @@ export function GuestProposeGameDialog({
                             aria-label={`Extension de ${g.parentGame.name}`}
                           />
                         ) : null}
-                        <span className="truncate">{g.name}</span>
+                        <span className="min-w-0 flex-1 truncate">{g.name}</span>
                       </p>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge

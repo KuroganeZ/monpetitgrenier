@@ -34,43 +34,45 @@ type Props = {
 
 export function LibraryTable({ games }: Props) {
   return (
-    // overflow-x-auto plutôt que overflow-hidden : si la collection a des
-    // noms très longs ou des images larges, on permet le scroll horizontal
-    // au lieu de tronquer silencieusement les boutons d'action à droite.
-    <div className="overflow-x-auto rounded-lg border bg-card">
-      <table className="w-full min-w-[640px] text-sm">
+    // table-fixed + largeurs explicites (via classes Tailwind sur les <th>) :
+    // contrôle précis des proportions et évite que la dernière colonne
+    // (Actions) se fasse pousser hors du wrapper par des cellules de Jeu
+    // ou Tags trop larges.
+    <div className="overflow-hidden rounded-lg border bg-card">
+      <table className="w-full table-fixed text-sm">
         <thead className="border-b bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
+            {/* Jeu : largeur flexible, prend ce qui reste */}
             <th scope="col" className="px-3 py-2 text-left font-medium">
               Jeu
             </th>
             <th
               scope="col"
-              className="whitespace-nowrap px-3 py-2 text-left font-medium"
+              className="w-20 whitespace-nowrap px-3 py-2 text-left font-medium"
             >
               Joueurs
             </th>
             <th
               scope="col"
-              className="hidden whitespace-nowrap px-3 py-2 text-left font-medium sm:table-cell"
+              className="hidden w-24 whitespace-nowrap px-3 py-2 text-left font-medium sm:table-cell"
             >
               Durée
             </th>
             <th
               scope="col"
-              className="hidden whitespace-nowrap px-3 py-2 text-left font-medium md:table-cell"
+              className="hidden w-28 whitespace-nowrap px-3 py-2 text-left font-medium md:table-cell"
             >
               Complexité
             </th>
             <th
               scope="col"
-              className="hidden px-3 py-2 text-left font-medium lg:table-cell"
+              className="hidden w-56 px-3 py-2 text-left font-medium lg:table-cell"
             >
               Tags
             </th>
             <th
               scope="col"
-              className="hidden whitespace-nowrap px-3 py-2 text-left font-medium sm:table-cell"
+              className="hidden w-16 whitespace-nowrap px-3 py-2 text-left font-medium sm:table-cell"
             >
               Note
             </th>
@@ -122,10 +124,10 @@ function LibraryTableRow({ game }: { game: GameWithNote }) {
               <Dices className="size-5 opacity-60" />
             </div>
           )}
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <Link
               href={detailHref}
-              className="flex items-center gap-1.5 font-medium hover:text-amber-700 hover:underline dark:hover:text-amber-400"
+              className="flex min-w-0 items-center gap-1.5 font-medium hover:text-amber-700 hover:underline dark:hover:text-amber-400"
             >
               {game.parentGame ? (
                 <Puzzle
@@ -133,7 +135,10 @@ function LibraryTableRow({ game }: { game: GameWithNote }) {
                   aria-label={`Extension de ${game.parentGame.name}`}
                 />
               ) : null}
-              <span className="truncate">{game.name}</span>
+              {/* Le span doit être block-level pour que truncate s'applique :
+                  inline-level ignore overflow/text-overflow. min-w-0 + flex-1
+                  pour qu'il prenne la place restante puis tronque. */}
+              <span className="min-w-0 flex-1 truncate">{game.name}</span>
             </Link>
             {game.parentGame ? (
               <p className="truncate text-xs text-muted-foreground">

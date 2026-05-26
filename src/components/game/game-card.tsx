@@ -78,9 +78,11 @@ export function GameCard({ game }: Props) {
           <CardHeader className="px-5 pt-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1 space-y-1">
-                {/* min-w-0 sur le CardTitle pour permettre au span interne
-                    avec truncate de respecter la largeur du parent. Sans ça,
-                    un titre long élargit la card et casse la grille. */}
+                {/* Pour que truncate fonctionne sur le <span>, il faut :
+                    1) min-w-0 sur le flex parent (CardTitle)
+                    2) min-w-0 ET flex-1 sur le span lui-même (sinon il
+                       prend sa largeur naturelle = celle du texte non
+                       tronqué, ce qui fait dépasser la card). */}
                 <CardTitle className="flex min-w-0 items-center gap-1.5 text-base">
                   {game.parentGame ? (
                     <Puzzle
@@ -88,7 +90,7 @@ export function GameCard({ game }: Props) {
                       aria-label={`Extension de ${game.parentGame.name}`}
                     />
                   ) : null}
-                  <span className="truncate">{game.name}</span>
+                  <span className="min-w-0 flex-1 truncate">{game.name}</span>
                 </CardTitle>
                 {game.parentGame ? (
                   <p className="truncate text-xs text-muted-foreground">

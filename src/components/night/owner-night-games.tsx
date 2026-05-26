@@ -235,7 +235,7 @@ export function OwnerNightGames({
                             aria-label={`Extension de ${ng.game.parentGame.name}`}
                           />
                         ) : null}
-                        <span className="truncate">{ng.game.name}</span>
+                        <span className="min-w-0 flex-1 truncate">{ng.game.name}</span>
                       </CardTitle>
                       {ng.game.parentGame ? (
                         <p className="truncate text-xs text-muted-foreground">
@@ -409,7 +409,7 @@ export function OwnerNightGames({
                                   aria-label={`Extension de ${game.parentGame.name}`}
                                 />
                               ) : null}
-                              <span className="truncate">{game.name}</span>
+                              <span className="min-w-0 flex-1 truncate">{game.name}</span>
                             </p>
                             <p className="text-xs text-muted-foreground">
                               {game.parentGame ? (

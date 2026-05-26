@@ -6,90 +6,42 @@
 //   - bouton "Ajouter" pré-coche le statut wishlist dans le formulaire
 //     (via query param ?wishlist=1)
 //
-// Le reste (filtres recherche/joueurs/durée/complexité/type) est identique.
+// Le reste (filtres, vue grid/table) est mutualisé via lib/library-filters
+// et les composants LibraryFilters / LibraryTable.
 
 import Link from "next/link";
 import { Bookmark, Plus, SearchX } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { GameCard } from "@/components/game/game-card";
+import { LibraryFilters } from "@/components/game/library-filters";
+import { LibraryTable } from "@/components/game/library-table";
 import {
-  LibraryFilters,
-  type LibraryFilterValues,
-} from "@/components/game/library-filters";
-import { listGames, type GameWithNote } from "@/server/games";
+  applyLibraryFilters,
+  hasActiveFilters,
+  parseLibraryFilters,
+} from "@/lib/library-filters";
+import { listGames } from "@/server/games";
 import { listGameTypes } from "@/server/game-types";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-function readNumberParam(
-  v: string | string[] | undefined,
-): number | null {
-  if (typeof v !== "string" || v === "") return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-}
-
-function readStringParam(v: string | string[] | undefined): string {
-  return typeof v === "string" ? v : "";
-}
-
-function applyFilters(
-  games: GameWithNote[],
-  f: LibraryFilterValues,
-): GameWithNote[] {
-  return games.filter((g) => {
-    if (f.q) {
-      const needle = f.q.toLowerCase();
-      const haystack = [g.name, g.description, g.publisher, g.designer]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      if (!haystack.includes(needle)) return false;
-    }
-    if (f.players != null) {
-      if (g.minPlayers > f.players || g.maxPlayers < f.players) return false;
-    }
-    if (f.maxDuration != null) {
-      const dur = g.durationMax ?? g.durationMin;
-      if (dur != null && dur > f.maxDuration) return false;
-    }
-    if (f.maxComplexity != null) {
-      if (g.complexity != null && g.complexity > f.maxComplexity) return false;
-    }
-    if (f.typeId != null) {
-      if (!g.types.some((t) => t.id === f.typeId)) return false;
-    }
-    return true;
-  });
-}
-
 export default async function WishlistPage({ searchParams }: Props) {
   const sp = await searchParams;
-  const filters: LibraryFilterValues = {
-    q: readStringParam(sp.q),
-    players: readNumberParam(sp.players),
-    maxDuration: readNumberParam(sp.maxDuration),
-    maxComplexity: readNumberParam(sp.maxComplexity),
-    typeId: readStringParam(sp.typeId) || null,
-    // status n'est pas exposé dans l'UI ici (on est forcément en wishlist),
-    // mais on garde le type cohérent avec /library.
-    status: "wishlist",
+  // On force status="wishlist" pour cette page (statut implicite, pas de UI).
+  const filters = {
+    ...parseLibraryFilters(sp),
+    status: "wishlist" as const,
   };
 
   const [allGames, allTypes] = await Promise.all([
     listGames({ wishlist: true }),
     listGameTypes(),
   ]);
-  const filtered = applyFilters(allGames, filters);
-  const hasAnyFilter =
-    filters.q !== "" ||
-    filters.players != null ||
-    filters.maxDuration != null ||
-    filters.maxComplexity != null ||
-    filters.typeId != null;
+  const filtered = applyLibraryFilters(allGames, filters);
+  const hasAnyFilter = hasActiveFilters(filters);
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
@@ -147,6 +99,8 @@ export default async function WishlistPage({ searchParams }: Props) {
           title="Aucun jeu ne correspond"
           description="Essaie d'élargir tes filtres ou de modifier ta recherche."
         />
+      ) : filters.view === "table" ? (
+        <LibraryTable games={filtered} />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((game) => (

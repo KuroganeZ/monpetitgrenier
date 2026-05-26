@@ -1,95 +1,43 @@
 // Page bibliothèque — liste des jeux possédés (la wishlist a sa propre
 // page /wishlist).
 //
-// Les filtres sont des query params (q, players, maxDuration, maxComplexity,
-// typeId). On fetch tous les jeux possédés puis on filtre en JS — le volume
-// reste petit (< 100 jeux typiquement) donc inutile de filtrer en SQL.
+// Les filtres viennent des query params, parsés par parseLibraryFilters.
+// Le filtrage est appliqué côté serveur en JS post-fetch (volume < 200
+// jeux, donc inutile de complexifier Prisma where).
+//
+// Vue : grille de GameCard (défaut) ou table dense via le toggle dans
+// LibraryFilters (?view=table).
 
 import Link from "next/link";
 import { Library, Plus, SearchX } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { GameCard } from "@/components/game/game-card";
+import { LibraryFilters } from "@/components/game/library-filters";
+import { LibraryTable } from "@/components/game/library-table";
 import {
-  LibraryFilters,
-  type LibraryFilterValues,
-} from "@/components/game/library-filters";
-import { listGames, type GameWithNote } from "@/server/games";
+  applyLibraryFilters,
+  hasActiveFilters,
+  parseLibraryFilters,
+} from "@/lib/library-filters";
+import { listGames } from "@/server/games";
 import { listGameTypes } from "@/server/game-types";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-/** Lit un nombre depuis searchParams, retourne null si invalide ou absent. */
-function readNumberParam(
-  v: string | string[] | undefined,
-): number | null {
-  if (typeof v !== "string" || v === "") return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-}
-
-function readStringParam(v: string | string[] | undefined): string {
-  return typeof v === "string" ? v : "";
-}
-
-function applyFilters(
-  games: GameWithNote[],
-  f: LibraryFilterValues,
-): GameWithNote[] {
-  return games.filter((g) => {
-    if (f.q) {
-      const needle = f.q.toLowerCase();
-      const haystack = [g.name, g.description, g.publisher, g.designer]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      if (!haystack.includes(needle)) return false;
-    }
-    if (f.players != null) {
-      if (g.minPlayers > f.players || g.maxPlayers < f.players) return false;
-    }
-    if (f.maxDuration != null) {
-      // On regarde la durée max (ou min si max absent). Si les deux sont absents,
-      // on garde le jeu (pas d'info, pas d'exclusion).
-      const dur = g.durationMax ?? g.durationMin;
-      if (dur != null && dur > f.maxDuration) return false;
-    }
-    if (f.maxComplexity != null) {
-      if (g.complexity != null && g.complexity > f.maxComplexity) return false;
-    }
-    if (f.typeId != null) {
-      if (!g.types.some((t) => t.id === f.typeId)) return false;
-    }
-    return true;
-  });
-}
-
 export default async function LibraryPage({ searchParams }: Props) {
   const sp = await searchParams;
-  const filters: LibraryFilterValues = {
-    q: readStringParam(sp.q),
-    players: readNumberParam(sp.players),
-    maxDuration: readNumberParam(sp.maxDuration),
-    maxComplexity: readNumberParam(sp.maxComplexity),
-    typeId: readStringParam(sp.typeId) || null,
-    // status n'est pas exposé dans l'UI ici (on est forcément en collection),
-    // mais on garde le type cohérent avec /wishlist.
-    status: "owned",
-  };
+  // On force status="owned" pour cette page (statut implicite, pas de UI).
+  const filters = { ...parseLibraryFilters(sp), status: "owned" as const };
 
   const [allGames, allTypes] = await Promise.all([
     listGames({ wishlist: false }),
     listGameTypes(),
   ]);
-  const filtered = applyFilters(allGames, filters);
-  const hasAnyFilter =
-    filters.q !== "" ||
-    filters.players != null ||
-    filters.maxDuration != null ||
-    filters.maxComplexity != null ||
-    filters.typeId != null;
+  const filtered = applyLibraryFilters(allGames, filters);
+  const hasAnyFilter = hasActiveFilters(filters);
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
@@ -144,6 +92,8 @@ export default async function LibraryPage({ searchParams }: Props) {
           title="Aucun jeu ne correspond"
           description="Essaie d'élargir tes filtres ou de modifier ta recherche."
         />
+      ) : filters.view === "table" ? (
+        <LibraryTable games={filtered} />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((game) => (

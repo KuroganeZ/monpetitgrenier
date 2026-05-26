@@ -77,8 +77,11 @@ export function GameCard({ game }: Props) {
           ) : null}
           <CardHeader className="px-5 pt-5">
             <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 space-y-1">
-                <CardTitle className="flex items-center gap-1.5 text-base">
+              <div className="min-w-0 flex-1 space-y-1">
+                {/* min-w-0 sur le CardTitle pour permettre au span interne
+                    avec truncate de respecter la largeur du parent. Sans ça,
+                    un titre long élargit la card et casse la grille. */}
+                <CardTitle className="flex min-w-0 items-center gap-1.5 text-base">
                   {game.parentGame ? (
                     <Puzzle
                       className="size-3.5 shrink-0 text-muted-foreground"

@@ -119,7 +119,8 @@ export function LibraryFilters({
     if ("maxComplexity" in next) apply("maxComplexity", next.maxComplexity);
     if ("tags" in next) apply("tags", next.tags);
     if ("hideExt" in next) apply("hideExt", next.hideExt);
-    if ("view" in next) apply("view", next.view === "grid" ? null : next.view);
+    // table = défaut → on omet le param ; grid = explicite → on le persiste
+    if ("view" in next) apply("view", next.view === "table" ? null : next.view);
     if ("status" in next)
       apply("status", next.status === "all" ? null : next.status);
     const qs = sp.toString();
@@ -384,8 +385,9 @@ export function LibraryFilters({
                   setQ("");
                   // On préserve la vue choisie (grid/table) — c'est une
                   // préférence d'affichage, pas un filtre à reset.
+                  // table = défaut → pas besoin de le persister.
                   const sp = new URLSearchParams();
-                  if (initial.view === "table") sp.set("view", "table");
+                  if (initial.view === "grid") sp.set("view", "grid");
                   const qs = sp.toString();
                   router.replace(
                     qs ? `${pathname}?${qs}` : pathname,

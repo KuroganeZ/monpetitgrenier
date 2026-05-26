@@ -34,25 +34,31 @@ type Props = {
 
 export function LibraryTable({ games }: Props) {
   return (
-    <div className="overflow-hidden rounded-lg border bg-card">
-      <table className="w-full text-sm">
+    // overflow-x-auto plutôt que overflow-hidden : si la collection a des
+    // noms très longs ou des images larges, on permet le scroll horizontal
+    // au lieu de tronquer silencieusement les boutons d'action à droite.
+    <div className="overflow-x-auto rounded-lg border bg-card">
+      <table className="w-full min-w-[640px] text-sm">
         <thead className="border-b bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
             <th scope="col" className="px-3 py-2 text-left font-medium">
               Jeu
             </th>
-            <th scope="col" className="px-3 py-2 text-left font-medium">
+            <th
+              scope="col"
+              className="whitespace-nowrap px-3 py-2 text-left font-medium"
+            >
               Joueurs
             </th>
             <th
               scope="col"
-              className="hidden px-3 py-2 text-left font-medium sm:table-cell"
+              className="hidden whitespace-nowrap px-3 py-2 text-left font-medium sm:table-cell"
             >
               Durée
             </th>
             <th
               scope="col"
-              className="hidden px-3 py-2 text-left font-medium md:table-cell"
+              className="hidden whitespace-nowrap px-3 py-2 text-left font-medium md:table-cell"
             >
               Complexité
             </th>
@@ -64,14 +70,13 @@ export function LibraryTable({ games }: Props) {
             </th>
             <th
               scope="col"
-              className="hidden px-3 py-2 text-left font-medium sm:table-cell"
+              className="hidden whitespace-nowrap px-3 py-2 text-left font-medium sm:table-cell"
             >
               Note
             </th>
             <th
               scope="col"
-              className="w-24 px-2 text-right font-medium"
-              aria-label="Actions"
+              className="w-24 whitespace-nowrap px-3 py-2 text-right font-medium"
             >
               Actions
             </th>
@@ -176,9 +181,10 @@ function LibraryTableRow({ game }: { game: GameWithNote }) {
         )}
       </td>
 
-      {/* Actions : 2 boutons icon, taille compacte pour ne pas charger la
-          ligne. Boutons-Link via buttonVariants (server-friendly, pas de JS). */}
-      <td className="px-2 py-2 text-right">
+      {/* Actions : 2 boutons icon, taille compacte. Le td a px-3 (et pas
+          px-2) pour aligner avec les autres cellules et garantir une marge
+          intérieure à droite — sinon les boutons collent au bord du wrapper. */}
+      <td className="whitespace-nowrap px-3 py-2 text-right">
         <div className="inline-flex items-center gap-1">
           <Link
             href={detailHref}

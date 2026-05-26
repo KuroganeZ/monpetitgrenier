@@ -64,7 +64,10 @@ function readBoolParam(v: string | string[] | undefined): boolean {
 function readViewParam(
   v: string | string[] | undefined,
 ): "grid" | "table" {
-  return v === "table" ? "table" : "grid";
+  // Vue table par défaut : pour les collections > 10 jeux, la table dense
+  // est plus efficace pour parcourir. L'utilisateur peut basculer en
+  // grille pour le visuel via le toggle.
+  return v === "grid" ? "grid" : "table";
 }
 
 /**

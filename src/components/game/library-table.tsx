@@ -9,17 +9,19 @@
 //   - Complexité (en dots)                                 [≥ md]
 //   - Tags (capés à 3 via TagList)                         [≥ lg]
 //   - Note perso (étoile)                                  [≥ sm]
+//   - Actions : 2 boutons icons Voir + Éditer              [toujours visible]
 //
 // Sur mobile, on garde l'essentiel pour éviter un scroll horizontal pénible.
 // L'utilisateur peut toujours basculer en grille via le toggle si besoin.
 //
-// Accessibilité : ligne entière cliquable via le pattern "stretch link"
-// (un <Link> dans la cellule Nom avec un <span absolute inset-0>). Pas
-// besoin de JavaScript ni de "use client", la sémantique HTML reste propre
-// (un seul <a> par ligne, pas de tr/onClick).
+// Server Component : pas de JS pour la navigation, juste des <Link>. Chaque
+// ligne contient deux liens explicites (nom + action Voir + action Éditer),
+// plutôt qu'un stretch link unique qui complique la cohabitation avec des
+// boutons d'action.
 
 import Link from "next/link";
-import { ArrowRight, Dices, Puzzle, Star } from "lucide-react";
+import { Dices, Edit, Eye, Puzzle, Star } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { ComplexityDots } from "@/components/game/complexity-dots";
 import { TagList } from "@/components/game/tag-list";
 import { formatDuration, formatPlayers } from "@/lib/format-game";
@@ -66,7 +68,13 @@ export function LibraryTable({ games }: Props) {
             >
               Note
             </th>
-            <th scope="col" className="w-10 px-2" aria-label="Action" />
+            <th
+              scope="col"
+              className="w-24 px-2 text-right font-medium"
+              aria-label="Actions"
+            >
+              Actions
+            </th>
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -83,16 +91,17 @@ function LibraryTableRow({ game }: { game: GameWithNote }) {
   const duration = formatDuration(game.durationMin, game.durationMax);
   // L'URL canonique dépend du statut wishlist. Si l'utilisateur se trompe
   // de page, /library et /wishlist se redirigent l'une l'autre.
-  const href = game.wishlist
+  const detailHref = game.wishlist
     ? `/wishlist/${game.id}`
     : `/library/${game.id}`;
+  const editHref = `/library/${game.id}/edit`;
   const rating = game.personalNote?.rating;
 
   return (
-    <tr className="group relative transition hover:bg-muted/40 focus-within:bg-muted/40">
-      {/* Cellule Jeu : image + nom + extension. Le Link étend son hitbox
-          à toute la ligne via <span className="absolute inset-0"> — c'est
-          le pattern "stretch link", sans JS. */}
+    <tr className="transition hover:bg-muted/40 focus-within:bg-muted/40">
+      {/* Cellule Jeu : image + nom (Link) + extension. Le nom est cliquable
+          comme l'icône Voir dans la colonne action — double affordance pour
+          que l'utilisateur trouve naturellement comment ouvrir la fiche. */}
       <td className="px-3 py-2">
         <div className="flex items-center gap-3">
           {game.imageUrl ? (
@@ -110,8 +119,8 @@ function LibraryTableRow({ game }: { game: GameWithNote }) {
           )}
           <div className="min-w-0">
             <Link
-              href={href}
-              className="flex items-center gap-1.5 font-medium hover:text-amber-700 dark:hover:text-amber-400"
+              href={detailHref}
+              className="flex items-center gap-1.5 font-medium hover:text-amber-700 hover:underline dark:hover:text-amber-400"
             >
               {game.parentGame ? (
                 <Puzzle
@@ -120,9 +129,6 @@ function LibraryTableRow({ game }: { game: GameWithNote }) {
                 />
               ) : null}
               <span className="truncate">{game.name}</span>
-              {/* Stretch link : couvre toute la <tr>. Sécurité : aria-hidden
-                  pour que le screen-reader ne lise pas un lien fantôme. */}
-              <span aria-hidden className="absolute inset-0" />
             </Link>
             {game.parentGame ? (
               <p className="truncate text-xs text-muted-foreground">
@@ -170,8 +176,33 @@ function LibraryTableRow({ game }: { game: GameWithNote }) {
         )}
       </td>
 
-      <td className="px-2 py-2 text-muted-foreground">
-        <ArrowRight className="size-4 transition group-hover:translate-x-0.5 group-hover:text-foreground" />
+      {/* Actions : 2 boutons icon, taille compacte pour ne pas charger la
+          ligne. Boutons-Link via buttonVariants (server-friendly, pas de JS). */}
+      <td className="px-2 py-2 text-right">
+        <div className="inline-flex items-center gap-1">
+          <Link
+            href={detailHref}
+            aria-label={`Voir la fiche de ${game.name}`}
+            title="Voir la fiche"
+            className={buttonVariants({
+              variant: "ghost",
+              size: "icon-sm",
+            })}
+          >
+            <Eye />
+          </Link>
+          <Link
+            href={editHref}
+            aria-label={`Éditer ${game.name}`}
+            title="Éditer"
+            className={buttonVariants({
+              variant: "ghost",
+              size: "icon-sm",
+            })}
+          >
+            <Edit />
+          </Link>
+        </div>
       </td>
     </tr>
   );

@@ -5,6 +5,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -15,6 +16,7 @@ import {
   Dices,
   Edit,
   ExternalLink,
+  Eye,
   PenLine,
   Puzzle,
   Star,
@@ -42,11 +44,19 @@ type Props = {
 };
 
 export function GameCard({ game }: Props) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
 
   const duration = formatDuration(game.durationMin, game.durationMax);
   const rating = game.personalNote?.rating;
   const note = game.personalNote;
+  // URL canonique de la fiche : dépend du statut wishlist. /library et
+  // /wishlist se redirigent l'une l'autre si on se trompe, mais autant
+  // viser juste pour éviter une redirection inutile.
+  const detailHref = game.wishlist
+    ? `/wishlist/${game.id}`
+    : `/library/${game.id}`;
+  const editHref = `/library/${game.id}/edit`;
 
   return (
     <>
@@ -122,6 +132,40 @@ export function GameCard({ game }: Props) {
               <ComplexityDots value={game.complexity} className="ml-auto" />
             ) : null}
           </CardContent>
+
+          {/* Footer CTAs : 2 boutons Voir/Éditer directement accessibles
+              sans avoir à ouvrir le Dialog. Le wrapper extérieur est un
+              <button> donc on ne peut pas imbriquer des <Link> (HTML
+              invalide) — on utilise router.push + stopPropagation pour
+              ne pas déclencher l'ouverture du Dialog en même temps. */}
+          <div className="flex gap-2 px-5 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push(detailHref);
+              }}
+              className="flex-1"
+            >
+              <Eye />
+              Voir la fiche
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push(editHref);
+              }}
+              className="flex-1"
+            >
+              <Edit />
+              Éditer
+            </Button>
+          </div>
         </Card>
       </button>
 

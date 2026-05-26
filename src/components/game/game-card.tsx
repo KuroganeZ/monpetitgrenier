@@ -78,19 +78,22 @@ export function GameCard({ game }: Props) {
           <CardHeader className="px-5 pt-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1 space-y-1">
-                {/* Pour que truncate fonctionne sur le <span>, il faut :
-                    1) min-w-0 sur le flex parent (CardTitle)
-                    2) min-w-0 ET flex-1 sur le span lui-même (sinon il
-                       prend sa largeur naturelle = celle du texte non
-                       tronqué, ce qui fait dépasser la card). */}
-                <CardTitle className="flex min-w-0 items-center gap-1.5 text-base">
+                {/* line-clamp-2 sur le CardTitle directement = jusqu'à 2
+                    lignes max puis ellipsis. Plus robuste que truncate
+                    sur 1 ligne (text-overflow:ellipsis dans un flex item
+                    se comporte mal selon le navigateur) et plus lisible
+                    pour les titres d'extensions du genre "Andromeda's
+                    Edge : Embrasement". L'icône Puzzle est mise inline
+                    dans le flow du texte (mr-1 inline-block) pour suivre
+                    naturellement le wrap. */}
+                <CardTitle className="line-clamp-2 text-base">
                   {game.parentGame ? (
                     <Puzzle
-                      className="size-3.5 shrink-0 text-muted-foreground"
+                      className="mr-1 inline-block size-3.5 -translate-y-px text-muted-foreground"
                       aria-label={`Extension de ${game.parentGame.name}`}
                     />
                   ) : null}
-                  <span className="min-w-0 flex-1 truncate">{game.name}</span>
+                  {game.name}
                 </CardTitle>
                 {game.parentGame ? (
                   <p className="truncate text-xs text-muted-foreground">

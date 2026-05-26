@@ -228,14 +228,17 @@ export function OwnerNightGames({
                 <CardHeader className="px-5 pt-5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 space-y-1">
-                      <CardTitle className="flex items-center gap-1.5 text-base">
+                      {/* line-clamp-2 + icône inline (même pattern que
+                          game-card / proposed-game-card pour les titres
+                          longs d'extensions). */}
+                      <CardTitle className="line-clamp-2 text-base">
                         {ng.game.parentGame ? (
                           <Puzzle
-                            className="size-3.5 shrink-0 text-muted-foreground"
+                            className="mr-1 inline-block size-3.5 -translate-y-px text-muted-foreground"
                             aria-label={`Extension de ${ng.game.parentGame.name}`}
                           />
                         ) : null}
-                        <span className="min-w-0 flex-1 truncate">{ng.game.name}</span>
+                        {ng.game.name}
                       </CardTitle>
                       {ng.game.parentGame ? (
                         <p className="truncate text-xs text-muted-foreground">

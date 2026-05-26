@@ -207,14 +207,17 @@ export function ProposedGameCard({
         ) : null}
         <CardHeader className="px-5 pt-5">
           <div className="min-w-0 space-y-1">
-            <CardTitle className="flex items-center gap-1.5 text-base">
+            {/* line-clamp-2 + Puzzle inline dans le flow du texte : permet
+                d'afficher des titres longs sur 2 lignes max avec ellipsis,
+                plus robuste qu'un truncate flex (cf. game-card.tsx). */}
+            <CardTitle className="line-clamp-2 text-base">
               {game.parentGame ? (
                 <Puzzle
-                  className="size-3.5 shrink-0 text-muted-foreground"
+                  className="mr-1 inline-block size-3.5 -translate-y-px text-muted-foreground"
                   aria-label={`Extension de ${game.parentGame.name}`}
                 />
               ) : null}
-              <span className="min-w-0 flex-1 truncate">{game.name}</span>
+              {game.name}
             </CardTitle>
             {game.parentGame ? (
               <p className="truncate text-xs text-muted-foreground">

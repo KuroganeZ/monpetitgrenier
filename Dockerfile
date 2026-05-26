@@ -2,40 +2,34 @@
 #
 # Dockerfile multi-stage pour Mon Petit Grenier (Next.js 16 + Prisma).
 #
-# Trois stages :
-#   1. deps    → installe toutes les dépendances (incluant devDeps)
-#   2. builder → lance `next build` qui produit .next/standalone
-#   3. runner  → image finale minimaliste (~250 Mo)
+# Deux stages :
+#   1. builder → `npm ci` + `next build` → produit .next/standalone
+#   2. runner  → image finale minimaliste (~250 Mo)
 #
-# Optimisations clés (cf. commit history pour le contexte) :
-#   - COPY --link partout entre stages : BuildKit crée des hardlinks
-#     au lieu de matérialiser les fichiers (massivement plus rapide
-#     sur disques lents, NAS notamment).
-#   - Au runner : installation globale de la CLI Prisma (~15 Mo) au
-#     lieu de copier le node_modules complet du builder (~500 Mo).
-#     L'image finale passe à ~250 Mo (vs ~700 Mo avant) et le COPY
-#     entre stages devient quasi-instantané.
+# Pourquoi seulement 2 stages (et plus 3) ?
+#   Auparavant on avait un stage `deps` séparé pour profiter du cache
+#   Docker sur `npm ci` indépendamment du reste du code. Mais sur NAS
+#   à I/O lent, le COPY de node_modules de `deps` vers `builder` coûte
+#   ~4 min même avec --link. En fusionnant, on garde le bénéfice du
+#   cache npm ci (couche distincte de COPY . .) sans payer le coût
+#   du transfert inter-stage.
 
-# ─── Stage 1 : deps ──────────────────────────────────────────────────────
-FROM node:22-alpine AS deps
-RUN apk add --no-cache libc6-compat openssl
-WORKDIR /app
-
-# On copie d'abord les manifests + le schéma Prisma (le postinstall lance
-# `prisma generate` qui a besoin de prisma/schema.prisma). Tant que ces
-# fichiers ne changent pas, le cache Docker des deps est conservé.
-COPY package.json package-lock.json* ./
-COPY prisma ./prisma
-
-RUN npm ci
-
-# ─── Stage 2 : builder ───────────────────────────────────────────────────
+# ─── Stage 1 : builder ───────────────────────────────────────────────────
 FROM node:22-alpine AS builder
 RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
 
-COPY --link --from=deps /app/node_modules ./node_modules
-COPY --link . .
+# Copie séparée des manifests + schéma Prisma pour profiter du cache
+# Docker : tant que package.json/lock + prisma/schema.prisma ne changent
+# pas, npm ci reste caché — le re-build d'un changement de code seul
+# ne re-télécharge rien.
+COPY package.json package-lock.json* ./
+COPY prisma ./prisma
+RUN npm ci
+
+# Reste du code applicatif (composants, pages, etc.). Toute modification
+# ici n'invalide QUE cette couche et celles d'après, pas le npm ci.
+COPY . .
 
 # Désactive la télémétrie Next pendant le build.
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -47,7 +41,7 @@ ENV DATABASE_URL="postgresql://build:build@localhost:5432/build"
 
 RUN npm run build
 
-# ─── Stage 3 : runner ────────────────────────────────────────────────────
+# ─── Stage 2 : runner ────────────────────────────────────────────────────
 FROM node:22-alpine AS runner
 RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app

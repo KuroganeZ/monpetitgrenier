@@ -162,3 +162,155 @@ export async function getMostPresentGuests(
     .sort((a, b) => b.nightCount - a.nightCount)
     .slice(0, take);
 }
+
+export type WinnerLeaderboardEntry = {
+  /** Nom affiché (graphie la plus récente). */
+  name: string;
+  /** Nombre de parties remportées sur la période. */
+  winCount: number;
+  /** Nombre total de parties jouées (wasPlayed=true) où ce participant
+   *  était présent — utile pour calculer un % de victoire honnête. */
+  totalPlays: number;
+  /** Pourcentage 0..100 (entier arrondi). totalPlays=0 → 0. */
+  winRate: number;
+};
+
+/**
+ * Top des invités qui ont gagné le plus de parties sur la période.
+ *
+ * Comme pour getMostPresentGuests, on groupe par nom normalisé (trim +
+ * lowercase) car on n'a pas d'identifiant stable des invités.
+ *
+ * Le tri principal est sur winCount (nombre absolu de victoires), pas
+ * sur winRate, parce qu'un invité présent 1 fois avec 1 victoire aurait
+ * 100% et écraserait les vrais habitués. winRate est calculé en bonus
+ * pour l'affichage.
+ *
+ * totalPlays = nombre de NightGame (wasPlayed=true) où ce participant
+ * (par nom normalisé) faisait partie de la soirée — pas forcément qu'il
+ * a joué à ce jeu précis (on ne tracke pas la présence par jeu).
+ * Approximation acceptable pour le MVP.
+ */
+export async function getMostWinningGuests(
+  period: LeaderboardPeriod,
+  take = 10,
+): Promise<WinnerLeaderboardEntry[]> {
+  const dateFilter = nightDateFilter(period);
+
+  // On charge en parallèle :
+  //   - tous les NightGame joués sur la période avec leur winner
+  //   - tous les Participants des soirées concernées (pour totalPlays)
+  const [winnersByGame, allParticipants] = await Promise.all([
+    db.nightGame.findMany({
+      where: {
+        wasPlayed: true,
+        winnerParticipantId: { not: null },
+        night: dateFilter ? { date: dateFilter } : undefined,
+      },
+      select: {
+        nightId: true,
+        winnerParticipant: { select: { name: true } },
+      },
+    }),
+    db.participant.findMany({
+      where: {
+        rsvp: Rsvp.YES,
+        night: dateFilter ? { date: dateFilter } : undefined,
+      },
+      select: { name: true, nightId: true, joinedAt: true },
+    }),
+  ]);
+
+  // Comptage des victoires par nom normalisé.
+  const wins = new Map<string, { name: string; latestAt: Date; count: number }>();
+  for (const ng of winnersByGame) {
+    if (!ng.winnerParticipant) continue;
+    const key = ng.winnerParticipant.name.trim().toLowerCase();
+    if (key === "") continue;
+    const existing = wins.get(key);
+    if (!existing) {
+      wins.set(key, {
+        name: ng.winnerParticipant.name,
+        latestAt: new Date(0),
+        count: 1,
+      });
+    } else {
+      existing.count++;
+    }
+  }
+
+  // Comptage des parties jouées par nom : pour chaque (name, nightId)
+  // unique, on compte le nombre de NightGame wasPlayed=true de cette
+  // soirée. C'est notre dénominateur pour le winRate.
+  // Plus simple : on indexe les NightGame par nightId pour faire la
+  // somme.
+  const playedCountByNightId = new Map<string, number>();
+  for (const ng of winnersByGame) {
+    playedCountByNightId.set(
+      ng.nightId,
+      (playedCountByNightId.get(ng.nightId) ?? 0) + 1,
+    );
+  }
+  // winnersByGame ne contient que les NightGame avec winner non-null.
+  // Pour totalPlays plus précis, on devrait compter TOUS les wasPlayed
+  // de la soirée, gagnant ou pas. Refetch avec une requête séparée :
+  const allPlayedByNight = await db.nightGame.groupBy({
+    by: ["nightId"],
+    where: {
+      wasPlayed: true,
+      night: dateFilter ? { date: dateFilter } : undefined,
+    },
+    _count: { _all: true },
+  });
+  const totalPlayedByNightId = new Map<string, number>();
+  for (const row of allPlayedByNight) {
+    totalPlayedByNightId.set(row.nightId, row._count._all);
+  }
+
+  // Groupement des participants par nom normalisé pour cumuler totalPlays
+  // = somme des parties jouées dans les soirées où ils étaient présents.
+  const playsByName = new Map<
+    string,
+    { name: string; latestAt: Date; totalPlays: number }
+  >();
+  for (const p of allParticipants) {
+    const key = p.name.trim().toLowerCase();
+    if (key === "") continue;
+    const playsInThisNight = totalPlayedByNightId.get(p.nightId) ?? 0;
+    const existing = playsByName.get(key);
+    if (!existing) {
+      playsByName.set(key, {
+        name: p.name,
+        latestAt: p.joinedAt,
+        totalPlays: playsInThisNight,
+      });
+    } else {
+      existing.totalPlays += playsInThisNight;
+      if (p.joinedAt > existing.latestAt) {
+        existing.latestAt = p.joinedAt;
+        existing.name = p.name;
+      }
+    }
+  }
+
+  // Merge : on émet une ligne par nom qui a au moins une victoire.
+  const entries: WinnerLeaderboardEntry[] = [];
+  for (const [key, w] of wins) {
+    const plays = playsByName.get(key);
+    const totalPlays = plays?.totalPlays ?? 0;
+    const displayName = plays?.name ?? w.name;
+    entries.push({
+      name: displayName,
+      winCount: w.count,
+      totalPlays,
+      winRate:
+        totalPlays > 0
+          ? Math.round((w.count / totalPlays) * 100)
+          : 0,
+    });
+  }
+
+  return entries
+    .sort((a, b) => b.winCount - a.winCount)
+    .slice(0, take);
+}

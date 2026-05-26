@@ -41,6 +41,7 @@ import {
   type LinkableGame,
   type UnlinkExtensionAction,
 } from "@/components/game/extensions-section";
+import { GamePlayHistory } from "@/components/game/game-play-history";
 import { StatCard } from "@/components/game/stat-card";
 import {
   ToggleWishlistButton,
@@ -51,12 +52,20 @@ import {
   formatPlayers,
   formatPlayersLong,
 } from "@/lib/format-game";
-import type { GameWithNote } from "@/server/games";
+import type {
+  GamePlaySession,
+  GamePlayStats,
+  GameWithNote,
+} from "@/server/games";
 
 type Props = {
   game: GameWithNote;
   /** Nombre de fois où le jeu a été joué en soirée (wasPlayed = true). */
   playCount: number;
+  /** Stats agrégées sur les parties (total, moyenne note, dernière partie). */
+  playStats: GamePlayStats;
+  /** Historique chronologique inverse des parties (≤10 entrées). */
+  playHistory: GamePlaySession[];
   /** Lien de retour ("Retour à la bibliothèque" / "Retour à la wishlist"). */
   backHref: string;
   backLabel: string;
@@ -86,6 +95,8 @@ type Props = {
 export function GameDetailView({
   game,
   playCount,
+  playStats,
+  playHistory,
   backHref,
   backLabel,
   deleteAction,
@@ -372,6 +383,9 @@ export function GameDetailView({
         linkAction={linkExtensionAction}
         unlinkAction={unlinkExtensionAction}
       />
+
+      {/* Historique des parties — auto-caché si totalPlayed=0. */}
+      <GamePlayHistory stats={playStats} history={playHistory} />
     </div>
   );
 }

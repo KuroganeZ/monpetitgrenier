@@ -9,14 +9,16 @@
 // se mettent à jour à chaque changement de période.
 
 import Link from "next/link";
-import { Bookmark, Crown, Gamepad2, Trophy, Users } from "lucide-react";
+import { Bookmark, Crown, Gamepad2, Sword, Trophy, Users } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   getMostPlayedGames,
   getMostPresentGuests,
+  getMostWinningGuests,
   type GameLeaderboardEntry,
   type GuestLeaderboardEntry,
   type LeaderboardPeriod,
+  type WinnerLeaderboardEntry,
 } from "@/server/leaderboard";
 
 type Props = {
@@ -153,14 +155,45 @@ function GuestRow({
   );
 }
 
+function WinnerRow({
+  entry,
+  rank,
+}: {
+  entry: WinnerLeaderboardEntry;
+  rank: number;
+}) {
+  return (
+    <li className="flex items-center gap-3 px-4 py-3">
+      <RankBadge rank={rank} />
+      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+        <Sword className="size-4" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">{entry.name}</p>
+        <p className="text-xs text-muted-foreground">
+          {entry.winCount} victoire{entry.winCount > 1 ? "s" : ""}
+          {entry.totalPlays > 0 ? (
+            <>
+              {" "}
+              sur {entry.totalPlays} partie{entry.totalPlays > 1 ? "s" : ""}{" "}
+              · <span className="font-medium">{entry.winRate}%</span>
+            </>
+          ) : null}
+        </p>
+      </div>
+    </li>
+  );
+}
+
 export default async function LeaderboardPage({ searchParams }: Props) {
   const sp = await searchParams;
   const period = readPeriod(sp.period);
 
-  // Parallélisé : les deux requêtes sont indépendantes.
-  const [topGames, topGuests] = await Promise.all([
+  // Parallélisé : les trois requêtes sont indépendantes.
+  const [topGames, topGuests, topWinners] = await Promise.all([
     getMostPlayedGames(period),
     getMostPresentGuests(period),
+    getMostWinningGuests(period),
   ]);
 
   return (
@@ -200,7 +233,9 @@ export default async function LeaderboardPage({ searchParams }: Props) {
         })}
       </div>
 
-      {/* Sections côte à côte sur lg+, pile sur mobile */}
+      {/* 3 sections — 2 cols sur lg+, pile sur mobile. La 3e (gagnants)
+          passe en pleine largeur sur lg pour ne pas avoir une 3e colonne
+          qui serre tout le monde. */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Jeux les plus joués */}
         <section className="space-y-3">
@@ -252,6 +287,32 @@ export default async function LeaderboardPage({ searchParams }: Props) {
           )}
         </section>
       </div>
+
+      {/* Plus grands gagnants — section pleine largeur pour ne pas
+          créer une 3e colonne trop serrée sur lg+. */}
+      <section className="space-y-3">
+        <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
+          <Sword className="size-4" />
+          Plus grands gagnants
+        </h2>
+        {topWinners.length === 0 ? (
+          <EmptyState
+            icon={Crown}
+            title="Pas encore de gagnant enregistré"
+            description={
+              period === "all"
+                ? "Quand tu noteras les gagnants de tes parties (bouton « Noter la partie »), ils apparaîtront ici."
+                : "Aucune victoire enregistrée sur cette période."
+            }
+          />
+        ) : (
+          <ul className="divide-y rounded-xl border bg-card">
+            {topWinners.map((entry, i) => (
+              <WinnerRow key={entry.name} entry={entry} rank={i + 1} />
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

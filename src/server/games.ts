@@ -66,6 +66,113 @@ export async function getGameById(id: string): Promise<GameWithNote | null> {
   });
 }
 
+export type GamePlayStats = {
+  /** Nombre de parties marquées "joué" (NightGame.wasPlayed=true). */
+  totalPlayed: number;
+  /** Moyenne des ratings (1-5) sur les parties notées. null si aucune note. */
+  averageRating: number | null;
+  /** Nombre de parties qui ont une note saisie (utilisé pour le N de la moyenne). */
+  ratedCount: number;
+  /** Date de la dernière partie jouée. null si jamais joué. */
+  lastPlayedAt: Date | null;
+};
+
+/**
+ * Stats agrégées sur les parties jouées de ce jeu. Utilisé en haut de la
+ * page fiche pour donner un aperçu chiffré ("Joué 5 fois · ★4.2 (3 notes)
+ * · Dernière partie il y a 3 semaines").
+ *
+ * Les jeux jamais joués retournent { totalPlayed: 0, ... null }.
+ */
+export async function getGamePlayStats(
+  gameId: string,
+): Promise<GamePlayStats> {
+  const [aggregates, lastPlayed] = await Promise.all([
+    db.nightGame.aggregate({
+      where: { gameId, wasPlayed: true },
+      _count: { _all: true },
+      _avg: { rating: true },
+    }),
+    db.nightGame.findFirst({
+      where: { gameId, wasPlayed: true },
+      orderBy: { night: { date: "desc" } },
+      select: { night: { select: { date: true } } },
+    }),
+    // ratedCount séparé car _avg ignore les null mais on veut savoir
+    // combien de notes ont contribué à la moyenne.
+  ]);
+  const ratedCount = await db.nightGame.count({
+    where: { gameId, wasPlayed: true, rating: { not: null } },
+  });
+  return {
+    totalPlayed: aggregates._count._all,
+    averageRating: aggregates._avg.rating,
+    ratedCount,
+    lastPlayedAt: lastPlayed?.night.date ?? null,
+  };
+}
+
+export type GamePlaySession = {
+  nightGameId: string;
+  nightId: string;
+  nightTitle: string;
+  nightDate: Date;
+  winner: { id: string; name: string } | null;
+  rating: number | null;
+  playNote: string | null;
+  playerScores: Array<{
+    participantId: string;
+    score: number;
+    participantName: string;
+  }>;
+};
+
+/**
+ * Historique des parties d'un jeu, plus récente en premier. Retourne au
+ * plus `take` lignes. Affiché en bas de la fiche jeu pour rappeler les
+ * vraies parties (avec gagnant, note, scores, commentaire).
+ */
+export async function getGamePlayHistory(
+  gameId: string,
+  take = 10,
+): Promise<GamePlaySession[]> {
+  const rows = await db.nightGame.findMany({
+    where: { gameId, wasPlayed: true },
+    orderBy: { night: { date: "desc" } },
+    take,
+    select: {
+      id: true,
+      nightId: true,
+      rating: true,
+      playNote: true,
+      night: { select: { title: true, date: true } },
+      winnerParticipant: { select: { id: true, name: true } },
+      playerScores: {
+        select: {
+          participantId: true,
+          score: true,
+          participant: { select: { name: true } },
+        },
+        orderBy: { score: "desc" },
+      },
+    },
+  });
+  return rows.map((r) => ({
+    nightGameId: r.id,
+    nightId: r.nightId,
+    nightTitle: r.night.title,
+    nightDate: r.night.date,
+    winner: r.winnerParticipant,
+    rating: r.rating,
+    playNote: r.playNote,
+    playerScores: r.playerScores.map((s) => ({
+      participantId: s.participantId,
+      score: s.score,
+      participantName: s.participant.name,
+    })),
+  }));
+}
+
 /** Trouve un slug libre en suffixant -2, -3, ... si besoin. */
 async function findFreeSlug(base: string): Promise<string> {
   let candidate = base;

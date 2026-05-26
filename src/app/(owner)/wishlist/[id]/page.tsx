@@ -7,6 +7,8 @@ import { notFound, redirect } from "next/navigation";
 import { GameDetailView } from "@/components/game/game-detail-view";
 import {
   getGameById,
+  getGamePlayHistory,
+  getGamePlayStats,
   listGamesLinkableAsExtension,
   listGamesLinkableAsParent,
 } from "@/server/games";
@@ -31,8 +33,10 @@ export default async function WishlistGameDetailPage({ params }: Props) {
   if (!game.wishlist) redirect(`/library/${id}`);
 
   const isExtension = game.parentGameId !== null;
-  const [playCount, linkableGames] = await Promise.all([
+  const [playCount, playStats, playHistory, linkableGames] = await Promise.all([
     getGamePlayCount(id),
+    getGamePlayStats(id),
+    getGamePlayHistory(id),
     isExtension
       ? listGamesLinkableAsParent(id)
       : listGamesLinkableAsExtension(id),
@@ -42,6 +46,8 @@ export default async function WishlistGameDetailPage({ params }: Props) {
     <GameDetailView
       game={game}
       playCount={playCount}
+      playStats={playStats}
+      playHistory={playHistory}
       backHref="/wishlist"
       backLabel="Retour à la wishlist"
       deleteAction={deleteGameAction}

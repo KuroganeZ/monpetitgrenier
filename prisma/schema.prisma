@@ -198,6 +198,9 @@ model Participant {
   // Parties qu'il a gagnées dans cette soirée (NightGame.winnerParticipantId).
   // Permet plus tard d'agréger un win rate par invité dans le leaderboard.
   wonNightGames NightGame[] @relation("WonNightGames")
+  // Scores chiffrés que ce participant a obtenus dans les parties de
+  // cette soirée (NightGamePlayerScore).
+  playerScores NightGamePlayerScore[]
 
   @@unique([nightId, cookieId])
 }
@@ -223,14 +226,15 @@ model NightGame {
   // ─── Score et résumé de la partie (saisi après wasPlayed=true) ───
   // Tous nullables : tant que l'owner n'a pas ouvert "Noter la partie",
   // ces champs restent vides. On considère qu'une partie est "notée"
-  // si AU MOINS UN des champs winner/rating/score/note est rempli.
+  // si AU MOINS UN des champs (winner/rating/note ou un playerScore) est
+  // rempli.
+  //
   // Gagnant : si non-null, ce participant a gagné la partie.
   // null peut signifier soit "coop / pas de gagnant", soit "pas saisi".
   // SetNull à la suppression du participant pour ne pas perdre le résumé.
+  // Note : on ne déduit PAS le gagnant des playerScores (ex: golf =
+  // le moins de points gagne, coop = pas de gagnant individuel).
   winnerParticipantId String?
-  // Score chiffré du gagnant (points). Optionnel : tous les jeux n'ont
-  // pas de score numérique (ex: coop binaire win/lose).
-  winnerScore Int?
   // Note de la partie (1-5 étoiles), perception globale du moment.
   // Distinct de la note perso sur le jeu (PersonalGameNote.rating) qui
   // évalue le jeu lui-même.
@@ -246,10 +250,36 @@ model NightGame {
   votes Vote[]
   proposedByParticipant Participant? @relation("ProposedNightGames", fields: [proposedByParticipantId], references: [id], onDelete: SetNull)
   winnerParticipant     Participant? @relation("WonNightGames", fields: [winnerParticipantId], references: [id], onDelete: SetNull)
+  // Scores chiffrés par participant (1 ligne par joueur ayant un score).
+  // Cascade : si le NightGame disparaît, les scores aussi.
+  playerScores NightGamePlayerScore[]
 
   @@unique([nightId, gameId])
   @@index([proposedByParticipantId])
   @@index([winnerParticipantId])
+}
+
+/// Score chiffré d'un participant à une partie spécifique (NightGame).
+///
+/// Une ligne par paire (NightGame, Participant). Tous les participants
+/// n'ont pas forcément un score saisi — seuls ceux pour qui l'owner a
+/// rempli un nombre dans le Dialog "Noter la partie" apparaissent ici.
+///
+/// Cascade des deux côtés : si le NightGame ou le Participant disparaît,
+/// le score n'a plus de sens (vs winnerParticipantId qui est SetNull
+/// pour préserver le résumé global).
+model NightGamePlayerScore {
+  id            String @id @default(cuid())
+  nightGameId   String
+  participantId String
+  score         Int
+
+  nightGame   NightGame   @relation(fields: [nightGameId], references: [id], onDelete: Cascade)
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@unique([nightGameId, participantId])
+  @@index([nightGameId])
+  @@index([participantId])
 }
 
 /// Vote d'un Participant pour un NightGame (approval voting : 0..N votes possibles).

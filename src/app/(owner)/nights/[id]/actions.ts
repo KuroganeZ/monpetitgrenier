@@ -181,28 +181,43 @@ export async function setNightGameScoreAction(
     };
   }
 
-  // Si winner non-vide, vérifie qu'il appartient bien à cette soirée et
-  // que le NightGame appartient aussi à cette soirée (defense in depth).
+  // Defense in depth : vérifie que le NightGame et TOUS les participantId
+  // référencés (winner + scores) appartiennent bien à cette soirée. Évite
+  // qu'un payload forgé puisse écrire des scores sur la soirée d'autrui.
+  const referencedParticipantIds = new Set<string>();
   if (parsed.data.winnerParticipantId) {
-    const [ng, participant] = await Promise.all([
-      db.nightGame.findUnique({
-        where: { id: nightGameId },
-        select: { nightId: true },
-      }),
-      db.participant.findUnique({
-        where: { id: parsed.data.winnerParticipantId },
-        select: { nightId: true },
-      }),
-    ]);
-    if (!ng || ng.nightId !== nightId) {
-      return { ok: false, error: "Ce jeu n'appartient pas à cette soirée." };
+    referencedParticipantIds.add(parsed.data.winnerParticipantId);
+  }
+  for (const pid of Object.keys(parsed.data.playerScores ?? {})) {
+    if ((parsed.data.playerScores ?? {})[pid] !== "") {
+      referencedParticipantIds.add(pid);
     }
-    if (!participant || participant.nightId !== nightId) {
-      return {
-        ok: false,
-        error: "Le gagnant doit être un participant de cette soirée.",
-      };
-    }
+  }
+
+  const [ng, participantsInNight] = await Promise.all([
+    db.nightGame.findUnique({
+      where: { id: nightGameId },
+      select: { nightId: true },
+    }),
+    referencedParticipantIds.size > 0
+      ? db.participant.findMany({
+          where: {
+            id: { in: [...referencedParticipantIds] },
+            nightId,
+          },
+          select: { id: true },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  if (!ng || ng.nightId !== nightId) {
+    return { ok: false, error: "Ce jeu n'appartient pas à cette soirée." };
+  }
+  if (participantsInNight.length !== referencedParticipantIds.size) {
+    return {
+      ok: false,
+      error: "Un joueur référencé n'est pas participant de cette soirée.",
+    };
   }
 
   try {

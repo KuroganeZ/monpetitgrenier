@@ -53,15 +53,14 @@ export function normalizeNightForDb(input: NightFormValues) {
 // Côté DB on stocke null dans les deux cas (pas de distinction). Si le
 // owner veut indiquer explicitement le caractère coop, il peut le mettre
 // dans playNote.
+//
+// playerScores : dict { [participantId]: string }. La valeur est un
+// nombre en string (compatible inputs HTML) ou "" pour "pas de score
+// pour ce joueur". Côté DB on filtre les "" et on créé une ligne par
+// score non-vide.
 
 export const nightGameScoreSchema = z.object({
   winnerParticipantId: z.string(), // "" = coop / null après normalize
-  winnerScore: z
-    .string()
-    .refine(
-      (s) => s === "" || /^\d+$/.test(s),
-      "Le score doit être un nombre entier positif (ou vide)",
-    ),
   rating: z
     .string()
     .refine(
@@ -69,26 +68,49 @@ export const nightGameScoreSchema = z.object({
       "Note invalide (1-5)",
     ),
   playNote: z.string().trim().max(500, "500 caractères max"),
+  playerScores: z
+    .record(
+      z.string(), // participantId
+      z.string().refine(
+        // Accepte "", "0", "123", "-5" (perso négatifs autorisés pour
+        // les jeux où on peut être dans le rouge). On exclut juste les
+        // formats non-entiers et les overflows raisonnables.
+        (s) => s === "" || /^-?\d{1,9}$/.test(s),
+        "Score invalide (entier requis)",
+      ),
+    )
+    .default({}),
 });
 
 export type NightGameScoreInput = z.infer<typeof nightGameScoreSchema>;
 
 export const defaultNightGameScoreValues: NightGameScoreInput = {
   winnerParticipantId: "",
-  winnerScore: "",
   rating: "",
   playNote: "",
+  playerScores: {},
 };
 
 /**
- * Convertit les valeurs string du formulaire en valeurs DB (null ou nombre).
- * À utiliser dans la Server Action avant l'appel à setNightGameScore.
+ * Convertit les valeurs string du formulaire en valeurs DB. Le dict de
+ * playerScores est converti en tableau, en filtrant les entrées vides.
  */
 export function normalizeNightGameScoreForDb(input: NightGameScoreInput) {
+  const playerScores: Array<{ participantId: string; score: number }> = [];
+  for (const [participantId, scoreStr] of Object.entries(
+    input.playerScores ?? {},
+  )) {
+    if (scoreStr !== "") {
+      playerScores.push({
+        participantId,
+        score: Number(scoreStr),
+      });
+    }
+  }
   return {
     winnerParticipantId: input.winnerParticipantId || null,
-    winnerScore: input.winnerScore ? Number(input.winnerScore) : null,
     rating: input.rating ? Number(input.rating) : null,
     playNote: input.playNote || null,
+    playerScores,
   };
 }

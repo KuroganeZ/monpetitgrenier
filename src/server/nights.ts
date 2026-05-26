@@ -37,6 +37,11 @@ export type NightWithDetails = Prisma.NightGetPayload<{
         votes: { select: { participantId: true } };
         proposedByParticipant: { select: { id: true; name: true } };
         winnerParticipant: { select: { id: true; name: true } };
+        playerScores: {
+          include: {
+            participant: { select: { id: true; name: true } };
+          };
+        };
       };
     };
   };
@@ -62,6 +67,13 @@ const DETAILS_INCLUDE = {
       // Inclut le gagnant de la partie (si saisi via "Noter la partie").
       // null = coop ou pas saisi. Affiché en "🏆 [prénom]" sur les cards.
       winnerParticipant: { select: { id: true, name: true } },
+      // Scores chiffrés par joueur (NightGamePlayerScore). Une ligne
+      // par participant ayant un score saisi pour cette partie.
+      playerScores: {
+        include: {
+          participant: { select: { id: true, name: true } },
+        },
+      },
     },
     orderBy: { createdAt: "asc" },
   },
@@ -256,32 +268,50 @@ export async function setNightGamePlayed(
  * l'owner peut saisir progressivement (juste le gagnant, ou juste une
  * note, etc.).
  *
+ * playerScores : tableau des scores chiffrés par participant. Stratégie
+ * delete-all + create-all en transaction : on remplace intégralement
+ * l'état précédent, simple et idempotent. Si l'utilisateur efface un
+ * score d'un participant, il disparaît de la table.
+ *
  * Sécurité : on n'enforce PAS wasPlayed=true ici (autorise la pré-saisie
  * d'une note pendant la partie si l'owner veut). C'est la Server Action
  * qui décide d'imposer la cohérence si besoin.
  *
- * Sécurité bis : winnerParticipantId doit appartenir à la même soirée
- * que le NightGame, sinon on aurait un winner d'une autre soirée. Vérifié
- * par la Server Action via le payload reçu (le select dans l'UI ne propose
- * que les participants de la soirée courante).
+ * Sécurité bis : winnerParticipantId et chaque playerScore.participantId
+ * doivent appartenir à la même soirée que le NightGame. Vérifié par la
+ * Server Action.
  */
 export async function setNightGameScore(
   nightGameId: string,
   input: {
     winnerParticipantId: string | null;
-    winnerScore: number | null;
     rating: number | null;
     playNote: string | null;
+    playerScores: Array<{ participantId: string; score: number }>;
   },
 ): Promise<void> {
-  await db.nightGame.update({
-    where: { id: nightGameId },
-    data: {
-      winnerParticipantId: input.winnerParticipantId,
-      winnerScore: input.winnerScore,
-      rating: input.rating,
-      playNote: input.playNote,
-    },
+  await db.$transaction(async (tx) => {
+    await tx.nightGame.update({
+      where: { id: nightGameId },
+      data: {
+        winnerParticipantId: input.winnerParticipantId,
+        rating: input.rating,
+        playNote: input.playNote,
+      },
+    });
+    // Delete-all + create-all : remplacement atomique de l'ensemble des
+    // scores. createMany ne supporte pas upsert nativement avec Prisma,
+    // cette approche reste la plus simple.
+    await tx.nightGamePlayerScore.deleteMany({ where: { nightGameId } });
+    if (input.playerScores.length > 0) {
+      await tx.nightGamePlayerScore.createMany({
+        data: input.playerScores.map((p) => ({
+          nightGameId,
+          participantId: p.participantId,
+          score: p.score,
+        })),
+      });
+    }
   });
 }
 

@@ -63,6 +63,14 @@ type NightGameWithVotes = NightGame & {
   // Gagnant de la partie (si saisi via "Noter la partie"). null = coop
   // ou pas saisi.
   winnerParticipant: { id: string; name: string } | null;
+  // Scores chiffrés par joueur (NightGamePlayerScore[]). Une ligne par
+  // participant ayant un score saisi pour cette partie.
+  playerScores: Array<{
+    id: string;
+    participantId: string;
+    score: number;
+    participant: { id: string; name: string };
+  }>;
 };
 
 /**
@@ -74,9 +82,9 @@ type EligibleParticipant = { id: string; name: string };
 
 type ScoreInput = {
   winnerParticipantId: string;
-  winnerScore: string;
   rating: string;
   playNote: string;
+  playerScores: Record<string, string>;
 };
 
 type Props = {
@@ -108,12 +116,16 @@ type Props = {
  * Construit un résumé textuel compact du score d'un NightGame pour
  * l'affichage sur le bouton "Noter la partie" déjà rempli.
  *
+ * Le score affiché est celui du gagnant (lookup dans playerScores via
+ * winnerParticipantId). Si aucun gagnant n'est désigné mais qu'il y a
+ * des scores, on affiche le score maximum (heuristique raisonnable).
+ *
  * Exemples :
  *   - "🏆 Alice · ★4 · 156 pts"
  *   - "🏆 Coop · ★5"
- *   - "★3"
+ *   - "★3 · 156 pts max"
  *   - "Bonne partie !"
- *   - null si rien n'est rempli (le bouton affichera "Noter la partie")
+ *   - null si rien n'est rempli
  */
 function buildScoreSummary(ng: NightGameWithVotes): string | null {
   const parts: string[] = [];
@@ -123,9 +135,19 @@ function buildScoreSummary(ng: NightGameWithVotes): string | null {
   if (ng.rating != null) {
     parts.push("★".repeat(ng.rating));
   }
-  if (ng.winnerScore != null) {
-    parts.push(`${ng.winnerScore} pts`);
+  // Score à afficher : celui du gagnant s'il est désigné, sinon le max.
+  const winnerScoreEntry = ng.winnerParticipantId
+    ? ng.playerScores.find(
+        (s) => s.participantId === ng.winnerParticipantId,
+      )
+    : null;
+  if (winnerScoreEntry) {
+    parts.push(`${winnerScoreEntry.score} pts`);
+  } else if (!ng.winnerParticipant && ng.playerScores.length > 0) {
+    const maxScore = Math.max(...ng.playerScores.map((s) => s.score));
+    parts.push(`${maxScore} pts max`);
   }
+
   if (parts.length === 0) {
     // Cas où seul un commentaire est saisi : on l'affiche tronqué.
     if (ng.playNote && ng.playNote.trim().length > 0) {
@@ -407,16 +429,23 @@ export function OwnerNightGames({
                       participants={eligibleWinners}
                       initial={{
                         winnerParticipantId: ng.winnerParticipantId ?? "",
-                        winnerScore:
-                          ng.winnerScore != null ? String(ng.winnerScore) : "",
                         rating: ng.rating != null ? String(ng.rating) : "",
                         playNote: ng.playNote ?? "",
+                        // Reconstruit le dict depuis l'array DB pour
+                        // l'UI : on retrouve { participantId: "score" }
+                        // pour chaque ligne saisie.
+                        playerScores: Object.fromEntries(
+                          ng.playerScores.map((s) => [
+                            s.participantId,
+                            String(s.score),
+                          ]),
+                        ),
                       }}
                       hasExistingScore={
                         ng.winnerParticipantId != null ||
-                        ng.winnerScore != null ||
                         ng.rating != null ||
-                        ng.playNote != null
+                        ng.playNote != null ||
+                        ng.playerScores.length > 0
                       }
                       summary={buildScoreSummary(ng)}
                       action={setScoreAction}

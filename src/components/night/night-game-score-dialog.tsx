@@ -1,21 +1,24 @@
 // Côté owner : Dialog pour saisir le score d'une partie après "Marquer joué".
 //
-// 4 champs, tous optionnels :
+// 4 zones, toutes optionnelles :
 //   - Gagnant : select parmi les participants de la soirée (option vide =
 //     "Coop / pas de gagnant")
-//   - Score du gagnant (points) : input numérique
+//   - Score par joueur (points) : une ligne par participant avec input
+//     numérique optionnel — chaque case vide = pas de score pour ce joueur
 //   - Note (1-5) : étoiles cliquables
 //   - Commentaire : textarea libre (500 caractères max)
 //
 // Le bouton de déclenchement affiche un mini résumé si déjà saisi
-// ("🏆 Carcassonne · ★4 · 156 pts") + libellé "Modifier la partie", sinon
+// ("🏆 Alice · ★4 · 156 pts") + libellé "Modifier la partie", sinon
 // "Noter la partie" sur fond outline.
 //
 // Choix design :
 //   - On ne distingue PAS explicitement "coop" de "pas saisi" en DB
 //     (winnerParticipantId reste null dans les 2 cas). Si l'owner veut
 //     marquer "coop on a gagné", il met une note dans le commentaire.
-//   - L'étoile cliquable affecte rating même si pas d'autre champ rempli.
+//   - Le score du gagnant n'est PAS auto-déduit du select : c'est saisi
+//     dans la ligne du joueur correspondant (cohérent avec jeux où le
+//     gagnant n'a pas forcément le plus de points, ex: golf).
 
 "use client";
 
@@ -42,16 +45,17 @@ type ActionResult = { ok: true } | { ok: false; error: string };
 
 type ScoreInput = {
   winnerParticipantId: string;
-  winnerScore: string;
   rating: string;
   playNote: string;
+  /** Dict { participantId: scoreStr }. "" = pas de score pour ce joueur. */
+  playerScores: Record<string, string>;
 };
 
 type Props = {
   nightId: string;
   nightGameId: string;
   gameName: string;
-  /** Participants éligibles comme gagnant (typiquement RSVP YES). */
+  /** Participants éligibles comme gagnant ET pour la saisie des scores. */
   participants: Array<{ id: string; name: string }>;
   /** Valeurs courantes (vides si pas encore noté). */
   initial: ScoreInput;
@@ -178,27 +182,63 @@ export function NightGameScoreDialog({
               </select>
             </div>
 
-            {/* Score chiffré (optionnel) */}
-            <div className="space-y-2">
-              <Label htmlFor="winnerScore" className="text-sm">
-                Score du gagnant{" "}
-                <span className="font-normal text-muted-foreground">
-                  (points, optionnel)
-                </span>
-              </Label>
-              <Input
-                id="winnerScore"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                value={values.winnerScore}
-                onChange={(e) =>
-                  setValues((v) => ({ ...v, winnerScore: e.target.value }))
-                }
-                placeholder="Ex : 156"
-                disabled={isPending}
-              />
-            </div>
+            {/* Scores par joueur (tous optionnels). Affiché uniquement
+                s'il y a des participants éligibles, sinon on cache toute
+                la section. */}
+            {participants.length > 0 ? (
+              <div className="space-y-2">
+                <Label className="text-sm">
+                  Points par joueur{" "}
+                  <span className="font-normal text-muted-foreground">
+                    (optionnel, laisser vide si pas de score)
+                  </span>
+                </Label>
+                <div className="space-y-1.5 rounded-md border bg-muted/30 p-2">
+                  {participants.map((p) => {
+                    const isWinner = values.winnerParticipantId === p.id;
+                    return (
+                      <div
+                        key={p.id}
+                        className="flex items-center gap-2"
+                      >
+                        <span
+                          className={cn(
+                            "flex min-w-0 flex-1 items-center gap-1 truncate text-sm",
+                            isWinner && "font-medium",
+                          )}
+                        >
+                          {isWinner ? (
+                            <Trophy
+                              className="size-3.5 shrink-0 text-amber-600"
+                              aria-label="Gagnant"
+                            />
+                          ) : null}
+                          <span className="truncate">{p.name}</span>
+                        </span>
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          value={values.playerScores[p.id] ?? ""}
+                          onChange={(e) =>
+                            setValues((v) => ({
+                              ...v,
+                              playerScores: {
+                                ...v.playerScores,
+                                [p.id]: e.target.value,
+                              },
+                            }))
+                          }
+                          placeholder="—"
+                          disabled={isPending}
+                          aria-label={`Score de ${p.name}`}
+                          className="h-8 w-24 text-right"
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
 
             {/* Note 1-5 étoiles */}
             <div className="space-y-2">

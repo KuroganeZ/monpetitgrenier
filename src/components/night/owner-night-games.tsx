@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { TagBadge } from "@/components/game/tag-badge";
+import { TagList } from "@/components/game/tag-list";
 import {
   Dialog,
   DialogContent,
@@ -237,13 +237,7 @@ export function OwnerNightGames({
                           Extension de {ng.game.parentGame.name}
                         </p>
                       ) : null}
-                      {ng.game.types.length > 0 ? (
-                        <div className="flex flex-wrap gap-1">
-                          {ng.game.types.map((t) => (
-                            <TagBadge key={t.id} tag={t} />
-                          ))}
-                        </div>
-                      ) : null}
+                      <TagList tags={ng.game.types} max={4} size="sm" />
                     </div>
                     {ng.wasPlayed ? (
                       <Badge
@@ -413,13 +407,12 @@ export function OwnerNightGames({
                               joueurs
                               {duration ? ` · ${duration}` : ""}
                             </p>
-                            {game.types.length > 0 ? (
-                              <div className="flex flex-wrap gap-1 pt-0.5">
-                                {game.types.map((t) => (
-                                  <TagBadge key={t.id} tag={t} />
-                                ))}
-                              </div>
-                            ) : null}
+                            <TagList
+                              tags={game.types}
+                              max={4}
+                              size="sm"
+                              className="pt-0.5"
+                            />
                           </div>
                           <Button
                             type="button"

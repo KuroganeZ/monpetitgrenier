@@ -182,7 +182,7 @@ export function GameDetailView({
                 </Badge>
               ) : null}
               {game.types.map((t) => (
-                <TagBadge key={t.id} tag={t} />
+                <TagBadge key={t.id} tag={t} size="sm" />
               ))}
               {game.source === "BGG" && game.bggId ? (
                 <a

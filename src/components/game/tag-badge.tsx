@@ -3,9 +3,17 @@
 //
 // Affiche : emoji (si présent) + nom, avec couleur de fond et texte
 // dépendants de la catégorie du tag.
+//
+// Variante `size` :
+//   - "default" : taille standard, utilisée dans la page de gestion des
+//     tags (cliquable, manipulable).
+//   - "sm" : version compacte (≈ 70% de la taille), utilisée partout où
+//     les tags sont décoratifs (fiches, cards, dialogs). Évite de manger
+//     l'espace visuel quand un jeu a 4-5 tags.
 
 import type { GameTypeCategory } from "@prisma/client";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { typeColorClasses } from "@/lib/type-colors";
 
 type Props = {
@@ -14,19 +22,32 @@ type Props = {
     category: GameTypeCategory;
     emoji: string | null;
   };
+  /**
+   * "default" pour les contextes où le tag est manipulable (page de
+   * gestion). "sm" pour tous les contextes décoratifs (fiches/cards).
+   * Par défaut "default" pour conserver le rendu historique sur les
+   * usages non encore migrés.
+   */
+  size?: "default" | "sm";
   className?: string;
 };
 
-export function TagBadge({ tag, className }: Props) {
+export function TagBadge({ tag, size = "default", className }: Props) {
   return (
     <Badge
       variant="secondary"
-      className={`font-normal ${typeColorClasses(tag.category)}${
-        className ? ` ${className}` : ""
-      }`}
+      className={cn(
+        "font-normal",
+        typeColorClasses(tag.category),
+        size === "sm" && "px-1.5 py-0 text-[10px] leading-4",
+        className,
+      )}
     >
       {tag.emoji ? (
-        <span aria-hidden className="mr-1">
+        <span
+          aria-hidden
+          className={cn(size === "sm" ? "mr-0.5" : "mr-1")}
+        >
           {tag.emoji}
         </span>
       ) : null}

@@ -33,6 +33,7 @@ import { MarkdownContent } from "@/components/shared/markdown-content";
 import { ComplexityDots } from "@/components/game/complexity-dots";
 import { StatCard } from "@/components/game/stat-card";
 import { TagBadge } from "@/components/game/tag-badge";
+import { TagList } from "@/components/game/tag-list";
 import { formatDuration, formatPlayers } from "@/lib/format-game";
 import type { GameWithNote } from "@/server/games";
 
@@ -91,9 +92,7 @@ export function GameCard({ game }: Props) {
                       Wishlist
                     </Badge>
                   ) : null}
-                  {game.types.map((t) => (
-                    <TagBadge key={t.id} tag={t} />
-                  ))}
+                  <TagList tags={game.types} max={4} size="sm" />
                 </div>
               </div>
               {rating ? (
@@ -205,7 +204,7 @@ export function GameCard({ game }: Props) {
                 </Badge>
               ) : null}
               {game.types.map((t) => (
-                <TagBadge key={t.id} tag={t} />
+                <TagBadge key={t.id} tag={t} size="sm" />
               ))}
               {game.source === "BGG" && game.bggId ? (
                 <a

@@ -195,6 +195,9 @@ model Participant {
   // Jeux que cet invité a lui-même proposés à la soirée (max 1 par
   // participant, enforcé côté serveur). Voir NightGame.proposedByParticipant.
   proposedNightGames NightGame[] @relation("ProposedNightGames")
+  // Parties qu'il a gagnées dans cette soirée (NightGame.winnerParticipantId).
+  // Permet plus tard d'agréger un win rate par invité dans le leaderboard.
+  wonNightGames NightGame[] @relation("WonNightGames")
 
   @@unique([nightId, cookieId])
 }
@@ -216,6 +219,25 @@ model NightGame {
   // proposer plusieurs jeux, ce qui est précisément le comportement voulu
   // au MVP mais on garde la souplesse pour évoluer).
   proposedByParticipantId String?
+
+  // ─── Score et résumé de la partie (saisi après wasPlayed=true) ───
+  // Tous nullables : tant que l'owner n'a pas ouvert "Noter la partie",
+  // ces champs restent vides. On considère qu'une partie est "notée"
+  // si AU MOINS UN des champs winner/rating/score/note est rempli.
+  // Gagnant : si non-null, ce participant a gagné la partie.
+  // null peut signifier soit "coop / pas de gagnant", soit "pas saisi".
+  // SetNull à la suppression du participant pour ne pas perdre le résumé.
+  winnerParticipantId String?
+  // Score chiffré du gagnant (points). Optionnel : tous les jeux n'ont
+  // pas de score numérique (ex: coop binaire win/lose).
+  winnerScore Int?
+  // Note de la partie (1-5 étoiles), perception globale du moment.
+  // Distinct de la note perso sur le jeu (PersonalGameNote.rating) qui
+  // évalue le jeu lui-même.
+  rating Int?
+  // Commentaire libre court sur la partie (anecdote, contexte…).
+  playNote String?
+
   createdAt DateTime @default(now())
 
   night Night @relation(fields: [nightId], references: [id], onDelete: Cascade)
@@ -223,9 +245,11 @@ model NightGame {
   game  Game  @relation(fields: [gameId], references: [id], onDelete: Restrict)
   votes Vote[]
   proposedByParticipant Participant? @relation("ProposedNightGames", fields: [proposedByParticipantId], references: [id], onDelete: SetNull)
+  winnerParticipant     Participant? @relation("WonNightGames", fields: [winnerParticipantId], references: [id], onDelete: SetNull)
 
   @@unique([nightId, gameId])
   @@index([proposedByParticipantId])
+  @@index([winnerParticipantId])
 }
 
 /// Vote d'un Participant pour un NightGame (approval voting : 0..N votes possibles).

@@ -36,6 +36,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ComplexityDots } from "@/components/game/complexity-dots";
+import { NightGameScoreDialog } from "@/components/night/night-game-score-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   estimateTotalDuration,
@@ -59,6 +60,23 @@ type NightGameWithVotes = NightGame & {
   // à afficher "Proposé par X" sur la card côté owner. Reflète le champ
   // ajouté côté DB par la migration "add_guest_proposed_games".
   proposedByParticipant: { id: string; name: string } | null;
+  // Gagnant de la partie (si saisi via "Noter la partie"). null = coop
+  // ou pas saisi.
+  winnerParticipant: { id: string; name: string } | null;
+};
+
+/**
+ * Participant éligible comme gagnant : on passe les RSVP YES + MAYBE
+ * (au cas où quelqu'un soit venu sans avoir RSVP YES exactement).
+ * Stocké côté page hôte et passé en prop.
+ */
+type EligibleParticipant = { id: string; name: string };
+
+type ScoreInput = {
+  winnerParticipantId: string;
+  winnerScore: string;
+  rating: string;
+  playNote: string;
 };
 
 type Props = {
@@ -67,6 +85,8 @@ type Props = {
   availableGames: GameWithType[];
   /** Soirée passée : on affiche en plus le bouton "marquer comme joué". */
   isPast: boolean;
+  /** Participants éligibles comme gagnant (pour le dialog "Noter la partie"). */
+  eligibleWinners: EligibleParticipant[];
   proposeAction: (nightId: string, gameId: string) => Promise<ActionResult>;
   unproposeAction: (
     nightId: string,
@@ -77,16 +97,57 @@ type Props = {
     nightGameId: string,
     played: boolean,
   ) => Promise<ActionResult>;
+  setScoreAction: (
+    nightId: string,
+    nightGameId: string,
+    input: ScoreInput,
+  ) => Promise<ActionResult>;
 };
+
+/**
+ * Construit un résumé textuel compact du score d'un NightGame pour
+ * l'affichage sur le bouton "Noter la partie" déjà rempli.
+ *
+ * Exemples :
+ *   - "🏆 Alice · ★4 · 156 pts"
+ *   - "🏆 Coop · ★5"
+ *   - "★3"
+ *   - "Bonne partie !"
+ *   - null si rien n'est rempli (le bouton affichera "Noter la partie")
+ */
+function buildScoreSummary(ng: NightGameWithVotes): string | null {
+  const parts: string[] = [];
+  if (ng.winnerParticipant) {
+    parts.push(`🏆 ${ng.winnerParticipant.name}`);
+  }
+  if (ng.rating != null) {
+    parts.push("★".repeat(ng.rating));
+  }
+  if (ng.winnerScore != null) {
+    parts.push(`${ng.winnerScore} pts`);
+  }
+  if (parts.length === 0) {
+    // Cas où seul un commentaire est saisi : on l'affiche tronqué.
+    if (ng.playNote && ng.playNote.trim().length > 0) {
+      return ng.playNote.length > 40
+        ? ng.playNote.slice(0, 40) + "…"
+        : ng.playNote;
+    }
+    return null;
+  }
+  return parts.join(" · ");
+}
 
 export function OwnerNightGames({
   nightId,
   nightGames,
   availableGames,
   isPast,
+  eligibleWinners,
   proposeAction,
   unproposeAction,
   setPlayedAction,
+  setScoreAction,
 }: Props) {
   const router = useRouter();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -334,6 +395,33 @@ export function OwnerNightGames({
                       Retirer
                     </Button>
                   </div>
+
+                  {/* Noter la partie : visible uniquement quand wasPlayed=true.
+                      Le Dialog gère son propre déclencheur (bouton plein
+                      largeur avec mini résumé si déjà saisi). */}
+                  {ng.wasPlayed ? (
+                    <NightGameScoreDialog
+                      nightId={nightId}
+                      nightGameId={ng.id}
+                      gameName={ng.game.name}
+                      participants={eligibleWinners}
+                      initial={{
+                        winnerParticipantId: ng.winnerParticipantId ?? "",
+                        winnerScore:
+                          ng.winnerScore != null ? String(ng.winnerScore) : "",
+                        rating: ng.rating != null ? String(ng.rating) : "",
+                        playNote: ng.playNote ?? "",
+                      }}
+                      hasExistingScore={
+                        ng.winnerParticipantId != null ||
+                        ng.winnerScore != null ||
+                        ng.rating != null ||
+                        ng.playNote != null
+                      }
+                      summary={buildScoreSummary(ng)}
+                      action={setScoreAction}
+                    />
+                  ) : null}
                 </CardContent>
               </Card>
             );

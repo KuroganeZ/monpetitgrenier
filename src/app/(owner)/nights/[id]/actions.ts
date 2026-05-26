@@ -11,8 +11,13 @@ import {
   deleteNight,
   removeGameFromNight,
   setNightGamePlayed,
+  setNightGameScore,
   setNightRecap,
 } from "@/server/nights";
+import {
+  nightGameScoreSchema,
+  normalizeNightGameScoreForDb,
+} from "@/lib/validation/night";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -141,6 +146,75 @@ export async function setNightGamePlayedAction(
   } catch (err) {
     console.error("[setNightGamePlayedAction]", err);
     return { ok: false, error: "Erreur lors de la mise à jour." };
+  }
+}
+
+/**
+ * Enregistre ou met à jour le score d'une partie (gagnant, points, note,
+ * commentaire). Tous les champs sont optionnels — l'owner saisit ce qu'il
+ * veut.
+ *
+ * Validation côté serveur :
+ *   - Le winnerParticipantId, s'il est fourni, doit appartenir à la soirée
+ *     courante (sinon on rejette, defense in depth contre les payloads
+ *     forgés depuis devtools).
+ *   - Le score doit être un entier positif ou vide.
+ *   - La note doit être 1-5 ou vide.
+ */
+export async function setNightGameScoreAction(
+  nightId: string,
+  nightGameId: string,
+  input: unknown,
+): Promise<ActionResult> {
+  const ctx = await requireOwnership(nightId);
+  if (!ctx.ok) return ctx;
+
+  if (typeof nightGameId !== "string" || nightGameId.length === 0) {
+    return { ok: false, error: "Jeu invalide." };
+  }
+
+  const parsed = nightGameScoreSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Valeurs invalides.",
+    };
+  }
+
+  // Si winner non-vide, vérifie qu'il appartient bien à cette soirée et
+  // que le NightGame appartient aussi à cette soirée (defense in depth).
+  if (parsed.data.winnerParticipantId) {
+    const [ng, participant] = await Promise.all([
+      db.nightGame.findUnique({
+        where: { id: nightGameId },
+        select: { nightId: true },
+      }),
+      db.participant.findUnique({
+        where: { id: parsed.data.winnerParticipantId },
+        select: { nightId: true },
+      }),
+    ]);
+    if (!ng || ng.nightId !== nightId) {
+      return { ok: false, error: "Ce jeu n'appartient pas à cette soirée." };
+    }
+    if (!participant || participant.nightId !== nightId) {
+      return {
+        ok: false,
+        error: "Le gagnant doit être un participant de cette soirée.",
+      };
+    }
+  }
+
+  try {
+    await setNightGameScore(
+      nightGameId,
+      normalizeNightGameScoreForDb(parsed.data),
+    );
+    revalidatePath(`/nights/${nightId}`);
+    return { ok: true };
+  } catch (err) {
+    console.error("[setNightGameScoreAction]", err);
+    return { ok: false, error: "Erreur lors de l'enregistrement." };
   }
 }
 

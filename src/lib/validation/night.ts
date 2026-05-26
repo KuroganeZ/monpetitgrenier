@@ -43,3 +43,52 @@ export function normalizeNightForDb(input: NightFormValues) {
     description: input.description || null,
   };
 }
+
+// ─── Score de partie (sur NightGame, après wasPlayed=true) ───
+//
+// Tous les champs sont optionnels : l'owner peut saisir progressivement
+// juste ce qui l'intéresse (le gagnant seul, juste une note, etc.).
+//
+// winnerParticipantId : "" (vide) signifie "coop / pas de gagnant".
+// Côté DB on stocke null dans les deux cas (pas de distinction). Si le
+// owner veut indiquer explicitement le caractère coop, il peut le mettre
+// dans playNote.
+
+export const nightGameScoreSchema = z.object({
+  winnerParticipantId: z.string(), // "" = coop / null après normalize
+  winnerScore: z
+    .string()
+    .refine(
+      (s) => s === "" || /^\d+$/.test(s),
+      "Le score doit être un nombre entier positif (ou vide)",
+    ),
+  rating: z
+    .string()
+    .refine(
+      (s) => s === "" || ["1", "2", "3", "4", "5"].includes(s),
+      "Note invalide (1-5)",
+    ),
+  playNote: z.string().trim().max(500, "500 caractères max"),
+});
+
+export type NightGameScoreInput = z.infer<typeof nightGameScoreSchema>;
+
+export const defaultNightGameScoreValues: NightGameScoreInput = {
+  winnerParticipantId: "",
+  winnerScore: "",
+  rating: "",
+  playNote: "",
+};
+
+/**
+ * Convertit les valeurs string du formulaire en valeurs DB (null ou nombre).
+ * À utiliser dans la Server Action avant l'appel à setNightGameScore.
+ */
+export function normalizeNightGameScoreForDb(input: NightGameScoreInput) {
+  return {
+    winnerParticipantId: input.winnerParticipantId || null,
+    winnerScore: input.winnerScore ? Number(input.winnerScore) : null,
+    rating: input.rating ? Number(input.rating) : null,
+    playNote: input.playNote || null,
+  };
+}

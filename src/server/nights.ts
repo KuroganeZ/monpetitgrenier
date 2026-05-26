@@ -36,6 +36,7 @@ export type NightWithDetails = Prisma.NightGetPayload<{
         };
         votes: { select: { participantId: true } };
         proposedByParticipant: { select: { id: true; name: true } };
+        winnerParticipant: { select: { id: true; name: true } };
       };
     };
   };
@@ -58,6 +59,9 @@ const DETAILS_INCLUDE = {
       // invité, sinon null = proposé par l'owner). Affiché en
       // "Proposé par [prénom]" sur les cards côté owner et invité.
       proposedByParticipant: { select: { id: true, name: true } },
+      // Inclut le gagnant de la partie (si saisi via "Noter la partie").
+      // null = coop ou pas saisi. Affiché en "🏆 [prénom]" sur les cards.
+      winnerParticipant: { select: { id: true, name: true } },
     },
     orderBy: { createdAt: "asc" },
   },
@@ -243,6 +247,41 @@ export async function setNightGamePlayed(
   await db.nightGame.update({
     where: { id: nightGameId },
     data: { wasPlayed: played },
+  });
+}
+
+/**
+ * Enregistre ou met à jour le score d'une partie pour un NightGame déjà
+ * marqué comme joué (wasPlayed=true). Tous les champs sont optionnels —
+ * l'owner peut saisir progressivement (juste le gagnant, ou juste une
+ * note, etc.).
+ *
+ * Sécurité : on n'enforce PAS wasPlayed=true ici (autorise la pré-saisie
+ * d'une note pendant la partie si l'owner veut). C'est la Server Action
+ * qui décide d'imposer la cohérence si besoin.
+ *
+ * Sécurité bis : winnerParticipantId doit appartenir à la même soirée
+ * que le NightGame, sinon on aurait un winner d'une autre soirée. Vérifié
+ * par la Server Action via le payload reçu (le select dans l'UI ne propose
+ * que les participants de la soirée courante).
+ */
+export async function setNightGameScore(
+  nightGameId: string,
+  input: {
+    winnerParticipantId: string | null;
+    winnerScore: number | null;
+    rating: number | null;
+    playNote: string | null;
+  },
+): Promise<void> {
+  await db.nightGame.update({
+    where: { id: nightGameId },
+    data: {
+      winnerParticipantId: input.winnerParticipantId,
+      winnerScore: input.winnerScore,
+      rating: input.rating,
+      playNote: input.playNote,
+    },
   });
 }
 

@@ -33,6 +33,7 @@ import {
   deleteNightAction,
   proposeGameAction,
   setNightGamePlayedAction,
+  setNightGameScoreAction,
   setNightRecapAction,
   unproposeGameAction,
 } from "./actions";
@@ -270,9 +271,13 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           nightGames={night.nightGames}
           availableGames={availableGames}
           isPast={isPast}
+          eligibleWinners={night.participants
+            .filter((p) => p.rsvp === "YES" || p.rsvp === "MAYBE")
+            .map((p) => ({ id: p.id, name: p.name }))}
           proposeAction={proposeGameAction}
           unproposeAction={unproposeGameAction}
           setPlayedAction={setNightGamePlayedAction}
+          setScoreAction={setNightGameScoreAction}
         />
       </section>
     </div>

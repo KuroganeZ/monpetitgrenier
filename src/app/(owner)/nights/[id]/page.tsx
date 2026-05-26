@@ -16,6 +16,7 @@ import { auth } from "@/auth";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { CloneNightDialog } from "@/components/night/clone-night-dialog";
 import { DeleteNightDialog } from "@/components/night/delete-night-dialog";
 import { LivePoller } from "@/components/night/live-poller";
 import { NightRecapEditor } from "@/components/night/night-recap-editor";
@@ -29,6 +30,7 @@ import { computeRecommendation } from "@/lib/recommendation";
 import { getNightForOwner, listGamesNotInNight } from "@/server/nights";
 import { getRecommendationContext } from "@/server/recommendation-context";
 import {
+  cloneNightAction,
   deleteNightAction,
   proposeGameAction,
   setNightGamePlayedAction,
@@ -110,7 +112,13 @@ export default async function OwnerNightDetailPage({ params }: Props) {
               </Badge>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <CloneNightDialog
+              sourceNightId={night.id}
+              sourceTitle={night.title}
+              sourceDate={night.date}
+              action={cloneNightAction}
+            />
             <Link
               href={`/nights/${night.id}/edit`}
               className={buttonVariants({

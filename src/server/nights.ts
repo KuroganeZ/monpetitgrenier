@@ -223,6 +223,60 @@ export async function deleteNight(id: string): Promise<void> {
   await db.night.delete({ where: { id } });
 }
 
+/**
+ * Clone une soirée existante avec une nouvelle date.
+ *
+ * Ce qui EST cloné : titre, lieu, description, owner, jeux proposés
+ * (NightGame sans wasPlayed ni votes).
+ *
+ * Ce qui n'est PAS cloné : participants, votes, alternativeDate, recap,
+ * wasPlayed (tout ce qui est "vécu" de la soirée passée reste avec elle).
+ *
+ * Nouveau shareCode généré pour que les invités de l'ancienne ne soient
+ * pas réutilisés silencieusement.
+ */
+export async function cloneNight(
+  sourceId: string,
+  newDate: Date,
+  ownerId: string,
+): Promise<{ id: string }> {
+  const source = await db.night.findUnique({
+    where: { id: sourceId },
+    include: { nightGames: { select: { gameId: true } } },
+  });
+  if (!source) throw new Error("Soirée source introuvable");
+
+  const shareCode = await generateShareCode();
+
+  // Création atomique de la soirée + de ses NightGame en transaction.
+  const created = await db.$transaction(async (tx) => {
+    const night = await tx.night.create({
+      data: {
+        ownerId,
+        shareCode,
+        title: source.title,
+        date: newDate,
+        location: source.location,
+        description: source.description,
+      },
+      select: { id: true },
+    });
+
+    if (source.nightGames.length > 0) {
+      await tx.nightGame.createMany({
+        data: source.nightGames.map((ng) => ({
+          nightId: night.id,
+          gameId: ng.gameId,
+        })),
+      });
+    }
+
+    return night;
+  });
+
+  return created;
+}
+
 /** Convertit une Night issue de la DB en valeurs pour pré-remplir NightForm.
  *  La date est sortie en ISO 8601 — le client la convertira en local. */
 export function nightToFormValues(night: {

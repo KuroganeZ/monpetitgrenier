@@ -7,6 +7,7 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import {
   addGameToNight,
+  cloneNight,
   deleteNight,
   removeGameFromNight,
   setNightGamePlayed,
@@ -37,6 +38,44 @@ async function requireOwnership(
     return { ok: false, error: "Tu n'es pas propriétaire de cette soirée." };
   }
   return { ok: true, nightId };
+}
+
+/**
+ * Clone une soirée existante avec une nouvelle date. Crée une Night
+ * neuve (nouveau shareCode), copie titre/lieu/description et les jeux
+ * proposés. Les participants, votes, wasPlayed et recap NE SONT PAS
+ * clonés (ils restent attachés à la soirée d'origine).
+ *
+ * Retourne l'id de la nouvelle soirée pour que le client puisse y
+ * naviguer.
+ */
+export async function cloneNightAction(
+  sourceNightId: string,
+  newDateIso: string,
+): Promise<{ ok: true; newId: string } | { ok: false; error: string }> {
+  const ctx = await requireOwnership(sourceNightId);
+  if (!ctx.ok) return ctx;
+
+  // L'ownership est revalidé via requireOwnership ci-dessus. On lit
+  // l'ownerId courant depuis la session.
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { ok: false, error: "Non authentifié." };
+  }
+
+  const newDate = new Date(newDateIso);
+  if (Number.isNaN(newDate.getTime())) {
+    return { ok: false, error: "Date invalide." };
+  }
+
+  try {
+    const { id } = await cloneNight(sourceNightId, newDate, session.user.id);
+    revalidatePath("/nights");
+    return { ok: true, newId: id };
+  } catch (err) {
+    console.error("[cloneNightAction]", err);
+    return { ok: false, error: "Erreur lors du clonage." };
+  }
 }
 
 export async function proposeGameAction(

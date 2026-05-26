@@ -11,7 +11,11 @@ import {
   setRsvpSchema,
 } from "@/lib/validation/participant";
 import { setParticipantCookieValue } from "@/lib/participant-cookie";
-import { getNightByShareCode } from "@/server/nights";
+import {
+  addGameToNightByGuest,
+  getNightByShareCode,
+  removeGuestProposedGame,
+} from "@/server/nights";
 import {
   createParticipant,
   getCurrentParticipant,
@@ -150,6 +154,84 @@ export async function setContributionsAction(
   } catch (err) {
     console.error("[setContributionsAction]", err);
     return { ok: false, error: "Erreur lors de l'enregistrement." };
+  }
+}
+
+/**
+ * Action invité : proposer un jeu de la bibliothèque de l'owner. Le jeu
+ * rejoint la liste "Jeux proposés" et devient votable par tous les autres
+ * invités. Un invité ne peut proposer qu'UN seul jeu par soirée (contrainte
+ * applicative, pas DB). Pour en proposer un autre, il doit d'abord retirer
+ * le précédent.
+ */
+export async function guestProposeGameAction(
+  shareCode: string,
+  gameId: string,
+): Promise<ActionResult> {
+  const ctx = await requireGuestContext(shareCode);
+  if (!ctx.ok) return ctx;
+
+  if (typeof gameId !== "string" || gameId.length === 0) {
+    return { ok: false, error: "Jeu invalide." };
+  }
+
+  try {
+    await addGameToNightByGuest(ctx.nightId, gameId, ctx.participant.id);
+    revalidatePath(`/n/${shareCode}`);
+    // Revalide aussi la page owner pour que l'organisateur voie le jeu
+    // proposé apparaître immédiatement quand il actualise sa fiche.
+    revalidatePath(`/nights/${ctx.nightId}`);
+    return { ok: true };
+  } catch (err) {
+    // Les erreurs sémantiques (déjà proposé, déjà dans la soirée) sont
+    // remontées telles quelles via err.message ; les autres restent
+    // génériques pour ne pas leaker.
+    if (err instanceof Error) {
+      // On garde uniquement les messages "courts et FR" qu'on contrôle
+      // dans addGameToNightByGuest. Les messages Prisma bruts (anglais
+      // + stack) ne doivent pas remonter au user.
+      const knownPrefixes = [
+        "Tu as déjà proposé",
+        "Ce jeu est déjà",
+      ];
+      if (knownPrefixes.some((p) => err.message.startsWith(p))) {
+        return { ok: false, error: err.message };
+      }
+    }
+    console.error("[guestProposeGameAction]", err);
+    return { ok: false, error: "Erreur lors de la proposition." };
+  }
+}
+
+/** Action invité : retirer le jeu qu'on a soi-même proposé. */
+export async function guestUnproposeGameAction(
+  shareCode: string,
+  nightGameId: string,
+): Promise<ActionResult> {
+  const ctx = await requireGuestContext(shareCode);
+  if (!ctx.ok) return ctx;
+
+  if (typeof nightGameId !== "string" || nightGameId.length === 0) {
+    return { ok: false, error: "Jeu invalide." };
+  }
+
+  try {
+    await removeGuestProposedGame(nightGameId, ctx.participant.id);
+    revalidatePath(`/n/${shareCode}`);
+    revalidatePath(`/nights/${ctx.nightId}`);
+    return { ok: true };
+  } catch (err) {
+    if (err instanceof Error) {
+      const knownPrefixes = [
+        "Jeu introuvable",
+        "Tu ne peux retirer",
+      ];
+      if (knownPrefixes.some((p) => err.message.startsWith(p))) {
+        return { ok: false, error: err.message };
+      }
+    }
+    console.error("[guestUnproposeGameAction]", err);
+    return { ok: false, error: "Erreur lors du retrait." };
   }
 }
 

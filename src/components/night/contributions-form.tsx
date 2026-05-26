@@ -1,6 +1,12 @@
-// Formulaire des contributions d'un invité (jeu apporté + nourriture + boisson).
+// Formulaire des contributions d'un invité (nourriture + boisson).
 //
-// - 3 inputs texte optionnels
+// Anciennement aussi : un champ texte libre "Un jeu à proposer ?". Il a
+// été remplacé par GuestProposeGameDialog qui permet de piocher un vrai
+// jeu de la bibliothèque (et de créer un NightGame votable). Le champ
+// DB Participant.proposedGameName est conservé pour ne pas perdre les
+// données historiques mais n'est plus exposé en UI.
+//
+// - 2 inputs texte optionnels
 // - Bouton "Enregistrer" actif uniquement quand quelque chose a changé
 // - Spinner Loader2 pendant la transition
 // - Toast succès/erreur
@@ -9,7 +15,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Dices, GlassWater, Loader2, Save, UtensilsCrossed } from "lucide-react";
+import { GlassWater, Loader2, Save, UtensilsCrossed } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -49,7 +55,6 @@ export function ContributionsForm({
   }
 
   const dirty =
-    values.proposedGameName !== initial.proposedGameName ||
     values.foodContribution !== initial.foodContribution ||
     values.drinkContribution !== initial.drinkContribution;
 
@@ -67,26 +72,6 @@ export function ContributionsForm({
 
   return (
     <div className="space-y-4">
-      <div className="space-y-2">
-        <Label
-          htmlFor="proposedGameName"
-          className="flex items-center gap-2 text-sm"
-        >
-          <Dices className="size-4 text-muted-foreground" />
-          Un jeu à proposer ?
-        </Label>
-        <Input
-          id="proposedGameName"
-          value={values.proposedGameName}
-          onChange={(e) =>
-            setValues((v) => ({ ...v, proposedGameName: e.target.value }))
-          }
-          placeholder="Ex : Catan, Codenames, mon jeu maison..."
-          disabled={disabled || isPending}
-          maxLength={80}
-        />
-      </div>
-
       <div className="space-y-2">
         <Label
           htmlFor="foodContribution"

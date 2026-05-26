@@ -9,7 +9,6 @@ import type { Metadata } from "next";
 import {
   Calendar,
   CalendarPlus,
-  Dices,
   Gamepad2,
   GlassWater,
   MapPin,
@@ -26,6 +25,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ContributionsForm } from "@/components/night/contributions-form";
+import { GuestProposeGameDialog } from "@/components/night/guest-propose-game-dialog";
 import { LivePoller } from "@/components/night/live-poller";
 import { ProposedGameCard } from "@/components/night/proposed-game-card";
 import { RecommendationCard } from "@/components/night/recommendation-card";
@@ -41,12 +41,15 @@ import { computeRecommendation } from "@/lib/recommendation";
 import {
   getNightByShareCode,
   getNightForGuest,
+  listGamesNotInNight,
   trackNightView,
 } from "@/server/nights";
 import { getCurrentParticipant } from "@/server/participants";
 import { getRecommendationContext } from "@/server/recommendation-context";
 import { JoinForm } from "./join-form";
 import {
+  guestProposeGameAction,
+  guestUnproposeGameAction,
   joinNightAction,
   setAlternativeDateAction,
   setContributionsAction,
@@ -87,7 +90,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function GuestNightPage({ params }: Props) {
   const { shareCode } = await params;
 
-  // Parallélisé : 4 requêtes indépendantes. trackNightView est en
+  // Parallélisé : 5 requêtes indépendantes. trackNightView est en
   // best-effort (silent fail interne), elle ne bloque jamais le rendu.
   const [night, me, recoContext] = await Promise.all([
     getNightForGuest(shareCode),
@@ -96,6 +99,12 @@ export default async function GuestNightPage({ params }: Props) {
     trackNightView(shareCode),
   ]);
   if (!night) notFound();
+
+  // Liste des jeux que l'invité peut proposer : tous les jeux possédés
+  // qui ne sont pas déjà dans la soirée. Fetch séparé car dépend du
+  // night.id qu'on n'a qu'après le Promise.all précédent. Coût marginal
+  // (une seule requête indexée).
+  const availableGames = await listGamesNotInNight(night.id);
 
   if (!me) {
     return (
@@ -109,6 +118,9 @@ export default async function GuestNightPage({ params }: Props) {
     );
   }
 
+  // Server Component : rendu ponctuel par requête, pas de re-render
+  // réactif comme côté client. Date.now() est sémantiquement correct ici.
+  // eslint-disable-next-line react-hooks/purity
   const isPast = night.date.getTime() < Date.now();
 
   const recommendation = computeRecommendation({
@@ -202,7 +214,7 @@ export default async function GuestNightPage({ params }: Props) {
         </section>
       ) : null}
 
-      {/* Ce que j'apporte */}
+      {/* Ce que j'apporte (nourriture + boisson) */}
       {!isPast ? (
         <section className="space-y-3">
           <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
@@ -213,7 +225,6 @@ export default async function GuestNightPage({ params }: Props) {
               <ContributionsForm
                 shareCode={shareCode}
                 initial={{
-                  proposedGameName: me.proposedGameName ?? "",
                   foodContribution: me.foodContribution ?? "",
                   drinkContribution: me.drinkContribution ?? "",
                 }}
@@ -241,8 +252,7 @@ export default async function GuestNightPage({ params }: Props) {
         <ul className="divide-y rounded-lg border bg-card">
           {night.participants.map((p) => {
             const isMe = p.id === me.id;
-            const hasContrib =
-              p.proposedGameName || p.foodContribution || p.drinkContribution;
+            const hasContrib = p.foodContribution || p.drinkContribution;
             return (
               <li key={p.id} className="space-y-1 px-4 py-3">
                 <div className="flex items-center justify-between gap-2">
@@ -258,12 +268,6 @@ export default async function GuestNightPage({ params }: Props) {
                 </div>
                 {hasContrib ? (
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    {p.proposedGameName ? (
-                      <span className="inline-flex items-center gap-1">
-                        <Dices className="size-3" />
-                        {p.proposedGameName}
-                      </span>
-                    ) : null}
                     {p.foodContribution ? (
                       <span className="inline-flex items-center gap-1">
                         <UtensilsCrossed className="size-3" />
@@ -300,6 +304,36 @@ export default async function GuestNightPage({ params }: Props) {
             ) : null;
           })()}
         </h2>
+
+        {/* CTA "Propose un jeu de la biblio" — visible si l'invité peut
+            (RSVP YES/MAYBE + soirée non passée). Une fois proposé, le
+            CTA est remplacé par un bandeau "Tu as proposé X — Retirer". */}
+        {!isPast ? (() => {
+          const myProposedNightGame = night.nightGames.find(
+            (ng) => ng.proposedByParticipant?.id === me.id,
+          );
+          const myProposal = myProposedNightGame
+            ? {
+                nightGameId: myProposedNightGame.id,
+                gameName: myProposedNightGame.game.name,
+              }
+            : null;
+          const canPropose = me.rsvp === "YES" || me.rsvp === "MAYBE";
+          const cannotProposeReason =
+            "Réponds oui ou peut-être ci-dessus pour proposer un jeu.";
+          return (
+            <GuestProposeGameDialog
+              shareCode={shareCode}
+              availableGames={availableGames}
+              myProposal={myProposal}
+              canPropose={canPropose}
+              cannotProposeReason={cannotProposeReason}
+              proposeAction={guestProposeGameAction}
+              unproposeAction={guestUnproposeGameAction}
+            />
+          );
+        })() : null}
+
         {night.nightGames.length > 0 &&
         !isPast &&
         me.rsvp !== "YES" &&
@@ -317,7 +351,7 @@ export default async function GuestNightPage({ params }: Props) {
           <EmptyState
             icon={Gamepad2}
             title="Aucun jeu proposé pour le moment"
-            description="L'organisateur en ajoutera bientôt — repasse plus tard."
+            description="L'organisateur en ajoutera bientôt — ou propose-en un toi-même via le bouton ci-dessus."
           />
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -328,6 +362,8 @@ export default async function GuestNightPage({ params }: Props) {
               const cannotVoteReason = isPast
                 ? "Cette soirée est passée."
                 : "Réponds oui ou peut-être pour voter.";
+              const isMyProposal =
+                ng.proposedByParticipant?.id === me.id;
               return (
                 <ProposedGameCard
                   key={ng.id}
@@ -338,6 +374,8 @@ export default async function GuestNightPage({ params }: Props) {
                   iVoted={iVoted}
                   canVote={canVote}
                   cannotVoteReason={cannotVoteReason}
+                  proposedBy={ng.proposedByParticipant}
+                  isMyProposal={isMyProposal}
                   toggleVoteAction={toggleVoteAction}
                 />
               );

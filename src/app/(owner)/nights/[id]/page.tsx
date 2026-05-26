@@ -5,7 +5,6 @@ import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   Calendar,
-  Dices,
   Edit,
   GlassWater,
   MapPin,
@@ -58,6 +57,9 @@ export default async function OwnerNightDetailPage({ params }: Props) {
     // Ne devrait pas arriver au MVP (un seul user), mais defense in depth.
     notFound();
   }
+  // Server Component : rendu ponctuel par requête, pas de re-render
+  // réactif comme côté client. Date.now() est sémantiquement correct ici.
+  // eslint-disable-next-line react-hooks/purity
   const isPast = night.date.getTime() < Date.now();
   const yesCount = night.participants.filter((p) => p.rsvp === "YES").length;
   const maybeCount = night.participants.filter(
@@ -218,7 +220,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           <ul className="divide-y rounded-lg border bg-card">
             {night.participants.map((p) => {
               const hasContrib =
-                p.proposedGameName || p.foodContribution || p.drinkContribution;
+                p.foodContribution || p.drinkContribution;
               return (
                 <li key={p.id} className="space-y-1.5 px-4 py-3">
                   <div className="flex flex-wrap items-center gap-3">
@@ -240,12 +242,6 @@ export default async function OwnerNightDetailPage({ params }: Props) {
                   </div>
                   {hasContrib ? (
                     <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                      {p.proposedGameName ? (
-                        <span className="inline-flex items-center gap-1">
-                          <Dices className="size-3" />
-                          {p.proposedGameName}
-                        </span>
-                      ) : null}
                       {p.foodContribution ? (
                         <span className="inline-flex items-center gap-1">
                           <UtensilsCrossed className="size-3" />

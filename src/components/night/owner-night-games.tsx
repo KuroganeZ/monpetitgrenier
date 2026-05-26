@@ -16,6 +16,7 @@ import {
   Plus,
   Puzzle,
   Search,
+  Sparkles,
   Trash2,
   Users,
 } from "lucide-react";
@@ -54,6 +55,10 @@ type GameWithType = Game & {
 type NightGameWithVotes = NightGame & {
   game: GameWithType;
   votes: Array<{ participantId: string }>;
+  // Si non-null, le jeu a été proposé par un invité (pas l'owner). Sert
+  // à afficher "Proposé par X" sur la card côté owner. Reflète le champ
+  // ajouté côté DB par la migration "add_guest_proposed_games".
+  proposedByParticipant: { id: string; name: string } | null;
 };
 
 type Props = {
@@ -235,6 +240,16 @@ export function OwnerNightGames({
                       {ng.game.parentGame ? (
                         <p className="truncate text-xs text-muted-foreground">
                           Extension de {ng.game.parentGame.name}
+                        </p>
+                      ) : null}
+                      {/* Badge "Proposé par X" pour les jeux suggérés par
+                          un invité (ng.proposedByParticipant non-null).
+                          Permet au owner de voir d'un coup d'œil quelles
+                          propositions viennent de qui. */}
+                      {ng.proposedByParticipant ? (
+                        <p className="inline-flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-300">
+                          <Sparkles className="size-3" />
+                          Proposé par {ng.proposedByParticipant.name}
                         </p>
                       ) : null}
                       <TagList tags={ng.game.types} max={4} size="sm" />

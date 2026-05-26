@@ -30,6 +30,7 @@ import {
   Heart,
   PenLine,
   Puzzle,
+  Sparkles,
   Users,
 } from "lucide-react";
 import type { Game, GameType } from "@prisma/client";
@@ -71,6 +72,17 @@ type Props = {
   iVoted: boolean;
   canVote: boolean;
   cannotVoteReason?: string;
+  /**
+   * Si non-null : ce NightGame a été proposé par un invité (pas l'owner).
+   * Affiché en badge "Proposé par X" pour donner crédit et contexte.
+   */
+  proposedBy: { id: string; name: string } | null;
+  /**
+   * Vrai si c'est l'invité courant qui a proposé ce jeu (= il peut le
+   * retirer). On utilise un booléen plutôt qu'une comparaison d'ID
+   * dans le composant pour rester côté page la logique d'identité.
+   */
+  isMyProposal: boolean;
   toggleVoteAction: (
     shareCode: string,
     nightGameId: string,
@@ -85,6 +97,8 @@ export function ProposedGameCard({
   iVoted,
   canVote,
   cannotVoteReason,
+  proposedBy,
+  isMyProposal,
   toggleVoteAction,
 }: Props) {
   const router = useRouter();
@@ -207,6 +221,16 @@ export function ProposedGameCard({
                 Extension de {game.parentGame.name}
               </p>
             ) : null}
+            {/* Badge "Proposé par X" pour les jeux suggérés par un invité.
+                Couleur émeraude pour distinguer (jeux owner = neutre). */}
+            {proposedBy ? (
+              <p className="inline-flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-300">
+                <Sparkles className="size-3" />
+                {isMyProposal
+                  ? "Tu as proposé ce jeu"
+                  : `Proposé par ${proposedBy.name}`}
+              </p>
+            ) : null}
             <TagList tags={game.types} max={4} size="sm" />
           </div>
         </CardHeader>
@@ -281,6 +305,14 @@ export function ProposedGameCard({
                 <span className="font-medium text-foreground">
                   {game.parentGame.name}
                 </span>
+              </p>
+            ) : null}
+            {proposedBy ? (
+              <p className="inline-flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-300">
+                <Sparkles className="size-3.5" />
+                {isMyProposal
+                  ? "Tu as proposé ce jeu"
+                  : `Proposé par ${proposedBy.name}`}
               </p>
             ) : null}
             {game.publisher || game.designer ? (

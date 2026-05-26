@@ -35,6 +35,7 @@ export type NightWithDetails = Prisma.NightGetPayload<{
           };
         };
         votes: { select: { participantId: true } };
+        proposedByParticipant: { select: { id: true; name: true } };
       };
     };
   };
@@ -53,6 +54,10 @@ const DETAILS_INCLUDE = {
         },
       },
       votes: { select: { participantId: true } },
+      // Inclut le participant qui a proposé ce jeu (si proposé par un
+      // invité, sinon null = proposé par l'owner). Affiché en
+      // "Proposé par [prénom]" sur les cards côté owner et invité.
+      proposedByParticipant: { select: { id: true, name: true } },
     },
     orderBy: { createdAt: "asc" },
   },
@@ -138,6 +143,82 @@ export async function addGameToNight(
 /** Retire un jeu proposé d'une soirée (cascade sur les votes). */
 export async function removeGameFromNight(nightGameId: string): Promise<void> {
   await db.nightGame.delete({ where: { id: nightGameId } });
+}
+
+/**
+ * Propose un jeu pour une soirée AU NOM D'UN INVITÉ. Crée le NightGame
+ * avec proposedByParticipantId = participantId.
+ *
+ * Contraintes (l'appelant doit déjà avoir vérifié la session invitée) :
+ *   - L'invité ne doit pas avoir déjà proposé un jeu dans cette soirée
+ *   - Le jeu ne doit pas déjà être proposé (unique nightId+gameId)
+ *
+ * Throw une Error sémantique en cas de violation, à catcher par la
+ * server action pour renvoyer un message utile.
+ */
+export async function addGameToNightByGuest(
+  nightId: string,
+  gameId: string,
+  participantId: string,
+): Promise<{ id: string }> {
+  const existingFromThisGuest = await db.nightGame.count({
+    where: { nightId, proposedByParticipantId: participantId },
+  });
+  if (existingFromThisGuest > 0) {
+    throw new Error(
+      "Tu as déjà proposé un jeu pour cette soirée. Retire-le d'abord pour en proposer un autre.",
+    );
+  }
+  const alreadyProposed = await db.nightGame.count({
+    where: { nightId, gameId },
+  });
+  if (alreadyProposed > 0) {
+    throw new Error("Ce jeu est déjà proposé pour cette soirée.");
+  }
+  return db.nightGame.create({
+    data: { nightId, gameId, proposedByParticipantId: participantId },
+    select: { id: true },
+  });
+}
+
+/**
+ * Retire le jeu qu'un invité a proposé. Vérifie que le NightGame existe
+ * ET qu'il a bien été proposé par CE participant (un invité ne peut pas
+ * retirer le jeu d'un autre, ni un jeu mis par l'owner).
+ *
+ * Cascade sur les votes — si d'autres invités avaient déjà voté pour ce
+ * jeu, leurs votes disparaissent avec lui.
+ */
+export async function removeGuestProposedGame(
+  nightGameId: string,
+  participantId: string,
+): Promise<void> {
+  const ng = await db.nightGame.findUnique({
+    where: { id: nightGameId },
+    select: { proposedByParticipantId: true },
+  });
+  if (!ng) {
+    throw new Error("Jeu introuvable.");
+  }
+  if (ng.proposedByParticipantId !== participantId) {
+    throw new Error("Tu ne peux retirer que les jeux que tu as proposés.");
+  }
+  await db.nightGame.delete({ where: { id: nightGameId } });
+}
+
+/**
+ * Vrai si ce participant a déjà proposé un jeu dans cette soirée. Sert à
+ * désactiver le CTA "Proposer un jeu" côté UI (info dérivable du
+ * NightWithDetails déjà chargé, mais centralisée ici par lisibilité).
+ */
+export async function hasGuestAlreadyProposed(
+  nightId: string,
+  participantId: string,
+): Promise<boolean> {
+  const count = await db.nightGame.count({
+    where: { nightId, proposedByParticipantId: participantId },
+  });
+  return count > 0;
 }
 
 /** Met à jour le recap (notes post-soirée) d'une Night. */

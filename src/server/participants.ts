@@ -100,13 +100,15 @@ export async function setParticipantAlternativeDate(
 }
 
 /**
- * Met à jour les contributions optionnelles d'un invité.
- * Chaque champ "" est converti en null à l'insertion.
+ * Met à jour les contributions optionnelles d'un invité (nourriture + boisson).
+ * Chaque champ "" est converti en null à l'insertion. Le champ
+ * proposedGameName a été retiré de l'UI : il est désormais remplacé par
+ * un vrai NightGame proposé via GuestProposeGameDialog. Le champ DB
+ * existe encore mais n'est plus touché ici.
  */
 export async function setParticipantContributions(
   participantId: string,
   input: {
-    proposedGameName: string;
     foodContribution: string;
     drinkContribution: string;
   },
@@ -114,7 +116,6 @@ export async function setParticipantContributions(
   await db.participant.update({
     where: { id: participantId },
     data: {
-      proposedGameName: input.proposedGameName || null,
       foodContribution: input.foodContribution || null,
       drinkContribution: input.drinkContribution || null,
       lastSeenAt: new Date(),

@@ -192,6 +192,9 @@ model Participant {
 
   night Night  @relation(fields: [nightId], references: [id], onDelete: Cascade)
   votes Vote[]
+  // Jeux que cet invité a lui-même proposés à la soirée (max 1 par
+  // participant, enforcé côté serveur). Voir NightGame.proposedByParticipant.
+  proposedNightGames NightGame[] @relation("ProposedNightGames")
 
   @@unique([nightId, cookieId])
 }
@@ -204,14 +207,25 @@ model NightGame {
   // Marqué a posteriori par l'organisateur : ce jeu a effectivement été joué
   // pendant la soirée. Sert à construire l'historique des parties.
   wasPlayed Boolean  @default(false)
+  // Si non-null, ce jeu a été proposé par un INVITÉ (pas par l'owner).
+  // L'owner ne renseigne jamais ce champ (ses propositions restent
+  // anonymes côté NightGame). SetNull à la suppression du participant
+  // pour ne pas perdre le NightGame ni les votes associés.
+  // Contrainte "max 1 jeu proposé par participant" enforcée côté serveur
+  // (pas par la DB — un index unique ici interdirait à un même invité de
+  // proposer plusieurs jeux, ce qui est précisément le comportement voulu
+  // au MVP mais on garde la souplesse pour évoluer).
+  proposedByParticipantId String?
   createdAt DateTime @default(now())
 
   night Night @relation(fields: [nightId], references: [id], onDelete: Cascade)
   // Restrict : on ne peut pas supprimer un Game tant qu'il est référencé par une soirée.
   game  Game  @relation(fields: [gameId], references: [id], onDelete: Restrict)
   votes Vote[]
+  proposedByParticipant Participant? @relation("ProposedNightGames", fields: [proposedByParticipantId], references: [id], onDelete: SetNull)
 
   @@unique([nightId, gameId])
+  @@index([proposedByParticipantId])
 }
 
 /// Vote d'un Participant pour un NightGame (approval voting : 0..N votes possibles).

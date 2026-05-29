@@ -12,7 +12,6 @@ import {
   listGamesLinkableAsExtension,
   listGamesLinkableAsParent,
 } from "@/server/games";
-import { getGamePlayCount } from "@/server/history";
 import {
   deleteGameAction,
   linkExtensionAction,
@@ -35,8 +34,7 @@ export default async function LibraryGameDetailPage({ params }: Props) {
   // La liste des jeux candidats pour la liaison d'extension dépend du
   // statut du jeu courant (extension ou jeu de base potentiel).
   const isExtension = game.parentGameId !== null;
-  const [playCount, playStats, playHistory, linkableGames] = await Promise.all([
-    getGamePlayCount(id),
+  const [playStats, playHistory, linkableGames] = await Promise.all([
     getGamePlayStats(id),
     getGamePlayHistory(id),
     isExtension
@@ -47,7 +45,6 @@ export default async function LibraryGameDetailPage({ params }: Props) {
   return (
     <GameDetailView
       game={game}
-      playCount={playCount}
       playStats={playStats}
       playHistory={playHistory}
       backHref="/library"

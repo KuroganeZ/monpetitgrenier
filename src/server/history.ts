@@ -76,10 +76,3 @@ export async function getRecentPlaySessions(
     nightDate: r.night.date,
   }));
 }
-
-/** Compte combien de fois un jeu donné a été joué. */
-export async function getGamePlayCount(gameId: string): Promise<number> {
-  return db.nightGame.count({
-    where: { gameId, wasPlayed: true },
-  });
-}

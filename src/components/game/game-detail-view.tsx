@@ -60,9 +60,10 @@ import type {
 
 type Props = {
   game: GameWithNote;
-  /** Nombre de fois où le jeu a été joué en soirée (wasPlayed = true). */
-  playCount: number;
-  /** Stats agrégées sur les parties (total, moyenne note, dernière partie). */
+  /**
+   * Stats agrégées sur les parties (total, moyenne note, dernière partie).
+   * `playStats.totalPlayed` sert aussi pour l'indicateur "Joué N fois".
+   */
   playStats: GamePlayStats;
   /** Historique chronologique inverse des parties (≤10 entrées). */
   playHistory: GamePlaySession[];
@@ -94,7 +95,6 @@ type Props = {
 
 export function GameDetailView({
   game,
-  playCount,
   playStats,
   playHistory,
   backHref,
@@ -240,10 +240,10 @@ export function GameDetailView({
           </div>
 
           {/* Indicateur "déjà joué N fois" — seulement si pertinent */}
-          {playCount > 0 ? (
+          {playStats.totalPlayed > 0 ? (
             <div className="inline-flex w-fit items-center gap-2 rounded-lg bg-muted px-3 py-1.5 text-xs text-muted-foreground">
               <History className="size-3.5" />
-              Joué {playCount} fois en soirée
+              Joué {playStats.totalPlayed} fois en soirée
             </div>
           ) : null}
         </div>

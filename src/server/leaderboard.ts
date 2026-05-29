@@ -197,10 +197,11 @@ export async function getMostWinningGuests(
 ): Promise<WinnerLeaderboardEntry[]> {
   const dateFilter = nightDateFilter(period);
 
-  // On charge en parallèle :
+  // On charge les 3 requêtes en parallèle (mutuellement indépendantes) :
   //   - tous les NightGame joués sur la période avec leur winner
-  //   - tous les Participants des soirées concernées (pour totalPlays)
-  const [winnersByGame, allParticipants] = await Promise.all([
+  //   - tous les participants présents (YES ou MAYBE) des soirées
+  //   - le nombre de parties jouées par soirée (dénominateur du winRate)
+  const [winnersByGame, allParticipants, allPlayedByNight] = await Promise.all([
     db.nightGame.findMany({
       where: {
         wasPlayed: true,
@@ -208,60 +209,46 @@ export async function getMostWinningGuests(
         night: dateFilter ? { date: dateFilter } : undefined,
       },
       select: {
-        nightId: true,
         winnerParticipant: { select: { name: true } },
       },
     }),
     db.participant.findMany({
+      // YES + MAYBE : un gagnant peut avoir répondu « Peut-être » (le dialog
+      // « Noter la partie » propose YES et MAYBE). En ne comptant que les
+      // YES, ses soirées MAYBE manquaient au dénominateur et le winRate
+      // pouvait dépasser 100%.
       where: {
-        rsvp: Rsvp.YES,
+        rsvp: { in: [Rsvp.YES, Rsvp.MAYBE] },
         night: dateFilter ? { date: dateFilter } : undefined,
       },
       select: { name: true, nightId: true, joinedAt: true },
     }),
+    db.nightGame.groupBy({
+      by: ["nightId"],
+      where: {
+        wasPlayed: true,
+        night: dateFilter ? { date: dateFilter } : undefined,
+      },
+      _count: { _all: true },
+    }),
   ]);
 
   // Comptage des victoires par nom normalisé.
-  const wins = new Map<string, { name: string; latestAt: Date; count: number }>();
+  const wins = new Map<string, { name: string; count: number }>();
   for (const ng of winnersByGame) {
     if (!ng.winnerParticipant) continue;
     const key = ng.winnerParticipant.name.trim().toLowerCase();
     if (key === "") continue;
     const existing = wins.get(key);
     if (!existing) {
-      wins.set(key, {
-        name: ng.winnerParticipant.name,
-        latestAt: new Date(0),
-        count: 1,
-      });
+      wins.set(key, { name: ng.winnerParticipant.name, count: 1 });
     } else {
       existing.count++;
     }
   }
 
-  // Comptage des parties jouées par nom : pour chaque (name, nightId)
-  // unique, on compte le nombre de NightGame wasPlayed=true de cette
-  // soirée. C'est notre dénominateur pour le winRate.
-  // Plus simple : on indexe les NightGame par nightId pour faire la
-  // somme.
-  const playedCountByNightId = new Map<string, number>();
-  for (const ng of winnersByGame) {
-    playedCountByNightId.set(
-      ng.nightId,
-      (playedCountByNightId.get(ng.nightId) ?? 0) + 1,
-    );
-  }
-  // winnersByGame ne contient que les NightGame avec winner non-null.
-  // Pour totalPlays plus précis, on devrait compter TOUS les wasPlayed
-  // de la soirée, gagnant ou pas. Refetch avec une requête séparée :
-  const allPlayedByNight = await db.nightGame.groupBy({
-    by: ["nightId"],
-    where: {
-      wasPlayed: true,
-      night: dateFilter ? { date: dateFilter } : undefined,
-    },
-    _count: { _all: true },
-  });
+  // Nombre total de parties jouées par soirée (gagnant ou non) =
+  // dénominateur du winRate. allPlayedByNight est déjà chargé ci-dessus.
   const totalPlayedByNightId = new Map<string, number>();
   for (const row of allPlayedByNight) {
     totalPlayedByNightId.set(row.nightId, row._count._all);
@@ -303,9 +290,12 @@ export async function getMostWinningGuests(
       name: displayName,
       winCount: w.count,
       totalPlays,
+      // Math.min(100, …) en garde-fou : si un gagnant n'apparaît pas dans
+      // les présents (ex: RSVP NO), son totalPlays peut sous-estimer le
+      // dénominateur. On borne pour ne jamais afficher plus de 100%.
       winRate:
         totalPlays > 0
-          ? Math.round((w.count / totalPlays) * 100)
+          ? Math.min(100, Math.round((w.count / totalPlays) * 100))
           : 0,
     });
   }

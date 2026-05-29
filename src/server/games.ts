@@ -87,7 +87,7 @@ export type GamePlayStats = {
 export async function getGamePlayStats(
   gameId: string,
 ): Promise<GamePlayStats> {
-  const [aggregates, lastPlayed] = await Promise.all([
+  const [aggregates, lastPlayed, ratedCount] = await Promise.all([
     db.nightGame.aggregate({
       where: { gameId, wasPlayed: true },
       _count: { _all: true },
@@ -100,10 +100,10 @@ export async function getGamePlayStats(
     }),
     // ratedCount séparé car _avg ignore les null mais on veut savoir
     // combien de notes ont contribué à la moyenne.
+    db.nightGame.count({
+      where: { gameId, wasPlayed: true, rating: { not: null } },
+    }),
   ]);
-  const ratedCount = await db.nightGame.count({
-    where: { gameId, wasPlayed: true, rating: { not: null } },
-  });
   return {
     totalPlayed: aggregates._count._all,
     averageRating: aggregates._avg.rating,

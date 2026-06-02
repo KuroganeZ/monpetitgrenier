@@ -59,16 +59,25 @@ export function BggSearch({
   useEffect(() => {
     const trimmed = query.trim();
     if (trimmed.length < 2) {
-      setResults([]);
-      setSearchError(null);
-      setSearching(false);
-      return;
+      // Reset différé via setTimeout(0) : on évite tout setState synchrone
+      // dans le corps de l'effet (règle react-hooks/set-state-in-effect,
+      // qui prévient les cascades de renders).
+      const reset = setTimeout(() => {
+        setResults([]);
+        setSearchError(null);
+        setSearching(false);
+        setAuthBlocked(false);
+      }, 0);
+      return () => clearTimeout(reset);
     }
-    setSearching(true);
-    setSearchError(null);
-    setAuthBlocked(false);
 
+    // Debounce 400 ms. Tous les setState ont lieu dans ce callback
+    // asynchrone (jamais synchroniquement dans l'effet) : le spinner
+    // apparaît quand la requête part réellement, pas à chaque frappe.
     const handle = setTimeout(async () => {
+      setSearching(true);
+      setSearchError(null);
+      setAuthBlocked(false);
       abortRef.current?.abort();
       const ctrl = new AbortController();
       abortRef.current = ctrl;

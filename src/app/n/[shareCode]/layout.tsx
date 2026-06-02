@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Dices } from "lucide-react";
+import { ViewTracker } from "@/components/night/view-tracker";
 import { getCurrentParticipant } from "@/server/participants";
 
 type Props = {
@@ -15,6 +16,9 @@ export default async function GuestLayout({ children, params }: Props) {
 
   return (
     <div className="min-h-screen bg-muted/30">
+      {/* Compte une ouverture du lien par chargement réel (hors refreshes
+          RSC du LivePoller). Ne rend rien. */}
+      <ViewTracker shareCode={shareCode} />
       <header className="border-b bg-background">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
           <span className="inline-flex items-center gap-2 font-semibold tracking-tight">

@@ -91,14 +91,16 @@ export async function getNightForGuest(
 
 /**
  * Incrémente le compteur d'ouvertures du lien partageable. Best-effort :
- * silent fail si la soirée n'existe pas (la page hôte fera déjà notFound).
+ * silent fail si la soirée n'existe pas.
  *
- * À appeler au début du rendu de /n/[shareCode] (en parallèle du fetch
- * principal pour ne pas pénaliser la latence).
+ * Appelé par le route handler POST /n/[shareCode]/track, lui-même
+ * déclenché UNE fois au montage par <ViewTracker> côté client. On ne
+ * l'appelle PLUS pendant le rendu de la page : le router.refresh() du
+ * LivePoller (toutes les 8 s) ré-exécutait le Server Component et
+ * ré-incrémentait le compteur à chaque cycle, le rendant inexploitable.
  *
- * Note : on compte CHAQUE GET (incluant refreshes navigateur et visites
- * du owner lui-même). Métrique grossière mais suffisante pour répondre
- * à "est-ce que mes invités cliquent vraiment sur le lien ?".
+ * Le poller fait un refresh RSC qui ne remonte pas <ViewTracker> : une
+ * ouverture = un chargement réel de page (inclut les visites du owner).
  */
 export async function trackNightView(shareCode: string): Promise<void> {
   try {

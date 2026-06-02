@@ -42,7 +42,6 @@ import {
   getNightByShareCode,
   getNightForGuest,
   listGamesNotInNight,
-  trackNightView,
 } from "@/server/nights";
 import { getCurrentParticipant } from "@/server/participants";
 import { getRecommendationContext } from "@/server/recommendation-context";
@@ -90,13 +89,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function GuestNightPage({ params }: Props) {
   const { shareCode } = await params;
 
-  // Parallélisé : 5 requêtes indépendantes. trackNightView est en
-  // best-effort (silent fail interne), elle ne bloque jamais le rendu.
+  // Parallélisé : 3 requêtes indépendantes. Le comptage de vue est géré
+  // hors rendu par <ViewTracker> (dans le layout) → POST /track, pour ne
+  // pas être ré-incrémenté par le router.refresh() du LivePoller.
   const [night, me, recoContext] = await Promise.all([
     getNightForGuest(shareCode),
     getCurrentParticipant(shareCode),
     getRecommendationContext(),
-    trackNightView(shareCode),
   ]);
   if (!night) notFound();
 

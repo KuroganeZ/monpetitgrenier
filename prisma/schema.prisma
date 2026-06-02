@@ -177,10 +177,15 @@ model Participant {
   name            String
   rsvp            Rsvp?
   alternativeDate DateTime? // proposée quand RSVP = NO ou MAYBE
-  // Contributions optionnelles annoncées par l'invité (apporte un jeu / à manger / à boire).
-  // Le jeu reste un texte libre — c'est informatif, pas votable. Si l'owner veut le rendre
-  // votable, il l'ajoute manuellement depuis sa bibliothèque.
+  /// @deprecated Ancien champ texte libre « j'apporte tel jeu », remplacé
+  /// par GuestProposeGameDialog (qui crée un vrai NightGame votable depuis
+  /// la bibliothèque de l'owner). Plus aucune lecture ni écriture par
+  /// l'app ; conservé uniquement pour ne pas perdre d'anciennes valeurs.
+  /// À dropper dans une future migration une fois confirmé qu'il n'y a
+  /// rien d'utile dedans.
   proposedGameName  String?
+  // Contributions optionnelles de l'invité (à manger / à boire), toujours
+  // utilisées par ContributionsForm.
   foodContribution  String?
   drinkContribution String?
   joinedAt          DateTime @default(now())
@@ -257,6 +262,10 @@ model NightGame {
   @@unique([nightId, gameId])
   @@index([proposedByParticipantId])
   @@index([winnerParticipantId])
+  // Sert les requêtes par jeu (fiche jeu : stats/historique, leaderboard) :
+  // where { gameId, wasPlayed } + order by night.date. L'unique
+  // (nightId, gameId) ne peut pas les servir (préfixe gauche = nightId).
+  @@index([gameId, wasPlayed])
 }
 
 /// Score chiffré d'un participant à une partie spécifique (NightGame).

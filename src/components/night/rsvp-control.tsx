@@ -6,7 +6,7 @@
 
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, HelpCircle, Loader2, Save, X } from "lucide-react";
 import type { Rsvp } from "@prisma/client";
@@ -80,10 +80,15 @@ export function RsvpControl({
   const [dateInput, setDateInput] = useState(initialDateInput);
   const [isSavingDate, startSavingDate] = useTransition();
 
-  // Resynchronise le champ date si le serveur la modifie (revalidate).
-  useEffect(() => {
+  // Resynchronise le champ date si le serveur la modifie (après un
+  // revalidate). Pattern « dériver l'état des props » recommandé par React
+  // (https://react.dev/reference/react/useState#storing-information-from-previous-renders)
+  // — plus de useEffect qui appelle setState (cascade de renders).
+  const [lastInitialDate, setLastInitialDate] = useState(initialDateInput);
+  if (lastInitialDate !== initialDateInput) {
+    setLastInitialDate(initialDateInput);
     setDateInput(initialDateInput);
-  }, [initialDateInput]);
+  }
 
   function handleSelect(rsvp: Rsvp) {
     if (rsvp === initialRsvp) return;

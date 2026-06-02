@@ -18,7 +18,6 @@ import {
   Copy,
   MessageCircle,
   MessageSquare,
-  Send,
   Share2,
 } from "lucide-react";
 import { toast } from "sonner";

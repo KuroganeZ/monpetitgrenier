@@ -13,6 +13,15 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
   ]),
+  // scripts/ contient des utilitaires Node autonomes en CommonJS (ex.
+  // create-owner.js, lancé via `node scripts/...`). require() y est
+  // légitime — on désactive la règle ESM uniquement pour ce dossier.
+  {
+    files: ["scripts/**/*.js"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+    },
+  },
 ]);
 
 export default eslintConfig;

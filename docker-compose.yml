@@ -108,6 +108,24 @@ services:
     env_file:
       - .env
 
+    # Sonde de santé : interroge /api/health (app + DB) via le `fetch` global
+    # de Node 22 — pas besoin de curl/wget (absents de l'image alpine).
+    # Rend l'état visible dans `docker ps` (healthy/unhealthy) et exploitable
+    # par un monitoring. start_period laisse le temps aux migrations Prisma
+    # + au boot Next avant de compter les échecs.
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
     depends_on:
       postgres:
         # L'app n'est démarrée qu'une fois postgres healthy : `migrate deploy`

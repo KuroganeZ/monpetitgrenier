@@ -24,6 +24,7 @@ import {
   setParticipantRsvp,
 } from "@/server/participants";
 import { toggleVote } from "@/server/votes";
+import { logger } from "@/lib/logger";
 
 type ActionResult =
   | { ok: true }
@@ -79,7 +80,7 @@ export async function joinNightAction(
     revalidatePath(`/n/${shareCode}`);
     return { ok: true };
   } catch (err) {
-    console.error("[joinNightAction]", err);
+    logger.error("joinNightAction", { err });
     return { ok: false, error: "Erreur lors de la connexion. Réessaie." };
   }
 }
@@ -99,7 +100,7 @@ export async function setRsvpAction(
     revalidatePath(`/n/${shareCode}`);
     return { ok: true };
   } catch (err) {
-    console.error("[setRsvpAction]", err);
+    logger.error("setRsvpAction", { err });
     return { ok: false, error: "Erreur lors de l'enregistrement." };
   }
 }
@@ -127,7 +128,7 @@ export async function setAlternativeDateAction(
     revalidatePath(`/n/${shareCode}`);
     return { ok: true };
   } catch (err) {
-    console.error("[setAlternativeDateAction]", err);
+    logger.error("setAlternativeDateAction", { err });
     return { ok: false, error: "Erreur lors de l'enregistrement." };
   }
 }
@@ -152,7 +153,7 @@ export async function setContributionsAction(
     revalidatePath(`/n/${shareCode}`);
     return { ok: true };
   } catch (err) {
-    console.error("[setContributionsAction]", err);
+    logger.error("setContributionsAction", { err });
     return { ok: false, error: "Erreur lors de l'enregistrement." };
   }
 }
@@ -198,7 +199,7 @@ export async function guestProposeGameAction(
         return { ok: false, error: err.message };
       }
     }
-    console.error("[guestProposeGameAction]", err);
+    logger.error("guestProposeGameAction", { err });
     return { ok: false, error: "Erreur lors de la proposition." };
   }
 }
@@ -230,7 +231,7 @@ export async function guestUnproposeGameAction(
         return { ok: false, error: err.message };
       }
     }
-    console.error("[guestUnproposeGameAction]", err);
+    logger.error("guestUnproposeGameAction", { err });
     return { ok: false, error: "Erreur lors du retrait." };
   }
 }
@@ -262,7 +263,7 @@ export async function toggleVoteAction(
     revalidatePath(`/n/${shareCode}`);
     return { ok: true, voted: result === "created" };
   } catch (err) {
-    console.error("[toggleVoteAction]", err);
+    logger.error("toggleVoteAction", { err });
     return { ok: false, error: "Erreur lors du vote." };
   }
 }

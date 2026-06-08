@@ -6,6 +6,7 @@
 import { useEffect } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { logger } from "@/lib/logger";
 
 export default function GuestError({
   error,
@@ -15,7 +16,7 @@ export default function GuestError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("[guest-error]", error);
+    logger.error("guest-error", { err: error });
   }, [error]);
 
   return (

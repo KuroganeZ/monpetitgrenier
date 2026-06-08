@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { updateGame } from "@/server/games";
 import { gameFormSchema } from "@/lib/validation/game";
+import { logger } from "@/lib/logger";
 
 export async function makeUpdateGameAction(gameId: string) {
   return async (
@@ -34,7 +35,7 @@ export async function makeUpdateGameAction(gameId: string) {
       revalidatePath(`/wishlist/${id}`);
       return { ok: true, id };
     } catch (err) {
-      console.error("[updateGameAction]", err);
+      logger.error("updateGameAction", { err });
       return { ok: false, error: "Erreur lors de la mise à jour. Réessaie." };
     }
   };

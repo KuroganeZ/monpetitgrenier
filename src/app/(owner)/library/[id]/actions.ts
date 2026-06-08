@@ -14,6 +14,7 @@ import {
   toggleGameWishlist,
   unlinkExtensionFromGame,
 } from "@/server/games";
+import { logger } from "@/lib/logger";
 
 export async function deleteGameAction(
   id: string,
@@ -31,7 +32,7 @@ export async function deleteGameAction(
     }
     return result;
   } catch (err) {
-    console.error("[deleteGameAction]", err);
+    logger.error("deleteGameAction", { err });
     return { ok: false, reason: "Erreur lors de la suppression. Réessaie." };
   }
 }
@@ -66,7 +67,7 @@ export async function linkExtensionAction(
     revalidatePath("/wishlist");
     return { ok: true };
   } catch (err) {
-    console.error("[linkExtensionAction]", err);
+    logger.error("linkExtensionAction", { err });
     return { ok: false, error: "Erreur lors de la liaison." };
   }
 }
@@ -88,7 +89,7 @@ export async function unlinkExtensionAction(
     revalidatePath("/wishlist");
     return { ok: true };
   } catch (err) {
-    console.error("[unlinkExtensionAction]", err);
+    logger.error("unlinkExtensionAction", { err });
     return { ok: false, error: "Erreur lors du déliage." };
   }
 }
@@ -121,7 +122,7 @@ export async function toggleWishlistAction(
     revalidatePath(`/wishlist/${id}`);
     return { ok: true, wishlist };
   } catch (err) {
-    console.error("[toggleWishlistAction]", err);
+    logger.error("toggleWishlistAction", { err });
     return {
       ok: false,
       error: "Erreur lors du déplacement. Réessaie.",

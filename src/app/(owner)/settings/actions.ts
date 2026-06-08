@@ -12,6 +12,7 @@ import {
   seedDefaultGameTypes,
   updateGameType,
 } from "@/server/game-types";
+import { logger } from "@/lib/logger";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -64,7 +65,7 @@ export async function createGameTypeAction(
     revalidatePath("/wishlist");
     return { ok: true };
   } catch (err) {
-    console.error("[createGameTypeAction]", err);
+    logger.error("createGameTypeAction", { err });
     return { ok: false, error: "Erreur lors de la création." };
   }
 }
@@ -107,7 +108,7 @@ export async function updateGameTypeAction(
     revalidatePath("/wishlist");
     return { ok: true };
   } catch (err) {
-    console.error("[updateGameTypeAction]", err);
+    logger.error("updateGameTypeAction", { err });
     return { ok: false, error: "Erreur lors de la modification." };
   }
 }
@@ -125,7 +126,7 @@ export async function deleteGameTypeAction(
     revalidatePath("/wishlist");
     return { ok: true };
   } catch (err) {
-    console.error("[deleteGameTypeAction]", err);
+    logger.error("deleteGameTypeAction", { err });
     return { ok: false, error: "Erreur lors de la suppression." };
   }
 }
@@ -148,7 +149,7 @@ export async function seedDefaultGameTypesAction(): Promise<
     revalidatePath("/wishlist");
     return { ok: true, count };
   } catch (err) {
-    console.error("[seedDefaultGameTypesAction]", err);
+    logger.error("seedDefaultGameTypesAction", { err });
     return { ok: false, error: "Erreur lors du chargement des défauts." };
   }
 }

@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { nightFormSchema } from "@/lib/validation/night";
 import { createNight } from "@/server/nights";
+import { logger } from "@/lib/logger";
 
 export async function createNightAction(
   input: unknown,
@@ -28,7 +29,7 @@ export async function createNightAction(
     revalidatePath("/nights");
     return { ok: true, id };
   } catch (err) {
-    console.error("[createNightAction]", err);
+    logger.error("createNightAction", { err });
     return { ok: false, error: "Erreur lors de la création. Réessaie." };
   }
 }

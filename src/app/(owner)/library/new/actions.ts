@@ -15,6 +15,7 @@ import { db } from "@/lib/db";
 import { BggAuthError, getGameDetails } from "@/lib/bgg";
 import { createGame, createGameFromBgg } from "@/server/games";
 import { gameFormSchema } from "@/lib/validation/game";
+import { logger } from "@/lib/logger";
 
 export async function createGameAction(
   input: unknown,
@@ -39,7 +40,7 @@ export async function createGameAction(
     revalidatePath("/wishlist");
     return { ok: true, id };
   } catch (err) {
-    console.error("[createGameAction]", err);
+    logger.error("createGameAction", { err });
     return {
       ok: false,
       error: "Erreur lors de l'enregistrement. Réessaie.",
@@ -91,7 +92,7 @@ export async function importFromBggAction(
     if (err instanceof BggAuthError) {
       return { ok: false, error: err.message };
     }
-    console.error("[importFromBggAction]", err);
+    logger.error("importFromBggAction", { err });
     return {
       ok: false,
       error: "Erreur lors de l'import depuis BGG. Réessaie.",

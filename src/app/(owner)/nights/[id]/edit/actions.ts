@@ -7,6 +7,7 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { nightFormSchema } from "@/lib/validation/night";
 import { updateNight } from "@/server/nights";
+import { logger } from "@/lib/logger";
 
 async function requireOwnership(nightId: string) {
   const session = await auth();
@@ -49,7 +50,7 @@ export async function makeUpdateNightAction(nightId: string) {
       revalidatePath(`/nights/${id}`);
       return { ok: true, id };
     } catch (err) {
-      console.error("[updateNightAction]", err);
+      logger.error("updateNightAction", { err });
       return { ok: false, error: "Erreur lors de la mise à jour." };
     }
   };

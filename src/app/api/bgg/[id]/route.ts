@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { BggAuthError, getGameDetails } from "@/lib/bgg";
+import { logger } from "@/lib/logger";
 
 export async function GET(
   _request: Request,
@@ -32,7 +33,7 @@ export async function GET(
         { status: 503 },
       );
     }
-    console.error("[/api/bgg/[id]]", err);
+    logger.error("/api/bgg/[id]", { err });
     return NextResponse.json(
       { error: "BGG indisponible. Réessaie dans quelques instants." },
       { status: 502 },

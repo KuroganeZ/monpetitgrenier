@@ -18,6 +18,7 @@ import {
   nightGameScoreSchema,
   normalizeNightGameScoreForDb,
 } from "@/lib/validation/night";
+import { logger } from "@/lib/logger";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -78,7 +79,7 @@ export async function cloneNightAction(
     revalidatePath("/nights");
     return { ok: true, newId: id };
   } catch (err) {
-    console.error("[cloneNightAction]", err);
+    logger.error("cloneNightAction", { err });
     return { ok: false, error: "Erreur lors du clonage." };
   }
 }
@@ -100,7 +101,7 @@ export async function proposeGameAction(
     revalidatePath("/nights");
     return { ok: true };
   } catch (err) {
-    console.error("[proposeGameAction]", err);
+    logger.error("proposeGameAction", { err });
     return { ok: false, error: "Erreur lors de la proposition." };
   }
 }
@@ -122,7 +123,7 @@ export async function unproposeGameAction(
     revalidatePath("/nights");
     return { ok: true };
   } catch (err) {
-    console.error("[unproposeGameAction]", err);
+    logger.error("unproposeGameAction", { err });
     return { ok: false, error: "Erreur lors du retrait." };
   }
 }
@@ -144,7 +145,7 @@ export async function setNightGamePlayedAction(
     revalidatePath(`/nights/${nightId}`);
     return { ok: true };
   } catch (err) {
-    console.error("[setNightGamePlayedAction]", err);
+    logger.error("setNightGamePlayedAction", { err });
     return { ok: false, error: "Erreur lors de la mise à jour." };
   }
 }
@@ -228,7 +229,7 @@ export async function setNightGameScoreAction(
     revalidatePath(`/nights/${nightId}`);
     return { ok: true };
   } catch (err) {
-    console.error("[setNightGameScoreAction]", err);
+    logger.error("setNightGameScoreAction", { err });
     return { ok: false, error: "Erreur lors de l'enregistrement." };
   }
 }
@@ -250,7 +251,7 @@ export async function setNightRecapAction(
     revalidatePath(`/nights/${nightId}`);
     return { ok: true };
   } catch (err) {
-    console.error("[setNightRecapAction]", err);
+    logger.error("setNightRecapAction", { err });
     return { ok: false, error: "Erreur lors de l'enregistrement." };
   }
 }
@@ -266,7 +267,7 @@ export async function deleteNightAction(
     revalidatePath("/nights");
     return { ok: true };
   } catch (err) {
-    console.error("[deleteNightAction]", err);
+    logger.error("deleteNightAction", { err });
     return { ok: false, error: "Erreur lors de la suppression." };
   }
 }

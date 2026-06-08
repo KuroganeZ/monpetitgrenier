@@ -14,7 +14,7 @@
 
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 type Props = {
@@ -28,6 +28,10 @@ export function LivePoller({ shareCode, intervalMs = 8000 }: Props) {
   const router = useRouter();
   // Dernière révision connue. null tant qu'on n'a pas fait le 1er poll.
   const lastRev = useRef<string | null>(null);
+  // Message annoncé aux lecteurs d'écran quand la page se met à jour toute
+  // seule (changement détecté via le polling). Sans ça, le contenu change
+  // silencieusement pour un utilisateur non-voyant.
+  const [announcement, setAnnouncement] = useState("");
 
   useEffect(() => {
     let intervalId: ReturnType<typeof setInterval> | null = null;
@@ -47,6 +51,7 @@ export function LivePoller({ shareCode, intervalMs = 8000 }: Props) {
           lastRev.current = rev;
         } else if (rev !== lastRev.current) {
           lastRev.current = rev;
+          setAnnouncement("La soirée a été mise à jour.");
           router.refresh();
         }
       } catch {
@@ -88,5 +93,11 @@ export function LivePoller({ shareCode, intervalMs = 8000 }: Props) {
     };
   }, [shareCode, intervalMs, router]);
 
-  return null;
+  // Région live discrète (visible uniquement des lecteurs d'écran). aria-live
+  // "polite" : l'annonce attend une pause dans la lecture, sans interrompre.
+  return (
+    <p className="sr-only" role="status" aria-live="polite">
+      {announcement}
+    </p>
+  );
 }

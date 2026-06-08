@@ -25,6 +25,7 @@ import {
 } from "@/server/participants";
 import { toggleVote } from "@/server/votes";
 import { logger } from "@/lib/logger";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 type ActionResult =
   | { ok: true }
@@ -50,6 +51,15 @@ async function requireGuestContext(shareCode: string): Promise<GuestContext> {
   if (!me) {
     return { ok: false, error: "Tu n'es pas inscrit·e à cette soirée." };
   }
+
+  // Limite anti-spam par participant (cookie déjà existant, pas de nouvelle
+  // donnée perso). Couvre toutes les mutations invité qui passent par ici
+  // (RSVP, vote, contributions, propositions de jeu).
+  const rl = checkRateLimit(`guest:${me.id}`, { limit: 30, windowMs: 60_000 });
+  if (!rl.allowed) {
+    return { ok: false, error: "Tu vas trop vite, patiente un instant." };
+  }
+
   return { ok: true, nightId: night.id, participant: me };
 }
 
@@ -63,6 +73,13 @@ export async function joinNightAction(
       ok: false,
       error: parsed.error.issues[0]?.message ?? "Prénom invalide",
     };
+  }
+
+  // Pas encore de participant ici → on limite par shareCode pour éviter le
+  // spam d'inscriptions sur une soirée.
+  const rl = checkRateLimit(`join:${shareCode}`, { limit: 10, windowMs: 60_000 });
+  if (!rl.allowed) {
+    return { ok: false, error: "Trop de tentatives. Patiente un instant." };
   }
 
   const night = await getNightByShareCode(shareCode);

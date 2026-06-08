@@ -302,7 +302,7 @@ export function OwnerNightGames({
                 {ng.game.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={ng.game.thumbnailUrl ?? ng.game.imageUrl}
+                    src={ng.game.imageUrl}
                     alt=""
                     loading="lazy"
                     className="h-24 w-full object-cover"

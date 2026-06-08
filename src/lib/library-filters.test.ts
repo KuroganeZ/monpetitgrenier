@@ -1,0 +1,241 @@
+// Tests unitaires pour les filtres de bibliothèque/wishlist.
+//
+// Trois fonctions pures testées :
+//   1. parseLibraryFilters : searchParams → LibraryFilterValues (défauts,
+//      nombres invalides, listes, booléens, vue)
+//   2. applyLibraryFilters : filtrage AND sur une liste de jeux
+//   3. hasActiveFilters : au moins un filtre actif
+//
+// On construit des GameWithNote minimaux via un builder : seuls les champs
+// lus par les filtres importent, le reste a des valeurs neutres.
+
+import { describe, expect, it } from "vitest";
+import {
+  applyLibraryFilters,
+  hasActiveFilters,
+  parseLibraryFilters,
+  type LibraryFilterValues,
+} from "./library-filters";
+import type { GameWithNote } from "@/server/games";
+
+// ─── Builders ───────────────────────────────────────────────────────────────
+
+function makeTag(id: string, name = id): GameWithNote["types"][number] {
+  return {
+    id,
+    name,
+    category: "TYPE",
+    emoji: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+}
+
+function makeGame(overrides: Partial<GameWithNote> = {}): GameWithNote {
+  const base = {
+    id: "g_" + Math.random().toString(36).slice(2, 8),
+    name: "Game",
+    slug: "game",
+    source: "MANUAL",
+    bggId: null,
+    minPlayers: 2,
+    maxPlayers: 4,
+    durationMin: 30,
+    durationMax: 60,
+    complexity: 2.5,
+    minAge: null,
+    description: null,
+    rules: null,
+    imageUrl: null,
+    publisher: null,
+    designer: null,
+    wishlist: false,
+    parentGameId: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    personalNote: null,
+    types: [],
+    parentGame: null,
+    extensions: [],
+  };
+  return { ...base, ...overrides } as GameWithNote;
+}
+
+function defaults(): LibraryFilterValues {
+  return parseLibraryFilters({});
+}
+
+// ─── parseLibraryFilters ─────────────────────────────────────────────────────
+
+describe("parseLibraryFilters", () => {
+  it("retourne les valeurs par défaut pour des searchParams vides", () => {
+    expect(parseLibraryFilters({})).toEqual({
+      q: "",
+      players: null,
+      maxDuration: null,
+      maxComplexity: null,
+      typeIds: [],
+      hideExtensions: false,
+      view: "table",
+      status: "all",
+    });
+  });
+
+  it("lit les nombres valides et ignore les invalides", () => {
+    expect(parseLibraryFilters({ players: "4" }).players).toBe(4);
+    expect(parseLibraryFilters({ players: "abc" }).players).toBeNull();
+    expect(parseLibraryFilters({ players: "" }).players).toBeNull();
+  });
+
+  it("découpe les tags par virgule, trim et ignore les vides", () => {
+    expect(parseLibraryFilters({ tags: "a, b ,,c" }).typeIds).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+    expect(parseLibraryFilters({ tags: "" }).typeIds).toEqual([]);
+  });
+
+  it("interprète hideExt comme un booléen (1/true)", () => {
+    expect(parseLibraryFilters({ hideExt: "1" }).hideExtensions).toBe(true);
+    expect(parseLibraryFilters({ hideExt: "true" }).hideExtensions).toBe(true);
+    expect(parseLibraryFilters({ hideExt: "0" }).hideExtensions).toBe(false);
+    expect(parseLibraryFilters({ hideExt: "yes" }).hideExtensions).toBe(false);
+  });
+
+  it("ne reconnaît que 'grid' pour la vue, sinon 'table'", () => {
+    expect(parseLibraryFilters({ view: "grid" }).view).toBe("grid");
+    expect(parseLibraryFilters({ view: "table" }).view).toBe("table");
+    expect(parseLibraryFilters({ view: "autre" }).view).toBe("table");
+  });
+
+  it("ignore les paramètres fournis sous forme de tableau", () => {
+    expect(parseLibraryFilters({ q: ["a", "b"] }).q).toBe("");
+    expect(parseLibraryFilters({ players: ["4"] }).players).toBeNull();
+  });
+});
+
+// ─── applyLibraryFilters ─────────────────────────────────────────────────────
+
+describe("applyLibraryFilters", () => {
+  it("sans filtre actif, retourne tous les jeux", () => {
+    const games = [makeGame(), makeGame()];
+    expect(applyLibraryFilters(games, defaults())).toHaveLength(2);
+  });
+
+  it("recherche texte insensible à la casse sur plusieurs champs", () => {
+    const games = [
+      makeGame({ name: "Catan" }),
+      makeGame({ name: "Autre", publisher: "Days of Wonder" }),
+      makeGame({ name: "Encore", designer: "Reiner Knizia" }),
+    ];
+    expect(applyLibraryFilters(games, { ...defaults(), q: "cat" })).toHaveLength(
+      1,
+    );
+    expect(
+      applyLibraryFilters(games, { ...defaults(), q: "days" }),
+    ).toHaveLength(1);
+    expect(
+      applyLibraryFilters(games, { ...defaults(), q: "KNIZIA" }),
+    ).toHaveLength(1);
+  });
+
+  it("filtre par nombre de joueurs (intervalle min..max)", () => {
+    const games = [
+      makeGame({ minPlayers: 2, maxPlayers: 4 }),
+      makeGame({ minPlayers: 3, maxPlayers: 6 }),
+    ];
+    expect(
+      applyLibraryFilters(games, { ...defaults(), players: 2 }),
+    ).toHaveLength(1);
+    expect(
+      applyLibraryFilters(games, { ...defaults(), players: 4 }),
+    ).toHaveLength(2);
+    expect(
+      applyLibraryFilters(games, { ...defaults(), players: 7 }),
+    ).toHaveLength(0);
+  });
+
+  it("filtre par durée max (durationMax sinon durationMin, null = gardé)", () => {
+    const games = [
+      makeGame({ durationMin: 20, durationMax: 30 }),
+      makeGame({ durationMin: 60, durationMax: 90 }),
+      makeGame({ durationMin: null, durationMax: null }),
+    ];
+    const res = applyLibraryFilters(games, { ...defaults(), maxDuration: 45 });
+    expect(res).toHaveLength(2); // le court + celui sans durée
+  });
+
+  it("filtre par complexité max (null = gardé)", () => {
+    const games = [
+      makeGame({ complexity: 1.5 }),
+      makeGame({ complexity: 3.8 }),
+      makeGame({ complexity: null }),
+    ];
+    const res = applyLibraryFilters(games, {
+      ...defaults(),
+      maxComplexity: 2.5,
+    });
+    expect(res).toHaveLength(2);
+  });
+
+  it("filtre par tags en AND (tous requis)", () => {
+    const games = [
+      makeGame({ types: [makeTag("t1"), makeTag("t2")] }),
+      makeGame({ types: [makeTag("t1")] }),
+    ];
+    expect(
+      applyLibraryFilters(games, { ...defaults(), typeIds: ["t1"] }),
+    ).toHaveLength(2);
+    expect(
+      applyLibraryFilters(games, { ...defaults(), typeIds: ["t1", "t2"] }),
+    ).toHaveLength(1);
+  });
+
+  it("masque les extensions quand hideExtensions est actif", () => {
+    const games = [
+      makeGame({ parentGame: null }),
+      makeGame({ parentGame: { id: "p1", name: "Base", wishlist: false } }),
+    ];
+    expect(
+      applyLibraryFilters(games, { ...defaults(), hideExtensions: true }),
+    ).toHaveLength(1);
+  });
+
+  it("combine plusieurs filtres en AND", () => {
+    const games = [
+      makeGame({ name: "Cible", minPlayers: 2, maxPlayers: 4, complexity: 2 }),
+      makeGame({ name: "Cible lourde", minPlayers: 2, maxPlayers: 4, complexity: 4 }),
+      makeGame({ name: "Autre", minPlayers: 2, maxPlayers: 4, complexity: 2 }),
+    ];
+    const res = applyLibraryFilters(games, {
+      ...defaults(),
+      q: "cible",
+      players: 3,
+      maxComplexity: 2.5,
+    });
+    expect(res).toHaveLength(1);
+    expect(res[0].name).toBe("Cible");
+  });
+});
+
+// ─── hasActiveFilters ────────────────────────────────────────────────────────
+
+describe("hasActiveFilters", () => {
+  it("retourne false quand aucun filtre n'est actif", () => {
+    expect(hasActiveFilters(defaults())).toBe(false);
+  });
+
+  it("retourne true dès qu'un filtre est actif", () => {
+    expect(hasActiveFilters({ ...defaults(), q: "x" })).toBe(true);
+    expect(hasActiveFilters({ ...defaults(), players: 4 })).toBe(true);
+    expect(hasActiveFilters({ ...defaults(), maxDuration: 60 })).toBe(true);
+    expect(hasActiveFilters({ ...defaults(), maxComplexity: 3 })).toBe(true);
+    expect(hasActiveFilters({ ...defaults(), typeIds: ["t1"] })).toBe(true);
+    expect(hasActiveFilters({ ...defaults(), hideExtensions: true })).toBe(true);
+  });
+
+  it("ignore la vue et le statut (pas des filtres)", () => {
+    expect(hasActiveFilters({ ...defaults(), view: "grid" })).toBe(false);
+  });
+});

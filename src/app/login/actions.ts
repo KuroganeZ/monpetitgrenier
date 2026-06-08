@@ -7,6 +7,7 @@
 
 import { AuthError } from "next-auth";
 import { signIn } from "@/auth";
+import { isLoginLocked } from "@/lib/rate-limit";
 
 export type LoginState = { error?: string };
 
@@ -14,6 +15,18 @@ export async function loginAction(
   _prevState: LoginState | undefined,
   formData: FormData,
 ): Promise<LoginState> {
+  // Message clair en cas de verrouillage (sinon l'utilisateur verrait
+  // « identifiants incorrects », trompeur). Lecture seule : c'est authorize()
+  // qui compte réellement les échecs.
+  const email = String(formData.get("email") ?? "");
+  const lock = isLoginLocked(email);
+  if (lock.locked) {
+    const minutes = Math.max(1, Math.ceil(lock.retryAfterMs / 60000));
+    return {
+      error: `Trop de tentatives. Réessaie dans ${minutes} min.`,
+    };
+  }
+
   try {
     await signIn("credentials", {
       email: formData.get("email"),

@@ -11,6 +11,11 @@ import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { db } from "@/lib/db";
 import { credentialsSchema } from "@/lib/validation/auth";
+import {
+  clearLoginFailures,
+  isLoginLocked,
+  recordLoginFailure,
+} from "@/lib/rate-limit";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
@@ -42,12 +47,28 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!parsed.success) return null;
 
         const { email, password } = parsed.data;
+
+        // Barrière anti-bruteforce : on bloque le compte après trop d'échecs
+        // récents. Couvre aussi le POST direct sur /api/auth (l'attaquant ne
+        // passe pas forcément par loginAction).
+        if (isLoginLocked(email).locked) return null;
+
         const user = await db.user.findUnique({ where: { email } });
-        if (!user) return null;
+        if (!user) {
+          // On compte aussi les emails inexistants : sinon un attaquant
+          // pourrait sonder sans limite tant qu'il se trompe d'email.
+          recordLoginFailure(email);
+          return null;
+        }
 
         const ok = await compare(password, user.passwordHash);
-        if (!ok) return null;
+        if (!ok) {
+          recordLoginFailure(email);
+          return null;
+        }
 
+        // Succès : on remet le compteur à zéro.
+        clearLoginFailures(email);
         return { id: user.id, email: user.email, name: user.name };
       },
     }),

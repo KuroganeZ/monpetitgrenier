@@ -50,6 +50,7 @@ export type GameLeaderboardEntry = {
   name: string;
   slug: string;
   imageUrl: string | null;
+  thumbnailUrl: string | null;
   wishlist: boolean;
   playCount: number;
 };
@@ -89,6 +90,7 @@ export async function getMostPlayedGames(
       name: true,
       slug: true,
       imageUrl: true,
+      thumbnailUrl: true,
       wishlist: true,
     },
   });
@@ -104,6 +106,7 @@ export async function getMostPlayedGames(
         name: game.name,
         slug: game.slug,
         imageUrl: game.imageUrl,
+        thumbnailUrl: game.thumbnailUrl,
         wishlist: game.wishlist,
         playCount: g._count._all,
       };

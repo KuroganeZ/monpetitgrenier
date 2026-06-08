@@ -377,6 +377,7 @@ export function GameDetailView({
           id: e.id,
           name: e.name,
           imageUrl: e.imageUrl,
+          thumbnailUrl: e.thumbnailUrl,
           wishlist: e.wishlist,
         }))}
         linkableGames={linkableGames}

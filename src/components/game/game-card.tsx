@@ -69,7 +69,7 @@ export function GameCard({ game }: Props) {
           {game.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={game.imageUrl}
+              src={game.thumbnailUrl ?? game.imageUrl}
               alt=""
               loading="lazy"
               className="h-32 w-full object-cover"
@@ -192,7 +192,7 @@ export function GameCard({ game }: Props) {
             <div className="-mx-6 -mt-6 mb-1 relative h-56 w-[calc(100%+3rem)] overflow-hidden rounded-t-xl bg-muted">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={game.imageUrl}
+                src={game.thumbnailUrl ?? game.imageUrl}
                 alt=""
                 aria-hidden
                 loading="lazy"
@@ -200,7 +200,7 @@ export function GameCard({ game }: Props) {
               />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={game.imageUrl}
+                src={game.thumbnailUrl ?? game.imageUrl}
                 alt=""
                 loading="lazy"
                 className="relative size-full object-contain"

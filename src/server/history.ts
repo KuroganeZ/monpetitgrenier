@@ -8,6 +8,7 @@ export type TopPlayedGame = {
   gameId: string;
   gameName: string;
   imageUrl: string | null;
+  thumbnailUrl: string | null;
   playCount: number;
 };
 
@@ -16,6 +17,7 @@ export type PlaySession = {
   gameId: string;
   gameName: string;
   imageUrl: string | null;
+  thumbnailUrl: string | null;
   nightId: string;
   nightTitle: string;
   nightDate: Date;
@@ -35,7 +37,7 @@ export async function getTopPlayedGames(limit = 10): Promise<TopPlayedGame[]> {
 
   const games = await db.game.findMany({
     where: { id: { in: grouped.map((g) => g.gameId) } },
-    select: { id: true, name: true, imageUrl: true },
+    select: { id: true, name: true, imageUrl: true, thumbnailUrl: true },
   });
   const byId = new Map(games.map((g) => [g.id, g]));
 
@@ -47,6 +49,7 @@ export async function getTopPlayedGames(limit = 10): Promise<TopPlayedGame[]> {
         gameId: g.gameId,
         gameName: game.name,
         imageUrl: game.imageUrl,
+        thumbnailUrl: game.thumbnailUrl,
         playCount: g._count._all,
       } satisfies TopPlayedGame;
     })
@@ -60,7 +63,7 @@ export async function getRecentPlaySessions(
   const rows = await db.nightGame.findMany({
     where: { wasPlayed: true },
     include: {
-      game: { select: { id: true, name: true, imageUrl: true } },
+      game: { select: { id: true, name: true, imageUrl: true, thumbnailUrl: true } },
       night: { select: { id: true, title: true, date: true } },
     },
     orderBy: { night: { date: "desc" } },
@@ -71,6 +74,7 @@ export async function getRecentPlaySessions(
     gameId: r.game.id,
     gameName: r.game.name,
     imageUrl: r.game.imageUrl,
+    thumbnailUrl: r.game.thumbnailUrl,
     nightId: r.night.id,
     nightTitle: r.night.title,
     nightDate: r.night.date,

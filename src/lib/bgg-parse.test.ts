@@ -84,6 +84,7 @@ function detailsXml(): string {
         <name type="alternate" sortindex="1" value="Die Siedler von Catan" />
         <name type="primary" sortindex="1" value="Catan" />
         <description>Build settlements &amp; roads.&#10;Trade resources.</description>
+        <thumbnail>https://example.com/catan-thumb.jpg</thumbnail>
         <image>https://example.com/catan.jpg</image>
         <minplayers value="3" />
         <maxplayers value="4" />
@@ -111,6 +112,7 @@ describe("parseDetailsXml", () => {
       name: "Catan",
       description: "Build settlements & roads.\nTrade resources.",
       imageUrl: "https://example.com/catan.jpg",
+      thumbnailUrl: "https://example.com/catan-thumb.jpg",
       minPlayers: 3,
       maxPlayers: 4,
       minPlayTime: 60,
@@ -124,6 +126,17 @@ describe("parseDetailsXml", () => {
 
   it("retourne null si l'item est absent", () => {
     expect(parseDetailsXml(`<items></items>`, 13)).toBeNull();
+  });
+
+  it("met thumbnailUrl à null quand <thumbnail> est absent", () => {
+    const xml = `<items><item id="1">
+      <name type="primary" value="X" />
+      <minplayers value="2" /><maxplayers value="4" />
+      <image>https://example.com/x.jpg</image>
+    </item></items>`;
+    const d = parseDetailsXml(xml, 1);
+    expect(d?.imageUrl).toBe("https://example.com/x.jpg");
+    expect(d?.thumbnailUrl).toBeNull();
   });
 
   it("traite une complexité à 0 comme non renseignée (null)", () => {

@@ -102,7 +102,7 @@ function GameRow({
         {entry.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={entry.imageUrl}
+            src={entry.thumbnailUrl ?? entry.imageUrl}
             alt=""
             loading="lazy"
             className="size-10 shrink-0 rounded-md object-cover"

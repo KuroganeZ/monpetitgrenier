@@ -23,6 +23,7 @@ export type BggGameDetails = {
   name: string;
   description: string | null;
   imageUrl: string | null;
+  thumbnailUrl: string | null;
   minPlayers: number;
   maxPlayers: number;
   minPlayTime: number | null;
@@ -154,6 +155,8 @@ export function parseDetailsXml(
     name: typeof primary?.["@_value"] === "string" ? primary["@_value"] : "",
     description: decodeHtmlEntities(item.description as string | undefined),
     imageUrl: typeof item.image === "string" ? (item.image as string) : null,
+    thumbnailUrl:
+      typeof item.thumbnail === "string" ? (item.thumbnail as string) : null,
     minPlayers,
     maxPlayers: maxPlayers >= minPlayers ? maxPlayers : minPlayers,
     minPlayTime: minPlayTime && minPlayTime > 0 ? minPlayTime : null,

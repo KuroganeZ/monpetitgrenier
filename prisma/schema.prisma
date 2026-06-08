@@ -75,6 +75,11 @@ model Game {
   // BGG (BGG n'expose pas de règles structurées).
   rules       String?
   imageUrl    String?
+  // Version réduite de l'image (BGG <thumbnail>). Affichée dans les vues
+  // listes/grilles/tables pour éviter de télécharger l'image pleine
+  // résolution pour une vignette. Null pour les jeux créés manuellement
+  // ou importés avant ce champ → les composants retombent sur imageUrl.
+  thumbnailUrl String?
   publisher   String?
   designer    String?
 

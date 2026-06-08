@@ -114,7 +114,7 @@ function LibraryTableRow({ game }: { game: GameWithNote }) {
           {game.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={game.imageUrl}
+              src={game.thumbnailUrl ?? game.imageUrl}
               alt=""
               loading="lazy"
               className="size-10 shrink-0 rounded-md object-cover"

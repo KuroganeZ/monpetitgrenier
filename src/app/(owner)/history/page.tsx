@@ -58,7 +58,7 @@ export default async function HistoryPage() {
                     {g.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={g.imageUrl}
+                        src={g.thumbnailUrl ?? g.imageUrl}
                         alt=""
                         loading="lazy"
                         className="size-10 shrink-0 rounded-md object-cover"
@@ -95,7 +95,7 @@ export default async function HistoryPage() {
                         {p.imageUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
-                            src={p.imageUrl}
+                            src={p.thumbnailUrl ?? p.imageUrl}
                             alt=""
                             loading="lazy"
                             className="size-12 shrink-0 rounded-md object-cover"

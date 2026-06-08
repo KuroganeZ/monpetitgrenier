@@ -266,7 +266,7 @@ export function GuestProposeGameDialog({
                     {g.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={g.imageUrl}
+                        src={g.thumbnailUrl ?? g.imageUrl}
                         alt=""
                         loading="lazy"
                         className="size-14 shrink-0 rounded-md object-cover"

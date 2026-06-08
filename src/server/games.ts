@@ -336,6 +336,7 @@ export async function createGameFromBgg(
       minAge: details.minAge,
       description: details.description,
       imageUrl: details.imageUrl,
+      thumbnailUrl: details.thumbnailUrl,
       publisher: details.publisher,
       designer: details.designer,
       wishlist: options.wishlist ?? false,
@@ -426,14 +427,22 @@ export async function unlinkExtensionFromGame(
  */
 export async function listGamesLinkableAsExtension(
   parentId: string,
-): Promise<Array<{ id: string; name: string; imageUrl: string | null; wishlist: boolean }>> {
+): Promise<
+  Array<{
+    id: string;
+    name: string;
+    imageUrl: string | null;
+    thumbnailUrl: string | null;
+    wishlist: boolean;
+  }>
+> {
   return db.game.findMany({
     where: {
       id: { not: parentId },
       // Pas un jeu qui a lui-même des extensions
       extensions: { none: {} },
     },
-    select: { id: true, name: true, imageUrl: true, wishlist: true },
+    select: { id: true, name: true, imageUrl: true, thumbnailUrl: true, wishlist: true },
     orderBy: { name: "asc" },
   });
 }
@@ -444,13 +453,21 @@ export async function listGamesLinkableAsExtension(
  */
 export async function listGamesLinkableAsParent(
   extensionId: string,
-): Promise<Array<{ id: string; name: string; imageUrl: string | null; wishlist: boolean }>> {
+): Promise<
+  Array<{
+    id: string;
+    name: string;
+    imageUrl: string | null;
+    thumbnailUrl: string | null;
+    wishlist: boolean;
+  }>
+> {
   return db.game.findMany({
     where: {
       id: { not: extensionId },
       parentGameId: null,
     },
-    select: { id: true, name: true, imageUrl: true, wishlist: true },
+    select: { id: true, name: true, imageUrl: true, thumbnailUrl: true, wishlist: true },
     orderBy: { name: "asc" },
   });
 }

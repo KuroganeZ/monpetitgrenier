@@ -23,6 +23,7 @@ import {
   type BggGameDetails,
   type BggSearchResult,
 } from "./bgg-parse";
+import { TtlLruCache } from "./lru-cache";
 
 // Le parsing XML pur est dans bgg-parse.ts (testable, sans réseau). Ce
 // module gère le réseau, le cache et l'authentification.
@@ -43,27 +44,18 @@ const FETCH_TIMEOUT_MS = 10_000;
 
 // ─── Cache ────────────────────────────────────────────────────────────────
 
-type CacheEntry<T> = { value: T; expiresAt: number };
-
-const searchCache = new Map<string, CacheEntry<BggSearchResult[]>>();
-const detailsCache = new Map<number, CacheEntry<BggGameDetails | null>>();
-
-function getFromCache<K, V>(
-  cache: Map<K, CacheEntry<V>>,
-  key: K,
-): V | undefined {
-  const entry = cache.get(key);
-  if (!entry) return undefined;
-  if (entry.expiresAt < Date.now()) {
-    cache.delete(key);
-    return undefined;
-  }
-  return entry.value;
-}
-
-function setCache<K, V>(cache: Map<K, CacheEntry<V>>, key: K, value: V): void {
-  cache.set(key, { value, expiresAt: Date.now() + CACHE_TTL_MS });
-}
+// Caches bornés (LRU + TTL) : taille plafonnée pour éviter une croissance
+// mémoire illimitée sur le process long du serveur. Les recherches sont
+// nombreuses et variées (chaque frappe distincte) → plafond plus bas ;
+// les détails de jeux sont moins nombreux mais consultés plus longtemps.
+const searchCache = new TtlLruCache<string, BggSearchResult[]>({
+  max: 200,
+  ttlMs: CACHE_TTL_MS,
+});
+const detailsCache = new TtlLruCache<number, BggGameDetails | null>({
+  max: 1000,
+  ttlMs: CACHE_TTL_MS,
+});
 
 // ─── HTTP ─────────────────────────────────────────────────────────────────
 
@@ -122,14 +114,14 @@ export async function searchGames(query: string): Promise<BggSearchResult[]> {
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
 
-  const cached = getFromCache(searchCache, trimmed);
+  const cached = searchCache.get(trimmed);
   if (cached) return cached;
 
   const url = `${BGG_BASE}/search?type=boardgame&query=${encodeURIComponent(trimmed)}`;
   const xml = await fetchBgg(url);
   const results = parseSearchXml(xml);
 
-  setCache(searchCache, trimmed, results);
+  searchCache.set(trimmed, results);
   return results;
 }
 
@@ -138,13 +130,15 @@ export async function getGameDetails(
 ): Promise<BggGameDetails | null> {
   if (!Number.isInteger(bggId) || bggId <= 0) return null;
 
-  const cached = getFromCache(detailsCache, bggId);
-  if (cached !== undefined) return cached;
+  // has() distingue un vrai miss d'un "absent BGG" mis en cache (valeur null).
+  if (detailsCache.has(bggId)) {
+    return detailsCache.get(bggId) ?? null;
+  }
 
   const url = `${BGG_BASE}/thing?id=${bggId}&stats=1`;
   const xml = await fetchBgg(url);
   const details = parseDetailsXml(xml, bggId);
 
-  setCache(detailsCache, bggId, details);
+  detailsCache.set(bggId, details);
   return details;
 }

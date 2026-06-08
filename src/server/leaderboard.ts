@@ -10,6 +10,17 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { Rsvp } from "@prisma/client";
 import { db } from "@/lib/db";
+import {
+  aggregatePresentGuests,
+  aggregateWinningGuests,
+  type GuestLeaderboardEntry,
+  type WinnerLeaderboardEntry,
+} from "@/lib/leaderboard-aggregate";
+
+// L'agrégation pure (groupement par nom, winRate borné) est dans
+// leaderboard-aggregate.ts (testable, sans DB). Ce module gère les
+// requêtes Prisma puis délègue le calcul.
+export type { GuestLeaderboardEntry, WinnerLeaderboardEntry };
 
 export type LeaderboardPeriod = "all" | "year" | "3months";
 
@@ -100,13 +111,6 @@ export async function getMostPlayedGames(
     .filter((g): g is GameLeaderboardEntry => g != null);
 }
 
-export type GuestLeaderboardEntry = {
-  /** Nom affiché (graphie la plus récente vue pour ce groupe). */
-  name: string;
-  /** Nombre de soirées distinctes où l'invité a répondu YES. */
-  nightCount: number;
-};
-
 /**
  * Top des invités les plus présents sur la période.
  *
@@ -132,48 +136,8 @@ export async function getMostPresentGuests(
     select: { name: true, nightId: true, joinedAt: true },
   });
 
-  // Groupement par nom normalisé. On garde aussi la graphie la plus
-  // récente pour l'affichage (au cas où le user ait changé la casse).
-  const groups = new Map<
-    string,
-    { name: string; latestAt: Date; nightIds: Set<string> }
-  >();
-  for (const p of participants) {
-    const key = p.name.trim().toLowerCase();
-    if (key === "") continue;
-    const existing = groups.get(key);
-    if (!existing) {
-      groups.set(key, {
-        name: p.name,
-        latestAt: p.joinedAt,
-        nightIds: new Set([p.nightId]),
-      });
-    } else {
-      existing.nightIds.add(p.nightId);
-      if (p.joinedAt > existing.latestAt) {
-        existing.latestAt = p.joinedAt;
-        existing.name = p.name;
-      }
-    }
-  }
-
-  return [...groups.values()]
-    .map((g) => ({ name: g.name, nightCount: g.nightIds.size }))
-    .sort((a, b) => b.nightCount - a.nightCount)
-    .slice(0, take);
+  return aggregatePresentGuests(participants, take);
 }
-
-export type WinnerLeaderboardEntry = {
-  /** Nom affiché (graphie la plus récente). */
-  name: string;
-  /** Nombre de parties remportées sur la période. */
-  winCount: number;
-  /** Nombre total de parties jouées (wasPlayed=true) où ce participant
-   *  était présent — utile pour calculer un % de victoire honnête. */
-  totalPlays: number;
-  /** Pourcentage 0..100 (entier arrondi). totalPlays=0 → 0. */
-  winRate: number;
-};
 
 /**
  * Top des invités qui ont gagné le plus de parties sur la période.
@@ -233,74 +197,13 @@ export async function getMostWinningGuests(
     }),
   ]);
 
-  // Comptage des victoires par nom normalisé.
-  const wins = new Map<string, { name: string; count: number }>();
-  for (const ng of winnersByGame) {
-    if (!ng.winnerParticipant) continue;
-    const key = ng.winnerParticipant.name.trim().toLowerCase();
-    if (key === "") continue;
-    const existing = wins.get(key);
-    if (!existing) {
-      wins.set(key, { name: ng.winnerParticipant.name, count: 1 });
-    } else {
-      existing.count++;
-    }
-  }
-
-  // Nombre total de parties jouées par soirée (gagnant ou non) =
-  // dénominateur du winRate. allPlayedByNight est déjà chargé ci-dessus.
-  const totalPlayedByNightId = new Map<string, number>();
-  for (const row of allPlayedByNight) {
-    totalPlayedByNightId.set(row.nightId, row._count._all);
-  }
-
-  // Groupement des participants par nom normalisé pour cumuler totalPlays
-  // = somme des parties jouées dans les soirées où ils étaient présents.
-  const playsByName = new Map<
-    string,
-    { name: string; latestAt: Date; totalPlays: number }
-  >();
-  for (const p of allParticipants) {
-    const key = p.name.trim().toLowerCase();
-    if (key === "") continue;
-    const playsInThisNight = totalPlayedByNightId.get(p.nightId) ?? 0;
-    const existing = playsByName.get(key);
-    if (!existing) {
-      playsByName.set(key, {
-        name: p.name,
-        latestAt: p.joinedAt,
-        totalPlays: playsInThisNight,
-      });
-    } else {
-      existing.totalPlays += playsInThisNight;
-      if (p.joinedAt > existing.latestAt) {
-        existing.latestAt = p.joinedAt;
-        existing.name = p.name;
-      }
-    }
-  }
-
-  // Merge : on émet une ligne par nom qui a au moins une victoire.
-  const entries: WinnerLeaderboardEntry[] = [];
-  for (const [key, w] of wins) {
-    const plays = playsByName.get(key);
-    const totalPlays = plays?.totalPlays ?? 0;
-    const displayName = plays?.name ?? w.name;
-    entries.push({
-      name: displayName,
-      winCount: w.count,
-      totalPlays,
-      // Math.min(100, …) en garde-fou : si un gagnant n'apparaît pas dans
-      // les présents (ex: RSVP NO), son totalPlays peut sous-estimer le
-      // dénominateur. On borne pour ne jamais afficher plus de 100%.
-      winRate:
-        totalPlays > 0
-          ? Math.min(100, Math.round((w.count / totalPlays) * 100))
-          : 0,
-    });
-  }
-
-  return entries
-    .sort((a, b) => b.winCount - a.winCount)
-    .slice(0, take);
+  return aggregateWinningGuests(
+    winnersByGame,
+    allParticipants,
+    allPlayedByNight.map((row) => ({
+      nightId: row.nightId,
+      count: row._count._all,
+    })),
+    take,
+  );
 }

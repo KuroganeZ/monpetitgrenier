@@ -1,36 +1,62 @@
-// Polling silencieux pour rafraîchir les Server Components d'une page
-// soirée toutes les N millisecondes. Aucun rendu : le composant ne sert
-// qu'à orchestrer router.refresh().
+// Polling live d'une page soirée. Au lieu de rafraîchir les Server
+// Components en aveugle toutes les N ms (coûteux : refetch + re-render
+// complet), on interroge un endpoint léger /n/[shareCode]/revision qui
+// renvoie une empreinte de l'état mutable. On ne déclenche router.refresh()
+// (le re-render complet) QUE si la révision a changé.
 //
 // Comportement :
-//   - Lance un setInterval à l'enregistrement.
-//   - Pause quand l'onglet est en arrière-plan (Page Visibility API)
-//     pour éviter le polling inutile sur un onglet inactif.
-//   - Refresh immédiat au retour au premier plan, pour ne pas attendre
-//     un cycle complet d'intervalle.
+//   - setInterval qui poll la révision.
+//   - Pause quand l'onglet est en arrière-plan (Page Visibility API).
+//   - Au retour au premier plan : poll immédiat (refresh si changement).
+//   - Le tout premier poll établit la référence (pas de refresh).
+//   - Erreurs réseau ignorées silencieusement (on retentera au tick suivant).
 //   - Cleanup propre au démontage.
 
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 
 type Props = {
+  /** Code de partage de la soirée (pour interroger l'endpoint révision). */
+  shareCode: string;
   /** Intervalle en millisecondes (défaut : 8 000). */
   intervalMs?: number;
 };
 
-export function LivePoller({ intervalMs = 8000 }: Props) {
+export function LivePoller({ shareCode, intervalMs = 8000 }: Props) {
   const router = useRouter();
+  // Dernière révision connue. null tant qu'on n'a pas fait le 1er poll.
+  const lastRev = useRef<string | null>(null);
 
   useEffect(() => {
     let intervalId: ReturnType<typeof setInterval> | null = null;
+    let cancelled = false;
+
+    async function poll() {
+      try {
+        const res = await fetch(`/n/${shareCode}/revision`, {
+          cache: "no-store",
+        });
+        if (!res.ok || cancelled) return;
+        const { rev } = (await res.json()) as { rev: string };
+        if (cancelled) return;
+
+        if (lastRev.current === null) {
+          // Premier poll : on mémorise l'état courant sans rafraîchir.
+          lastRev.current = rev;
+        } else if (rev !== lastRev.current) {
+          lastRev.current = rev;
+          router.refresh();
+        }
+      } catch {
+        // Réseau indisponible : on ignore et on retentera au prochain tick.
+      }
+    }
 
     function start() {
       if (intervalId !== null) return;
-      intervalId = setInterval(() => {
-        router.refresh();
-      }, intervalMs);
+      intervalId = setInterval(poll, intervalMs);
     }
 
     function stop() {
@@ -44,22 +70,23 @@ export function LivePoller({ intervalMs = 8000 }: Props) {
       if (document.hidden) {
         stop();
       } else {
-        // Au retour au premier plan, on refresh tout de suite (l'utilisateur
-        // veut voir les changements survenus pendant son absence), puis on
-        // reprend le cycle normal.
-        router.refresh();
+        poll();
         start();
       }
     }
 
-    if (!document.hidden) start();
+    if (!document.hidden) {
+      poll();
+      start();
+    }
     document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
+      cancelled = true;
       stop();
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [intervalMs, router]);
+  }, [shareCode, intervalMs, router]);
 
   return null;
 }

@@ -143,7 +143,7 @@ export default async function GuestNightPage({ params }: Props) {
     <div className="flex flex-col gap-8 py-2">
       {/* Polling live des changements (RSVP, votes, nouveaux jeux) — pause
           quand l'onglet est en arrière-plan. */}
-      {!isPast ? <LivePoller /> : null}
+      {!isPast ? <LivePoller shareCode={shareCode} /> : null}
 
       {/* Header soirée */}
       <header className="space-y-2">

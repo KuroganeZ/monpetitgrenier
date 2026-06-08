@@ -88,7 +88,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
     <div className="flex flex-col gap-8 py-4 lg:py-6">
       {/* Polling live des RSVP / votes / participants — pause quand l'onglet
           est en arrière-plan, et inactif sur une soirée passée. */}
-      {!isPast ? <LivePoller /> : null}
+      {!isPast ? <LivePoller shareCode={night.shareCode} /> : null}
 
       <Link
         href="/nights"

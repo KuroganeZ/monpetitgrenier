@@ -90,6 +90,55 @@ export async function getNightForGuest(
 }
 
 /**
+ * Empreinte légère de l'état mutable d'une soirée, pour le polling live.
+ *
+ * Le client (LivePoller) compare cette valeur entre deux interrogations et
+ * ne déclenche un refresh complet (coûteux) que si elle a changé. Calculée
+ * par agrégats (counts + max timestamps) : aucune hydratation de ligne,
+ * aucun join — bien moins cher que getNightForGuest + rendu RSC.
+ *
+ * Capture : changements de la soirée (recap/titre via updatedAt), des
+ * participants (RSVP/contributions via updatedAt, inscriptions via count),
+ * des jeux proposés (count + max createdAt) et des votes (count + max
+ * createdAt). Retourne null si la soirée n'existe pas.
+ */
+export async function getNightRevision(
+  shareCode: string,
+): Promise<string | null> {
+  const night = await db.night.findUnique({
+    where: { shareCode },
+    select: { id: true, updatedAt: true },
+  });
+  if (!night) return null;
+
+  const [participants, nightGames, votes] = await Promise.all([
+    db.participant.aggregate({
+      where: { nightId: night.id },
+      _count: { _all: true },
+      _max: { updatedAt: true },
+    }),
+    db.nightGame.aggregate({
+      where: { nightId: night.id },
+      _count: { _all: true },
+      _max: { createdAt: true },
+    }),
+    db.vote.aggregate({
+      where: { nightGame: { nightId: night.id } },
+      _count: { _all: true },
+      _max: { createdAt: true },
+    }),
+  ]);
+
+  const ts = (d: Date | null | undefined) => (d ? d.getTime() : 0);
+  return [
+    ts(night.updatedAt),
+    `${participants._count._all}:${ts(participants._max.updatedAt)}`,
+    `${nightGames._count._all}:${ts(nightGames._max.createdAt)}`,
+    `${votes._count._all}:${ts(votes._max.createdAt)}`,
+  ].join("|");
+}
+
+/**
  * Incrémente le compteur d'ouvertures du lien partageable. Best-effort :
  * silent fail si la soirée n'existe pas.
  *

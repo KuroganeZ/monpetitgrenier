@@ -1,13 +1,24 @@
 // Accès serveur aux votes (approval voting : 0..N votes par participant).
 
 import "server-only";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 
 type ToggleResult = "created" | "removed" | "wrong-night";
 
 /**
  * Bascule le vote : si existe -> supprime, sinon -> crée.
- * Garde d'intégrité : refuse si le NightGame n'appartient pas à la soirée attendue.
+ *
+ * Garde d'intégrité : refuse si le NightGame n'appartient pas à la soirée
+ * attendue.
+ *
+ * Idempotence sous concurrence : le check-then-act (findUnique puis
+ * create/delete) peut subir une course si l'invité double-clique vite ou
+ * agit depuis deux onglets. La contrainte unique (nightGameId, participantId)
+ * protège l'intégrité ; ici on absorbe en plus les erreurs de course pour
+ * renvoyer un résultat cohérent au lieu d'une fausse erreur :
+ *   - P2002 (déjà créé par un appel concurrent)  → état final "voté".
+ *   - P2025 (déjà supprimé par un appel concurrent) → état final "retiré".
  */
 export async function toggleVote(
   participantId: string,
@@ -29,25 +40,33 @@ export async function toggleVote(
     select: { id: true },
   });
 
-  // Toute action de vote touche aussi lastSeenAt du participant.
-  // Atomique avec le toggle pour rester cohérent.
-  if (existing) {
-    await db.$transaction([
-      db.vote.delete({ where: { id: existing.id } }),
-      db.participant.update({
-        where: { id: participantId },
-        data: { lastSeenAt: new Date() },
-      }),
-    ]);
-    return "removed";
+  const result: ToggleResult = existing ? "removed" : "created";
+
+  try {
+    if (existing) {
+      await db.vote.delete({ where: { id: existing.id } });
+    } else {
+      await db.vote.create({ data: { nightGameId, participantId } });
+    }
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError) {
+      // Course concurrente : l'état final visé est déjà atteint → idempotent.
+      if (existing && err.code === "P2025") return "removed";
+      if (!existing && err.code === "P2002") return "created";
+    }
+    throw err;
   }
 
-  await db.$transaction([
-    db.vote.create({ data: { nightGameId, participantId } }),
-    db.participant.update({
+  // lastSeenAt = activité de l'invité. Best-effort, hors du chemin critique :
+  // une éventuelle erreur ici ne doit pas faire échouer le vote déjà appliqué.
+  try {
+    await db.participant.update({
       where: { id: participantId },
       data: { lastSeenAt: new Date() },
-    }),
-  ]);
-  return "created";
+    });
+  } catch {
+    // ignoré : timestamp d'activité, pas critique.
+  }
+
+  return result;
 }

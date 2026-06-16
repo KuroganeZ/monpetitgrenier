@@ -20,8 +20,14 @@
 #   1. cp .env.example .env  (puis remplir)
 #   2. docker compose up -d --build
 #   3. docker compose logs -f app   (vérifier que les migrations passent)
-#   4. docker compose exec app npx tsx scripts/create-owner.ts
+#   4. docker compose exec app node scripts/create-owner.js
 #      (à faire une seule fois pour créer le compte propriétaire)
+#
+# Récupération du compte propriétaire :
+#   - Mot de passe oublié : mettre le NOUVEAU mot de passe dans OWNER_PASSWORD
+#     (.env), puis : docker compose exec app node scripts/reset-password.js
+#   - Compte verrouillé (trop de tentatives, verrou en mémoire 15 min) :
+#     docker compose restart app   (déverrouille immédiatement)
 
 services:
   # ─── Base de données ────────────────────────────────────────────────────

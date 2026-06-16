@@ -1,0 +1,37 @@
+# Intégration continue : garde-fou avant tout déploiement sur le NAS.
+# Joue les mêmes vérifs qu'en local (lint + types + tests unitaires) sur
+# chaque push sur main et chaque pull request.
+#
+# Pas de build Next ni de DB ici : les tests sont de la logique pure (aucune
+# connexion Postgres requise). `npm ci` déclenche le postinstall qui génère
+# le client Prisma, nécessaire à tsc.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Unit tests
+        run: npm run test:run

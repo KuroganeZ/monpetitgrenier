@@ -9,7 +9,13 @@
 // à 0 (= non renseignée), bornes joueurs incohérentes.
 
 import { describe, expect, it } from "vitest";
-import { decodeHtmlEntities, parseDetailsXml, parseSearchXml } from "./bgg-parse";
+import {
+  decodeHtmlEntities,
+  parseCollectionXml,
+  parseDetailsXml,
+  parseDetailsXmlMany,
+  parseSearchXml,
+} from "./bgg-parse";
 
 // ─── parseSearchXml ──────────────────────────────────────────────────────────
 
@@ -206,5 +212,78 @@ describe("decodeHtmlEntities", () => {
     expect(decodeHtmlEntities(null)).toBeNull();
     expect(decodeHtmlEntities(undefined)).toBeNull();
     expect(decodeHtmlEntities("")).toBeNull();
+  });
+});
+
+// ─── parseCollectionXml ──────────────────────────────────────────────────────
+
+describe("parseCollectionXml", () => {
+  it("parse les items avec bggId, nom et statuts own/wishlist", () => {
+    const xml = `<items totalitems="2">
+      <item objecttype="thing" objectid="13" subtype="boardgame">
+        <name sortindex="1">Catan</name>
+        <status own="1" wishlist="0" />
+      </item>
+      <item objecttype="thing" objectid="822" subtype="boardgame">
+        <name sortindex="1">Carcassonne</name>
+        <status own="0" wishlist="1" />
+      </item>
+    </items>`;
+    expect(parseCollectionXml(xml)).toEqual([
+      { bggId: 13, name: "Catan", owned: true, wishlist: false },
+      { bggId: 822, name: "Carcassonne", owned: false, wishlist: true },
+    ]);
+  });
+
+  it("gère un item unique (objet, pas tableau)", () => {
+    const xml = `<items><item objectid="13"><name>Catan</name>
+      <status own="1" wishlist="0" /></item></items>`;
+    expect(parseCollectionXml(xml)).toEqual([
+      { bggId: 13, name: "Catan", owned: true, wishlist: false },
+    ]);
+  });
+
+  it("écarte les items sans objectid ou sans nom, et une collection vide", () => {
+    const xml = `<items>
+      <item objectid="0"><name>X</name><status own="1" /></item>
+      <item objectid="7"><name></name><status own="1" /></item>
+      <item objectid="9"><name>Ok</name><status own="1" /></item>
+    </items>`;
+    expect(parseCollectionXml(xml)).toEqual([
+      { bggId: 9, name: "Ok", owned: true, wishlist: false },
+    ]);
+    expect(parseCollectionXml(`<items></items>`)).toEqual([]);
+  });
+});
+
+// ─── parseDetailsXmlMany ─────────────────────────────────────────────────────
+
+describe("parseDetailsXmlMany", () => {
+  it("parse plusieurs jeux et prend le bggId de @_id", () => {
+    const xml = `<items>
+      <item type="boardgame" id="13">
+        <name type="primary" value="Catan" />
+        <minplayers value="3" /><maxplayers value="4" />
+      </item>
+      <item type="boardgame" id="822">
+        <name type="primary" value="Carcassonne" />
+        <minplayers value="2" /><maxplayers value="5" />
+      </item>
+    </items>`;
+    const res = parseDetailsXmlMany(xml);
+    expect(res.map((d) => [d.bggId, d.name])).toEqual([
+      [13, "Catan"],
+      [822, "Carcassonne"],
+    ]);
+    expect(res[1].maxPlayers).toBe(5);
+  });
+
+  it("gère un item unique et une réponse vide", () => {
+    const single = `<items><item id="13">
+      <name type="primary" value="Catan" />
+      <minplayers value="3" /><maxplayers value="4" />
+    </item></items>`;
+    expect(parseDetailsXmlMany(single)).toHaveLength(1);
+    expect(parseDetailsXmlMany(`<items></items>`)).toEqual([]);
   });
 });

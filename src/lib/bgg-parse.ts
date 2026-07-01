@@ -34,6 +34,14 @@ export type BggGameDetails = {
   designer: string | null;
 };
 
+/** Item de la collection d'un utilisateur BGG (endpoint /collection). */
+export type BggCollectionItem = {
+  bggId: number;
+  name: string;
+  owned: boolean;
+  wishlist: boolean;
+};
+
 const parser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: "@_",
@@ -69,6 +77,18 @@ function toNumberOrNull(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Texte d'un nœud XML, qu'il soit une string nue ou `{ "#text": ... }`
+ *  (fast-xml-parser met le texte sous #text quand le nœud a des attributs). */
+function nodeText(v: unknown): string {
+  if (typeof v === "string") return v;
+  if (v && typeof v === "object") {
+    const t = (v as { "#text"?: unknown })["#text"];
+    if (typeof t === "string") return t;
+    if (typeof t === "number") return String(t);
+  }
+  return "";
+}
+
 // ─── Parsing ──────────────────────────────────────────────────────────────
 
 /** Parse la réponse XML de /search en résultats légers (id, nom, année). */
@@ -98,25 +118,19 @@ export function parseSearchXml(xml: string): BggSearchResult[] {
 }
 
 /**
- * Parse la réponse XML de /thing en détails complets d'un jeu.
- * Retourne null si l'item est absent/malformé.
+ * Mappe UN nœud <item> de /thing (déjà parsé) vers BggGameDetails.
+ * Partagé par parseDetailsXml (1 jeu) et parseDetailsXmlMany (batch).
+ * bggId vient de l'attribut @_id de l'item, avec repli sur `fallbackId`.
  */
-export function parseDetailsXml(
-  xml: string,
-  bggId: number,
-): BggGameDetails | null {
-  const parsed = parser.parse(xml) as {
-    items?: { item?: Record<string, unknown> };
-  };
-
-  const item = parsed?.items?.item;
-  if (!item || typeof item !== "object") {
-    return null;
-  }
-
+function mapDetailsItem(
+  item: Record<string, unknown>,
+  fallbackId: number,
+): BggGameDetails {
   type NameNode = { "@_type"?: string; "@_value"?: string };
   type LinkNode = { "@_type"?: string; "@_value"?: string };
   type ValueAttr = { "@_value"?: unknown };
+
+  const bggId = toNumberOrNull(item["@_id"]) ?? fallbackId;
 
   const names = toArray<NameNode>(item.name as NameNode | NameNode[] | undefined);
   const primary = names.find((n) => n["@_type"] === "primary") ?? names[0];
@@ -168,4 +182,61 @@ export function parseDetailsXml(
     designer:
       typeof designer === "string" && designer.length > 0 ? designer : null,
   };
+}
+
+/**
+ * Parse la réponse XML de /thing pour UN jeu.
+ * Retourne null si l'item est absent/malformé.
+ */
+export function parseDetailsXml(
+  xml: string,
+  bggId: number,
+): BggGameDetails | null {
+  const parsed = parser.parse(xml) as {
+    items?: { item?: Record<string, unknown> };
+  };
+  const item = parsed?.items?.item;
+  if (!item || typeof item !== "object") return null;
+  return mapDetailsItem(item, bggId);
+}
+
+/**
+ * Parse la réponse XML de /thing pour PLUSIEURS jeux (requête batch
+ * `?id=1,2,3`). Écarte les items sans id valide.
+ */
+export function parseDetailsXmlMany(xml: string): BggGameDetails[] {
+  const parsed = parser.parse(xml) as {
+    items?: {
+      item?: Array<Record<string, unknown>> | Record<string, unknown>;
+    };
+  };
+  return toArray(parsed?.items?.item)
+    .map((item) => mapDetailsItem(item, 0))
+    .filter((d) => d.bggId > 0);
+}
+
+/**
+ * Parse la réponse XML de /collection en items (bggId, nom, statuts).
+ * Écarte les items sans objectid valide. Les détails complets (joueurs,
+ * durée…) ne sont PAS dans /collection → à récupérer via /thing batch.
+ */
+export function parseCollectionXml(xml: string): BggCollectionItem[] {
+  const parsed = parser.parse(xml) as {
+    items?: {
+      item?: Array<Record<string, unknown>> | Record<string, unknown>;
+    };
+  };
+
+  return toArray(parsed?.items?.item)
+    .map((item) => {
+      const bggId = toNumberOrNull(item["@_objectid"]) ?? 0;
+      const status = (item.status ?? {}) as Record<string, unknown>;
+      return {
+        bggId,
+        name: nodeText(item.name),
+        owned: toNumberOrNull(status["@_own"]) === 1,
+        wishlist: toNumberOrNull(status["@_wishlist"]) === 1,
+      };
+    })
+    .filter((c) => c.bggId > 0 && c.name.length > 0);
 }

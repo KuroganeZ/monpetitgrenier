@@ -73,6 +73,7 @@ export default async function LibraryGameDetailPage({
           aid={playerAid}
           editHref={editAidHref}
           tableHref={`/library/${id}/table`}
+          shareGameId={game.id}
           expert={expertMode}
         />
       ) : (

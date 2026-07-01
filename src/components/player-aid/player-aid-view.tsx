@@ -25,16 +25,19 @@ import { LexiconSection } from "./lexicon-section";
 import { IconsSection } from "./icons-section";
 import { SetupSection } from "./setup-section";
 import { ScoringSection } from "./scoring-section";
+import { ShareAidButton } from "./share-aid-button";
 
 export function PlayerAidView({
   aid,
   editHref,
   tableHref,
+  shareGameId,
   expert = false,
 }: {
   aid: PlayerAid | null;
   editHref?: string;
   tableHref?: string;
+  shareGameId?: string;
   expert?: boolean;
 }) {
   if (!aid) return null;
@@ -107,6 +110,7 @@ export function PlayerAidView({
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-semibold tracking-tight">Aides de jeu</h2>
           <div className="flex items-center gap-3">
+            {shareGameId ? <ShareAidButton gameId={shareGameId} /> : null}
             {tableHref ? (
               <a
                 href={tableHref}

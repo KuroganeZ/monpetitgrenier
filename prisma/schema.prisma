@@ -110,8 +110,21 @@ model Game {
 
   personalNote PersonalGameNote?
   nightGames   NightGame[]
+  playerAid    PlayerAid?
 
   @@index([parentGameId])
+}
+
+/// Aide de jeu (player aid) attachée à un Game. Le contenu structuré
+/// (ordre du tour, actions, FAQ…) est stocké en JSON et validé côté app
+/// par playerAidSchema (Zod). Un seul enregistrement par jeu.
+model PlayerAid {
+  id        String   @id @default(cuid())
+  gameId    String   @unique
+  content   Json
+  updatedAt DateTime @updatedAt
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
 }
 
 /// Tag d'un jeu, classé par catégorie. Plusieurs tags par jeu via une

@@ -4,13 +4,19 @@
 // Nav = pills d'ancres sticky (mobile-first, scroll horizontal). Chaque
 // section a un id pour l'ancrage.
 
-import { HelpCircle, ListOrdered, Zap } from "lucide-react";
+import { HelpCircle, ListOrdered, Pencil, Zap } from "lucide-react";
 import type { PlayerAid } from "@/lib/validation/player-aid";
 import { TurnOrderSection } from "./turn-order-section";
 import { ActionsSection } from "./actions-section";
 import { FaqSection } from "./faq-section";
 
-export function PlayerAidView({ aid }: { aid: PlayerAid | null }) {
+export function PlayerAidView({
+  aid,
+  editHref,
+}: {
+  aid: PlayerAid | null;
+  editHref?: string;
+}) {
   if (!aid) return null;
 
   const sections = [
@@ -42,7 +48,18 @@ export function PlayerAidView({ aid }: { aid: PlayerAid | null }) {
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h2 className="text-lg font-semibold tracking-tight">Aides de jeu</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold tracking-tight">Aides de jeu</h2>
+          {editHref ? (
+            <a
+              href={editHref}
+              className="inline-flex items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
+            >
+              <Pencil className="size-3.5" aria-hidden />
+              Éditer
+            </a>
+          ) : null}
+        </div>
         {aid.pitch ? (
           <p className="mt-0.5 text-sm text-muted-foreground">{aid.pitch}</p>
         ) : null}

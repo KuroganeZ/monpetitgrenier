@@ -4,11 +4,23 @@
 // Nav = pills d'ancres sticky (mobile-first, scroll horizontal). Chaque
 // section a un id pour l'ancrage.
 
-import { HelpCircle, ListOrdered, Pencil, Tablet, Zap } from "lucide-react";
+import {
+  BookOpen,
+  Boxes,
+  HelpCircle,
+  ListOrdered,
+  Pencil,
+  Tablet,
+  Trophy,
+  Zap,
+} from "lucide-react";
 import type { PlayerAid } from "@/lib/validation/player-aid";
 import { TurnOrderSection } from "./turn-order-section";
 import { ActionsSection } from "./actions-section";
 import { FaqSection } from "./faq-section";
+import { LexiconSection } from "./lexicon-section";
+import { SetupSection } from "./setup-section";
+import { ScoringSection } from "./scoring-section";
 
 export function PlayerAidView({
   aid,
@@ -21,7 +33,22 @@ export function PlayerAidView({
 }) {
   if (!aid) return null;
 
+  const hasScoring = Boolean(
+    aid.scoring &&
+      (aid.scoring.endConditions.length > 0 ||
+        aid.scoring.main.trim() !== "" ||
+        (aid.scoring.bonuses?.length ?? 0) > 0 ||
+        aid.scoring.tiebreak),
+  );
+
   const sections = [
+    {
+      id: "aid-setup",
+      label: "Setup",
+      icon: Boxes,
+      show: aid.setup.length > 0,
+      node: <SetupSection steps={aid.setup} />,
+    },
     {
       id: "aid-turn",
       label: "Tour",
@@ -35,6 +62,20 @@ export function PlayerAidView({
       icon: Zap,
       show: aid.actions.length > 0,
       node: <ActionsSection actions={aid.actions} />,
+    },
+    {
+      id: "aid-lexicon",
+      label: "Lexique",
+      icon: BookOpen,
+      show: aid.lexicon.length > 0,
+      node: <LexiconSection entries={aid.lexicon} />,
+    },
+    {
+      id: "aid-scoring",
+      label: "Score",
+      icon: Trophy,
+      show: hasScoring,
+      node: aid.scoring ? <ScoringSection scoring={aid.scoring} /> : null,
     },
     {
       id: "aid-faq",

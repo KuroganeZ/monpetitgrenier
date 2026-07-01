@@ -9,6 +9,20 @@ import type { PlayerAid } from "@/lib/validation/player-aid";
 export const DUNE_IMPERIUM_AID: PlayerAid = {
   pitch: "Deckbuilding + placement d'agents dans l'univers de Dune.",
   objective: "Premier joueur à 10 points de victoire.",
+  setup: [
+    { title: "Donner 2 agents + le deck de départ (10 cartes) à chaque joueur." },
+    { title: "Placer les cubes d'influence des 4 factions à zéro." },
+    { title: "Révéler 5 cartes du marché Impérial.", perPlayerCount: "Idem à tout nombre de joueurs." },
+  ],
+  lexicon: [
+    { term: "Persuasion", definition: "Monnaie temporaire pour acquérir des cartes, réinitialisée chaque tour." },
+    { term: "Intrigue", definition: "Cartes jouées secrètement, à effet ponctuel ou de fin de partie." },
+  ],
+  scoring: {
+    endConditions: ["Un joueur atteint 10 PV.", "La pioche des conflits est épuisée."],
+    main: "Points de victoire cumulés (conflits, alliances, effets de cartes).",
+    tiebreak: "Le joueur avec le plus d'Épée au dernier conflit.",
+  },
   turnOrder: [
     {
       title: "Tour de joueur",
@@ -58,6 +72,18 @@ export const DUNE_IMPERIUM_AID: PlayerAid = {
 export const ROOT_AID: PlayerAid = {
   pitch: "Wargame asymétrique : 4 factions aux règles différentes.",
   objective: "Atteindre 30 points de victoire (voies variables selon la faction).",
+  setup: [
+    { title: "Chaque joueur choisit une faction et prend son plateau + pions." },
+    { title: "Placer la Marquise, l'Aire et l'Alliance selon leurs règles propres.", perPlayerCount: "À 2-3 joueurs, retirer certaines factions." },
+  ],
+  lexicon: [
+    { term: "Contrôle", definition: "Avoir strictement plus de pions (guerriers + bâtiments + jetons) qu'aucun autre dans une clairière." },
+    { term: "Ordonnance", definition: "Carte jouée par le Culte des Lézards pour dicter l'action commune du tour." },
+  ],
+  scoring: {
+    endConditions: ["Un joueur atteint 30 PV.", "La pioche de dominance déclenche une fin alternative."],
+    main: "Points gagnés en bâtissant, retirant des pions adverses et jouant des cartes.",
+  },
   turnOrder: [
     { title: "Aube (Birdsong)", summary: "Actions de préparation propres à ta faction." },
     { title: "Jour (Daylight)", summary: "Actions principales : déplacer, combattre, bâtir, jouer des cartes." },

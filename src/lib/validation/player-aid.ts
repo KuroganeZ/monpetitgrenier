@@ -37,6 +37,25 @@ const gameActionSchema = z.object({
 
 const faqEntrySchema = z.object({ q: z.string(), a: z.string() });
 
+const lexiconEntrySchema = z.object({
+  term: z.string(),
+  definition: z.string(),
+  example: z.string().optional(),
+});
+
+const setupStepSchema = z.object({
+  title: z.string(),
+  detail: z.string().optional(),
+  perPlayerCount: z.string().optional(),
+});
+
+const scoringSchema = z.object({
+  endConditions: z.array(z.string()).default([]),
+  main: z.string(),
+  bonuses: z.array(z.string()).optional(),
+  tiebreak: z.string().optional(),
+});
+
 export const playerAidSchema = z
   .object({
     pitch: z.string().optional(),
@@ -44,6 +63,9 @@ export const playerAidSchema = z
     turnOrder: z.array(turnStepSchema).default([]),
     actions: z.array(gameActionSchema).default([]),
     faq: z.array(faqEntrySchema).default([]),
+    lexicon: z.array(lexiconEntrySchema).default([]),
+    setup: z.array(setupStepSchema).default([]),
+    scoring: scoringSchema.optional(),
     tableNotes: z.array(z.string()).optional(),
   })
   .passthrough();
@@ -53,3 +75,6 @@ export type TurnStep = z.infer<typeof turnStepSchema>;
 export type GameAction = z.infer<typeof gameActionSchema>;
 export type ActionCategory = z.infer<typeof actionCategorySchema>;
 export type FaqEntry = z.infer<typeof faqEntrySchema>;
+export type LexiconEntry = z.infer<typeof lexiconEntrySchema>;
+export type SetupStep = z.infer<typeof setupStepSchema>;
+export type ScoringBlock = z.infer<typeof scoringSchema>;

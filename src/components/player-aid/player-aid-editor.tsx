@@ -24,6 +24,7 @@ type FormValues = {
   pitch: string;
   objective: string;
   tableNotes: string; // une note par ligne
+  setup: { title: string; detail: string; perPlayerCount: string }[];
   turnOrder: { title: string; summary: string; detail: string }[];
   actions: {
     name: string;
@@ -31,7 +32,13 @@ type FormValues = {
     effect: string;
     commonMistake: string;
   }[];
+  lexicon: { term: string; definition: string; example: string }[];
   faq: { q: string; a: string }[];
+  // Scoring aplati pour le formulaire (lignes multiples en textarea).
+  scoringEnd: string; // une condition par ligne
+  scoringMain: string;
+  scoringBonuses: string; // un bonus par ligne
+  scoringTiebreak: string;
 };
 
 const CATEGORIES: { value: ActionCategory; label: string }[] = [
@@ -47,6 +54,11 @@ function toDefaults(aid: PlayerAid | null): FormValues {
     pitch: aid?.pitch ?? "",
     objective: aid?.objective ?? "",
     tableNotes: (aid?.tableNotes ?? []).join("\n"),
+    setup: (aid?.setup ?? []).map((s) => ({
+      title: s.title,
+      detail: s.detail ?? "",
+      perPlayerCount: s.perPlayerCount ?? "",
+    })),
     turnOrder: (aid?.turnOrder ?? []).map((s) => ({
       title: s.title,
       summary: s.summary,
@@ -58,21 +70,52 @@ function toDefaults(aid: PlayerAid | null): FormValues {
       effect: a.effect,
       commonMistake: a.commonMistake ?? "",
     })),
+    lexicon: (aid?.lexicon ?? []).map((l) => ({
+      term: l.term,
+      definition: l.definition,
+      example: l.example ?? "",
+    })),
     faq: (aid?.faq ?? []).map((f) => ({ q: f.q, a: f.a })),
+    scoringEnd: (aid?.scoring?.endConditions ?? []).join("\n"),
+    scoringMain: aid?.scoring?.main ?? "",
+    scoringBonuses: (aid?.scoring?.bonuses ?? []).join("\n"),
+    scoringTiebreak: aid?.scoring?.tiebreak ?? "",
   };
+}
+
+function linesOf(s: string): string[] {
+  return s
+    .split("\n")
+    .map((x) => x.trim())
+    .filter(Boolean);
 }
 
 /** FormValues → PlayerAid : trim, drop des lignes vides, "" → undefined. */
 function toPayload(v: FormValues): PlayerAid {
   const s = (x: string) => x.trim();
   const opt = (x: string) => (x.trim() ? x.trim() : undefined);
-  const notes = v.tableNotes
-    .split("\n")
-    .map((n) => n.trim())
-    .filter(Boolean);
+  const notes = linesOf(v.tableNotes);
+
+  const endConditions = linesOf(v.scoringEnd);
+  const bonuses = linesOf(v.scoringBonuses);
+  const scoringMain = s(v.scoringMain);
+  const scoringTiebreak = opt(v.scoringTiebreak);
+  const hasScoring =
+    endConditions.length > 0 ||
+    scoringMain !== "" ||
+    bonuses.length > 0 ||
+    Boolean(scoringTiebreak);
+
   return {
     pitch: opt(v.pitch),
     objective: opt(v.objective),
+    setup: v.setup
+      .map((s2) => ({
+        title: s(s2.title),
+        detail: opt(s2.detail),
+        perPlayerCount: opt(s2.perPlayerCount),
+      }))
+      .filter((s2) => s2.title),
     turnOrder: v.turnOrder
       .map((t) => ({ title: s(t.title), summary: s(t.summary), detail: opt(t.detail) }))
       .filter((t) => t.title || t.summary),
@@ -84,7 +127,18 @@ function toPayload(v: FormValues): PlayerAid {
         commonMistake: opt(a.commonMistake),
       }))
       .filter((a) => a.name || a.effect),
+    lexicon: v.lexicon
+      .map((l) => ({ term: s(l.term), definition: s(l.definition), example: opt(l.example) }))
+      .filter((l) => l.term || l.definition),
     faq: v.faq.map((f) => ({ q: s(f.q), a: s(f.a) })).filter((f) => f.q || f.a),
+    scoring: hasScoring
+      ? {
+          endConditions,
+          main: scoringMain,
+          bonuses: bonuses.length ? bonuses : undefined,
+          tiebreak: scoringTiebreak,
+        }
+      : undefined,
     tableNotes: notes.length ? notes : undefined,
   };
 }
@@ -105,8 +159,10 @@ export function PlayerAidEditor({
   const form = useForm<FormValues>({ defaultValues: toDefaults(aid) });
   const { register, control, handleSubmit } = form;
 
+  const setup = useFieldArray({ control, name: "setup" });
   const turn = useFieldArray({ control, name: "turnOrder" });
   const acts = useFieldArray({ control, name: "actions" });
+  const lex = useFieldArray({ control, name: "lexicon" });
   const faq = useFieldArray({ control, name: "faq" });
 
   function onSubmit(values: FormValues) {
@@ -151,6 +207,20 @@ export function PlayerAidEditor({
         </div>
       </div>
 
+      {/* Setup */}
+      <div className={sectionCls}>
+        <h2 className={headCls}>Setup / mise en place</h2>
+        {setup.fields.map((f, i) => (
+          <div key={f.id} className={rowCls}>
+            <Input placeholder="Étape de mise en place" {...register(`setup.${i}.title`)} />
+            <Textarea placeholder="Détail (optionnel)" {...register(`setup.${i}.detail`)} />
+            <Input placeholder="Variante par nb de joueurs (optionnel)" {...register(`setup.${i}.perPlayerCount`)} />
+            <RemoveButton onClick={() => setup.remove(i)} />
+          </div>
+        ))}
+        <AddButton label="Ajouter une étape" onClick={() => setup.append({ title: "", detail: "", perPlayerCount: "" })} />
+      </div>
+
       {/* Ordre du tour */}
       <div className={sectionCls}>
         <h2 className={headCls}>Ordre du tour</h2>
@@ -187,6 +257,43 @@ export function PlayerAidEditor({
           </div>
         ))}
         <AddButton label="Ajouter une action" onClick={() => acts.append({ name: "", category: "principale", effect: "", commonMistake: "" })} />
+      </div>
+
+      {/* Lexique */}
+      <div className={sectionCls}>
+        <h2 className={headCls}>Lexique</h2>
+        {lex.fields.map((f, i) => (
+          <div key={f.id} className={rowCls}>
+            <Input placeholder="Terme" {...register(`lexicon.${i}.term`)} />
+            <Textarea placeholder="Définition" {...register(`lexicon.${i}.definition`)} />
+            <Input placeholder="Exemple (optionnel)" {...register(`lexicon.${i}.example`)} />
+            <RemoveButton onClick={() => lex.remove(i)} />
+          </div>
+        ))}
+        <AddButton label="Ajouter un terme" onClick={() => lex.append({ term: "", definition: "", example: "" })} />
+      </div>
+
+      {/* Scoring */}
+      <div className={sectionCls}>
+        <h2 className={headCls}>Score / fin de partie</h2>
+        <div className="space-y-2 rounded-lg border bg-card p-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="scoringEnd">Conditions de fin (une par ligne)</Label>
+            <Textarea id="scoringEnd" rows={2} {...register("scoringEnd")} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="scoringMain">Décompte principal</Label>
+            <Textarea id="scoringMain" {...register("scoringMain")} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="scoringBonuses">Bonus / malus (un par ligne)</Label>
+            <Textarea id="scoringBonuses" rows={2} {...register("scoringBonuses")} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="scoringTiebreak">Départage (optionnel)</Label>
+            <Input id="scoringTiebreak" {...register("scoringTiebreak")} />
+          </div>
+        </div>
       </div>
 
       {/* FAQ */}

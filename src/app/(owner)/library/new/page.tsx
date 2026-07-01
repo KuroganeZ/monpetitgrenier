@@ -15,7 +15,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { BggSearch } from "@/components/game/bgg-search";
-import { importFromBggAction } from "./actions";
+import { BggCollectionImport } from "@/components/game/bgg-collection-import";
+import { importBggCollectionAction, importFromBggAction } from "./actions";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -64,6 +65,19 @@ export default async function NewGamePage({ searchParams }: Props) {
             importAction={importFromBggAction}
             addToWishlist={wishlist}
           />
+        </CardContent>
+      </Card>
+
+      <Card className="py-5">
+        <CardHeader className="px-5">
+          <CardTitle className="text-base">Importer ma collection</CardTitle>
+          <CardDescription>
+            Saisis ton pseudo BGG pour importer d&apos;un coup tous tes jeux
+            possédés et ta wishlist. Les jeux déjà présents sont ignorés.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="px-5">
+          <BggCollectionImport action={importBggCollectionAction} />
         </CardContent>
       </Card>
 

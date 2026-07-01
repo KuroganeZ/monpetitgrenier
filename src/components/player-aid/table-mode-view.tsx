@@ -6,16 +6,25 @@
 // la fiche). Layout plein écran chrome-less dédié = V2 ; ici on reste dans
 // le layout owner, contenu compacté et lisible à distance de table.
 
-import { AlertTriangle, ListOrdered, Zap } from "lucide-react";
+import { AlertTriangle, ListOrdered, Trophy, Zap } from "lucide-react";
 import type { PlayerAid } from "@/lib/validation/player-aid";
 import { TurnOrderSection } from "./turn-order-section";
 import { ActionsSection } from "./actions-section";
+import { ScoringSection } from "./scoring-section";
 
 export function TableModeView({ aid }: { aid: PlayerAid }) {
   const notes = aid.tableNotes ?? [];
+  const hasScoring = Boolean(
+    aid.scoring &&
+      (aid.scoring.endConditions.length > 0 ||
+        aid.scoring.main.trim() !== "" ||
+        (aid.scoring.bonuses?.length ?? 0) > 0 ||
+        aid.scoring.tiebreak),
+  );
   const sections = [
     { id: "t-turn", label: "Tour", icon: ListOrdered, show: aid.turnOrder.length > 0 },
     { id: "t-actions", label: "Actions", icon: Zap, show: aid.actions.length > 0 },
+    { id: "t-scoring", label: "Score", icon: Trophy, show: hasScoring },
   ].filter((s) => s.show);
 
   return (
@@ -66,6 +75,15 @@ export function TableModeView({ aid }: { aid: PlayerAid }) {
             Actions
           </h2>
           <ActionsSection actions={aid.actions} />
+        </div>
+      ) : null}
+
+      {hasScoring && aid.scoring ? (
+        <div id="t-scoring" className="scroll-mt-14 space-y-2">
+          <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+            Score
+          </h2>
+          <ScoringSection scoring={aid.scoring} />
         </div>
       ) : null}
     </div>

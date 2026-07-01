@@ -1,24 +1,63 @@
-// Lexique / mots-clés : terme → définition (+ exemple). Rendu statique.
-// ponytail: filtre/recherche "souhaitable" (PRD) mais non requis → différé
-// (le rendre client-side quand une fiche aura beaucoup de termes).
+// Lexique / mots-clés : terme → définition (+ exemple). Filtre de recherche
+// affiché seulement quand la liste est longue (> 5 termes), sinon inutile.
 
+"use client";
+
+import { useMemo, useState } from "react";
+import { Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
 import type { LexiconEntry } from "@/lib/validation/player-aid";
 
 export function LexiconSection({ entries }: { entries: LexiconEntry[] }) {
+  const [query, setQuery] = useState("");
+  const showFilter = entries.length > 5;
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return entries;
+    return entries.filter(
+      (e) =>
+        e.term.toLowerCase().includes(q) ||
+        e.definition.toLowerCase().includes(q),
+    );
+  }, [entries, query]);
+
   if (entries.length === 0) return null;
+
   return (
-    <dl className="flex flex-col divide-y rounded-lg border bg-card">
-      {entries.map((e, i) => (
-        <div key={i} className="px-3 py-2">
-          <dt className="font-medium">{e.term}</dt>
-          <dd className="text-sm text-muted-foreground">{e.definition}</dd>
-          {e.example ? (
-            <dd className="mt-0.5 text-xs italic text-muted-foreground">
-              Ex : {e.example}
-            </dd>
-          ) : null}
+    <div className="space-y-2">
+      {showFilter ? (
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filtrer un terme…"
+            aria-label="Filtrer le lexique"
+            className="pl-8"
+          />
         </div>
-      ))}
-    </dl>
+      ) : null}
+
+      {filtered.length === 0 ? (
+        <p className="rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground">
+          Aucun terme ne correspond.
+        </p>
+      ) : (
+        <dl className="flex flex-col divide-y rounded-lg border bg-card">
+          {filtered.map((e, i) => (
+            <div key={i} className="px-3 py-2">
+              <dt className="font-medium">{e.term}</dt>
+              <dd className="text-sm text-muted-foreground">{e.definition}</dd>
+              {e.example ? (
+                <dd className="mt-0.5 text-xs italic text-muted-foreground">
+                  Ex : {e.example}
+                </dd>
+              ) : null}
+            </div>
+          ))}
+        </dl>
+      )}
+    </div>
   );
 }

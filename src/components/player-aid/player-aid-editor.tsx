@@ -30,6 +30,9 @@ type FormValues = {
     name: string;
     category: ActionCategory;
     effect: string;
+    cost: string;
+    prereq: string;
+    limit: string;
     commonMistake: string;
   }[];
   lexicon: { term: string; definition: string; example: string }[];
@@ -68,6 +71,9 @@ function toDefaults(aid: PlayerAid | null): FormValues {
       name: a.name,
       category: a.category,
       effect: a.effect,
+      cost: a.cost ?? "",
+      prereq: a.prereq ?? "",
+      limit: a.limit ?? "",
       commonMistake: a.commonMistake ?? "",
     })),
     lexicon: (aid?.lexicon ?? []).map((l) => ({
@@ -124,6 +130,9 @@ function toPayload(v: FormValues): PlayerAid {
         name: s(a.name),
         category: a.category,
         effect: s(a.effect),
+        cost: opt(a.cost),
+        prereq: opt(a.prereq),
+        limit: opt(a.limit),
         commonMistake: opt(a.commonMistake),
       }))
       .filter((a) => a.name || a.effect),
@@ -252,11 +261,16 @@ export function PlayerAidEditor({
               ))}
             </select>
             <Textarea placeholder="Effet" {...register(`actions.${i}.effect`)} />
+            <div className="grid gap-2 sm:grid-cols-3">
+              <Input placeholder="Coût (optionnel)" {...register(`actions.${i}.cost`)} />
+              <Input placeholder="Prérequis (optionnel)" {...register(`actions.${i}.prereq`)} />
+              <Input placeholder="Limite (optionnel)" {...register(`actions.${i}.limit`)} />
+            </div>
             <Input placeholder="Erreur fréquente (optionnel)" {...register(`actions.${i}.commonMistake`)} />
             <RemoveButton onClick={() => acts.remove(i)} />
           </div>
         ))}
-        <AddButton label="Ajouter une action" onClick={() => acts.append({ name: "", category: "principale", effect: "", commonMistake: "" })} />
+        <AddButton label="Ajouter une action" onClick={() => acts.append({ name: "", category: "principale", effect: "", cost: "", prereq: "", limit: "", commonMistake: "" })} />
       </div>
 
       {/* Lexique */}

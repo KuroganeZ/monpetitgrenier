@@ -1,0 +1,55 @@
+// Schéma Zod des "Aides de jeu" — source unique de vérité : les types sont
+// dérivés du schéma (z.infer), pas de duplication.
+//
+// Stocké côté DB (V2) dans PlayerAid.content (Json) et validé à la frontière
+// via ce schéma. En V1 il valide seulement les mocks.
+//
+// .passthrough() : on tolère les champs V2 (lexicon, icons, setup, scoring…)
+// non encore rendus, pour ne pas les perdre quand on validera du Json stocké.
+
+import { z } from "zod";
+
+const turnStepSchema = z.object({
+  title: z.string(),
+  summary: z.string(),
+  detail: z.string().optional(),
+  icon: z.string().optional(),
+});
+
+const actionCategorySchema = z.enum([
+  "principale",
+  "bonus",
+  "gratuite",
+  "reaction",
+  "finDeTour",
+]);
+
+const gameActionSchema = z.object({
+  name: z.string(),
+  category: actionCategorySchema,
+  effect: z.string(),
+  icon: z.string().optional(),
+  cost: z.string().optional(),
+  prereq: z.string().optional(),
+  limit: z.string().optional(),
+  commonMistake: z.string().optional(),
+});
+
+const faqEntrySchema = z.object({ q: z.string(), a: z.string() });
+
+export const playerAidSchema = z
+  .object({
+    pitch: z.string().optional(),
+    objective: z.string().optional(),
+    turnOrder: z.array(turnStepSchema).default([]),
+    actions: z.array(gameActionSchema).default([]),
+    faq: z.array(faqEntrySchema).default([]),
+    tableNotes: z.array(z.string()).optional(),
+  })
+  .passthrough();
+
+export type PlayerAid = z.infer<typeof playerAidSchema>;
+export type TurnStep = z.infer<typeof turnStepSchema>;
+export type GameAction = z.infer<typeof gameActionSchema>;
+export type ActionCategory = z.infer<typeof actionCategorySchema>;
+export type FaqEntry = z.infer<typeof faqEntrySchema>;

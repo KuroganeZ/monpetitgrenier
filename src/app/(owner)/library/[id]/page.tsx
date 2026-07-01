@@ -5,6 +5,8 @@
 
 import { notFound, redirect } from "next/navigation";
 import { GameDetailView } from "@/components/game/game-detail-view";
+import { PlayerAidView } from "@/components/player-aid/player-aid-view";
+import { getPlayerAidMock } from "@/lib/player-aid/mocks";
 import {
   getGameById,
   getGamePlayHistory,
@@ -42,19 +44,25 @@ export default async function LibraryGameDetailPage({ params }: Props) {
       : listGamesLinkableAsExtension(id),
   ]);
 
+  // Aide de jeu (slice 1 : mockée par slug ; V2 = getPlayerAid(game.id)).
+  const playerAid = getPlayerAidMock(game);
+
   return (
-    <GameDetailView
-      game={game}
-      playStats={playStats}
-      playHistory={playHistory}
-      backHref="/library"
-      backLabel="Retour à la bibliothèque"
-      deleteAction={deleteGameAction}
-      redirectAfterDelete="/library"
-      toggleWishlistAction={toggleWishlistAction}
-      linkableGames={linkableGames}
-      linkExtensionAction={linkExtensionAction}
-      unlinkExtensionAction={unlinkExtensionAction}
-    />
+    <div className="flex flex-col gap-8">
+      <GameDetailView
+        game={game}
+        playStats={playStats}
+        playHistory={playHistory}
+        backHref="/library"
+        backLabel="Retour à la bibliothèque"
+        deleteAction={deleteGameAction}
+        redirectAfterDelete="/library"
+        toggleWishlistAction={toggleWishlistAction}
+        linkableGames={linkableGames}
+        linkExtensionAction={linkExtensionAction}
+        unlinkExtensionAction={unlinkExtensionAction}
+      />
+      <PlayerAidView aid={playerAid} />
+    </div>
   );
 }

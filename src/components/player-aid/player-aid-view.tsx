@@ -1,0 +1,81 @@
+// Vue "Aides de jeu" d'un jeu (slice 1 : Ordre du tour / Actions / FAQ).
+// Rend uniquement les sections présentes. Retourne null si aucune aide.
+//
+// Nav = pills d'ancres sticky (mobile-first, scroll horizontal). Chaque
+// section a un id pour l'ancrage.
+
+import { HelpCircle, ListOrdered, Zap } from "lucide-react";
+import type { PlayerAid } from "@/lib/validation/player-aid";
+import { TurnOrderSection } from "./turn-order-section";
+import { ActionsSection } from "./actions-section";
+import { FaqSection } from "./faq-section";
+
+export function PlayerAidView({ aid }: { aid: PlayerAid | null }) {
+  if (!aid) return null;
+
+  const sections = [
+    {
+      id: "aid-turn",
+      label: "Tour",
+      icon: ListOrdered,
+      show: aid.turnOrder.length > 0,
+      node: <TurnOrderSection steps={aid.turnOrder} />,
+    },
+    {
+      id: "aid-actions",
+      label: "Actions",
+      icon: Zap,
+      show: aid.actions.length > 0,
+      node: <ActionsSection actions={aid.actions} />,
+    },
+    {
+      id: "aid-faq",
+      label: "FAQ",
+      icon: HelpCircle,
+      show: aid.faq.length > 0,
+      node: <FaqSection entries={aid.faq} />,
+    },
+  ].filter((s) => s.show);
+
+  if (sections.length === 0) return null;
+
+  return (
+    <section className="flex flex-col gap-4">
+      <div>
+        <h2 className="text-lg font-semibold tracking-tight">Aides de jeu</h2>
+        {aid.pitch ? (
+          <p className="mt-0.5 text-sm text-muted-foreground">{aid.pitch}</p>
+        ) : null}
+        {aid.objective ? (
+          <p className="mt-1 text-sm">
+            <span className="font-medium">But : </span>
+            {aid.objective}
+          </p>
+        ) : null}
+      </div>
+
+      {/* Nav d'ancres — sticky, scroll horizontal sur mobile */}
+      <nav className="sticky top-0 z-10 -mx-1 flex gap-2 overflow-x-auto bg-background/80 px-1 py-1 backdrop-blur">
+        {sections.map((s) => (
+          <a
+            key={s.id}
+            href={`#${s.id}`}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1 text-sm font-medium transition hover:bg-muted"
+          >
+            <s.icon className="size-3.5" aria-hidden />
+            {s.label}
+          </a>
+        ))}
+      </nav>
+
+      {sections.map((s) => (
+        <div key={s.id} id={s.id} className="scroll-mt-14 space-y-2">
+          <h3 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+            {s.label}
+          </h3>
+          {s.node}
+        </div>
+      ))}
+    </section>
+  );
+}

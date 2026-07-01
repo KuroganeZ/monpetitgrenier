@@ -6,10 +6,11 @@
 // la fiche). Layout plein écran chrome-less dédié = V2 ; ici on reste dans
 // le layout owner, contenu compacté et lisible à distance de table.
 
-import { AlertTriangle, ListOrdered, Trophy, Zap } from "lucide-react";
+import { AlertTriangle, ListOrdered, Shapes, Trophy, Zap } from "lucide-react";
 import type { PlayerAid } from "@/lib/validation/player-aid";
 import { TurnOrderSection } from "./turn-order-section";
 import { ActionsSection } from "./actions-section";
+import { IconsSection } from "./icons-section";
 import { ScoringSection } from "./scoring-section";
 
 export function TableModeView({ aid }: { aid: PlayerAid }) {
@@ -24,6 +25,7 @@ export function TableModeView({ aid }: { aid: PlayerAid }) {
   const sections = [
     { id: "t-turn", label: "Tour", icon: ListOrdered, show: aid.turnOrder.length > 0 },
     { id: "t-actions", label: "Actions", icon: Zap, show: aid.actions.length > 0 },
+    { id: "t-icons", label: "Icônes", icon: Shapes, show: aid.icons.length > 0 },
     { id: "t-scoring", label: "Score", icon: Trophy, show: hasScoring },
   ].filter((s) => s.show);
 
@@ -75,6 +77,15 @@ export function TableModeView({ aid }: { aid: PlayerAid }) {
             Actions
           </h2>
           <ActionsSection actions={aid.actions} />
+        </div>
+      ) : null}
+
+      {aid.icons.length > 0 ? (
+        <div id="t-icons" className="scroll-mt-14 space-y-2">
+          <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+            Icônes
+          </h2>
+          <IconsSection icons={aid.icons} />
         </div>
       ) : null}
 

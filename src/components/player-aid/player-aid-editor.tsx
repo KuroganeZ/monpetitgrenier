@@ -36,6 +36,7 @@ type FormValues = {
     commonMistake: string;
   }[];
   lexicon: { term: string; definition: string; example: string }[];
+  icons: { glyph: string; label: string; category: string; meaning: string }[];
   faq: { q: string; a: string }[];
   // Scoring aplati pour le formulaire (lignes multiples en textarea).
   scoringEnd: string; // une condition par ligne
@@ -80,6 +81,12 @@ function toDefaults(aid: PlayerAid | null): FormValues {
       term: l.term,
       definition: l.definition,
       example: l.example ?? "",
+    })),
+    icons: (aid?.icons ?? []).map((ic) => ({
+      glyph: ic.glyph,
+      label: ic.label,
+      category: ic.category ?? "",
+      meaning: ic.meaning,
     })),
     faq: (aid?.faq ?? []).map((f) => ({ q: f.q, a: f.a })),
     scoringEnd: (aid?.scoring?.endConditions ?? []).join("\n"),
@@ -139,6 +146,14 @@ function toPayload(v: FormValues): PlayerAid {
     lexicon: v.lexicon
       .map((l) => ({ term: s(l.term), definition: s(l.definition), example: opt(l.example) }))
       .filter((l) => l.term || l.definition),
+    icons: v.icons
+      .map((ic) => ({
+        glyph: s(ic.glyph),
+        label: s(ic.label),
+        meaning: s(ic.meaning),
+        category: opt(ic.category),
+      }))
+      .filter((ic) => ic.glyph || ic.label),
     faq: v.faq.map((f) => ({ q: s(f.q), a: s(f.a) })).filter((f) => f.q || f.a),
     scoring: hasScoring
       ? {
@@ -172,6 +187,7 @@ export function PlayerAidEditor({
   const turn = useFieldArray({ control, name: "turnOrder" });
   const acts = useFieldArray({ control, name: "actions" });
   const lex = useFieldArray({ control, name: "lexicon" });
+  const icons = useFieldArray({ control, name: "icons" });
   const faq = useFieldArray({ control, name: "faq" });
 
   function onSubmit(values: FormValues) {
@@ -285,6 +301,23 @@ export function PlayerAidEditor({
           </div>
         ))}
         <AddButton label="Ajouter un terme" onClick={() => lex.append({ term: "", definition: "", example: "" })} />
+      </div>
+
+      {/* Icônes */}
+      <div className={sectionCls}>
+        <h2 className={headCls}>Icônes</h2>
+        {icons.fields.map((f, i) => (
+          <div key={f.id} className={rowCls}>
+            <div className="grid gap-2 sm:grid-cols-[5rem_1fr]">
+              <Input placeholder="🌾" {...register(`icons.${i}.glyph`)} />
+              <Input placeholder="Libellé" {...register(`icons.${i}.label`)} />
+            </div>
+            <Textarea placeholder="Signification" {...register(`icons.${i}.meaning`)} />
+            <Input placeholder="Catégorie (optionnel)" {...register(`icons.${i}.category`)} />
+            <RemoveButton onClick={() => icons.remove(i)} />
+          </div>
+        ))}
+        <AddButton label="Ajouter une icône" onClick={() => icons.append({ glyph: "", label: "", category: "", meaning: "" })} />
       </div>
 
       {/* Scoring */}

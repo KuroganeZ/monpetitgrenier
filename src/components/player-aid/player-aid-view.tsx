@@ -10,6 +10,7 @@ import {
   HelpCircle,
   ListOrdered,
   Pencil,
+  Shapes,
   Tablet,
   Trophy,
   Zap,
@@ -21,6 +22,7 @@ import { TurnOrderSection } from "./turn-order-section";
 import { ActionsSection } from "./actions-section";
 import { FaqSection } from "./faq-section";
 import { LexiconSection } from "./lexicon-section";
+import { IconsSection } from "./icons-section";
 import { SetupSection } from "./setup-section";
 import { ScoringSection } from "./scoring-section";
 
@@ -73,6 +75,13 @@ export function PlayerAidView({
       icon: BookOpen,
       show: aid.lexicon.length > 0,
       node: <LexiconSection entries={aid.lexicon} expert={expert} />,
+    },
+    {
+      id: "aid-icons",
+      label: "Icônes",
+      icon: Shapes,
+      show: aid.icons.length > 0,
+      node: <IconsSection icons={aid.icons} expert={expert} />,
     },
     {
       id: "aid-scoring",

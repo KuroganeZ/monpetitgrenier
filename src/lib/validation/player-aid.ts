@@ -49,6 +49,14 @@ const setupStepSchema = z.object({
   perPlayerCount: z.string().optional(),
 });
 
+const iconEntrySchema = z.object({
+  glyph: z.string(), // emoji ou symbole court, saisi par l'owner
+  label: z.string(),
+  meaning: z.string(),
+  category: z.string().optional(),
+  aliases: z.array(z.string()).optional(),
+});
+
 const scoringSchema = z.object({
   endConditions: z.array(z.string()).default([]),
   main: z.string(),
@@ -64,6 +72,7 @@ export const playerAidSchema = z
     actions: z.array(gameActionSchema).default([]),
     faq: z.array(faqEntrySchema).default([]),
     lexicon: z.array(lexiconEntrySchema).default([]),
+    icons: z.array(iconEntrySchema).default([]),
     setup: z.array(setupStepSchema).default([]),
     scoring: scoringSchema.optional(),
     tableNotes: z.array(z.string()).optional(),
@@ -76,5 +85,6 @@ export type GameAction = z.infer<typeof gameActionSchema>;
 export type ActionCategory = z.infer<typeof actionCategorySchema>;
 export type FaqEntry = z.infer<typeof faqEntrySchema>;
 export type LexiconEntry = z.infer<typeof lexiconEntrySchema>;
+export type IconEntry = z.infer<typeof iconEntrySchema>;
 export type SetupStep = z.infer<typeof setupStepSchema>;
 export type ScoringBlock = z.infer<typeof scoringSchema>;

@@ -18,6 +18,11 @@ export const DUNE_IMPERIUM_AID: PlayerAid = {
     { term: "Persuasion", definition: "Monnaie temporaire pour acquérir des cartes, réinitialisée chaque tour." },
     { term: "Intrigue", definition: "Cartes jouées secrètement, à effet ponctuel ou de fin de partie." },
   ],
+  icons: [
+    { glyph: "🌶️", label: "Épice", meaning: "Ressource principale, sert à voyager et acheter.", category: "Ressource" },
+    { glyph: "💧", label: "Eau", meaning: "Ressource rare, requise par certains espaces.", category: "Ressource" },
+    { glyph: "⚔️", label: "Épée", meaning: "Force au conflit du tour (si troupes engagées).", category: "Combat" },
+  ],
   scoring: {
     endConditions: ["Un joueur atteint 10 PV.", "La pioche des conflits est épuisée."],
     main: "Points de victoire cumulés (conflits, alliances, effets de cartes).",
@@ -79,6 +84,11 @@ export const ROOT_AID: PlayerAid = {
   lexicon: [
     { term: "Contrôle", definition: "Avoir strictement plus de pions (guerriers + bâtiments + jetons) qu'aucun autre dans une clairière." },
     { term: "Ordonnance", definition: "Carte jouée par le Culte des Lézards pour dicter l'action commune du tour." },
+  ],
+  icons: [
+    { glyph: "⚔️", label: "Guerrier", meaning: "Pion militaire ; compte pour le contrôle et le combat.", category: "Pion" },
+    { glyph: "🏛️", label: "Bâtiment", meaning: "Structure qui marque des points et compte pour le contrôle.", category: "Pion" },
+    { glyph: "🃏", label: "Carte", meaning: "Jouée pour des actions, artisanat ou embuscade.", category: "Ressource" },
   ],
   scoring: {
     endConditions: ["Un joueur atteint 30 PV.", "La pioche de dominance déclenche une fin alternative."],

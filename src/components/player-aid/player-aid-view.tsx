@@ -4,7 +4,7 @@
 // Nav = pills d'ancres sticky (mobile-first, scroll horizontal). Chaque
 // section a un id pour l'ancrage.
 
-import { HelpCircle, ListOrdered, Pencil, Zap } from "lucide-react";
+import { HelpCircle, ListOrdered, Pencil, Tablet, Zap } from "lucide-react";
 import type { PlayerAid } from "@/lib/validation/player-aid";
 import { TurnOrderSection } from "./turn-order-section";
 import { ActionsSection } from "./actions-section";
@@ -13,9 +13,11 @@ import { FaqSection } from "./faq-section";
 export function PlayerAidView({
   aid,
   editHref,
+  tableHref,
 }: {
   aid: PlayerAid | null;
   editHref?: string;
+  tableHref?: string;
 }) {
   if (!aid) return null;
 
@@ -50,15 +52,26 @@ export function PlayerAidView({
       <div>
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-semibold tracking-tight">Aides de jeu</h2>
-          {editHref ? (
-            <a
-              href={editHref}
-              className="inline-flex items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
-            >
-              <Pencil className="size-3.5" aria-hidden />
-              Éditer
-            </a>
-          ) : null}
+          <div className="flex items-center gap-3">
+            {tableHref ? (
+              <a
+                href={tableHref}
+                className="inline-flex items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
+              >
+                <Tablet className="size-3.5" aria-hidden />
+                Mode table
+              </a>
+            ) : null}
+            {editHref ? (
+              <a
+                href={editHref}
+                className="inline-flex items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
+              >
+                <Pencil className="size-3.5" aria-hidden />
+                Éditer
+              </a>
+            ) : null}
+          </div>
         </div>
         {aid.pitch ? (
           <p className="mt-0.5 text-sm text-muted-foreground">{aid.pitch}</p>

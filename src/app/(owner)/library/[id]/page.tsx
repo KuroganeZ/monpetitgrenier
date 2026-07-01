@@ -64,7 +64,11 @@ export default async function LibraryGameDetailPage({ params }: Props) {
         unlinkExtensionAction={unlinkExtensionAction}
       />
       {playerAid ? (
-        <PlayerAidView aid={playerAid} editHref={editAidHref} />
+        <PlayerAidView
+          aid={playerAid}
+          editHref={editAidHref}
+          tableHref={`/library/${id}/table`}
+        />
       ) : (
         <a
           href={editAidHref}

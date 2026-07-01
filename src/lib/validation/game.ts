@@ -82,6 +82,14 @@ export const gameFormSchema = z
 
 export type GameFormValues = z.infer<typeof gameFormSchema>;
 
+// Pseudo BGG pour l'import de collection. On ne restreint pas les caractères
+// (BGG est permissif), juste présence + longueur.
+export const bggUsernameSchema = z
+  .string()
+  .trim()
+  .min(1, "Pseudo BGG requis")
+  .max(100, "Trop long");
+
 export const defaultGameFormValues: GameFormValues = {
   name: "",
   description: "",

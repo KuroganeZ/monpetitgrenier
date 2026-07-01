@@ -12,9 +12,14 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { BggAuthError, getGameDetails } from "@/lib/bgg";
+import {
+  BggAuthError,
+  getBggCollection,
+  getGameDetails,
+  getGameDetailsBatch,
+} from "@/lib/bgg";
 import { createGame, createGameFromBgg } from "@/server/games";
-import { gameFormSchema } from "@/lib/validation/game";
+import { bggUsernameSchema, gameFormSchema } from "@/lib/validation/game";
 import { logger } from "@/lib/logger";
 
 export async function createGameAction(
@@ -97,5 +102,85 @@ export async function importFromBggAction(
       ok: false,
       error: "Erreur lors de l'import depuis BGG. Réessaie.",
     };
+  }
+}
+
+type CollectionImportResult =
+  | { ok: true; imported: number; skipped: number; failed: number }
+  | { ok: false; error: string };
+
+/**
+ * Importe toute la collection BGG d'un utilisateur (possédés + wishlist).
+ * Dédup par bggId. Détails récupérés en batch. Retourne un résumé chiffré.
+ *
+ * ponytail: boucle de création séquentielle — OK pour une collection perso
+ * (dizaines/centaines de jeux, opération ponctuelle). Plafond : au-delà,
+ * paralléliser par petits lots ou passer en job de fond.
+ */
+export async function importBggCollectionAction(
+  username: string,
+): Promise<CollectionImportResult> {
+  const session = await auth();
+  if (!session?.user?.id) return { ok: false, error: "Non authentifié" };
+
+  const parsed = bggUsernameSchema.safeParse(username);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Pseudo BGG invalide",
+    };
+  }
+
+  try {
+    const collection = await getBggCollection(parsed.data);
+    // On ne garde que les jeux possédés ou en wishlist.
+    const wanted = collection.filter((c) => c.owned || c.wishlist);
+    if (wanted.length === 0) {
+      return { ok: true, imported: 0, skipped: 0, failed: 0 };
+    }
+
+    // Dédup : exclure les jeux déjà présents (par bggId).
+    const existing = await db.game.findMany({
+      where: { bggId: { in: wanted.map((c) => c.bggId) } },
+      select: { bggId: true },
+    });
+    const existingIds = new Set(existing.map((g) => g.bggId));
+    const toImport = wanted.filter((c) => !existingIds.has(c.bggId));
+    const skipped = wanted.length - toImport.length;
+
+    if (toImport.length === 0) {
+      return { ok: true, imported: 0, skipped, failed: 0 };
+    }
+
+    const details = await getGameDetailsBatch(toImport.map((c) => c.bggId));
+    const detailsById = new Map(details.map((d) => [d.bggId, d]));
+
+    let imported = 0;
+    let failed = 0;
+    for (const c of toImport) {
+      const d = detailsById.get(c.bggId);
+      if (!d || !d.name) {
+        failed++;
+        continue;
+      }
+      try {
+        // Possédé prime sur wishlist si les deux flags sont posés.
+        await createGameFromBgg(d, { wishlist: !c.owned && c.wishlist });
+        imported++;
+      } catch {
+        // Course/dédup concurrente ou contrainte : compté en échec, on continue.
+        failed++;
+      }
+    }
+
+    revalidatePath("/library");
+    revalidatePath("/wishlist");
+    return { ok: true, imported, skipped, failed };
+  } catch (err) {
+    if (err instanceof BggAuthError) {
+      return { ok: false, error: err.message };
+    }
+    logger.error("importBggCollectionAction", { err });
+    return { ok: false, error: "Import de la collection impossible. Réessaie plus tard." };
   }
 }

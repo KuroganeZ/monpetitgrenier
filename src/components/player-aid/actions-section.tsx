@@ -14,7 +14,13 @@ const ORDER: ActionCategory[] = [
   "finDeTour",
 ];
 
-export function ActionsSection({ actions }: { actions: GameAction[] }) {
+export function ActionsSection({
+  actions,
+  expert = false,
+}: {
+  actions: GameAction[];
+  expert?: boolean;
+}) {
   if (actions.length === 0) return null;
 
   const byCategory = ORDER.map((cat) => ({
@@ -33,6 +39,8 @@ export function ActionsSection({ actions }: { actions: GameAction[] }) {
                 <CategoryBadge category={cat} />
               </div>
               <p className="mt-1 text-sm">{a.effect}</p>
+              {!expert ? (
+                <>
               <dl className="mt-1 flex flex-col gap-0.5 text-xs text-muted-foreground">
                 {a.cost ? (
                   <div className="flex gap-1">
@@ -58,6 +66,8 @@ export function ActionsSection({ actions }: { actions: GameAction[] }) {
                   <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden />
                   {a.commonMistake}
                 </p>
+              ) : null}
+                </>
               ) : null}
             </div>
           ))}

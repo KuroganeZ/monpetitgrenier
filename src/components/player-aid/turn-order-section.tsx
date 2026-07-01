@@ -1,9 +1,15 @@
-// Ordre du tour : étapes numérotées, détail dépliable via <details> natif
-// (pas de JS, fonctionne partout, accessible).
+// Ordre du tour : étapes numérotées. Mode débutant → détail visible
+// (pédagogique) ; mode expert → détail masqué (compact).
 
 import type { TurnStep } from "@/lib/validation/player-aid";
 
-export function TurnOrderSection({ steps }: { steps: TurnStep[] }) {
+export function TurnOrderSection({
+  steps,
+  expert = false,
+}: {
+  steps: TurnStep[];
+  expert?: boolean;
+}) {
   if (steps.length === 0) return null;
   return (
     <ol className="flex flex-col gap-3">
@@ -15,13 +21,8 @@ export function TurnOrderSection({ steps }: { steps: TurnStep[] }) {
           <div className="min-w-0 flex-1">
             <p className="font-medium">{step.title}</p>
             <p className="mt-0.5 text-sm text-muted-foreground">{step.summary}</p>
-            {step.detail ? (
-              <details className="mt-1.5 text-sm">
-                <summary className="cursor-pointer text-muted-foreground underline-offset-2 hover:underline">
-                  Détail
-                </summary>
-                <p className="mt-1 leading-relaxed">{step.detail}</p>
-              </details>
+            {!expert && step.detail ? (
+              <p className="mt-1.5 text-sm leading-relaxed">{step.detail}</p>
             ) : null}
           </div>
         </li>

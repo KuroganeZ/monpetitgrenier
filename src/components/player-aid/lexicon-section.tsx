@@ -8,7 +8,13 @@ import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import type { LexiconEntry } from "@/lib/validation/player-aid";
 
-export function LexiconSection({ entries }: { entries: LexiconEntry[] }) {
+export function LexiconSection({
+  entries,
+  expert = false,
+}: {
+  entries: LexiconEntry[];
+  expert?: boolean;
+}) {
   const [query, setQuery] = useState("");
   const showFilter = entries.length > 5;
 
@@ -49,7 +55,7 @@ export function LexiconSection({ entries }: { entries: LexiconEntry[] }) {
             <div key={i} className="px-3 py-2">
               <dt className="font-medium">{e.term}</dt>
               <dd className="text-sm text-muted-foreground">{e.definition}</dd>
-              {e.example ? (
+              {!expert && e.example ? (
                 <dd className="mt-0.5 text-xs italic text-muted-foreground">
                   Ex : {e.example}
                 </dd>

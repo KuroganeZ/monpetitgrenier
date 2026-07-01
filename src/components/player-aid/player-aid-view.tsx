@@ -14,7 +14,9 @@ import {
   Trophy,
   Zap,
 } from "lucide-react";
+import Link from "next/link";
 import type { PlayerAid } from "@/lib/validation/player-aid";
+import { cn } from "@/lib/utils";
 import { TurnOrderSection } from "./turn-order-section";
 import { ActionsSection } from "./actions-section";
 import { FaqSection } from "./faq-section";
@@ -26,10 +28,12 @@ export function PlayerAidView({
   aid,
   editHref,
   tableHref,
+  expert = false,
 }: {
   aid: PlayerAid | null;
   editHref?: string;
   tableHref?: string;
+  expert?: boolean;
 }) {
   if (!aid) return null;
 
@@ -47,28 +51,28 @@ export function PlayerAidView({
       label: "Setup",
       icon: Boxes,
       show: aid.setup.length > 0,
-      node: <SetupSection steps={aid.setup} />,
+      node: <SetupSection steps={aid.setup} expert={expert} />,
     },
     {
       id: "aid-turn",
       label: "Tour",
       icon: ListOrdered,
       show: aid.turnOrder.length > 0,
-      node: <TurnOrderSection steps={aid.turnOrder} />,
+      node: <TurnOrderSection steps={aid.turnOrder} expert={expert} />,
     },
     {
       id: "aid-actions",
       label: "Actions",
       icon: Zap,
       show: aid.actions.length > 0,
-      node: <ActionsSection actions={aid.actions} />,
+      node: <ActionsSection actions={aid.actions} expert={expert} />,
     },
     {
       id: "aid-lexicon",
       label: "Lexique",
       icon: BookOpen,
       show: aid.lexicon.length > 0,
-      node: <LexiconSection entries={aid.lexicon} />,
+      node: <LexiconSection entries={aid.lexicon} expert={expert} />,
     },
     {
       id: "aid-scoring",
@@ -82,7 +86,7 @@ export function PlayerAidView({
       label: "FAQ",
       icon: HelpCircle,
       show: aid.faq.length > 0,
-      node: <FaqSection entries={aid.faq} />,
+      node: <FaqSection entries={aid.faq} expert={expert} />,
     },
   ].filter((s) => s.show);
 
@@ -123,6 +127,31 @@ export function PlayerAidView({
             {aid.objective}
           </p>
         ) : null}
+      </div>
+
+      {/* Mode d'affichage (URL: ?aidMode=expert). Débutant = plus de détails ;
+          expert = compact. */}
+      <div className="inline-flex w-fit rounded-lg border p-0.5 text-sm">
+        <Link
+          href="?aidMode=debutant"
+          scroll={false}
+          className={cn(
+            "rounded-md px-3 py-1 transition",
+            !expert ? "bg-muted font-medium" : "text-muted-foreground",
+          )}
+        >
+          Débutant
+        </Link>
+        <Link
+          href="?aidMode=expert"
+          scroll={false}
+          className={cn(
+            "rounded-md px-3 py-1 transition",
+            expert ? "bg-muted font-medium" : "text-muted-foreground",
+          )}
+        >
+          Expert
+        </Link>
       </div>
 
       {/* Nav d'ancres — sticky, scroll horizontal sur mobile */}

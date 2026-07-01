@@ -4,7 +4,13 @@
 import { Users } from "lucide-react";
 import type { SetupStep } from "@/lib/validation/player-aid";
 
-export function SetupSection({ steps }: { steps: SetupStep[] }) {
+export function SetupSection({
+  steps,
+  expert = false,
+}: {
+  steps: SetupStep[];
+  expert?: boolean;
+}) {
   if (steps.length === 0) return null;
   return (
     <ol className="flex flex-col gap-2">
@@ -15,10 +21,10 @@ export function SetupSection({ steps }: { steps: SetupStep[] }) {
           </span>
           <div className="min-w-0 flex-1">
             <p className="font-medium">{step.title}</p>
-            {step.detail ? (
+            {!expert && step.detail ? (
               <p className="mt-0.5 text-sm text-muted-foreground">{step.detail}</p>
             ) : null}
-            {step.perPlayerCount ? (
+            {!expert && step.perPlayerCount ? (
               <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                 <Users className="size-3" aria-hidden />
                 {step.perPlayerCount}

@@ -18,8 +18,11 @@
 
 import "server-only";
 import {
+  parseCollectionXml,
   parseDetailsXml,
+  parseDetailsXmlMany,
   parseSearchXml,
+  type BggCollectionItem,
   type BggGameDetails,
   type BggSearchResult,
 } from "./bgg-parse";
@@ -27,7 +30,7 @@ import { TtlLruCache } from "./lru-cache";
 
 // Le parsing XML pur est dans bgg-parse.ts (testable, sans réseau). Ce
 // module gère le réseau, le cache et l'authentification.
-export type { BggGameDetails, BggSearchResult };
+export type { BggCollectionItem, BggGameDetails, BggSearchResult };
 
 export class BggAuthError extends Error {
   constructor(message: string) {
@@ -72,10 +75,13 @@ function buildHeaders(): HeadersInit {
   return headers;
 }
 
-async function fetchBgg(url: string): Promise<string> {
+async function fetchBgg(
+  url: string,
+  maxRetries = QUEUED_MAX_RETRIES,
+): Promise<string> {
   const hasToken = Boolean(process.env.BGG_TOKEN?.trim());
 
-  for (let attempt = 0; attempt <= QUEUED_MAX_RETRIES; attempt++) {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     let res: Response;
@@ -97,7 +103,7 @@ async function fetchBgg(url: string): Promise<string> {
     }
     if (res.status === 202) {
       // BGG met la requête en file ; on attend et on retry.
-      if (attempt < QUEUED_MAX_RETRIES) {
+      if (attempt < maxRetries) {
         await new Promise((r) => setTimeout(r, QUEUED_RETRY_DELAY_MS));
         continue;
       }
@@ -141,4 +147,44 @@ export async function getGameDetails(
 
   detailsCache.set(bggId, details);
   return details;
+}
+
+// Nombre d'ids par requête /thing batch. BGG accepte des listes ; on borne
+// pour garder des URLs et réponses raisonnables.
+const BATCH_SIZE = 20;
+// La préparation d'une collection est mise en file plus longtemps qu'un
+// /thing : on autorise plus de retries 202.
+const COLLECTION_MAX_RETRIES = 8;
+
+/** Collection d'un utilisateur BGG (jeux possédés + wishlist, statuts). */
+export async function getBggCollection(
+  username: string,
+): Promise<BggCollectionItem[]> {
+  const trimmed = username.trim();
+  if (trimmed.length === 0) return [];
+
+  const url = `${BGG_BASE}/collection?username=${encodeURIComponent(trimmed)}`;
+  const xml = await fetchBgg(url, COLLECTION_MAX_RETRIES);
+  return parseCollectionXml(xml);
+}
+
+/**
+ * Détails complets de plusieurs jeux via /thing batché (?id=1,2,3).
+ * ~ceil(N/20) requêtes au lieu de N. Ignore silencieusement les ids
+ * introuvables (BGG les omet de la réponse).
+ */
+export async function getGameDetailsBatch(
+  bggIds: number[],
+): Promise<BggGameDetails[]> {
+  const ids = bggIds.filter((id) => Number.isInteger(id) && id > 0);
+  const out: BggGameDetails[] = [];
+
+  for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+    const chunk = ids.slice(i, i + BATCH_SIZE);
+    const url = `${BGG_BASE}/thing?id=${chunk.join(",")}&stats=1`;
+    const xml = await fetchBgg(url);
+    out.push(...parseDetailsXmlMany(xml));
+  }
+
+  return out;
 }

@@ -18,6 +18,7 @@
 
 import "server-only";
 import {
+  BggInvalidUsernameError,
   parseCollectionXml,
   parseDetailsXml,
   parseDetailsXmlMany,
@@ -31,6 +32,7 @@ import { TtlLruCache } from "./lru-cache";
 // Le parsing XML pur est dans bgg-parse.ts (testable, sans réseau). Ce
 // module gère le réseau, le cache et l'authentification.
 export type { BggCollectionItem, BggGameDetails, BggSearchResult };
+export { BggInvalidUsernameError };
 
 export class BggAuthError extends Error {
   constructor(message: string) {
@@ -156,14 +158,20 @@ const BATCH_SIZE = 20;
 // /thing : on autorise plus de retries 202.
 const COLLECTION_MAX_RETRIES = 8;
 
-/** Collection d'un utilisateur BGG (jeux possédés + wishlist, statuts). */
+/**
+ * Collection d'un utilisateur BGG (jeux possédés + wishlist, statuts).
+ * excludesubtype=boardgameexpansion : l'API inclut les extensions par
+ * défaut — on ne veut importer que les jeux de base (les extensions se
+ * lient manuellement dans l'app).
+ * Throw BggInvalidUsernameError si le pseudo est inconnu.
+ */
 export async function getBggCollection(
   username: string,
 ): Promise<BggCollectionItem[]> {
   const trimmed = username.trim();
   if (trimmed.length === 0) return [];
 
-  const url = `${BGG_BASE}/collection?username=${encodeURIComponent(trimmed)}`;
+  const url = `${BGG_BASE}/collection?username=${encodeURIComponent(trimmed)}&excludesubtype=boardgameexpansion`;
   const xml = await fetchBgg(url, COLLECTION_MAX_RETRIES);
   return parseCollectionXml(xml);
 }
@@ -183,7 +191,11 @@ export async function getGameDetailsBatch(
     const chunk = ids.slice(i, i + BATCH_SIZE);
     const url = `${BGG_BASE}/thing?id=${chunk.join(",")}&stats=1`;
     const xml = await fetchBgg(url);
-    out.push(...parseDetailsXmlMany(xml));
+    const parsed = parseDetailsXmlMany(xml);
+    // Alimente le cache unitaire : un getGameDetails ultérieur sur un jeu
+    // de la collection ne refait pas l'aller-retour BGG.
+    for (const d of parsed) detailsCache.set(d.bggId, d);
+    out.push(...parsed);
   }
 
   return out;

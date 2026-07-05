@@ -309,6 +309,33 @@ export async function updateGame(
   return { id };
 }
 
+/** Jeu déjà importé depuis BGG (dédup de l'import unitaire). */
+export async function findGameByBggId(
+  bggId: number,
+): Promise<{ id: string; name: string } | null> {
+  return db.game.findUnique({
+    where: { bggId },
+    select: { id: true, name: true },
+  });
+}
+
+/**
+ * Parmi une liste d'ids BGG, retourne ceux déjà présents en base.
+ * Sert à la dédup de l'import de collection.
+ */
+export async function findExistingBggIds(
+  bggIds: number[],
+): Promise<Set<number>> {
+  if (bggIds.length === 0) return new Set();
+  const rows = await db.game.findMany({
+    where: { bggId: { in: bggIds } },
+    select: { bggId: true },
+  });
+  return new Set(
+    rows.map((r) => r.bggId).filter((id): id is number => id !== null),
+  );
+}
+
 /**
  * Crée un jeu à partir des détails BGG.
  * Le caller doit avoir déjà vérifié qu'aucun Game avec ce bggId n'existe.

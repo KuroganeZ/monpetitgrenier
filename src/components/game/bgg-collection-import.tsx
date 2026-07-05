@@ -33,8 +33,13 @@ export function BggCollectionImport({
         toast.error(r.error);
         return;
       }
-      if (r.imported === 0 && r.skipped === 0) {
+      if (r.imported === 0 && r.skipped === 0 && r.failed === 0) {
         toast.info("Aucun jeu possédé ou en wishlist trouvé pour ce pseudo.");
+      } else if (r.imported === 0 && r.skipped === 0) {
+        // Des jeux ont été trouvés mais aucun n'a pu être importé.
+        toast.error(
+          `${r.failed} jeu${r.failed > 1 ? "x" : ""} trouvé${r.failed > 1 ? "s" : ""} mais import impossible. Réessaie plus tard.`,
+        );
       } else {
         const parts = [
           `${r.imported} importé${r.imported > 1 ? "s" : ""}`,

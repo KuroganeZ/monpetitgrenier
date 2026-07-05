@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  BggInvalidUsernameError,
   decodeHtmlEntities,
   parseCollectionXml,
   parseDetailsXml,
@@ -70,6 +71,15 @@ describe("parseSearchXml", () => {
     </items>`;
     const res = parseSearchXml(xml);
     expect(res).toEqual([{ bggId: 7, name: "Valide", yearPublished: null }]);
+  });
+
+  it("garde les jeux au nom purement numérique (parseAttributeValue)", () => {
+    const xml = `<items><item type="boardgame" id="421">
+      <name type="primary" value="1830" />
+    </item></items>`;
+    const res = parseSearchXml(xml);
+    expect(res).toHaveLength(1);
+    expect(res[0].name).toBe("1830");
   });
 
   it("limite à 15 résultats", () => {
@@ -193,6 +203,17 @@ describe("parseDetailsXml", () => {
     </item></items>`;
     expect(parseDetailsXml(xml, 1)?.name).toBe("Premier");
   });
+
+  it("garde un nom purement numérique et le bggId demandé prime sur @_id", () => {
+    // Id aliasé : on demande 99, BGG répond avec l'id canonique 1.
+    const xml = `<items><item id="1">
+      <name type="primary" value="1830" />
+      <minplayers value="2" /><maxplayers value="6" />
+    </item></items>`;
+    const d = parseDetailsXml(xml, 99);
+    expect(d?.name).toBe("1830");
+    expect(d?.bggId).toBe(99);
+  });
 });
 
 // ─── decodeHtmlEntities ──────────────────────────────────────────────────────
@@ -253,6 +274,29 @@ describe("parseCollectionXml", () => {
       { bggId: 9, name: "Ok", owned: true, wishlist: false },
     ]);
     expect(parseCollectionXml(`<items></items>`)).toEqual([]);
+  });
+
+  it("throw BggInvalidUsernameError sur un document <errors> (pseudo inconnu)", () => {
+    const xml = `<errors><error><message>Invalid username specified</message></error></errors>`;
+    expect(() => parseCollectionXml(xml)).toThrow(BggInvalidUsernameError);
+  });
+
+  it("déduplique par bggId en fusionnant les statuts (OR)", () => {
+    // Deux entrées collid pour le même jeu : un exemplaire possédé + une
+    // entrée wishlist. Attendu : une seule ligne, owned ET wishlist.
+    const xml = `<items>
+      <item objectid="13"><name>Catan</name><status own="1" wishlist="0" /></item>
+      <item objectid="13"><name>Catan</name><status own="0" wishlist="1" /></item>
+    </items>`;
+    expect(parseCollectionXml(xml)).toEqual([
+      { bggId: 13, name: "Catan", owned: true, wishlist: true },
+    ]);
+  });
+
+  it("garde un nom de collection purement numérique", () => {
+    const xml = `<items><item objectid="421"><name>1830</name>
+      <status own="1" /></item></items>`;
+    expect(parseCollectionXml(xml)[0].name).toBe("1830");
   });
 });
 

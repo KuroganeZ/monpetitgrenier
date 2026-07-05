@@ -11,14 +11,19 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
-import { db } from "@/lib/db";
 import {
   BggAuthError,
+  BggInvalidUsernameError,
   getBggCollection,
   getGameDetails,
   getGameDetailsBatch,
 } from "@/lib/bgg";
-import { createGame, createGameFromBgg } from "@/server/games";
+import {
+  createGame,
+  createGameFromBgg,
+  findExistingBggIds,
+  findGameByBggId,
+} from "@/server/games";
 import { bggUsernameSchema, gameFormSchema } from "@/lib/validation/game";
 import { logger } from "@/lib/logger";
 
@@ -71,10 +76,7 @@ export async function importFromBggAction(
   }
 
   // Dédup : si on l'a déjà importé, on retourne l'existant.
-  const existing = await db.game.findUnique({
-    where: { bggId },
-    select: { id: true, name: true },
-  });
+  const existing = await findGameByBggId(bggId);
   if (existing) {
     return {
       ok: false,
@@ -139,12 +141,9 @@ export async function importBggCollectionAction(
       return { ok: true, imported: 0, skipped: 0, failed: 0 };
     }
 
-    // Dédup : exclure les jeux déjà présents (par bggId).
-    const existing = await db.game.findMany({
-      where: { bggId: { in: wanted.map((c) => c.bggId) } },
-      select: { bggId: true },
-    });
-    const existingIds = new Set(existing.map((g) => g.bggId));
+    // Dédup : exclure les jeux déjà présents (par bggId). La dédup
+    // intra-collection (doublons de collid) est faite par parseCollectionXml.
+    const existingIds = await findExistingBggIds(wanted.map((c) => c.bggId));
     const toImport = wanted.filter((c) => !existingIds.has(c.bggId));
     const skipped = wanted.length - toImport.length;
 
@@ -179,6 +178,12 @@ export async function importBggCollectionAction(
   } catch (err) {
     if (err instanceof BggAuthError) {
       return { ok: false, error: err.message };
+    }
+    if (err instanceof BggInvalidUsernameError) {
+      return {
+        ok: false,
+        error: "Pseudo BGG introuvable. Vérifie l'orthographe.",
+      };
     }
     logger.error("importBggCollectionAction", { err });
     return { ok: false, error: "Import de la collection impossible. Réessaie plus tard." };

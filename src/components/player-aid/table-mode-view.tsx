@@ -7,7 +7,10 @@
 // le layout owner, contenu compacté et lisible à distance de table.
 
 import { AlertTriangle, ListOrdered, Shapes, Trophy, Zap } from "lucide-react";
-import type { PlayerAid } from "@/lib/validation/player-aid";
+import {
+  hasScoringContent,
+  type PlayerAid,
+} from "@/lib/validation/player-aid";
 import { TurnOrderSection } from "./turn-order-section";
 import { ActionsSection } from "./actions-section";
 import { IconsSection } from "./icons-section";
@@ -15,13 +18,7 @@ import { ScoringSection } from "./scoring-section";
 
 export function TableModeView({ aid }: { aid: PlayerAid }) {
   const notes = aid.tableNotes ?? [];
-  const hasScoring = Boolean(
-    aid.scoring &&
-      (aid.scoring.endConditions.length > 0 ||
-        aid.scoring.main.trim() !== "" ||
-        (aid.scoring.bonuses?.length ?? 0) > 0 ||
-        aid.scoring.tiebreak),
-  );
+  const hasScoring = hasScoringContent(aid.scoring);
   const sections = [
     { id: "t-turn", label: "Tour", icon: ListOrdered, show: aid.turnOrder.length > 0 },
     { id: "t-actions", label: "Actions", icon: Zap, show: aid.actions.length > 0 },

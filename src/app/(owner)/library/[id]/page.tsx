@@ -5,8 +5,10 @@
 
 import { notFound, redirect } from "next/navigation";
 import { GameDetailView } from "@/components/game/game-detail-view";
+import Link from "next/link";
 import { PlayerAidView } from "@/components/player-aid/player-aid-view";
 import { getPlayerAid } from "@/server/player-aid";
+import { isPlayerAidEmpty } from "@/lib/validation/player-aid";
 import { NotebookPen } from "lucide-react";
 import {
   getGameById,
@@ -48,10 +50,13 @@ export default async function LibraryGameDetailPage({
     isExtension
       ? listGamesLinkableAsParent(id)
       : listGamesLinkableAsExtension(id),
-    getPlayerAid(game),
+    getPlayerAid(id),
   ]);
 
   const editAidHref = `/library/${id}/aid/edit`;
+  // Une aide vidée (toutes sections vides) est traitée comme absente : on
+  // ré-affiche le CTA d'ajout au lieu d'un bloc invisible sans lien d'édition.
+  const hasAid = playerAid !== null && !isPlayerAidEmpty(playerAid.aid);
 
   return (
     <div className="flex flex-col gap-8">
@@ -68,16 +73,16 @@ export default async function LibraryGameDetailPage({
         linkExtensionAction={linkExtensionAction}
         unlinkExtensionAction={unlinkExtensionAction}
       />
-      {playerAid ? (
+      {hasAid ? (
         <PlayerAidView
-          aid={playerAid}
+          aid={playerAid.aid}
           editHref={editAidHref}
           tableHref={`/library/${id}/table`}
-          shareGameId={game.id}
+          shareCode={playerAid.shareCode}
           expert={expertMode}
         />
       ) : (
-        <a
+        <Link
           href={editAidHref}
           className="flex items-center gap-3 rounded-xl border border-dashed bg-card px-5 py-4 transition hover:border-foreground/40 hover:bg-muted/50"
         >
@@ -90,7 +95,7 @@ export default async function LibraryGameDetailPage({
               Ordre du tour, actions, FAQ — un rappel rapide pour la table.
             </p>
           </div>
-        </a>
+        </Link>
       )}
     </div>
   );

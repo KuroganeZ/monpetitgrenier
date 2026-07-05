@@ -1,15 +1,13 @@
 // Scoring / fin de partie : conditions de fin, décompte principal, bonus,
 // départage.
 
-import type { ScoringBlock } from "@/lib/validation/player-aid";
+import {
+  hasScoringContent,
+  type ScoringBlock,
+} from "@/lib/validation/player-aid";
 
 export function ScoringSection({ scoring }: { scoring: ScoringBlock }) {
-  const hasContent =
-    scoring.endConditions.length > 0 ||
-    scoring.main.trim() !== "" ||
-    (scoring.bonuses?.length ?? 0) > 0 ||
-    Boolean(scoring.tiebreak);
-  if (!hasContent) return null;
+  if (!hasScoringContent(scoring)) return null;
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border bg-card p-3 text-sm">

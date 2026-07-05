@@ -16,7 +16,8 @@ export default async function EditPlayerAidPage({ params }: Props) {
   const game = await getGameById(id);
   if (!game) notFound();
 
-  const aid = await getPlayerAid(game);
+  const result = await getPlayerAid(game.id);
+  const aid = result?.aid ?? null;
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">

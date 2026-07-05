@@ -2,12 +2,12 @@
 
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { ArrowLeft, NotebookPen, Pencil } from "lucide-react";
 import { getGameById } from "@/server/games";
 import { getPlayerAid } from "@/server/player-aid";
+import { isPlayerAidEmpty } from "@/lib/validation/player-aid";
 import { TableModeView } from "@/components/player-aid/table-mode-view";
 import { EmptyState } from "@/components/shared/empty-state";
-import { NotebookPen } from "lucide-react";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -16,7 +16,9 @@ export default async function PlayerAidTablePage({ params }: Props) {
   const game = await getGameById(id);
   if (!game) notFound();
 
-  const aid = await getPlayerAid(game);
+  const result = await getPlayerAid(id);
+  const aid =
+    result !== null && !isPlayerAidEmpty(result.aid) ? result.aid : null;
 
   return (
     <div className="flex flex-col gap-5 py-4 lg:py-6">

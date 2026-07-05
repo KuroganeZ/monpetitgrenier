@@ -122,6 +122,10 @@ model PlayerAid {
   id        String   @id @default(cuid())
   gameId    String   @unique
   content   Json
+  // Code de partage public (/aide/[shareCode]) — même pattern que
+  // Night.shareCode (aléatoire, non dérivé d'un id). Nullable : généré à la
+  // sauvegarde ; les anciennes lignes en obtiennent un au prochain save.
+  shareCode String?  @unique
   updatedAt DateTime @updatedAt
 
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)

@@ -13,9 +13,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type {
-  ActionCategory,
-  PlayerAid,
+import {
+  hasScoringContent,
+  type ActionCategory,
+  type PlayerAid,
 } from "@/lib/validation/player-aid";
 
 type SaveResult = { ok: true } | { ok: false; error: string };
@@ -103,23 +104,27 @@ function linesOf(s: string): string[] {
     .filter(Boolean);
 }
 
-/** FormValues → PlayerAid : trim, drop des lignes vides, "" → undefined. */
-function toPayload(v: FormValues): PlayerAid {
+/**
+ * FormValues → PlayerAid : trim, drop des lignes vides, "" → undefined.
+ * Le spread de `original` préserve les clés top-level inconnues tolérées
+ * par .passthrough() (champs V2 futurs) — l'éditeur n'écrase que ce qu'il
+ * porte réellement.
+ */
+function toPayload(v: FormValues, original: PlayerAid | null): PlayerAid {
   const s = (x: string) => x.trim();
   const opt = (x: string) => (x.trim() ? x.trim() : undefined);
   const notes = linesOf(v.tableNotes);
 
-  const endConditions = linesOf(v.scoringEnd);
-  const bonuses = linesOf(v.scoringBonuses);
-  const scoringMain = s(v.scoringMain);
-  const scoringTiebreak = opt(v.scoringTiebreak);
-  const hasScoring =
-    endConditions.length > 0 ||
-    scoringMain !== "" ||
-    bonuses.length > 0 ||
-    Boolean(scoringTiebreak);
+  const scoringCandidate = {
+    endConditions: linesOf(v.scoringEnd),
+    main: s(v.scoringMain),
+    bonuses: linesOf(v.scoringBonuses),
+    tiebreak: opt(v.scoringTiebreak),
+  };
+  const hasScoring = hasScoringContent(scoringCandidate);
 
   return {
+    ...original,
     pitch: opt(v.pitch),
     objective: opt(v.objective),
     setup: v.setup
@@ -157,10 +162,10 @@ function toPayload(v: FormValues): PlayerAid {
     faq: v.faq.map((f) => ({ q: s(f.q), a: s(f.a) })).filter((f) => f.q || f.a),
     scoring: hasScoring
       ? {
-          endConditions,
-          main: scoringMain,
-          bonuses: bonuses.length ? bonuses : undefined,
-          tiebreak: scoringTiebreak,
+          ...scoringCandidate,
+          bonuses: scoringCandidate.bonuses.length
+            ? scoringCandidate.bonuses
+            : undefined,
         }
       : undefined,
     tableNotes: notes.length ? notes : undefined,
@@ -192,7 +197,7 @@ export function PlayerAidEditor({
 
   function onSubmit(values: FormValues) {
     startTransition(async () => {
-      const r = await action(gameId, toPayload(values));
+      const r = await action(gameId, toPayload(values, aid));
       if (!r.ok) {
         toast.error(r.error);
         return;

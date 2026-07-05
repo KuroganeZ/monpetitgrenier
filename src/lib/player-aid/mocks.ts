@@ -1,8 +1,7 @@
-// Mocks d'aides de jeu (slice 1 : socle lecture sans DB).
-//
-// Registre indexé par slug de jeu → aide. getPlayerAidMock() sert la fiche
-// jeu tant que la persistance (V2) n'existe pas. Remplacé par un vrai
-// getPlayerAid(gameId) quand le modèle PlayerAid sera en place.
+// Exemples d'aides de jeu complètes. Utilisés par les tests (validation du
+// schéma sur des données réalistes) et disponibles pour un futur seed de
+// démo. PAS servis en production : la DB est la seule source de vérité
+// (cf. src/server/player-aid.ts).
 
 import type { PlayerAid } from "@/lib/validation/player-aid";
 
@@ -131,12 +130,3 @@ export const ROOT_AID: PlayerAid = {
   ],
 };
 
-const REGISTRY: Record<string, PlayerAid> = {
-  "dune-imperium": DUNE_IMPERIUM_AID,
-  root: ROOT_AID,
-};
-
-/** Aide mockée pour un jeu (par slug), ou null si aucune. */
-export function getPlayerAidMock(game: { slug: string }): PlayerAid | null {
-  return REGISTRY[game.slug] ?? null;
-}

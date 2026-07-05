@@ -1,9 +1,7 @@
 // Partage de l'aide "à la table" : QR + lien vers la vue publique read-only
-// /aide/[gameId]. QR généré côté client (lib qrcode, aucun appel externe).
-//
-// ponytail: le token public = le gameId (cuid non devinable), pas de colonne
-// shareCode dédiée. Plafond : si un partage plus contrôlé/révocable devient
-// nécessaire → ajouter un shareCode sur PlayerAid.
+// /aide/[shareCode]. QR généré côté client (lib qrcode, aucun appel externe).
+// Le shareCode est un code aléatoire dédié (PlayerAid.shareCode), même
+// pattern que Night.shareCode — pas le cuid du jeu.
 
 "use client";
 
@@ -19,13 +17,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-export function ShareAidButton({ gameId }: { gameId: string }) {
+export function ShareAidButton({ shareCode }: { shareCode: string }) {
   const [open, setOpen] = useState(false);
   const [qr, setQr] = useState<string | null>(null);
   const [url, setUrl] = useState("");
 
   async function openShare() {
-    const u = `${window.location.origin}/aide/${gameId}`;
+    const u = `${window.location.origin}/aide/${shareCode}`;
     setUrl(u);
     try {
       setQr(await QRCode.toDataURL(u, { width: 240, margin: 1 }));

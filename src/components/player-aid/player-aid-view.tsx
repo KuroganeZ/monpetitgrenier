@@ -16,7 +16,10 @@ import {
   Zap,
 } from "lucide-react";
 import Link from "next/link";
-import type { PlayerAid } from "@/lib/validation/player-aid";
+import {
+  hasScoringContent,
+  type PlayerAid,
+} from "@/lib/validation/player-aid";
 import { cn } from "@/lib/utils";
 import { TurnOrderSection } from "./turn-order-section";
 import { ActionsSection } from "./actions-section";
@@ -31,24 +34,19 @@ export function PlayerAidView({
   aid,
   editHref,
   tableHref,
-  shareGameId,
+  shareCode,
   expert = false,
 }: {
   aid: PlayerAid | null;
   editHref?: string;
   tableHref?: string;
-  shareGameId?: string;
+  /** Code de partage public (PlayerAid.shareCode) — bouton absent si null. */
+  shareCode?: string | null;
   expert?: boolean;
 }) {
   if (!aid) return null;
 
-  const hasScoring = Boolean(
-    aid.scoring &&
-      (aid.scoring.endConditions.length > 0 ||
-        aid.scoring.main.trim() !== "" ||
-        (aid.scoring.bonuses?.length ?? 0) > 0 ||
-        aid.scoring.tiebreak),
-  );
+  const hasScoring = hasScoringContent(aid.scoring);
 
   const sections = [
     {
@@ -110,24 +108,24 @@ export function PlayerAidView({
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-semibold tracking-tight">Aides de jeu</h2>
           <div className="flex items-center gap-3">
-            {shareGameId ? <ShareAidButton gameId={shareGameId} /> : null}
+            {shareCode ? <ShareAidButton shareCode={shareCode} /> : null}
             {tableHref ? (
-              <a
+              <Link
                 href={tableHref}
                 className="inline-flex items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
               >
                 <Tablet className="size-3.5" aria-hidden />
                 Mode table
-              </a>
+              </Link>
             ) : null}
             {editHref ? (
-              <a
+              <Link
                 href={editHref}
                 className="inline-flex items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
               >
                 <Pencil className="size-3.5" aria-hidden />
                 Éditer
-              </a>
+              </Link>
             ) : null}
           </div>
         </div>

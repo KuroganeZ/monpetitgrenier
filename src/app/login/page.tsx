@@ -5,6 +5,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { Dices } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -76,6 +77,15 @@ export default function LoginPage() {
               {isPending ? "Connexion..." : "Se connecter"}
             </Button>
           </form>
+
+          {/* /setup redirige vers /login si un compte existe déjà — le lien
+              n'est donc utile qu'au vrai premier lancement. */}
+          <p className="mt-4 text-center text-xs text-muted-foreground">
+            Premier lancement ?{" "}
+            <Link href="/setup" className="underline underline-offset-2 hover:text-foreground">
+              Créer le compte propriétaire
+            </Link>
+          </p>
         </CardContent>
       </Card>
     </main>

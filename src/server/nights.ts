@@ -32,6 +32,7 @@ export type NightWithDetails = Prisma.NightGetPayload<{
           include: {
             types: true;
             parentGame: { select: { id: true; name: true; wishlist: true } };
+            playerAid: { select: { shareCode: true } };
           };
         };
         votes: { select: { participantId: true } };
@@ -57,6 +58,9 @@ const DETAILS_INCLUDE = {
         include: {
           types: true,
           parentGame: { select: { id: true, name: true, wishlist: true } },
+          // shareCode de l'aide de jeu (si elle existe) : permet aux cards
+          // (owner et invité) de proposer un lien "Aide de jeu" à la table.
+          playerAid: { select: { shareCode: true } },
         },
       },
       votes: { select: { participantId: true } },

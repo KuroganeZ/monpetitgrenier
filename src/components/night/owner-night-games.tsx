@@ -7,7 +7,9 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Game, GameType, NightGame } from "@prisma/client";
+import Link from "next/link";
 import {
+  BookOpen,
   Check,
   Circle,
   Clock,
@@ -51,6 +53,8 @@ type ActionResult = { ok: true } | { ok: false; error: string };
 type GameWithType = Game & {
   types: GameType[];
   parentGame: { id: string; name: string; wishlist: boolean } | null;
+  // Aide de jeu éventuelle : permet le lien "Aide" vers le mode table.
+  playerAid?: { shareCode: string | null } | null;
 };
 
 type NightGameWithVotes = NightGame & {
@@ -337,6 +341,15 @@ export function OwnerNightGames({
                           <Sparkles className="size-3" />
                           Proposé par {ng.proposedByParticipant.name}
                         </p>
+                      ) : null}
+                      {ng.game.playerAid ? (
+                        <Link
+                          href={`/library/${ng.game.id}/table`}
+                          className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                        >
+                          <BookOpen className="size-3" aria-hidden />
+                          Aide de jeu
+                        </Link>
                       ) : null}
                       <TagList tags={ng.game.types} max={4} size="sm" />
                     </div>

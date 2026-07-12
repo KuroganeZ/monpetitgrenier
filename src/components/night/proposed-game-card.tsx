@@ -65,6 +65,7 @@ type Props = {
   game: Game & {
     types: GameType[];
     parentGame: { id: string; name: string; wishlist: boolean } | null;
+    playerAid?: { shareCode: string | null } | null;
   };
   nightGameId: string;
   shareCode: string;
@@ -309,6 +310,18 @@ export function ProposedGameCard({
                   {game.parentGame.name}
                 </span>
               </p>
+            ) : null}
+            {game.playerAid?.shareCode ? (
+              <a
+                href={`/aide/${game.playerAid.shareCode}`}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+              >
+                <BookOpen className="size-3.5" aria-hidden />
+                Aide de jeu (règles rapides)
+              </a>
             ) : null}
             {proposedBy ? (
               <p className="inline-flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-300">

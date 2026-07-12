@@ -16,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CloneNightDialog } from "@/components/night/clone-night-dialog";
+import { CopyRecapButton } from "@/components/night/copy-recap-button";
 import { DeleteNightDialog } from "@/components/night/delete-night-dialog";
 import { LivePoller } from "@/components/night/live-poller";
 import { NightRecapEditor } from "@/components/night/night-recap-editor";
@@ -189,6 +190,20 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           date={night.date}
           location={night.location}
         />
+        {/* Relance assistée : récap (présents / sans réponse / lien) prêt à
+            coller dans le groupe WhatsApp — seule "notification" de l'app. */}
+        {!isPast && night.participants.length > 0 ? (
+          <CopyRecapButton
+            title={night.title}
+            dateText={formatNightDate(night.date)}
+            location={night.location}
+            yes={night.participants.filter((p) => p.rsvp === "YES").map((p) => p.name)}
+            maybe={night.participants.filter((p) => p.rsvp === "MAYBE").map((p) => p.name)}
+            no={night.participants.filter((p) => p.rsvp === "NO").map((p) => p.name)}
+            pending={night.participants.filter((p) => p.rsvp === null).map((p) => p.name)}
+            shareCode={night.shareCode}
+          />
+        ) : null}
         {/* Métrique d'engagement : nombre d'ouvertures du lien.
             Compteur agrégé (chaque GET sur /n/[shareCode]), inclut
             les visites du owner lui-même et les refreshes. Suffisant

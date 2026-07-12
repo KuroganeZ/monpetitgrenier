@@ -20,6 +20,7 @@ import {
 import {
   deleteGameAction,
   linkExtensionAction,
+  regenerateAidShareCodeAction,
   toggleWishlistAction,
   unlinkExtensionAction,
 } from "./actions";
@@ -79,6 +80,7 @@ export default async function LibraryGameDetailPage({
           editHref={editAidHref}
           tableHref={`/library/${id}/table`}
           shareCode={playerAid.shareCode}
+          regenerateShareAction={regenerateAidShareCodeAction.bind(null, id)}
           expert={expertMode}
         />
       ) : (

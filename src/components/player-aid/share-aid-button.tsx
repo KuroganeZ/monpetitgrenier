@@ -5,9 +5,9 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import QRCode from "qrcode";
-import { Share2 } from "lucide-react";
+import { RotateCcw, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,20 +17,49 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-export function ShareAidButton({ shareCode }: { shareCode: string }) {
+type RegenerateResult =
+  | { ok: true; shareCode: string }
+  | { ok: false; error: string };
+
+export function ShareAidButton({
+  shareCode,
+  regenerateAction,
+}: {
+  shareCode: string;
+  /** Si fournie : bouton « Révoquer le lien » (nouveau shareCode). */
+  regenerateAction?: () => Promise<RegenerateResult>;
+}) {
   const [open, setOpen] = useState(false);
   const [qr, setQr] = useState<string | null>(null);
   const [url, setUrl] = useState("");
+  const [isPending, startTransition] = useTransition();
 
-  async function openShare() {
-    const u = `${window.location.origin}/aide/${shareCode}`;
+  async function buildFor(code: string) {
+    const u = `${window.location.origin}/aide/${code}`;
     setUrl(u);
     try {
       setQr(await QRCode.toDataURL(u, { width: 240, margin: 1 }));
     } catch {
       setQr(null);
     }
+  }
+
+  async function openShare() {
+    await buildFor(shareCode);
     setOpen(true);
+  }
+
+  function regenerate() {
+    if (!regenerateAction) return;
+    startTransition(async () => {
+      const r = await regenerateAction();
+      if (!r.ok) {
+        toast.error(r.error);
+        return;
+      }
+      await buildFor(r.shareCode);
+      toast.success("Nouveau lien généré — les anciens liens ne marchent plus.");
+    });
   }
 
   async function copyLink() {
@@ -72,9 +101,23 @@ export function ShareAidButton({ shareCode }: { shareCode: string }) {
             <p className="break-all text-center text-xs text-muted-foreground">
               {url}
             </p>
-            <Button type="button" variant="outline" onClick={copyLink}>
-              Copier le lien
-            </Button>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={copyLink}>
+                Copier le lien
+              </Button>
+              {regenerateAction ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={regenerate}
+                  disabled={isPending}
+                  title="Génère un nouveau lien ; les liens/QR déjà partagés cessent de fonctionner."
+                >
+                  <RotateCcw />
+                  {isPending ? "…" : "Révoquer le lien"}
+                </Button>
+              ) : null}
+            </div>
           </div>
         </DialogContent>
       </Dialog>

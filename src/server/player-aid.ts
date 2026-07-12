@@ -78,6 +78,28 @@ async function generateShareCode(): Promise<string> {
 }
 
 /**
+ * Régénère le shareCode d'une aide (révocation : les anciens liens/QR
+ * partagés cessent de fonctionner). Retourne le nouveau code, ou null si
+ * l'aide n'existe pas.
+ */
+export async function regeneratePlayerAidShareCode(
+  gameId: string,
+): Promise<string | null> {
+  const existing = await db.playerAid.findUnique({
+    where: { gameId },
+    select: { id: true },
+  });
+  if (!existing) return null;
+
+  const shareCode = await generateShareCode();
+  await db.playerAid.update({
+    where: { id: existing.id },
+    data: { shareCode },
+  });
+  return shareCode;
+}
+
+/**
  * Upsert de l'aide d'un jeu. Le contenu doit être déjà validé (Zod) par
  * l'appelant (Server Action). Garantit un shareCode (les lignes créées
  * avant la colonne en obtiennent un ici).

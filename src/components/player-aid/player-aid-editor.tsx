@@ -242,7 +242,7 @@ export function PlayerAidEditor({
         <h2 className={headCls}>Setup / mise en place</h2>
         {setup.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
-            <Input placeholder="Étape de mise en place" {...register(`setup.${i}.title`)} />
+            <Input placeholder="Étape de mise en place" required {...register(`setup.${i}.title`)} />
             <Textarea placeholder="Détail (optionnel)" {...register(`setup.${i}.detail`)} />
             <Input placeholder="Variante par nb de joueurs (optionnel)" {...register(`setup.${i}.perPlayerCount`)} />
             <RemoveButton onClick={() => setup.remove(i)} />
@@ -256,8 +256,8 @@ export function PlayerAidEditor({
         <h2 className={headCls}>Ordre du tour</h2>
         {turn.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
-            <Input placeholder="Titre de l'étape" {...register(`turnOrder.${i}.title`)} />
-            <Input placeholder="Résumé court" {...register(`turnOrder.${i}.summary`)} />
+            <Input placeholder="Titre de l'étape" required {...register(`turnOrder.${i}.title`)} />
+            <Input placeholder="Résumé court" required {...register(`turnOrder.${i}.summary`)} />
             <Textarea placeholder="Détail (optionnel)" {...register(`turnOrder.${i}.detail`)} />
             <RemoveButton onClick={() => turn.remove(i)} />
           </div>
@@ -270,7 +270,7 @@ export function PlayerAidEditor({
         <h2 className={headCls}>Actions</h2>
         {acts.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
-            <Input placeholder="Nom de l'action" {...register(`actions.${i}.name`)} />
+            <Input placeholder="Nom de l'action" required {...register(`actions.${i}.name`)} />
             <select
               className="h-9 w-full rounded-md border bg-transparent px-3 text-sm"
               {...register(`actions.${i}.category`)}
@@ -281,7 +281,7 @@ export function PlayerAidEditor({
                 </option>
               ))}
             </select>
-            <Textarea placeholder="Effet" {...register(`actions.${i}.effect`)} />
+            <Textarea placeholder="Effet" required {...register(`actions.${i}.effect`)} />
             <div className="grid gap-2 sm:grid-cols-3">
               <Input placeholder="Coût (optionnel)" {...register(`actions.${i}.cost`)} />
               <Input placeholder="Prérequis (optionnel)" {...register(`actions.${i}.prereq`)} />
@@ -299,8 +299,8 @@ export function PlayerAidEditor({
         <h2 className={headCls}>Lexique</h2>
         {lex.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
-            <Input placeholder="Terme" {...register(`lexicon.${i}.term`)} />
-            <Textarea placeholder="Définition" {...register(`lexicon.${i}.definition`)} />
+            <Input placeholder="Terme" required {...register(`lexicon.${i}.term`)} />
+            <Textarea placeholder="Définition" required {...register(`lexicon.${i}.definition`)} />
             <Input placeholder="Exemple (optionnel)" {...register(`lexicon.${i}.example`)} />
             <RemoveButton onClick={() => lex.remove(i)} />
           </div>
@@ -314,10 +314,10 @@ export function PlayerAidEditor({
         {icons.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
             <div className="grid gap-2 sm:grid-cols-[5rem_1fr]">
-              <Input placeholder="🌾" {...register(`icons.${i}.glyph`)} />
-              <Input placeholder="Libellé" {...register(`icons.${i}.label`)} />
+              <Input placeholder="🌾" required {...register(`icons.${i}.glyph`)} />
+              <Input placeholder="Libellé" required {...register(`icons.${i}.label`)} />
             </div>
-            <Textarea placeholder="Signification" {...register(`icons.${i}.meaning`)} />
+            <Textarea placeholder="Signification" required {...register(`icons.${i}.meaning`)} />
             <Input placeholder="Catégorie (optionnel)" {...register(`icons.${i}.category`)} />
             <RemoveButton onClick={() => icons.remove(i)} />
           </div>
@@ -353,8 +353,8 @@ export function PlayerAidEditor({
         <h2 className={headCls}>FAQ / erreurs fréquentes</h2>
         {faq.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
-            <Input placeholder="Question" {...register(`faq.${i}.q`)} />
-            <Textarea placeholder="Réponse" {...register(`faq.${i}.a`)} />
+            <Input placeholder="Question" required {...register(`faq.${i}.q`)} />
+            <Textarea placeholder="Réponse" required {...register(`faq.${i}.a`)} />
             <RemoveButton onClick={() => faq.remove(i)} />
           </div>
         ))}

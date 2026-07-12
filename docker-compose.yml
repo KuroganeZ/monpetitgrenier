@@ -28,6 +28,14 @@
 #     (.env), puis : docker compose exec app node scripts/reset-password.js
 #   - Compte verrouillé (trop de tentatives, verrou en mémoire 15 min) :
 #     docker compose restart app   (déverrouille immédiatement)
+#
+# Valider les contraintes CHECK (posées NOT VALID — cf. migration
+# 20260608130000) une fois les données confirmées saines. À la main
+# (volontairement PAS en migration : un échec au boot bloquerait l'app) :
+#   docker compose exec postgres psql -U $POSTGRES_USER -d $POSTGRES_DB -c \
+#     'ALTER TABLE "Game" VALIDATE CONSTRAINT "Game_maxPlayers_gte_minPlayers";
+#      ALTER TABLE "PersonalGameNote" VALIDATE CONSTRAINT "PersonalGameNote_rating_range";
+#      ALTER TABLE "NightGame" VALIDATE CONSTRAINT "NightGame_rating_range";'
 
 services:
   # ─── Base de données ────────────────────────────────────────────────────

@@ -14,7 +14,31 @@ import {
   toggleGameWishlist,
   unlinkExtensionFromGame,
 } from "@/server/games";
+import { regeneratePlayerAidShareCode } from "@/server/player-aid";
 import { logger } from "@/lib/logger";
+
+/**
+ * Révoque le lien de partage de l'aide de jeu (nouveau shareCode : les
+ * anciens liens/QR cessent de fonctionner). Retourne le nouveau code.
+ */
+export async function regenerateAidShareCodeAction(
+  gameId: string,
+): Promise<{ ok: true; shareCode: string } | { ok: false; error: string }> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { ok: false, error: "Non authentifié" };
+  }
+
+  try {
+    const shareCode = await regeneratePlayerAidShareCode(gameId);
+    if (!shareCode) return { ok: false, error: "Aide introuvable." };
+    revalidatePath(`/library/${gameId}`);
+    return { ok: true, shareCode };
+  } catch (err) {
+    logger.error("regenerateAidShareCodeAction", { err });
+    return { ok: false, error: "Erreur lors de la régénération." };
+  }
+}
 
 export async function deleteGameAction(
   id: string,

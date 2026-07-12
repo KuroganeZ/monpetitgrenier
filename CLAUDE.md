@@ -4,14 +4,18 @@
 
 App web personnelle : gestion d'une collection de jeux de société + organisation de soirées jeux (RSVP + vote + recommandation). Projet d'apprentissage piloté par un développeur débutant — privilégier la simplicité et la lisibilité à toute optimisation prématurée.
 
-## Stack (cible MVP)
+## Stack
 
 - Next.js 16 (App Router) + TypeScript strict
 - Tailwind v4 + shadcn/ui
-- Prisma + PostgreSQL (Neon)
+- Prisma + PostgreSQL 16 auto-hébergé (Docker sur NAS, derrière Caddy)
 - Zod (validation) + React Hook Form (formulaires)
-- BoardGameGeek XML API v2 (enrichissement)
-- Auth simplifiée : compte propriétaire unique, invités via lien partagé `/n/[shareCode]` (cookie + prénom)
+- BoardGameGeek XML API v2 (enrichissement + import de collection)
+- Auth simplifiée : compte propriétaire unique (Auth.js v5, Credentials/JWT),
+  invités via lien partagé `/n/[shareCode]` (cookie + prénom)
+- Aides de jeu par jeu (`PlayerAid`, Json validé Zod) : fiche, mode table,
+  partage public `/aide/[shareCode]`
+- Tests : Vitest (logique pure), CI GitHub Actions (lint + tsc + tests)
 
 ## Conventions
 
@@ -21,7 +25,7 @@ App web personnelle : gestion d'une collection de jeux de société + organisati
 - **Couches** : seul `src/server/` touche à Prisma. Les Server Components et Server Actions appellent les fonctions de `src/server/`.
 - **Validation** : tout payload qui passe une frontière (form, route handler, API externe) est validé par un schéma Zod défini dans `src/lib/validation/`.
 - **Server Components par défaut**, Client Components seulement quand interactif.
-- **Pas de** state global (ni Redux, ni Zustand). URL state + Server Components + TanStack Query pour le polling soirée live.
+- **Pas de** state global (ni Redux, ni Zustand, ni TanStack Query). URL state + Server Components. Le polling soirée live est maison : endpoint léger `/n/[shareCode]/revision` + `router.refresh()` seulement si l'état a changé (`LivePoller`).
 
 ## À ne PAS faire au MVP
 

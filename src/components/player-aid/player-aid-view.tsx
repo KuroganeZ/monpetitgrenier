@@ -35,6 +35,7 @@ export function PlayerAidView({
   editHref,
   tableHref,
   shareCode,
+  regenerateShareAction,
   expert = false,
 }: {
   aid: PlayerAid | null;
@@ -42,6 +43,10 @@ export function PlayerAidView({
   tableHref?: string;
   /** Code de partage public (PlayerAid.shareCode) — bouton absent si null. */
   shareCode?: string | null;
+  /** Server Action (déjà bindée au jeu) pour révoquer/régénérer le lien. */
+  regenerateShareAction?: () => Promise<
+    { ok: true; shareCode: string } | { ok: false; error: string }
+  >;
   expert?: boolean;
 }) {
   if (!aid) return null;
@@ -108,7 +113,12 @@ export function PlayerAidView({
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-semibold tracking-tight">Aides de jeu</h2>
           <div className="flex items-center gap-3">
-            {shareCode ? <ShareAidButton shareCode={shareCode} /> : null}
+            {shareCode ? (
+              <ShareAidButton
+                shareCode={shareCode}
+                regenerateAction={regenerateShareAction}
+              />
+            ) : null}
             {tableHref ? (
               <Link
                 href={tableHref}

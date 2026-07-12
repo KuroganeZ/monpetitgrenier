@@ -65,6 +65,41 @@ export async function createParticipant(
   return created;
 }
 
+/**
+ * Renomme un participant (outil owner). Sert à corriger une graphie ou à
+ * désambiguïser des homonymes : le leaderboard groupe par nom normalisé,
+ * donc « Marc » et « Marc D. » sont deux personnes distinctes, tandis
+ * qu'unifier la graphie fusionne les historiques.
+ *
+ * Refuse si le nom est déjà pris dans la même soirée (deux invités
+ * visuellement identiques = source de confusion, contrairement au join où
+ * on suffixe automatiquement).
+ */
+export async function renameParticipant(
+  participantId: string,
+  nightId: string,
+  rawName: string,
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const clash = await db.participant.findFirst({
+    where: { nightId, name: rawName, id: { not: participantId } },
+    select: { id: true },
+  });
+  if (clash) {
+    return { ok: false, reason: "Un autre invité porte déjà ce prénom." };
+  }
+
+  // updateMany + filtre nightId : défense en profondeur — le participant
+  // doit appartenir à la soirée dont l'ownership a été vérifié.
+  const res = await db.participant.updateMany({
+    where: { id: participantId, nightId },
+    data: { name: rawName },
+  });
+  if (res.count === 0) {
+    return { ok: false, reason: "Invité introuvable dans cette soirée." };
+  }
+  return { ok: true };
+}
+
 export async function setParticipantRsvp(
   participantId: string,
   rsvp: "YES" | "NO" | "MAYBE",

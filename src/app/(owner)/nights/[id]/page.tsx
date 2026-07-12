@@ -17,6 +17,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CloneNightDialog } from "@/components/night/clone-night-dialog";
 import { CopyRecapButton } from "@/components/night/copy-recap-button";
+import { RenameParticipantButton } from "@/components/night/rename-participant-button";
 import { DeleteNightDialog } from "@/components/night/delete-night-dialog";
 import { LivePoller } from "@/components/night/live-poller";
 import { NightRecapEditor } from "@/components/night/night-recap-editor";
@@ -33,6 +34,7 @@ import {
   cloneNightAction,
   deleteNightAction,
   proposeGameAction,
+  renameParticipantAction,
   setNightGamePlayedAction,
   setNightGameScoreAction,
   setNightRecapAction,
@@ -240,7 +242,13 @@ export default async function OwnerNightDetailPage({ params }: Props) {
               return (
                 <li key={p.id} className="space-y-1.5 px-4 py-3">
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-medium">{p.name}</span>
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      {p.name}
+                      <RenameParticipantButton
+                        currentName={p.name}
+                        action={renameParticipantAction.bind(null, night.id, p.id)}
+                      />
+                    </span>
                     <RsvpBadge rsvp={p.rsvp} />
                     {p.lastSeenAt ? (
                       <span className="text-xs text-muted-foreground">

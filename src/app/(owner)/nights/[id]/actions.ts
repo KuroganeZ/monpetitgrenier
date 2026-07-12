@@ -18,6 +18,8 @@ import {
   nightGameScoreSchema,
   normalizeNightGameScoreForDb,
 } from "@/lib/validation/night";
+import { joinNightSchema } from "@/lib/validation/participant";
+import { renameParticipant } from "@/server/participants";
 import { logger } from "@/lib/logger";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
@@ -44,6 +46,46 @@ async function requireOwnership(
     return { ok: false, error: "Tu n'es pas propriétaire de cette soirée." };
   }
   return { ok: true, nightId };
+}
+
+/**
+ * Renomme un invité (correction de graphie / désambiguïsation d'homonymes).
+ * Le leaderboard groupe par nom normalisé : ce renommage est l'outil de
+ * fusion/scission contrôlée des historiques.
+ */
+export async function renameParticipantAction(
+  nightId: string,
+  participantId: string,
+  input: unknown,
+): Promise<ActionResult> {
+  const ctx = await requireOwnership(nightId);
+  if (!ctx.ok) return ctx;
+
+  const parsed = joinNightSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Prénom invalide",
+    };
+  }
+  if (typeof participantId !== "string" || participantId.length === 0) {
+    return { ok: false, error: "Invité invalide." };
+  }
+
+  try {
+    const res = await renameParticipant(
+      participantId,
+      nightId,
+      parsed.data.name,
+    );
+    if (!res.ok) return { ok: false, error: res.reason };
+    revalidatePath(`/nights/${nightId}`);
+    revalidatePath(`/leaderboard`);
+    return { ok: true };
+  } catch (err) {
+    logger.error("renameParticipantAction", { err });
+    return { ok: false, error: "Erreur lors du renommage." };
+  }
 }
 
 /**

@@ -13,16 +13,25 @@
 
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { logger } from "@/lib/logger";
+import { getRecentErrorCount, logger } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  // errorsLastHour : erreurs loggées par ce process dans la dernière heure
+  // (compteur mémoire) — visibilité minimale sans stack de monitoring.
+  // Consultable à l'œil ou par un moniteur externe (UptimeKuma keyword).
   try {
     await db.$queryRaw`SELECT 1`;
-    return NextResponse.json({ status: "ok" });
+    return NextResponse.json({
+      status: "ok",
+      errorsLastHour: getRecentErrorCount(),
+    });
   } catch (err) {
     logger.error("health-check", { err });
-    return NextResponse.json({ status: "error" }, { status: 503 });
+    return NextResponse.json(
+      { status: "error", errorsLastHour: getRecentErrorCount() },
+      { status: 503 },
+    );
   }
 }

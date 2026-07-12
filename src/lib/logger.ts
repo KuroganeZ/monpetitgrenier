@@ -39,7 +39,29 @@ function normalizeContext(context?: LogContext): LogContext | undefined {
   return out;
 }
 
+// Compteur d'erreurs en mémoire (timestamps, borné) : exposé par
+// /api/health pour donner une visibilité minimale sans stack de
+// monitoring. Ne compte que côté serveur utile (le process client a son
+// propre module, jamais interrogé).
+const ERROR_WINDOW_MS = 60 * 60 * 1000; // 1 h
+const ERROR_BUFFER_MAX = 500;
+const errorTimestamps: number[] = [];
+
+/** Nombre d'erreurs loggées dans la dernière heure (process courant). */
+export function getRecentErrorCount(): number {
+  const cutoff = Date.now() - ERROR_WINDOW_MS;
+  while (errorTimestamps.length > 0 && errorTimestamps[0] < cutoff) {
+    errorTimestamps.shift();
+  }
+  return errorTimestamps.length;
+}
+
 function emit(level: LogLevel, message: string, context?: LogContext): void {
+  if (level === "error") {
+    errorTimestamps.push(Date.now());
+    if (errorTimestamps.length > ERROR_BUFFER_MAX) errorTimestamps.shift();
+  }
+
   const ctx = normalizeContext(context);
 
   if (isProd) {

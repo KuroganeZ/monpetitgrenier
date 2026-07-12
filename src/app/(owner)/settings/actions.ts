@@ -12,6 +12,11 @@ import {
   seedDefaultGameTypes,
   updateGameType,
 } from "@/server/game-types";
+import {
+  listGamesMissingThumbnail,
+  setGameThumbnail,
+} from "@/server/games";
+import { BggAuthError, getGameDetailsBatch } from "@/lib/bgg";
 import { logger } from "@/lib/logger";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
@@ -151,5 +156,47 @@ export async function seedDefaultGameTypesAction(): Promise<
   } catch (err) {
     logger.error("seedDefaultGameTypesAction", { err });
     return { ok: false, error: "Erreur lors du chargement des défauts." };
+  }
+}
+
+/**
+ * Backfill des vignettes BGG : les jeux importés avant la colonne
+ * thumbnailUrl récupèrent leur <thumbnail> via /thing batché. Idempotent
+ * (ne touche que les jeux sans vignette).
+ */
+export async function backfillThumbnailsAction(): Promise<
+  { ok: true; updated: number; missing: number } | { ok: false; error: string }
+> {
+  const ctx = await requireAuth();
+  if (!ctx.ok) return ctx;
+
+  try {
+    const games = await listGamesMissingThumbnail();
+    if (games.length === 0) return { ok: true, updated: 0, missing: 0 };
+
+    const details = await getGameDetailsBatch(games.map((g) => g.bggId));
+    const thumbByBggId = new Map(
+      details
+        .filter((d) => d.thumbnailUrl)
+        .map((d) => [d.bggId, d.thumbnailUrl as string]),
+    );
+
+    let updated = 0;
+    for (const g of games) {
+      const thumb = thumbByBggId.get(g.bggId);
+      if (!thumb) continue;
+      await setGameThumbnail(g.id, thumb);
+      updated++;
+    }
+
+    revalidatePath("/library");
+    revalidatePath("/wishlist");
+    return { ok: true, updated, missing: games.length - updated };
+  } catch (err) {
+    if (err instanceof BggAuthError) {
+      return { ok: false, error: err.message };
+    }
+    logger.error("backfillThumbnailsAction", { err });
+    return { ok: false, error: "Récupération des vignettes impossible. Réessaie." };
   }
 }

@@ -309,6 +309,25 @@ export async function updateGame(
   return { id };
 }
 
+/** Jeux BGG sans vignette (importés avant la colonne thumbnailUrl). */
+export async function listGamesMissingThumbnail(): Promise<
+  Array<{ id: string; bggId: number }>
+> {
+  const rows = await db.game.findMany({
+    where: { bggId: { not: null }, thumbnailUrl: null },
+    select: { id: true, bggId: true },
+  });
+  return rows.filter((r): r is { id: string; bggId: number } => r.bggId !== null);
+}
+
+/** Renseigne la vignette d'un jeu (backfill). */
+export async function setGameThumbnail(
+  id: string,
+  thumbnailUrl: string,
+): Promise<void> {
+  await db.game.update({ where: { id }, data: { thumbnailUrl } });
+}
+
 /** Jeu déjà importé depuis BGG (dédup de l'import unitaire). */
 export async function findGameByBggId(
   bggId: number,

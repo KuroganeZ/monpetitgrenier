@@ -156,19 +156,25 @@ export async function importBggCollectionAction(
 
     let imported = 0;
     let failed = 0;
-    for (const c of toImport) {
-      const d = detailsById.get(c.bggId);
-      if (!d || !d.name) {
-        failed++;
-        continue;
-      }
-      try {
-        // Possédé prime sur wishlist si les deux flags sont posés.
-        await createGameFromBgg(d, { wishlist: !c.owned && c.wishlist });
-        imported++;
-      } catch {
-        // Course/dédup concurrente ou contrainte : compté en échec, on continue.
-        failed++;
+
+    // Créations par lots de 5 en parallèle : une grosse collection (200
+    // jeux) tient dans ~40 vagues au lieu de 200 allers-retours en série.
+    // allSettled : un échec unitaire (contrainte, collision rare de slug
+    // entre deux créations concurrentes) n'interrompt pas le lot.
+    const CREATE_CONCURRENCY = 5;
+    for (let i = 0; i < toImport.length; i += CREATE_CONCURRENCY) {
+      const chunk = toImport.slice(i, i + CREATE_CONCURRENCY);
+      const results = await Promise.allSettled(
+        chunk.map((c) => {
+          const d = detailsById.get(c.bggId);
+          if (!d || !d.name) return Promise.reject(new Error("no-details"));
+          // Possédé prime sur wishlist si les deux flags sont posés.
+          return createGameFromBgg(d, { wishlist: !c.owned && c.wishlist });
+        }),
+      );
+      for (const r of results) {
+        if (r.status === "fulfilled") imported++;
+        else failed++;
       }
     }
 

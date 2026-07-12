@@ -6,6 +6,7 @@
 import { notFound } from "next/navigation";
 import { getPlayerAidByShareCode } from "@/server/player-aid";
 import { isPlayerAidEmpty } from "@/lib/validation/player-aid";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { TableModeView } from "@/components/player-aid/table-mode-view";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,15 @@ type Props = { params: Promise<{ shareCode: string }> };
 
 export default async function PublicPlayerAidPage({ params }: Props) {
   const { shareCode } = await params;
+
+  // Anti-hammering (par shareCode, sans IP — RGPD). Route publique qui
+  // touche la DB : 60 lectures/min par lien, largement assez pour une table.
+  const rl = checkRateLimit(`aide:${shareCode}`, {
+    limit: 60,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) notFound();
+
   const result = await getPlayerAidByShareCode(shareCode);
   if (!result || isPlayerAidEmpty(result.aid)) notFound();
 

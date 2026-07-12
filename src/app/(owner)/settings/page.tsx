@@ -6,7 +6,9 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { getTheme } from "@/lib/theme-cookie";
 import { listGameTypes } from "@/server/game-types";
 import { toggleThemeAction } from "@/app/theme-actions";
+import { BackfillThumbnailsButton } from "@/components/settings/backfill-thumbnails-button";
 import {
+  backfillThumbnailsAction,
   createGameTypeAction,
   deleteGameTypeAction,
   seedDefaultGameTypesAction,
@@ -54,6 +56,18 @@ export default async function SettingsPage() {
           deleteAction={deleteGameTypeAction}
           seedDefaultsAction={seedDefaultGameTypesAction}
         />
+      </section>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-lg font-medium">Maintenance</h2>
+          <p className="text-sm text-muted-foreground">
+            Les jeux importés avant l&apos;arrivée des vignettes affichent
+            l&apos;image pleine résolution dans les listes. Ce bouton récupère
+            les vignettes BGG manquantes (opération ponctuelle, idempotente).
+          </p>
+        </div>
+        <BackfillThumbnailsButton action={backfillThumbnailsAction} />
       </section>
     </div>
   );

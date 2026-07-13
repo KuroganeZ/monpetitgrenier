@@ -1,0 +1,70 @@
+// Setup global E2E : migre la base dédiée (E2E_DATABASE_URL) puis seed le
+// minimum : un owner + une soirée future avec un jeu proposé.
+//
+// Idempotent (upserts) : relançable sans reset. La config a déjà validé la
+// présence d'E2E_DATABASE_URL.
+
+import { execSync } from "node:child_process";
+import { hash } from "bcryptjs";
+import { PrismaClient } from "@prisma/client";
+
+export const E2E_OWNER = {
+  email: "e2e@example.com",
+  password: "e2e-password-123",
+  name: "E2E Owner",
+};
+export const E2E_NIGHT_SHARECODE = "e2etest1";
+
+export default async function globalSetup() {
+  const url = process.env.E2E_DATABASE_URL!;
+
+  execSync("npx prisma migrate deploy", {
+    env: { ...process.env, DATABASE_URL: url },
+    stdio: "inherit",
+  });
+
+  const db = new PrismaClient({ datasources: { db: { url } } });
+  try {
+    const passwordHash = await hash(E2E_OWNER.password, 10);
+    const owner = await db.user.upsert({
+      where: { email: E2E_OWNER.email },
+      create: {
+        email: E2E_OWNER.email,
+        name: E2E_OWNER.name,
+        passwordHash,
+      },
+      update: { passwordHash },
+    });
+
+    const game = await db.game.upsert({
+      where: { slug: "e2e-catan" },
+      create: {
+        name: "E2E Catan",
+        slug: "e2e-catan",
+        minPlayers: 3,
+        maxPlayers: 4,
+      },
+      update: {},
+    });
+
+    const inAWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const night = await db.night.upsert({
+      where: { shareCode: E2E_NIGHT_SHARECODE },
+      create: {
+        ownerId: owner.id,
+        shareCode: E2E_NIGHT_SHARECODE,
+        title: "Soirée E2E",
+        date: inAWeek,
+      },
+      update: { date: inAWeek },
+    });
+
+    await db.nightGame.upsert({
+      where: { nightId_gameId: { nightId: night.id, gameId: game.id } },
+      create: { nightId: night.id, gameId: game.id },
+      update: {},
+    });
+  } finally {
+    await db.$disconnect();
+  }
+}

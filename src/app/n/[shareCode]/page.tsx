@@ -105,7 +105,30 @@ export default async function GuestNightPage({ params }: Props) {
   // (une seule requête indexée).
   const availableGames = await listGamesNotInNight(night.id);
 
+  // Server Component : rendu ponctuel par requête, pas de re-render
+  // réactif comme côté client. Date.now() est sémantiquement correct ici.
+  // eslint-disable-next-line react-hooks/purity
+  const isPast = night.date.getTime() < Date.now();
+
   if (!me) {
+    // Soirée passée + jamais inscrit : inutile d'afficher le JoinForm,
+    // joinNightAction refuserait de toute façon (« déjà passée »).
+    if (isPast) {
+      return (
+        <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+          <Calendar className="size-12 text-muted-foreground" aria-hidden />
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight">
+              {night.title}
+            </h1>
+            <p className="mt-2 text-muted-foreground">
+              Cette soirée est déjà passée — il n&apos;est plus possible de la
+              rejoindre.
+            </p>
+          </div>
+        </div>
+      );
+    }
     return (
       <JoinForm
         shareCode={shareCode}
@@ -116,11 +139,6 @@ export default async function GuestNightPage({ params }: Props) {
       />
     );
   }
-
-  // Server Component : rendu ponctuel par requête, pas de re-render
-  // réactif comme côté client. Date.now() est sémantiquement correct ici.
-  // eslint-disable-next-line react-hooks/purity
-  const isPast = night.date.getTime() < Date.now();
 
   const recommendation = computeRecommendation({
     games: night.nightGames.map((ng) => ({

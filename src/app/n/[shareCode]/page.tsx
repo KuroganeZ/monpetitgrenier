@@ -7,6 +7,7 @@
 
 import type { Metadata } from "next";
 import {
+  BookOpen,
   Calendar,
   CalendarPlus,
   Gamepad2,
@@ -181,19 +182,29 @@ export default async function GuestNightPage({ params }: Props) {
         {night.description ? (
           <p className="pt-1 text-sm text-foreground">{night.description}</p>
         ) : null}
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <a
+            href={`/n/${shareCode}/jeux`}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            <BookOpen />
+            Jeux &amp; aides
+          </a>
+          {!isPast ? (
+            <a
+              href={`/n/${shareCode}/calendar`}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <CalendarPlus />
+              Ajouter à mon calendrier
+            </a>
+          ) : null}
+        </div>
         {isPast ? (
           <p className="pt-2 text-xs italic text-muted-foreground">
             Cette soirée est passée — tu ne peux plus modifier ta réponse.
           </p>
-        ) : (
-          <a
-            href={`/n/${shareCode}/calendar`}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            <CalendarPlus />
-            Ajouter à mon calendrier
-          </a>
-        )}
+        ) : null}
       </header>
 
       {/* Ta présence */}

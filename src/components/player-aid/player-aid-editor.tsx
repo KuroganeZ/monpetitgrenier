@@ -4,10 +4,10 @@
 
 "use client";
 
-import { useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   hasScoringContent,
+  playerAidSchema,
   type ActionCategory,
   type PlayerAid,
 } from "@/lib/validation/player-aid";
@@ -185,8 +186,26 @@ export function PlayerAidEditor({
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  // `base` = source des clés top-level tolérées (.passthrough) à préserver au
+  // save. Initialisé sur l'aide DB, remplacé par un import éventuel.
+  const [base, setBase] = useState<PlayerAid | null>(aid);
+  const fileInput = useRef<HTMLInputElement>(null);
   const form = useForm<FormValues>({ defaultValues: toDefaults(aid) });
   const { register, control, handleSubmit } = form;
+
+  async function onImportFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // ré-import du même fichier possible
+    if (!file) return;
+    try {
+      const parsed = playerAidSchema.parse(JSON.parse(await file.text()));
+      setBase(parsed);
+      form.reset(toDefaults(parsed));
+      toast.success("Aide importée. Relis puis enregistre.");
+    } catch {
+      toast.error("Fichier invalide : JSON attendu au format d'une aide de jeu.");
+    }
+  }
 
   const setup = useFieldArray({ control, name: "setup" });
   const turn = useFieldArray({ control, name: "turnOrder" });
@@ -197,7 +216,7 @@ export function PlayerAidEditor({
 
   function onSubmit(values: FormValues) {
     startTransition(async () => {
-      const r = await action(gameId, toPayload(values, aid));
+      const r = await action(gameId, toPayload(values, base));
       if (!r.ok) {
         toast.error(r.error);
         return;
@@ -223,6 +242,37 @@ export function PlayerAidEditor({
           Un rappel rapide pour la table. Laisse une section vide si tu n&apos;en
           as pas besoin.
         </p>
+
+        <div className="mt-3">
+          <input
+            ref={fileInput}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={onImportFile}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => fileInput.current?.click()}
+          >
+            <Upload className="size-4" />
+            Importer un fichier
+          </Button>
+          <details className="mt-2 text-xs text-muted-foreground">
+            <summary className="cursor-pointer">Format attendu (JSON)</summary>
+            <p className="mt-1">
+              Un fichier <code>.json</code> décrivant l&apos;aide :{" "}
+              <code>pitch</code>, <code>objective</code>, et les listes{" "}
+              <code>setup</code>, <code>turnOrder</code>, <code>actions</code>,{" "}
+              <code>lexicon</code>, <code>icons</code>, <code>faq</code>,{" "}
+              <code>scoring</code>. L&apos;import remplit ce formulaire sans
+              enregistrer : relis, puis clique sur Enregistrer. Astuce : demande
+              à un assistant IA de générer ce JSON à partir de la règle du jeu.
+            </p>
+          </details>
+        </div>
       </div>
 
       {/* Pitch / but */}

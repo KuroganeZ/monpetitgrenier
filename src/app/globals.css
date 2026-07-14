@@ -132,4 +132,29 @@
   h1 {
     @apply font-heading;
   }
+  /* Ancres (#aide, #historique) : défilement doux. */
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Entrée en scène des sections : léger fade + translation. Décalages via
+   [animation-delay:*ms] pour un effet cascade. Respecte prefers-reduced-
+   motion (accessibilité : jamais d'animation imposée). */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.animate-fade-up {
+  animation: fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
 }

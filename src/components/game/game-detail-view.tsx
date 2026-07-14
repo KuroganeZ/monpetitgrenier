@@ -1,10 +1,16 @@
 // Vue détaillée d'un jeu — partagée entre /library/[id] et /wishlist/[id].
 //
-// Layout type "page produit" :
-//   - Hero : image (ratio 4:3) + titre/badges/actions
-//   - Stats cards : joueurs, durée, complexité, âge — chaque stat dans une
-//     mini card avec icône colorée
-//   - Contenu : description et notes personnelles côte à côte sur desktop
+// Refonte « fiche vivante » (lot 1 audit UX) :
+//   - Hero immersif : image floutée en fond + couverture nette, titre,
+//     pitch de l'aide en exergue, mémoire des parties en une ligne
+//   - Actions d'admin (wishlist / éditer / supprimer) repliées dans un
+//     menu « ⋯ » — un seul geste visible : jouer
+//   - Carte « Prêt à jouer ? » (mode table + temps d'explication) ou CTA
+//     de création d'aide
+//   - Bandeau de stats unifié (joueurs, durée, complexité en mots, âge,
+//     logistique) — sobre, la hiérarchie vient de la typo
+//   - Entrées en scène animate-fade-up en cascade (CSS pur, respecte
+//     prefers-reduced-motion)
 //
 // La fiche est identique pour un jeu en collection ou en wishlist. Seuls
 // changent le lien de retour et la destination après suppression — passés
@@ -21,10 +27,12 @@ import {
   Dices,
   Edit,
   ExternalLink,
-  History,
+  MoreHorizontal,
   PenLine,
   Puzzle,
+  Sparkles,
   Star,
+  Trophy,
   Users,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -43,16 +51,12 @@ import {
   type UnlinkExtensionAction,
 } from "@/components/game/extensions-section";
 import { GamePlayHistory } from "@/components/game/game-play-history";
-import { StatCard } from "@/components/game/stat-card";
 import {
   ToggleWishlistButton,
   type ToggleWishlistAction,
 } from "@/components/game/toggle-wishlist-button";
-import {
-  formatDuration,
-  formatPlayers,
-  formatPlayersLong,
-} from "@/lib/format-game";
+import { formatRelativeTime } from "@/lib/format-date";
+import { formatDuration, formatPlayersLong } from "@/lib/format-game";
 import type {
   GamePlaySession,
   GamePlayStats,
@@ -63,7 +67,7 @@ type Props = {
   game: GameWithNote;
   /**
    * Stats agrégées sur les parties (total, moyenne note, dernière partie).
-   * `playStats.totalPlayed` sert aussi pour l'indicateur "Joué N fois".
+   * `playStats.totalPlayed` sert aussi pour la ligne mémoire du hero.
    */
   playStats: GamePlayStats;
   /** Historique chronologique inverse des parties (≤10 entrées). */
@@ -80,7 +84,7 @@ type Props = {
   redirectAfterDelete: string;
   /**
    * Action de bascule wishlist ↔ collection. Le bouton correspondant est
-   * affiché dans la barre d'actions.
+   * dans le menu « ⋯ ».
    */
   toggleWishlistAction: ToggleWishlistAction;
   /**
@@ -97,7 +101,19 @@ type Props = {
    * page hôte quand le jeu a une aide non vide. null = pas de bouton.
    */
   tableModeHref?: string | null;
+  /** Lien vers l'éditeur d'aide — affiche le CTA « Crée l'aide » si pas
+   *  d'aide. Absent (wishlist) = pas de carte aide du tout. */
+  editAidHref?: string | null;
+  /** Pitch de l'aide de jeu — affiché en exergue sous le titre. */
+  pitch?: string | null;
 };
+
+/** Complexité en mots — mêmes bandes que le sélecteur « Ce soir ? ». */
+function complexityLabel(c: number): string {
+  if (c <= 2) return "Léger";
+  if (c <= 3) return "Familial +";
+  return "Expert";
+}
 
 export function GameDetailView({
   game,
@@ -112,9 +128,13 @@ export function GameDetailView({
   linkExtensionAction,
   unlinkExtensionAction,
   tableModeHref = null,
+  editAidHref = null,
+  pitch = null,
 }: Props) {
   const duration = formatDuration(game.durationMin, game.durationMax);
   const note = game.personalNote;
+  const lastWinner = playHistory[0]?.winner?.name ?? null;
+  const lastPlayedAgo = formatRelativeTime(playStats.lastPlayedAt);
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
@@ -126,44 +146,106 @@ export function GameDetailView({
         {backLabel}
       </Link>
 
-      {/* Hero : image + identité + actions */}
-      <section className="grid grid-cols-1 gap-6 sm:grid-cols-[minmax(180px,260px)_1fr] sm:items-start">
-        {/* Image (ou placeholder si absente).
-            Pattern "image + blur background" pour ne rien rogner même
-            si l'image source a un ratio différent du conteneur 4:3
-            (cas typique des couvertures de boîte ~16:10). */}
-        <div className="overflow-hidden rounded-xl border bg-muted shadow-sm">
-          {game.imageUrl ? (
-            <div className="relative aspect-[4/3] w-full">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={game.imageUrl}
-                alt=""
-                aria-hidden
-                loading="lazy"
-                className="absolute inset-0 size-full scale-110 object-cover opacity-40 blur-xl"
-              />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+      {/* ================= HERO immersif ================= */}
+      <section className="animate-fade-up relative -mx-4 overflow-hidden border-y bg-muted sm:mx-0 sm:rounded-2xl sm:border">
+        {/* Fond : la même image floutée + dégradé vers le fond de page —
+            immersif sans nuire à la lisibilité du texte. */}
+        {game.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={game.imageUrl}
+            alt=""
+            aria-hidden
+            loading="lazy"
+            className="absolute inset-0 size-full scale-110 object-cover opacity-40 blur-2xl"
+          />
+        ) : null}
+        <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-background/70 to-background" />
+
+        {/* Menu « ⋯ » : wishlist / éditer / supprimer. <details> natif —
+            ponytail: ne se referme pas au clic extérieur (plafond accepté,
+            un vrai dropdown demanderait un composant client dédié). */}
+        <details className="absolute right-3 top-3 z-20 sm:right-5 sm:top-5">
+          <summary
+            aria-label="Plus d'actions"
+            className="flex size-9 cursor-pointer list-none items-center justify-center rounded-full border bg-background/80 backdrop-blur transition hover:bg-background [&::-webkit-details-marker]:hidden"
+          >
+            <MoreHorizontal className="size-4" />
+          </summary>
+          <div className="animate-fade-up absolute right-0 mt-2 flex w-56 flex-col items-stretch gap-1.5 rounded-xl border bg-card p-2 shadow-lg">
+            <ToggleWishlistButton
+              gameId={game.id}
+              isWishlist={game.wishlist}
+              action={toggleWishlistAction}
+            />
+            <Link
+              href={`/library/${game.id}/edit`}
+              className={buttonVariants({ variant: "outline", size: "default" })}
+            >
+              <Edit />
+              Éditer
+            </Link>
+            <DeleteGameDialog
+              gameId={game.id}
+              gameName={game.name}
+              action={deleteAction}
+              redirectAfterDelete={redirectAfterDelete}
+            />
+          </div>
+        </details>
+
+        <div className="relative flex flex-col items-center gap-5 p-5 pt-12 sm:flex-row sm:items-end sm:gap-8 sm:p-8 sm:pt-14">
+          {/* Couverture nette, zoom léger au hover. */}
+          <div className="group w-44 shrink-0 overflow-hidden rounded-xl border bg-card shadow-lg sm:w-56">
+            {game.imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={game.imageUrl}
                 alt={game.name}
                 loading="lazy"
-                className="relative size-full object-contain"
+                className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
-            </div>
-          ) : (
-            <div className="flex aspect-[4/3] w-full items-center justify-center bg-gradient-to-br from-amber-50 to-amber-100 text-amber-700 dark:from-amber-950 dark:to-amber-900 dark:text-amber-300">
-              <Dices className="size-16 opacity-60" />
-            </div>
-          )}
-        </div>
+            ) : (
+              <div className="flex aspect-[4/3] w-full items-center justify-center bg-gradient-to-br from-amber-50 to-amber-100 text-amber-700 dark:from-amber-950 dark:to-amber-900 dark:text-amber-300">
+                <Dices className="size-14 opacity-60" />
+              </div>
+            )}
+          </div>
 
-        {/* Identité + actions */}
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="space-y-2">
+          {/* Identité */}
+          <div className="min-w-0 flex-1 space-y-2.5 text-center sm:text-left">
             <h1 className="text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
               {game.name}
             </h1>
+
+            {/* Pitch de l'aide en exergue — la phrase qui donne envie. */}
+            {pitch ? (
+              <p className="font-heading text-lg italic leading-snug text-foreground/80">
+                « {pitch} »
+              </p>
+            ) : null}
+
+            {/* Mémoire : joué N fois · dernière il y a X — vainqueur Y. */}
+            {playStats.totalPlayed > 0 ? (
+              <a
+                href="#historique"
+                className="inline-flex flex-wrap items-center justify-center gap-1.5 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:justify-start"
+              >
+                <Trophy className="size-4 text-amber-600" />
+                Joué {playStats.totalPlayed} fois
+                {lastPlayedAgo ? <> · dernière {lastPlayedAgo}</> : null}
+                {lastWinner ? (
+                  <>
+                    {" "}
+                    — vainqueur{" "}
+                    <span className="font-medium text-foreground">
+                      {lastWinner}
+                    </span>
+                  </>
+                ) : null}
+              </a>
+            ) : null}
+
             {game.parentGame ? (
               <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
                 <Puzzle className="size-3.5" />
@@ -189,7 +271,7 @@ export function GameDetailView({
             ) : null}
 
             {/* Badges : statut, tags, source */}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1 sm:justify-start">
               {game.wishlist ? (
                 <Badge
                   variant="secondary"
@@ -220,119 +302,110 @@ export function GameDetailView({
               ) : null}
             </div>
           </div>
-
-          {/* Actions */}
-          <div className="flex flex-wrap items-center gap-2">
-            {tableModeHref ? (
-              <Link
-                href={tableModeHref}
-                className={buttonVariants({ size: "default" })}
-              >
-                <BookOpen />
-                Mode table
-              </Link>
-            ) : null}
-            <ToggleWishlistButton
-              gameId={game.id}
-              isWishlist={game.wishlist}
-              action={toggleWishlistAction}
-            />
-            <Link
-              href={`/library/${game.id}/edit`}
-              className={buttonVariants({
-                variant: "outline",
-                size: "default",
-              })}
-            >
-              <Edit />
-              Éditer
-            </Link>
-            <DeleteGameDialog
-              gameId={game.id}
-              gameName={game.name}
-              action={deleteAction}
-              redirectAfterDelete={redirectAfterDelete}
-            />
-          </div>
-
-          {/* Indicateur "déjà joué N fois" — seulement si pertinent */}
-          {playStats.totalPlayed > 0 ? (
-            <div className="inline-flex w-fit items-center gap-2 rounded-lg bg-muted px-3 py-1.5 text-xs text-muted-foreground">
-              <History className="size-3.5" />
-              Joué {playStats.totalPlayed} fois en soirée
-            </div>
-          ) : null}
         </div>
       </section>
 
-      {/* Stats cards : joueurs, durée, complexité, âge */}
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard
-          icon={Users}
+      {/* ================= Prêt à jouer ? ================= */}
+      {tableModeHref ? (
+        <section className="animate-fade-up flex flex-wrap items-center gap-4 rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-amber-100/50 p-5 [animation-delay:60ms] dark:border-amber-900 dark:from-amber-950 dark:to-amber-950/40">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white shadow-sm">
+            <BookOpen className="size-5" />
+          </span>
+          <div className="min-w-40 flex-1">
+            <p className="font-semibold">Prêt à jouer ?</p>
+            <p className="text-sm text-muted-foreground">
+              {game.explainMinutes != null
+                ? `Règles expliquées en ~${game.explainMinutes} min. `
+                : null}
+              L&apos;aide de jeu complète est plus bas sur cette page.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href={tableModeHref} className={buttonVariants({ size: "default" })}>
+              <BookOpen />
+              Mode table
+            </Link>
+            <a
+              href="#aide"
+              className={buttonVariants({ variant: "outline", size: "default" })}
+            >
+              Voir l&apos;aide
+            </a>
+          </div>
+        </section>
+      ) : editAidHref ? (
+        <Link
+          href={editAidHref}
+          className="animate-fade-up group flex items-center gap-4 rounded-xl border border-dashed border-amber-300 bg-amber-50/50 p-5 transition [animation-delay:60ms] hover:border-amber-500 hover:bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30 dark:hover:bg-amber-950/60"
+        >
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-600/90 text-white shadow-sm transition group-hover:scale-105">
+            <Sparkles className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Crée l&apos;aide de jeu</span>
+            <span className="block text-sm text-muted-foreground">
+              Pitch, tour de jeu, actions, scoring — prêt à dégainer à la table.
+            </span>
+          </span>
+        </Link>
+      ) : null}
+
+      {/* ================= Bandeau stats unifié ================= */}
+      <section className="animate-fade-up flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border bg-card px-5 py-4 [animation-delay:120ms]">
+        <StatItem
+          icon={<Users className="size-4 text-amber-600" />}
           label="Joueurs"
-          value={formatPlayers(game.minPlayers, game.maxPlayers)}
-          accent="bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+          value={formatPlayersLong(game.minPlayers, game.maxPlayers)}
         />
-        <StatCard
-          icon={Clock}
+        <StatItem
+          icon={<Clock className="size-4 text-amber-600" />}
           label="Durée"
           value={duration ?? "—"}
-          accent="bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300"
         />
-        <StatCard
-          icon={PenLine}
+        <StatItem
+          icon={<PenLine className="size-4 text-amber-600" />}
           label="Complexité"
           value={
             game.complexity != null ? (
               <span className="inline-flex items-center gap-1.5">
+                {complexityLabel(game.complexity)}
                 <ComplexityDots value={game.complexity} />
-                <span className="text-xs text-muted-foreground">
-                  {game.complexity.toFixed(1)}
-                </span>
               </span>
             ) : (
               "—"
             )
           }
-          accent="bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
         />
-        <StatCard
-          icon={Baby}
+        <StatItem
+          icon={<Baby className="size-4 text-amber-600" />}
           label="Âge"
           value={game.minAge != null ? `${game.minAge}+` : "—"}
-          accent="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
         />
+        {game.setupMinutes != null ? (
+          <StatItem
+            icon={<Clock className="size-4 text-amber-600" />}
+            label="Installation"
+            value={`~${game.setupMinutes} min`}
+          />
+        ) : null}
+        {game.explainMinutes != null ? (
+          <StatItem
+            icon={<BookOpen className="size-4 text-amber-600" />}
+            label="Explication"
+            value={`~${game.explainMinutes} min`}
+          />
+        ) : null}
+        {game.storageLocation ? (
+          <StatItem
+            icon={<Archive className="size-4 text-amber-600" />}
+            label="Rangement"
+            value={game.storageLocation}
+          />
+        ) : null}
       </section>
 
-      {/* Logistique : installation / explication / rangement — affichée
-          seulement si au moins un champ est renseigné. */}
-      {game.setupMinutes != null ||
-      game.explainMinutes != null ||
-      game.storageLocation ? (
-        <section className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border bg-card px-5 py-3 text-sm">
-          {game.setupMinutes != null ? (
-            <span className="inline-flex items-center gap-1.5">
-              <Clock className="size-4 text-muted-foreground" />
-              Installation ~{game.setupMinutes} min
-            </span>
-          ) : null}
-          {game.explainMinutes != null ? (
-            <span className="inline-flex items-center gap-1.5">
-              <BookOpen className="size-4 text-muted-foreground" />
-              Explication ~{game.explainMinutes} min
-            </span>
-          ) : null}
-          {game.storageLocation ? (
-            <span className="inline-flex items-center gap-1.5">
-              <Archive className="size-4 text-muted-foreground" />
-              {game.storageLocation}
-            </span>
-          ) : null}
-        </section>
-      ) : null}
-
       {/* Contenu : description + notes personnelles côte à côte */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <section className="animate-fade-up grid grid-cols-1 gap-4 [animation-delay:180ms] lg:grid-cols-3">
         {/* Description (2/3 sur desktop) */}
         <div className="space-y-3 lg:col-span-2">
           <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
@@ -346,13 +419,6 @@ export function GameDetailView({
                 Aucune description pour ce jeu. Édite-le pour en ajouter une.
               </p>
             )}
-            {/* Fallback : si on a min/max joueurs verbeux ou éditeur que
-                les stats cards ne montrent pas en clair, on les affiche
-                ici en complément (rarement utile mais cohérent). */}
-            <p className="mt-3 text-xs text-muted-foreground">
-              {formatPlayersLong(game.minPlayers, game.maxPlayers)}
-              {game.publisher ? <> · Édité par {game.publisher}</> : null}
-            </p>
           </div>
         </div>
 
@@ -400,7 +466,7 @@ export function GameDetailView({
       {/* Règles — section pleine largeur, affichée seulement si remplie.
           Rendue en Markdown léger (gras, italique, listes, liens). */}
       {game.rules ? (
-        <section className="space-y-3">
+        <section className="animate-fade-up space-y-3 [animation-delay:240ms]">
           <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
             <BookOpen className="size-4" />
             Règles
@@ -413,23 +479,51 @@ export function GameDetailView({
 
       {/* Extensions / Jeu de base — section pleine largeur. Le composant
           se charge de décider quoi afficher selon le statut du jeu. */}
-      <ExtensionsSection
-        gameId={game.id}
-        parentGame={game.parentGame}
-        extensions={game.extensions.map((e) => ({
-          id: e.id,
-          name: e.name,
-          imageUrl: e.imageUrl,
-          thumbnailUrl: e.thumbnailUrl,
-          wishlist: e.wishlist,
-        }))}
-        linkableGames={linkableGames}
-        linkAction={linkExtensionAction}
-        unlinkAction={unlinkExtensionAction}
-      />
+      <div className="animate-fade-up [animation-delay:300ms]">
+        <ExtensionsSection
+          gameId={game.id}
+          parentGame={game.parentGame}
+          extensions={game.extensions.map((e) => ({
+            id: e.id,
+            name: e.name,
+            imageUrl: e.imageUrl,
+            thumbnailUrl: e.thumbnailUrl,
+            wishlist: e.wishlist,
+          }))}
+          linkableGames={linkableGames}
+          linkAction={linkExtensionAction}
+          unlinkAction={unlinkExtensionAction}
+        />
+      </div>
 
-      {/* Historique des parties — auto-caché si totalPlayed=0. */}
-      <GamePlayHistory stats={playStats} history={playHistory} />
+      {/* Historique des parties — auto-caché si totalPlayed=0. Cible de
+          l'ancre « mémoire » du hero. */}
+      <div id="historique" className="animate-fade-up scroll-mt-20 [animation-delay:360ms]">
+        <GamePlayHistory stats={playStats} history={playHistory} />
+      </div>
+    </div>
+  );
+}
+
+/** Une stat du bandeau : icône ambre + label discret + valeur nette. */
+function StatItem({
+  icon,
+  label,
+  value,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-2.5">
+      {icon}
+      <div className="leading-tight">
+        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+          {label}
+        </p>
+        <p className="text-sm font-medium">{value}</p>
+      </div>
     </div>
   );
 }

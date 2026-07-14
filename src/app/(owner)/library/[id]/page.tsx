@@ -5,11 +5,9 @@
 
 import { notFound, redirect } from "next/navigation";
 import { GameDetailView } from "@/components/game/game-detail-view";
-import Link from "next/link";
 import { PlayerAidView } from "@/components/player-aid/player-aid-view";
 import { getPlayerAid } from "@/server/player-aid";
 import { isPlayerAidEmpty } from "@/lib/validation/player-aid";
-import { NotebookPen } from "lucide-react";
 import {
   getGameById,
   getGamePlayHistory,
@@ -74,32 +72,23 @@ export default async function LibraryGameDetailPage({
         linkExtensionAction={linkExtensionAction}
         unlinkExtensionAction={unlinkExtensionAction}
         tableModeHref={hasAid ? `/library/${id}/table` : null}
+        editAidHref={editAidHref}
+        pitch={hasAid ? (playerAid.aid.pitch ?? null) : null}
       />
+      {/* L'aide complète — cible de l'ancre « Voir l'aide » du hero. Le CTA
+          de création (si pas d'aide) est la carte ambre dans GameDetailView. */}
       {hasAid ? (
-        <PlayerAidView
-          aid={playerAid.aid}
-          editHref={editAidHref}
-          tableHref={`/library/${id}/table`}
-          shareCode={playerAid.shareCode}
-          regenerateShareAction={regenerateAidShareCodeAction.bind(null, id)}
-          expert={expertMode}
-        />
-      ) : (
-        <Link
-          href={editAidHref}
-          className="flex items-center gap-3 rounded-xl border border-dashed bg-card px-5 py-4 transition hover:border-foreground/40 hover:bg-muted/50"
-        >
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted">
-            <NotebookPen className="size-4" />
-          </div>
-          <div>
-            <p className="font-medium">Ajouter une aide de jeu</p>
-            <p className="text-xs text-muted-foreground">
-              Ordre du tour, actions, FAQ — un rappel rapide pour la table.
-            </p>
-          </div>
-        </Link>
-      )}
+        <div id="aide" className="scroll-mt-20">
+          <PlayerAidView
+            aid={playerAid.aid}
+            editHref={editAidHref}
+            tableHref={`/library/${id}/table`}
+            shareCode={playerAid.shareCode}
+            regenerateShareAction={regenerateAidShareCodeAction.bind(null, id)}
+            expert={expertMode}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

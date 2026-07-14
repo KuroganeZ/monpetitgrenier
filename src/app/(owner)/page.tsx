@@ -37,7 +37,7 @@ export default async function DashboardPage() {
 
       {/* 1. Prochaine soirée — le bloc le plus important de l'accueil. */}
       {nextNight ? (
-        <section className="space-y-3">
+        <section className="animate-fade-up space-y-3">
           <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
             Prochaine soirée
           </h2>
@@ -106,7 +106,7 @@ export default async function DashboardPage() {
           </div>
         </section>
       ) : (
-        <section>
+        <section className="animate-fade-up">
           <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed bg-card p-5">
             <p className="font-medium">Aucune soirée à venir.</p>
             <p className="-mt-2 text-sm text-muted-foreground">
@@ -125,7 +125,7 @@ export default async function DashboardPage() {
       <Link
         href="/tonight"
         className={cn(
-          "group flex items-center gap-4 rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-amber-100/60 p-5 transition",
+          "animate-fade-up [animation-delay:60ms] group flex items-center gap-4 rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-amber-100/60 p-5 transition",
           "hover:-translate-y-0.5 hover:shadow-md active:translate-y-0",
           "dark:border-amber-900 dark:from-amber-950 dark:to-amber-950/40",
         )}
@@ -144,7 +144,7 @@ export default async function DashboardPage() {
 
       {/* 3. À (re)sortir */}
       {gamesToRevive.length > 0 ? (
-        <section className="space-y-3">
+        <section className="animate-fade-up space-y-3 [animation-delay:120ms]">
           <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
             À (re)sortir
           </h2>
@@ -185,7 +185,7 @@ export default async function DashboardPage() {
       ) : null}
 
       {/* 4. Dernière soirée + accès rapides */}
-      <section className="space-y-3">
+      <section className="animate-fade-up space-y-3 [animation-delay:180ms]">
         {lastNight ? (
           <Link
             href={`/nights/${lastNight.id}`}

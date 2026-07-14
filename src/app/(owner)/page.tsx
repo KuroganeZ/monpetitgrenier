@@ -208,7 +208,10 @@ export default async function DashboardPage() {
             {counts.collection} jeu{counts.collection > 1 ? "x" : ""}
           </Link>{" "}
           en collection ·{" "}
-          <Link href="/wishlist" className="underline-offset-2 hover:underline">
+          <Link
+            href="/library?status=wishlist"
+            className="underline-offset-2 hover:underline"
+          >
             {counts.wishlist} en wishlist
           </Link>{" "}
           ·{" "}

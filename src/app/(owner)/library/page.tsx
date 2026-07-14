@@ -1,5 +1,6 @@
-// Page bibliothèque — liste des jeux possédés (la wishlist a sa propre
-// page /wishlist).
+// Page « Mes jeux » — collection ET wishlist, segmentées par le toggle
+// Tout / Collection / Wishlist (?status=). L'ancienne page /wishlist
+// redirige ici : une seule vue, une seule logique de filtres.
 //
 // Les filtres viennent des query params, parsés par parseLibraryFilters.
 // Le filtrage est appliqué côté serveur en JS post-fetch (volume < 200
@@ -22,6 +23,7 @@ import {
 } from "@/lib/library-filters";
 import { listGames } from "@/server/games";
 import { listGameTypes } from "@/server/game-types";
+import { getRecommendationContext } from "@/server/recommendation-context";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -29,46 +31,39 @@ type Props = {
 
 export default async function LibraryPage({ searchParams }: Props) {
   const sp = await searchParams;
-  // On force status="owned" pour cette page (statut implicite, pas de UI).
-  const filters = { ...parseLibraryFilters(sp), status: "owned" as const };
+  const filters = parseLibraryFilters(sp);
 
-  const [allGames, allTypes] = await Promise.all([
-    listGames({ wishlist: false }),
+  const [allGames, allTypes, playContext] = await Promise.all([
+    listGames(),
     listGameTypes(),
+    getRecommendationContext(),
   ]);
   const filtered = applyLibraryFilters(allGames, filters);
   const hasAnyFilter = hasActiveFilters(filters);
+  const ownedCount = allGames.filter((g) => !g.wishlist).length;
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Ma bibliothèque
-          </h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Mes jeux</h1>
           <p className="mt-1 text-muted-foreground">
             {hasAnyFilter
               ? `${filtered.length} sur ${allGames.length} jeu${
                   allGames.length > 1 ? "x" : ""
                 }`
-              : `${allGames.length} jeu${
-                  allGames.length > 1 ? "x" : ""
-                } dans ta collection`}
+              : `${ownedCount} jeu${ownedCount > 1 ? "x" : ""} en collection`}
           </p>
         </div>
 
         <Link href="/library/new" className={buttonVariants({ size: "lg" })}>
           <Plus />
-          Ajouter à ma bibliothèque
+          Ajouter un jeu
         </Link>
       </div>
 
       {allGames.length > 0 ? (
-        <LibraryFilters
-          initial={filters}
-          availableTypes={allTypes}
-          hideStatusToggle
-        />
+        <LibraryFilters initial={filters} availableTypes={allTypes} />
       ) : null}
 
       {allGames.length === 0 ? (
@@ -82,7 +77,7 @@ export default async function LibraryPage({ searchParams }: Props) {
               className={buttonVariants({ size: "default" })}
             >
               <Plus />
-              Ajouter à ma bibliothèque
+              Ajouter un jeu
             </Link>
           }
         />
@@ -97,7 +92,13 @@ export default async function LibraryPage({ searchParams }: Props) {
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((game) => (
-            <GameCard key={game.id} game={game} />
+            <GameCard
+              key={game.id}
+              game={game}
+              neverPlayed={
+                !game.wishlist && !playContext.playedAtLeastOnceIds.has(game.id)
+              }
+            />
           ))}
         </div>
       )}

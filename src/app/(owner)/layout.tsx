@@ -68,7 +68,7 @@ export default async function OwnerLayout({
               Bibliothèque
             </Link>
             <Link
-              href="/wishlist"
+              href="/library?status=wishlist"
               className={buttonVariants({ variant: "ghost", size: "sm" })}
             >
               <Bookmark />

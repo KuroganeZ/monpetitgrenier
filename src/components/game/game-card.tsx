@@ -41,9 +41,11 @@ import type { GameWithNote } from "@/server/games";
 
 type Props = {
   game: GameWithNote;
+  /** Jamais marqué joué en soirée — affiche un badge « Jamais sorti ». */
+  neverPlayed?: boolean;
 };
 
-export function GameCard({ game }: Props) {
+export function GameCard({ game, neverPlayed = false }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
@@ -108,6 +110,14 @@ export function GameCard({ game }: Props) {
                     >
                       <Bookmark className="size-3" />
                       Wishlist
+                    </Badge>
+                  ) : null}
+                  {neverPlayed ? (
+                    <Badge
+                      variant="secondary"
+                      className="gap-1 bg-sky-50 font-normal text-sky-700 dark:bg-sky-950 dark:text-sky-300"
+                    >
+                      Jamais sorti
                     </Badge>
                   ) : null}
                   <TagList tags={game.types} max={4} size="sm" />

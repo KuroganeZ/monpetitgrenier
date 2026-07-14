@@ -261,6 +261,16 @@ export function ProposedGameCard({
                 {duration}
               </Badge>
             ) : null}
+            {ownedExtensions.length > 0 ? (
+              <Badge
+                variant="secondary"
+                className="gap-1 bg-violet-50 font-normal text-violet-700 dark:bg-violet-950 dark:text-violet-300"
+              >
+                <Puzzle className="size-3" />
+                {ownedExtensions.length} extension
+                {ownedExtensions.length > 1 ? "s" : ""}
+              </Badge>
+            ) : null}
             {game.complexity != null ? (
               <ComplexityDots value={game.complexity} className="ml-auto" />
             ) : null}

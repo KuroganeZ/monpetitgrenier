@@ -18,6 +18,7 @@ import { LibraryFilters } from "@/components/game/library-filters";
 import { LibraryTable } from "@/components/game/library-table";
 import {
   applyLibraryFilters,
+  foldExtensionsUnderParents,
   hasActiveFilters,
   parseLibraryFilters,
 } from "@/lib/library-filters";
@@ -39,6 +40,9 @@ export default async function LibraryPage({ searchParams }: Props) {
     getRecommendationContext(),
   ]);
   const filtered = applyLibraryFilters(allGames, filters);
+  // Extensions dont le jeu de base est visible : repliées dans son dépliant
+  // (grille + table), pas d'entrée séparée. Une seule source pour les 2 vues.
+  const displayGames = foldExtensionsUnderParents(filtered);
   const hasAnyFilter = hasActiveFilters(filters);
   const ownedCount = allGames.filter((g) => !g.wishlist).length;
 
@@ -88,19 +92,10 @@ export default async function LibraryPage({ searchParams }: Props) {
           description="Essaie d'élargir tes filtres ou de modifier ta recherche."
         />
       ) : filters.view === "table" ? (
-        <LibraryTable games={filtered} />
+        <LibraryTable games={displayGames} />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {/* En grille, une extension dont le jeu de base est affiché est
-              rangée DANS la card du parent (dépliant) au lieu d'une card
-              séparée. Si le parent n'est pas visible (filtré/recherché),
-              l'extension garde sa card — sinon elle serait introuvable. */}
-          {(() => {
-            const visibleIds = new Set(filtered.map((g) => g.id));
-            return filtered.filter(
-              (g) => !(g.parentGame && visibleIds.has(g.parentGame.id)),
-            );
-          })().map((game) => (
+          {displayGames.map((game) => (
             <GameCard
               key={game.id}
               game={game}

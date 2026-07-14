@@ -139,6 +139,21 @@ export function applyLibraryFilters(
   });
 }
 
+/**
+ * Retire de la liste les extensions dont le jeu de base est aussi présent :
+ * elles sont alors rangées dans le dépliant de leur parent (grille ET table)
+ * au lieu d'une entrée indépendante. Une extension dont le parent est
+ * filtré/absent garde son entrée propre (sinon elle serait introuvable).
+ */
+export function foldExtensionsUnderParents(
+  games: GameWithNote[],
+): GameWithNote[] {
+  const visibleIds = new Set(games.map((g) => g.id));
+  return games.filter(
+    (g) => !(g.parentGame && visibleIds.has(g.parentGame.id)),
+  );
+}
+
 /** True si au moins un filtre est actif (pour afficher "X sur Y" + reset). */
 export function hasActiveFilters(f: LibraryFilterValues): boolean {
   return (

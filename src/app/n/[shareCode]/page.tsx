@@ -29,7 +29,6 @@ import { ContributionsForm } from "@/components/night/contributions-form";
 import { GuestProposeGameDialog } from "@/components/night/guest-propose-game-dialog";
 import { LivePoller } from "@/components/night/live-poller";
 import { ProposedGameCard } from "@/components/night/proposed-game-card";
-import { RecommendationCard } from "@/components/night/recommendation-card";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
 import { RsvpControl } from "@/components/night/rsvp-control";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -38,14 +37,13 @@ import {
   estimateTotalDuration,
   formatMinutesAsDuration,
 } from "@/lib/format-game";
-import { computeRecommendation } from "@/lib/recommendation";
+import { cn } from "@/lib/utils";
 import {
   getNightByShareCode,
   getNightForGuest,
   listGamesNotInNight,
 } from "@/server/nights";
 import { getCurrentParticipant } from "@/server/participants";
-import { getRecommendationContext } from "@/server/recommendation-context";
 import { JoinForm } from "./join-form";
 import {
   guestProposeGameAction,
@@ -90,13 +88,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function GuestNightPage({ params }: Props) {
   const { shareCode } = await params;
 
-  // Parallélisé : 3 requêtes indépendantes. Le comptage de vue est géré
+  // Parallélisé : 2 requêtes indépendantes. Le comptage de vue est géré
   // hors rendu par <ViewTracker> (dans le layout) → POST /track, pour ne
   // pas être ré-incrémenté par le router.refresh() du LivePoller.
-  const [night, me, recoContext] = await Promise.all([
+  const [night, me] = await Promise.all([
     getNightForGuest(shareCode),
     getCurrentParticipant(shareCode),
-    getRecommendationContext(),
   ]);
   if (!night) notFound();
 
@@ -141,22 +138,13 @@ export default async function GuestNightPage({ params }: Props) {
     );
   }
 
-  const recommendation = computeRecommendation({
-    games: night.nightGames.map((ng) => ({
-      nightGameId: ng.id,
-      gameId: ng.game.id,
-      name: ng.game.name,
-      minPlayers: ng.game.minPlayers,
-      maxPlayers: ng.game.maxPlayers,
-      complexity: ng.game.complexity,
-      durationMin: ng.game.durationMin,
-      durationMax: ng.game.durationMax,
-      voteCount: ng.votes.length,
-      isRecentlyPlayed: recoContext.recentlyPlayedGameIds.has(ng.game.id),
-      neverPlayed: !recoContext.playedAtLeastOnceIds.has(ng.game.id),
-    })),
-    participants: night.participants.map((p) => ({ rsvp: p.rsvp })),
-  });
+  // Tant que l'invité n'a pas répondu « Tu viens ? » (soirée à venir), on
+  // ne montre que la carte de présence : on demande la réponse avant tout
+  // le reste (invités, jeux, contributions). Sur une soirée passée (read-
+  // only), on affiche tout.
+  const hasAnswered = me.rsvp != null;
+  const showRest = isPast || hasAnswered;
+  const myContrib = Boolean(me.foodContribution || me.drinkContribution);
 
   return (
     <div className="flex flex-col gap-8 py-2">
@@ -182,15 +170,8 @@ export default async function GuestNightPage({ params }: Props) {
         {night.description ? (
           <p className="pt-1 text-sm text-foreground">{night.description}</p>
         ) : null}
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <a
-            href={`/n/${shareCode}/jeux`}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            <BookOpen />
-            Jeux &amp; aides
-          </a>
-          {!isPast ? (
+        {!isPast ? (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             <a
               href={`/n/${shareCode}/calendar`}
               className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -198,16 +179,15 @@ export default async function GuestNightPage({ params }: Props) {
               <CalendarPlus />
               Ajouter à mon calendrier
             </a>
-          ) : null}
-        </div>
-        {isPast ? (
+          </div>
+        ) : (
           <p className="pt-2 text-xs italic text-muted-foreground">
             Cette soirée est passée — tu ne peux plus modifier ta réponse.
           </p>
-        ) : null}
+        )}
       </header>
 
-      {/* Ta présence */}
+      {/* 1. Ta présence — toujours en premier, c'est la porte d'entrée. */}
       <section className="space-y-3">
         <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
           Ta présence
@@ -242,175 +222,205 @@ export default async function GuestNightPage({ params }: Props) {
         </section>
       ) : null}
 
-      {/* Ce que j'apporte (nourriture + boisson) */}
-      {!isPast ? (
-        <section className="space-y-3">
-          <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
-            Ce que tu apportes
-          </h2>
-          <Card className="py-5">
-            <CardContent className="px-5">
-              <ContributionsForm
-                shareCode={shareCode}
-                initial={{
-                  foodContribution: me.foodContribution ?? "",
-                  drinkContribution: me.drinkContribution ?? "",
-                }}
-                action={setContributionsAction}
-              />
-            </CardContent>
-          </Card>
-        </section>
+      {/* Tant que pas de réponse (soirée à venir) : on invite à répondre
+          avant de dévoiler le reste. */}
+      {!showRest ? (
+        <div className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200">
+          <p>
+            <span aria-hidden>↑ </span>Réponds à{" "}
+            <span className="font-medium">« Tu viens à cette soirée ? »</span>{" "}
+            ci-dessus pour voir les invités, les jeux proposés et le reste.
+          </p>
+        </div>
       ) : null}
 
-      {/* Recommandation */}
-      <section className="space-y-3">
-        <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
-          Recommandation
-        </h2>
-        <RecommendationCard recommendation={recommendation} />
-      </section>
-
-      {/* Qui vient */}
-      <section className="space-y-3">
-        <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-          <Users className="size-4" />
-          Invités ({night.participants.length})
-        </h2>
-        <ul className="divide-y rounded-lg border bg-card">
-          {night.participants.map((p) => {
-            const isMe = p.id === me.id;
-            const hasContrib = p.foodContribution || p.drinkContribution;
-            return (
-              <li key={p.id} className="space-y-1 px-4 py-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-2 font-medium">
-                    {p.name}
-                    {isMe ? (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-                        toi
+      {showRest ? (
+        <>
+          {/* 2. Qui vient */}
+          <section className="space-y-3">
+            <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
+              <Users className="size-4" />
+              Invités ({night.participants.length})
+            </h2>
+            <ul className="divide-y rounded-lg border bg-card">
+              {night.participants.map((p) => {
+                const isMe = p.id === me.id;
+                const hasContrib = p.foodContribution || p.drinkContribution;
+                return (
+                  <li key={p.id} className="space-y-1 px-4 py-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 font-medium">
+                        {p.name}
+                        {isMe ? (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                            toi
+                          </span>
+                        ) : null}
                       </span>
+                      <RsvpBadge rsvp={p.rsvp} />
+                    </div>
+                    {hasContrib ? (
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        {p.foodContribution ? (
+                          <span className="inline-flex items-center gap-1">
+                            <UtensilsCrossed className="size-3" />
+                            {p.foodContribution}
+                          </span>
+                        ) : null}
+                        {p.drinkContribution ? (
+                          <span className="inline-flex items-center gap-1">
+                            <GlassWater className="size-3" />
+                            {p.drinkContribution}
+                          </span>
+                        ) : null}
+                      </div>
                     ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          {/* 3. Jeux proposés */}
+          <section className="space-y-3">
+            <h2 className="flex flex-wrap items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
+              <Gamepad2 className="size-4" />
+              Jeux proposés ({night.nightGames.length})
+              {(() => {
+                const totalDuration = estimateTotalDuration(
+                  night.nightGames.map((ng) => ng.game),
+                );
+                return totalDuration != null ? (
+                  <span className="text-xs font-normal normal-case tracking-normal text-muted-foreground">
+                    · ~{formatMinutesAsDuration(totalDuration)} si on joue à tout
                   </span>
-                  <RsvpBadge rsvp={p.rsvp} />
-                </div>
-                {hasContrib ? (
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                    {p.foodContribution ? (
-                      <span className="inline-flex items-center gap-1">
-                        <UtensilsCrossed className="size-3" />
-                        {p.foodContribution}
-                      </span>
-                    ) : null}
-                    {p.drinkContribution ? (
-                      <span className="inline-flex items-center gap-1">
-                        <GlassWater className="size-3" />
-                        {p.drinkContribution}
-                      </span>
-                    ) : null}
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+                ) : null;
+              })()}
+            </h2>
 
-      {/* Jeux proposés */}
-      <section className="space-y-3">
-        <h2 className="flex flex-wrap items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-          <Gamepad2 className="size-4" />
-          Jeux proposés ({night.nightGames.length})
-          {(() => {
-            const totalDuration = estimateTotalDuration(
-              night.nightGames.map((ng) => ng.game),
-            );
-            return totalDuration != null ? (
-              <span className="text-xs font-normal normal-case tracking-normal text-muted-foreground">
-                · ~{formatMinutesAsDuration(totalDuration)} si on joue à tout
-              </span>
-            ) : null;
-          })()}
-        </h2>
+            {/* Accès mis en avant aux fiches + aides de jeu (mode table). */}
+            <a
+              href={`/n/${shareCode}/jeux`}
+              className={cn(
+                buttonVariants({ size: "sm" }),
+                "bg-sky-600 text-white hover:bg-sky-700 dark:bg-sky-600 dark:hover:bg-sky-700",
+              )}
+            >
+              <BookOpen />
+              Voir les jeux &amp; leurs aides
+            </a>
 
-        {/* CTA "Propose un jeu de la biblio" — visible si l'invité peut
-            (RSVP YES/MAYBE + soirée non passée). Une fois proposé, le
-            CTA est remplacé par un bandeau "Tu as proposé X — Retirer". */}
-        {!isPast ? (() => {
-          const myProposedNightGame = night.nightGames.find(
-            (ng) => ng.proposedByParticipant?.id === me.id,
-          );
-          const myProposal = myProposedNightGame
-            ? {
-                nightGameId: myProposedNightGame.id,
-                gameName: myProposedNightGame.game.name,
-              }
-            : null;
-          const canPropose = me.rsvp === "YES" || me.rsvp === "MAYBE";
-          const cannotProposeReason =
-            "Réponds oui ou peut-être ci-dessus pour proposer un jeu.";
-          return (
-            <GuestProposeGameDialog
-              shareCode={shareCode}
-              availableGames={availableGames}
-              myProposal={myProposal}
-              canPropose={canPropose}
-              cannotProposeReason={cannotProposeReason}
-              proposeAction={guestProposeGameAction}
-              unproposeAction={guestUnproposeGameAction}
-            />
-          );
-        })() : null}
-
-        {night.nightGames.length > 0 &&
-        !isPast &&
-        me.rsvp !== "YES" &&
-        me.rsvp !== "MAYBE" ? (
-          <div className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200">
-            <p>
-              <span aria-hidden>↑ </span>Réponds{" "}
-              <span className="font-medium">oui</span> ou{" "}
-              <span className="font-medium">peut-être</span> ci-dessus pour
-              pouvoir voter sur les jeux.
-            </p>
-          </div>
-        ) : null}
-        {night.nightGames.length === 0 ? (
-          <EmptyState
-            icon={Gamepad2}
-            title="Aucun jeu proposé pour le moment"
-            description="L'organisateur en ajoutera bientôt — ou propose-en un toi-même via le bouton ci-dessus."
-          />
-        ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {night.nightGames.map((ng) => {
-              const iVoted = ng.votes.some((v) => v.participantId === me.id);
-              const canVote =
-                !isPast && (me.rsvp === "YES" || me.rsvp === "MAYBE");
-              const cannotVoteReason = isPast
-                ? "Cette soirée est passée."
-                : "Réponds oui ou peut-être pour voter.";
-              const isMyProposal =
-                ng.proposedByParticipant?.id === me.id;
+            {/* CTA "Propose un jeu de la biblio" — visible si l'invité peut
+                (RSVP YES/MAYBE + soirée non passée). Une fois proposé, le
+                CTA est remplacé par un bandeau "Tu as proposé X — Retirer". */}
+            {!isPast ? (() => {
+              const myProposedNightGame = night.nightGames.find(
+                (ng) => ng.proposedByParticipant?.id === me.id,
+              );
+              const myProposal = myProposedNightGame
+                ? {
+                    nightGameId: myProposedNightGame.id,
+                    gameName: myProposedNightGame.game.name,
+                  }
+                : null;
+              const canPropose = me.rsvp === "YES" || me.rsvp === "MAYBE";
+              const cannotProposeReason =
+                "Réponds oui ou peut-être ci-dessus pour proposer un jeu.";
               return (
-                <ProposedGameCard
-                  key={ng.id}
-                  game={ng.game}
-                  nightGameId={ng.id}
+                <GuestProposeGameDialog
                   shareCode={shareCode}
-                  voteCount={ng.votes.length}
-                  iVoted={iVoted}
-                  canVote={canVote}
-                  cannotVoteReason={cannotVoteReason}
-                  proposedBy={ng.proposedByParticipant}
-                  isMyProposal={isMyProposal}
-                  toggleVoteAction={toggleVoteAction}
+                  availableGames={availableGames}
+                  myProposal={myProposal}
+                  canPropose={canPropose}
+                  cannotProposeReason={cannotProposeReason}
+                  proposeAction={guestProposeGameAction}
+                  unproposeAction={guestUnproposeGameAction}
                 />
               );
-            })}
-          </div>
-        )}
-      </section>
+            })() : null}
+
+            {night.nightGames.length > 0 &&
+            !isPast &&
+            me.rsvp !== "YES" &&
+            me.rsvp !== "MAYBE" ? (
+              <div className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200">
+                <p>
+                  <span aria-hidden>↑ </span>Réponds{" "}
+                  <span className="font-medium">oui</span> ou{" "}
+                  <span className="font-medium">peut-être</span> ci-dessus pour
+                  pouvoir voter sur les jeux.
+                </p>
+              </div>
+            ) : null}
+            {night.nightGames.length === 0 ? (
+              <EmptyState
+                icon={Gamepad2}
+                title="Aucun jeu proposé pour le moment"
+                description="L'organisateur en ajoutera bientôt — ou propose-en un toi-même via le bouton ci-dessus."
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {night.nightGames.map((ng) => {
+                  const iVoted = ng.votes.some(
+                    (v) => v.participantId === me.id,
+                  );
+                  const canVote =
+                    !isPast && (me.rsvp === "YES" || me.rsvp === "MAYBE");
+                  const cannotVoteReason = isPast
+                    ? "Cette soirée est passée."
+                    : "Réponds oui ou peut-être pour voter.";
+                  const isMyProposal =
+                    ng.proposedByParticipant?.id === me.id;
+                  return (
+                    <ProposedGameCard
+                      key={ng.id}
+                      game={ng.game}
+                      nightGameId={ng.id}
+                      shareCode={shareCode}
+                      voteCount={ng.votes.length}
+                      iVoted={iVoted}
+                      canVote={canVote}
+                      cannotVoteReason={cannotVoteReason}
+                      proposedBy={ng.proposedByParticipant}
+                      isMyProposal={isMyProposal}
+                      toggleVoteAction={toggleVoteAction}
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* 4. Ce que tu apportes — facultatif, replié par défaut (ouvert
+              si déjà renseigné). Dépliant natif : zéro JS. */}
+          {!isPast ? (
+            <section>
+              <details
+                open={myContrib}
+                className="group rounded-lg border bg-card"
+              >
+                <summary className="flex cursor-pointer select-none items-center gap-2 px-5 py-4 text-sm font-medium">
+                  <UtensilsCrossed className="size-4 text-muted-foreground" />
+                  Ce que tu apportes
+                  <span className="ml-auto text-xs font-normal text-muted-foreground group-open:hidden">
+                    Facultatif — clique pour ajouter
+                  </span>
+                </summary>
+                <div className="border-t px-5 py-4">
+                  <ContributionsForm
+                    shareCode={shareCode}
+                    initial={{
+                      foodContribution: me.foodContribution ?? "",
+                      drinkContribution: me.drinkContribution ?? "",
+                    }}
+                    action={setContributionsAction}
+                  />
+                </div>
+              </details>
+            </section>
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }

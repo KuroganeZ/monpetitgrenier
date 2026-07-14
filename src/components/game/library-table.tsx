@@ -145,6 +145,39 @@ function LibraryTableRow({ game }: { game: GameWithNote }) {
                 Extension de {game.parentGame.name}
               </p>
             ) : null}
+            {/* Dépliant extensions : mêmes règles que la grille (les
+                extensions du jeu sont rangées ici plutôt qu'en lignes
+                indépendantes, cf. foldExtensionsUnderParents). */}
+            {game.extensions.length > 0 ? (
+              <details className="mt-0.5">
+                <summary className="inline-flex cursor-pointer select-none items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+                  <Puzzle className="size-3" />
+                  {game.extensions.length} extension
+                  {game.extensions.length > 1 ? "s" : ""}
+                </summary>
+                <ul className="mt-1 space-y-0.5 pl-4">
+                  {game.extensions.map((ext) => (
+                    <li key={ext.id}>
+                      <Link
+                        href={
+                          ext.wishlist
+                            ? `/wishlist/${ext.id}`
+                            : `/library/${ext.id}`
+                        }
+                        className="inline-flex items-center gap-1.5 text-xs underline-offset-2 hover:underline"
+                      >
+                        {ext.name}
+                        {ext.wishlist ? (
+                          <span className="rounded-full bg-violet-100 px-1.5 text-[10px] text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                            wishlist
+                          </span>
+                        ) : null}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
           </div>
         </div>
       </td>

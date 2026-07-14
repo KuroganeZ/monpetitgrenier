@@ -91,6 +91,11 @@ type Props = {
   linkableGames: LinkableGame[];
   linkExtensionAction: LinkExtensionAction;
   unlinkExtensionAction: UnlinkExtensionAction;
+  /**
+   * Lien « Mode table » (grand affichage pendant la partie) — fourni par la
+   * page hôte quand le jeu a une aide non vide. null = pas de bouton.
+   */
+  tableModeHref?: string | null;
 };
 
 export function GameDetailView({
@@ -105,6 +110,7 @@ export function GameDetailView({
   linkableGames,
   linkExtensionAction,
   unlinkExtensionAction,
+  tableModeHref = null,
 }: Props) {
   const duration = formatDuration(game.durationMin, game.durationMax);
   const note = game.personalNote;
@@ -216,6 +222,15 @@ export function GameDetailView({
 
           {/* Actions */}
           <div className="flex flex-wrap items-center gap-2">
+            {tableModeHref ? (
+              <Link
+                href={tableModeHref}
+                className={buttonVariants({ size: "default" })}
+              >
+                <BookOpen />
+                Mode table
+              </Link>
+            ) : null}
             <ToggleWishlistButton
               gameId={game.id}
               isWishlist={game.wishlist}

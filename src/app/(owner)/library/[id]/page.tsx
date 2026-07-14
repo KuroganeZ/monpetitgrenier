@@ -73,6 +73,7 @@ export default async function LibraryGameDetailPage({
         linkableGames={linkableGames}
         linkExtensionAction={linkExtensionAction}
         unlinkExtensionAction={unlinkExtensionAction}
+        tableModeHref={hasAid ? `/library/${id}/table` : null}
       />
       {hasAid ? (
         <PlayerAidView

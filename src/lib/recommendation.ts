@@ -111,7 +111,8 @@ function evaluateCompatibility(
   };
 }
 
-function compareByScore(a: GameEvaluation, b: GameEvaluation): number {
+/** Tri par score (exporté : réutilisé par le sélecteur « Ce soir ? »). */
+export function compareByScore(a: GameEvaluation, b: GameEvaluation): number {
   // Primaire : nombre de votes (descendant).
   if (a.voteCount !== b.voteCount) return b.voteCount - a.voteCount;
 

@@ -1,32 +1,31 @@
-// Tableau de bord — route /, accueil du propriétaire.
-// La protection auth est faite par le layout (owner) parent.
+// Accueil owner — le tableau de bord répond à « il se passe quoi, je fais
+// quoi ? » au lieu de dupliquer la navigation :
+//   1. Prochaine soirée (jauge RSVP, jeu en tête des votes) — ou CTA en créer
+//   2. Raccourci « Ce soir ? » (moteur de décision)
+//   3. À (re)sortir : jeux jamais joués / pas sortis depuis longtemps
+//   4. Dernière soirée passée (souvenir) + accès rapides discrets
 
 import Link from "next/link";
-import { ArrowRight, Bookmark, Library, PartyPopper } from "lucide-react";
-import { auth } from "@/auth";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { db } from "@/lib/db";
+  ArrowRight,
+  Calendar,
+  Dices,
+  Heart,
+  MapPin,
+  PartyPopper,
+  Sparkles,
+  Users,
+} from "lucide-react";
+import { auth } from "@/auth";
+import { buttonVariants } from "@/components/ui/button";
+import { formatNightDate } from "@/lib/format-date";
+import { getHomeData } from "@/server/home";
+import { cn } from "@/lib/utils";
 
 export default async function DashboardPage() {
-  const session = await auth();
+  const [session, data] = await Promise.all([auth(), getHomeData()]);
   const name = session?.user?.name ?? "";
-
-  // Stats minimales en parallèle pour ne pas bloquer l'affichage.
-  // Le compteur "bibliothèque" exclut la wishlist (qui a sa propre carte).
-  const now = new Date();
-  const [collectionCount, wishlistCount, upcomingCount, pastCount] =
-    await Promise.all([
-      db.game.count({ where: { wishlist: false } }),
-      db.game.count({ where: { wishlist: true } }),
-      db.night.count({ where: { date: { gte: now } } }),
-      db.night.count({ where: { date: { lt: now } } }),
-    ]);
+  const { nextNight, lastNight, gamesToRevive, counts } = data;
 
   return (
     <div className="flex flex-col gap-8 py-4 lg:py-8">
@@ -34,87 +33,191 @@ export default async function DashboardPage() {
         <h1 className="text-3xl font-semibold tracking-tight">
           Bonjour {name} !
         </h1>
-        <p className="mt-1 text-muted-foreground">
-          Que veux-tu faire aujourd&apos;hui ?
+      </div>
+
+      {/* 1. Prochaine soirée — le bloc le plus important de l'accueil. */}
+      {nextNight ? (
+        <section className="space-y-3">
+          <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+            Prochaine soirée
+          </h2>
+          <div className="overflow-hidden rounded-xl border bg-card">
+            <div className="space-y-3 p-5">
+              <div>
+                <p className="text-xl font-semibold tracking-tight">
+                  {nextNight.title}
+                </p>
+                <div className="mt-1 space-y-1 text-sm text-muted-foreground">
+                  <p className="flex items-center gap-2">
+                    <Calendar className="size-4 shrink-0" />
+                    <span className="capitalize">
+                      {formatNightDate(nextNight.date)}
+                    </span>
+                  </p>
+                  {nextNight.location ? (
+                    <p className="flex items-center gap-2">
+                      <MapPin className="size-4 shrink-0" />
+                      {nextNight.location}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                <span className="inline-flex items-center gap-1.5">
+                  <Users className="size-4 text-emerald-600" />
+                  <strong>{nextNight.yesCount}</strong> oui
+                  {nextNight.maybeCount > 0 ? (
+                    <span className="text-muted-foreground">
+                      · {nextNight.maybeCount} peut-être
+                    </span>
+                  ) : null}
+                  <span className="text-muted-foreground">
+                    / {nextNight.participantCount} inscrit
+                    {nextNight.participantCount > 1 ? "s" : ""}
+                  </span>
+                </span>
+                {nextNight.topGame ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Heart className="size-4 fill-rose-500 text-rose-500" />
+                    En tête : <strong>{nextNight.topGame.name}</strong>
+                    <span className="text-muted-foreground">
+                      ({nextNight.topGame.voteCount})
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground">
+                    {nextNight.gameCount} jeu
+                    {nextNight.gameCount > 1 ? "x" : ""} proposé
+                    {nextNight.gameCount > 1 ? "s" : ""} · pas encore de vote
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="border-t bg-muted/30 p-3">
+              <Link
+                href={`/nights/${nextNight.id}`}
+                className={buttonVariants({ size: "sm" })}
+              >
+                Préparer la soirée
+                <ArrowRight className="size-4" />
+              </Link>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section>
+          <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed bg-card p-5">
+            <p className="font-medium">Aucune soirée à venir.</p>
+            <p className="-mt-2 text-sm text-muted-foreground">
+              C&apos;est le moment d&apos;en lancer une et d&apos;envoyer le
+              lien.
+            </p>
+            <Link href="/nights/new" className={buttonVariants({ size: "sm" })}>
+              <PartyPopper className="size-4" />
+              Organiser une soirée
+            </Link>
+          </div>
+        </section>
+      )}
+
+      {/* 2. Raccourci « Ce soir ? » */}
+      <Link
+        href="/tonight"
+        className={cn(
+          "group flex items-center gap-4 rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-amber-100/60 p-5 transition",
+          "hover:-translate-y-0.5 hover:shadow-md active:translate-y-0",
+          "dark:border-amber-900 dark:from-amber-950 dark:to-amber-950/40",
+        )}
+      >
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white shadow-sm">
+          <Sparkles className="size-6" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">On joue à quoi ce soir ?</span>
+          <span className="block text-sm text-muted-foreground">
+            Joueurs, temps, humeur — je te propose le bon jeu.
+          </span>
+        </span>
+        <ArrowRight className="size-5 shrink-0 text-amber-700 transition group-hover:translate-x-1 dark:text-amber-400" />
+      </Link>
+
+      {/* 3. À (re)sortir */}
+      {gamesToRevive.length > 0 ? (
+        <section className="space-y-3">
+          <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+            À (re)sortir
+          </h2>
+          <div className="grid grid-cols-3 gap-3">
+            {gamesToRevive.map((g) => (
+              <Link
+                key={g.id}
+                href={`/library/${g.id}`}
+                className="group overflow-hidden rounded-xl border bg-card transition hover:-translate-y-0.5 hover:shadow-md active:translate-y-0"
+              >
+                <div className="h-20 bg-muted sm:h-28">
+                  {g.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={g.imageUrl}
+                      alt=""
+                      loading="lazy"
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex size-full items-center justify-center bg-gradient-to-br from-amber-50 to-amber-100 text-amber-700 dark:from-amber-950 dark:to-amber-900 dark:text-amber-300">
+                      <Dices className="size-8 opacity-60" />
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-1 p-2.5 sm:p-3">
+                  <p className="line-clamp-2 text-sm font-medium leading-tight">
+                    {g.name}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {g.neverPlayed ? "Jamais sorti" : "Pas sorti récemment"}
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {/* 4. Dernière soirée + accès rapides */}
+      <section className="space-y-3">
+        {lastNight ? (
+          <Link
+            href={`/nights/${lastNight.id}`}
+            className="flex items-center gap-3 rounded-xl border bg-card p-4 transition active:bg-muted/50"
+          >
+            <Calendar className="size-5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">
+                Dernière soirée : {lastNight.title}
+              </span>
+              <span className="block text-xs capitalize text-muted-foreground">
+                {formatNightDate(lastNight.date)}
+              </span>
+            </span>
+            <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+          </Link>
+        ) : null}
+        <p className="text-sm text-muted-foreground">
+          <Link href="/library" className="font-medium text-foreground underline-offset-2 hover:underline">
+            {counts.collection} jeu{counts.collection > 1 ? "x" : ""}
+          </Link>{" "}
+          en collection ·{" "}
+          <Link href="/wishlist" className="underline-offset-2 hover:underline">
+            {counts.wishlist} en wishlist
+          </Link>{" "}
+          ·{" "}
+          <Link href="/nights" className="underline-offset-2 hover:underline">
+            {counts.past} soirée{counts.past > 1 ? "s" : ""} passée
+            {counts.past > 1 ? "s" : ""}
+          </Link>
         </p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        <Link
-          href="/library"
-          className="group rounded-xl [-webkit-touch-callout:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Card className="h-full min-h-[220px] py-6 transition group-hover:ring-2 group-hover:ring-amber-400 group-active:ring-2 group-active:ring-amber-400">
-            <CardHeader className="px-6">
-              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-                <Library className="size-6" />
-              </div>
-              <CardTitle className="text-xl">Ma bibliothèque</CardTitle>
-              <CardDescription>
-                {collectionCount === 0
-                  ? "Aucun jeu pour l'instant — ajoute-en un."
-                  : `${collectionCount} jeu${collectionCount > 1 ? "x" : ""} dans ta collection.`}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="px-6">
-              <span className="inline-flex items-center gap-1 text-sm font-medium text-amber-700 transition group-hover:gap-2 dark:text-amber-300">
-                Explorer
-                <ArrowRight className="size-4" />
-              </span>
-            </CardContent>
-          </Card>
-        </Link>
-
-        <Link
-          href="/wishlist"
-          className="group rounded-xl [-webkit-touch-callout:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Card className="h-full min-h-[220px] py-6 transition group-hover:ring-2 group-hover:ring-violet-400 group-active:ring-2 group-active:ring-violet-400">
-            <CardHeader className="px-6">
-              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
-                <Bookmark className="size-6" />
-              </div>
-              <CardTitle className="text-xl">Ma wishlist</CardTitle>
-              <CardDescription>
-                {wishlistCount === 0
-                  ? "Pas encore de jeu à suivre."
-                  : `${wishlistCount} jeu${wishlistCount > 1 ? "x" : ""} à suivre.`}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="px-6">
-              <span className="inline-flex items-center gap-1 text-sm font-medium text-violet-700 transition group-hover:gap-2 dark:text-violet-300">
-                Découvrir
-                <ArrowRight className="size-4" />
-              </span>
-            </CardContent>
-          </Card>
-        </Link>
-
-        <Link
-          href="/nights"
-          className="group rounded-xl [-webkit-touch-callout:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Card className="h-full min-h-[220px] py-6 transition group-hover:ring-2 group-hover:ring-emerald-500 group-active:ring-2 group-active:ring-emerald-500">
-            <CardHeader className="px-6">
-              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                <PartyPopper className="size-6" />
-              </div>
-              <CardTitle className="text-xl">Mes soirées</CardTitle>
-              <CardDescription>
-                {upcomingCount === 0 && pastCount === 0
-                  ? "Pas encore de soirée organisée."
-                  : `${upcomingCount} à venir · ${pastCount} passée${pastCount > 1 ? "s" : ""}.`}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="px-6">
-              <span className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700 transition group-hover:gap-2 dark:text-emerald-300">
-                Organiser
-                <ArrowRight className="size-4" />
-              </span>
-            </CardContent>
-          </Card>
-        </Link>
-      </div>
+      </section>
     </div>
   );
 }

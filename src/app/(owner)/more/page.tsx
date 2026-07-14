@@ -1,0 +1,58 @@
+// Page « Plus » — destination du 5e onglet de la bottom nav mobile.
+// Regroupe les sections secondaires (wishlist, classements, historique,
+// paramètres) et la déconnexion. Sur desktop ces liens sont dans le header,
+// mais la page reste accessible (inoffensif).
+
+import Link from "next/link";
+import {
+  Bookmark,
+  ChevronRight,
+  History,
+  LogOut,
+  Settings,
+  Trophy,
+} from "lucide-react";
+import { signOut } from "@/auth";
+import { Button } from "@/components/ui/button";
+
+const LINKS = [
+  { href: "/wishlist", label: "Ma wishlist", icon: Bookmark },
+  { href: "/leaderboard", label: "Classements", icon: Trophy },
+  { href: "/history", label: "Historique des parties", icon: History },
+  { href: "/settings", label: "Paramètres", icon: Settings },
+];
+
+export default function MorePage() {
+  async function logoutAction() {
+    "use server";
+    await signOut({ redirectTo: "/login" });
+  }
+
+  return (
+    <div className="flex flex-col gap-6 py-4 lg:py-6">
+      <h1 className="text-3xl font-semibold tracking-tight">Plus</h1>
+
+      <ul className="divide-y rounded-xl border bg-card">
+        {LINKS.map(({ href, label, icon: Icon }) => (
+          <li key={href}>
+            <Link
+              href={href}
+              className="flex min-h-14 items-center gap-3 px-4 transition active:bg-muted/50"
+            >
+              <Icon className="size-5 text-muted-foreground" />
+              <span className="flex-1 font-medium">{label}</span>
+              <ChevronRight className="size-4 text-muted-foreground" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      <form action={logoutAction}>
+        <Button type="submit" variant="outline" className="w-full sm:w-auto">
+          <LogOut className="size-4" />
+          Se déconnecter
+        </Button>
+      </form>
+    </div>
+  );
+}

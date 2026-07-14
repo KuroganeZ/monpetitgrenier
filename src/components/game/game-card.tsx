@@ -62,10 +62,21 @@ export function GameCard({ game, neverPlayed = false }: Props) {
 
   return (
     <>
-      <button
-        type="button"
+      {/* div role=button (pas <button>) : la card contient désormais des
+          éléments interactifs imbriqués (dépliant extensions, liens) —
+          interdits dans un vrai <button>. Même pattern que
+          proposed-game-card. */}
+      <div
+        role="button"
+        tabIndex={0}
         onClick={() => setOpen(true)}
-        className="group block w-full rounded-xl text-left [-webkit-touch-callout:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onKeyDown={(e) => {
+          if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
+        className="group block w-full cursor-pointer rounded-xl text-left [-webkit-touch-callout:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Card className="h-full overflow-hidden pb-5 pt-0 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:scale-[1.02] group-hover:shadow-lg group-hover:ring-2 group-hover:ring-foreground/30 group-active:scale-[0.99] group-active:ring-2 group-active:ring-foreground/30">
           {game.imageUrl ? (
@@ -156,6 +167,44 @@ export function GameCard({ game, neverPlayed = false }: Props) {
               <button> donc on ne peut pas imbriquer des <Link> (HTML
               invalide) — on utilise router.push + stopPropagation pour
               ne pas déclencher l'ouverture du Dialog en même temps. */}
+          {/* Dépliant extensions : les extensions ne sont plus des cards
+              top-level dans la grille (rangées sous leur jeu de base). Clic
+              sur summary/liens = stopPropagation pour ne pas ouvrir le
+              Dialog. */}
+          {game.extensions.length > 0 ? (
+            <details
+              className="mx-5 mt-1 rounded-lg border bg-muted/30"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <summary className="cursor-pointer select-none px-3 py-2 text-xs font-medium text-muted-foreground hover:text-foreground">
+                <Puzzle className="mr-1 inline-block size-3 -translate-y-px" />
+                {game.extensions.length} extension
+                {game.extensions.length > 1 ? "s" : ""}
+              </summary>
+              <ul className="space-y-1 border-t px-3 py-2">
+                {game.extensions.map((ext) => (
+                  <li key={ext.id}>
+                    <Link
+                      href={
+                        ext.wishlist
+                          ? `/wishlist/${ext.id}`
+                          : `/library/${ext.id}`
+                      }
+                      className="inline-flex items-center gap-1.5 text-xs underline-offset-2 hover:underline"
+                    >
+                      {ext.name}
+                      {ext.wishlist ? (
+                        <span className="rounded-full bg-violet-100 px-1.5 text-[10px] text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                          wishlist
+                        </span>
+                      ) : null}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+
           <div className="flex gap-2 px-5 pt-1">
             <Button
               type="button"
@@ -185,7 +234,7 @@ export function GameCard({ game, neverPlayed = false }: Props) {
             </Button>
           </div>
         </Card>
-      </button>
+      </div>
 
       {/* Dialog de récap au clic — preview riche, cohérent avec la fiche
           détaillée (mêmes stat cards, mêmes badges, même placeholder). */}

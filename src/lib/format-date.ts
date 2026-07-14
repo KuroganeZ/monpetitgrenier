@@ -7,6 +7,10 @@ export function formatNightDate(date: Date): string {
     month: "long",
     hour: "2-digit",
     minute: "2-digit",
+    // TZ explicite : ce format est rendu par des Server Components. Sans
+    // elle, la TZ du SERVEUR s'applique (Docker NAS = UTC → heure affichée
+    // 1-2 h plus tôt que l'heure saisie). Produit mono-fuseau français.
+    timeZone: "Europe/Paris",
   }).format(date);
 }
 

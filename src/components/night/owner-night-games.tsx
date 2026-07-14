@@ -55,6 +55,8 @@ type GameWithType = Game & {
   parentGame: { id: string; name: string; wishlist: boolean } | null;
   // Aide de jeu éventuelle : permet le lien "Aide" vers le mode table.
   playerAid?: { shareCode: string | null } | null;
+  // Extensions du jeu — signalées (les possédées) car non proposables.
+  extensions?: { id: string; name: string; wishlist: boolean }[];
 };
 
 type NightGameWithVotes = NightGame & {
@@ -342,6 +344,21 @@ export function OwnerNightGames({
                           Proposé par {ng.proposedByParticipant.name}
                         </p>
                       ) : null}
+                      {(() => {
+                        const owned = (ng.game.extensions ?? []).filter(
+                          (e) => !e.wishlist,
+                        );
+                        return owned.length > 0 ? (
+                          <p className="text-xs text-muted-foreground">
+                            <Puzzle
+                              className="mr-1 inline-block size-3 -translate-y-px"
+                              aria-hidden
+                            />
+                            Extension{owned.length > 1 ? "s" : ""} dispo :{" "}
+                            {owned.map((e) => e.name).join(", ")}
+                          </p>
+                        ) : null;
+                      })()}
                       {ng.game.playerAid ? (
                         <Link
                           href={`/library/${ng.game.id}/table`}

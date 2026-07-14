@@ -50,6 +50,12 @@ export const gameFormSchema = z
 
     minAge: z.number().int().min(1).max(99).nullable(),
 
+    // Temps logistiques (fiche-outil) : installation et explication.
+    setupMinutes: z.number().int().min(1, "≥ 1 min").max(120, "≤ 120 min").nullable(),
+    explainMinutes: z.number().int().min(1, "≥ 1 min").max(120, "≤ 120 min").nullable(),
+    // Rangement de la boîte (texte libre court).
+    storageLocation: z.string().trim().max(120, "Trop long"),
+
     publisher: z.string().trim().max(120, "Trop long"),
     designer: z.string().trim().max(120, "Trop long"),
 
@@ -100,6 +106,9 @@ export const defaultGameFormValues: GameFormValues = {
   durationMax: null,
   complexity: null,
   minAge: null,
+  setupMinutes: null,
+  explainMinutes: null,
+  storageLocation: "",
   publisher: "",
   designer: "",
   wishlist: false,
@@ -121,6 +130,9 @@ export function normalizeForDb(input: GameFormValues) {
     durationMax: input.durationMax,
     complexity: input.complexity,
     minAge: input.minAge,
+    setupMinutes: input.setupMinutes,
+    explainMinutes: input.explainMinutes,
+    storageLocation: input.storageLocation || null,
     publisher: input.publisher || null,
     designer: input.designer || null,
     wishlist: input.wishlist,

@@ -72,6 +72,13 @@ model Game {
   complexity  Float? // échelle BGG 1.0..5.0
   minAge      Int?
 
+  // Temps « logistiques » (V2 fiche-outil) : installation et explication,
+  // en minutes. La durée de partie reste durationMin/Max. Null = non saisi.
+  setupMinutes   Int?
+  explainMinutes Int?
+  // Où est rangée la boîte (« étagère salon », « placard couloir »…).
+  storageLocation String?
+
   description String?
   // Règles / explication libre du jeu, rédigées par le propriétaire en
   // Markdown léger (gras, italique, listes, liens). Pas importé depuis

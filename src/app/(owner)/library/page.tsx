@@ -91,7 +91,16 @@ export default async function LibraryPage({ searchParams }: Props) {
         <LibraryTable games={filtered} />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((game) => (
+          {/* En grille, une extension dont le jeu de base est affiché est
+              rangée DANS la card du parent (dépliant) au lieu d'une card
+              séparée. Si le parent n'est pas visible (filtré/recherché),
+              l'extension garde sa card — sinon elle serait introuvable. */}
+          {(() => {
+            const visibleIds = new Set(filtered.map((g) => g.id));
+            return filtered.filter(
+              (g) => !(g.parentGame && visibleIds.has(g.parentGame.id)),
+            );
+          })().map((game) => (
             <GameCard
               key={game.id}
               game={game}

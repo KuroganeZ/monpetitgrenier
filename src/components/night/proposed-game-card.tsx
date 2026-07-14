@@ -66,6 +66,8 @@ type Props = {
     types: GameType[];
     parentGame: { id: string; name: string; wishlist: boolean } | null;
     playerAid?: { shareCode: string | null } | null;
+    /** Extensions du jeu — signalées (les possédées) car non proposables. */
+    extensions?: { id: string; name: string; wishlist: boolean }[];
   };
   nightGameId: string;
   shareCode: string;
@@ -118,6 +120,8 @@ export function ProposedGameCard({
   );
 
   const duration = formatDuration(game.durationMin, game.durationMax);
+  // Seules les extensions possédées sont signalées (pas la wishlist).
+  const ownedExtensions = (game.extensions ?? []).filter((e) => !e.wishlist);
 
   function handleToggle() {
     if (!canVote) {
@@ -308,6 +312,15 @@ export function ProposedGameCard({
                 Extension de{" "}
                 <span className="font-medium text-foreground">
                   {game.parentGame.name}
+                </span>
+              </p>
+            ) : null}
+            {ownedExtensions.length > 0 ? (
+              <p className="inline-flex items-start gap-1.5 text-sm text-muted-foreground">
+                <Puzzle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                <span>
+                  Extension{ownedExtensions.length > 1 ? "s" : ""} dispo :{" "}
+                  {ownedExtensions.map((e) => e.name).join(", ")}
                 </span>
               </p>
             ) : null}

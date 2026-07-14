@@ -124,6 +124,15 @@ function GameFiche({ game }: { game: FicheGame }) {
               Extension de {game.parentGame.name}
             </p>
           ) : null}
+          {(() => {
+            const owned = (game.extensions ?? []).filter((e) => !e.wishlist);
+            return owned.length > 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Extension{owned.length > 1 ? "s" : ""} dispo :{" "}
+                {owned.map((e) => e.name).join(", ")}
+              </p>
+            ) : null;
+          })()}
           {game.types.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5">
               {game.types.map((t) => (

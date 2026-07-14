@@ -552,6 +552,77 @@ export function GameForm({
             />
           </div>
 
+          {/* Temps logistiques + rangement (fiche-outil) */}
+          <div className="grid grid-cols-2 gap-4">
+            <FormField
+              control={form.control}
+              name="setupMinutes"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Installation</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={120}
+                      placeholder="en minutes"
+                      value={field.value ?? ""}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.value === "" ? null : Number(e.target.value),
+                        )
+                      }
+                    />
+                  </FormControl>
+                  <FormDescription>Temps de mise en place</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="explainMinutes"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Explication</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={120}
+                      placeholder="en minutes"
+                      value={field.value ?? ""}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.value === "" ? null : Number(e.target.value),
+                        )
+                      }
+                    />
+                  </FormControl>
+                  <FormDescription>Temps pour expliquer les règles</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+
+          <FormField
+            control={form.control}
+            name="storageLocation"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Rangement</FormLabel>
+                <FormControl>
+                  <Input
+                    placeholder="Étagère salon, placard couloir…"
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
           <div className="grid grid-cols-2 gap-4">
             <FormField
               control={form.control}

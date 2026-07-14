@@ -12,6 +12,7 @@
 
 import Link from "next/link";
 import {
+  Archive,
   ArrowLeft,
   Baby,
   BookOpen,
@@ -302,6 +303,33 @@ export function GameDetailView({
           accent="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
         />
       </section>
+
+      {/* Logistique : installation / explication / rangement — affichée
+          seulement si au moins un champ est renseigné. */}
+      {game.setupMinutes != null ||
+      game.explainMinutes != null ||
+      game.storageLocation ? (
+        <section className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border bg-card px-5 py-3 text-sm">
+          {game.setupMinutes != null ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Clock className="size-4 text-muted-foreground" />
+              Installation ~{game.setupMinutes} min
+            </span>
+          ) : null}
+          {game.explainMinutes != null ? (
+            <span className="inline-flex items-center gap-1.5">
+              <BookOpen className="size-4 text-muted-foreground" />
+              Explication ~{game.explainMinutes} min
+            </span>
+          ) : null}
+          {game.storageLocation ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Archive className="size-4 text-muted-foreground" />
+              {game.storageLocation}
+            </span>
+          ) : null}
+        </section>
+      ) : null}
 
       {/* Contenu : description + notes personnelles côte à côte */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">

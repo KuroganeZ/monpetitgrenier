@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dialog";
 import { MarkdownContent } from "@/components/shared/markdown-content";
 import { ComplexityDots } from "@/components/game/complexity-dots";
+import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { StatCard } from "@/components/game/stat-card";
 import { TagBadge } from "@/components/game/tag-badge";
 import { TagList } from "@/components/game/tag-list";
@@ -87,7 +88,9 @@ export function GameCard({ game, neverPlayed = false }: Props) {
               loading="lazy"
               className="h-32 w-full object-cover"
             />
-          ) : null}
+          ) : (
+            <GamePlaceholder name={game.name} className="h-32 w-full" />
+          )}
           <CardHeader className="px-5 pt-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1 space-y-1">

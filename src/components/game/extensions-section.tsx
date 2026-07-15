@@ -39,6 +39,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { GamePlaceholder } from "@/components/game/game-placeholder";
 
 export type LinkableGame = {
   id: string;
@@ -201,16 +202,18 @@ export function ExtensionsSection({
         // liées + bouton d'ajout.
         <div className="space-y-2">
           {extensions.length > 0 ? (
-            <ul className="divide-y rounded-xl border bg-card">
+            // Vignettes horizontales scrollables : plus visuel qu'une liste
+            // texte, et compact quel que soit le nombre d'extensions.
+            <ul className="flex gap-3 overflow-x-auto pb-1">
               {extensions.map((ext) => (
-                <li key={ext.id}>
+                <li key={ext.id} className="w-36 shrink-0">
                   <Link
                     href={
                       ext.wishlist
                         ? `/wishlist/${ext.id}`
                         : `/library/${ext.id}`
                     }
-                    className="flex items-center gap-3 px-4 py-3 transition hover:bg-muted/50"
+                    className="block h-full overflow-hidden rounded-xl border bg-card transition hover:-translate-y-0.5 hover:shadow-md active:translate-y-0"
                   >
                     {ext.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -218,15 +221,19 @@ export function ExtensionsSection({
                         src={ext.thumbnailUrl ?? ext.imageUrl}
                         alt=""
                         loading="lazy"
-                        className="size-10 shrink-0 rounded-md object-cover"
+                        className="h-20 w-full object-cover"
                       />
                     ) : (
-                      <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                        <Dices className="size-4" />
-                      </div>
+                      <GamePlaceholder
+                        name={ext.name}
+                        size="sm"
+                        className="h-20 w-full"
+                      />
                     )}
-                    <span className="flex flex-1 items-center gap-2 truncate font-medium">
-                      {ext.name}
+                    <span className="flex items-start gap-1.5 p-2.5">
+                      <span className="line-clamp-2 flex-1 text-xs font-medium leading-tight">
+                        {ext.name}
+                      </span>
                       {ext.wishlist ? (
                         <Bookmark
                           className="size-3.5 shrink-0 text-violet-600 dark:text-violet-400"

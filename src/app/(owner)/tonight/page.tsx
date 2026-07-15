@@ -9,7 +9,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import {
   Clock,
-  Dices,
   SearchX,
   Sparkles,
   Users,
@@ -17,6 +16,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ComplexityDots } from "@/components/game/complexity-dots";
+import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { EmptyState } from "@/components/shared/empty-state";
 import { formatDuration, formatPlayers } from "@/lib/format-game";
 import {
@@ -322,9 +322,7 @@ function TonightCard({
             className="size-full object-cover"
           />
         ) : (
-          <div className="flex size-full items-center justify-center bg-gradient-to-br from-amber-50 to-amber-100 text-amber-700 dark:from-amber-950 dark:to-amber-900 dark:text-amber-300">
-            <Dices className="size-10 opacity-60" />
-          </div>
+          <GamePlaceholder name={game.name} className="size-full" />
         )}
         {rank === 1 ? (
           <span className="absolute left-2 top-2 rounded-full bg-amber-600 px-2 py-0.5 text-xs font-semibold text-white shadow">

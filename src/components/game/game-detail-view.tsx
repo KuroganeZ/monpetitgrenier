@@ -24,7 +24,6 @@ import {
   BookOpen,
   Bookmark,
   Clock,
-  Dices,
   Edit,
   ExternalLink,
   MoreHorizontal,
@@ -37,8 +36,10 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { ExpandableText } from "@/components/shared/expandable-text";
 import { MarkdownContent } from "@/components/shared/markdown-content";
 import { ComplexityDots } from "@/components/game/complexity-dots";
+import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { TagBadge } from "@/components/game/tag-badge";
 import {
   DeleteGameDialog,
@@ -206,9 +207,7 @@ export function GameDetailView({
                 className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
             ) : (
-              <div className="flex aspect-[4/3] w-full items-center justify-center bg-gradient-to-br from-amber-50 to-amber-100 text-amber-700 dark:from-amber-950 dark:to-amber-900 dark:text-amber-300">
-                <Dices className="size-14 opacity-60" />
-              </div>
+              <GamePlaceholder name={game.name} className="aspect-[4/3] w-full" />
             )}
           </div>
 
@@ -270,7 +269,9 @@ export function GameDetailView({
               </p>
             ) : null}
 
-            {/* Badges : statut, tags, source */}
+            {/* Badges : statut, tags (cliquables → bibliothèque filtrée),
+                chips de rebond (joueurs / durée), source. La fiche devient
+                un point de départ, pas un cul-de-sac. */}
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1 sm:justify-start">
               {game.wishlist ? (
                 <Badge
@@ -282,8 +283,39 @@ export function GameDetailView({
                 </Badge>
               ) : null}
               {game.types.map((t) => (
-                <TagBadge key={t.id} tag={t} size="sm" />
+                <Link
+                  key={t.id}
+                  href={`/library?tags=${t.id}`}
+                  title={`Voir les jeux « ${t.name} »`}
+                  className="rounded-full transition hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <TagBadge tag={t} size="sm" />
+                </Link>
               ))}
+              <Link
+                href={`/library?players=${game.maxPlayers}`}
+                title={`Voir les jeux jouables à ${game.maxPlayers}`}
+                className="inline-flex items-center gap-1 rounded-full border border-input bg-background px-2.5 py-0.5 text-xs font-normal text-muted-foreground transition hover:bg-muted hover:text-foreground"
+              >
+                <Users className="size-3" />
+                Jouable à {game.maxPlayers}
+              </Link>
+              {game.durationMax != null || game.durationMin != null ? (
+                (() => {
+                  const d = game.durationMax ?? game.durationMin!;
+                  const bucket =
+                    [15, 30, 45, 60, 90, 120].find((b) => b >= d) ?? 120;
+                  return (
+                    <Link
+                      href={`/library?maxDuration=${bucket}`}
+                      title={`Voir les jeux en ${bucket} min ou moins`}
+                      className="inline-flex items-center gap-1 rounded-full border border-input bg-background px-2.5 py-0.5 text-xs font-normal text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                    >
+                      <Clock className="size-3" />≤ {bucket} min
+                    </Link>
+                  );
+                })()
+              ) : null}
               {game.source === "BGG" && game.bggId ? (
                 <a
                   href={`https://boardgamegeek.com/boardgame/${game.bggId}`}
@@ -413,7 +445,10 @@ export function GameDetailView({
           </h2>
           <div className="rounded-xl border bg-card p-5 text-sm leading-relaxed">
             {game.description ? (
-              <p className="text-foreground">{game.description}</p>
+              <ExpandableText
+                text={game.description}
+                className="text-foreground"
+              />
             ) : (
               <p className="italic text-muted-foreground">
                 Aucune description pour ce jeu. Édite-le pour en ajouter une.

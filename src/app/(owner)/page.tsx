@@ -9,7 +9,6 @@ import Link from "next/link";
 import {
   ArrowRight,
   Calendar,
-  Dices,
   Heart,
   MapPin,
   PartyPopper,
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import { auth } from "@/auth";
 import { buttonVariants } from "@/components/ui/button";
+import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { formatNightDate } from "@/lib/format-date";
 import { getHomeData } from "@/server/home";
 import { cn } from "@/lib/utils";
@@ -165,9 +165,7 @@ export default async function DashboardPage() {
                       className="size-full object-cover"
                     />
                   ) : (
-                    <div className="flex size-full items-center justify-center bg-gradient-to-br from-amber-50 to-amber-100 text-amber-700 dark:from-amber-950 dark:to-amber-900 dark:text-amber-300">
-                      <Dices className="size-8 opacity-60" />
-                    </div>
+                    <GamePlaceholder name={g.name} className="size-full" />
                   )}
                 </div>
                 <div className="space-y-1 p-2.5 sm:p-3">

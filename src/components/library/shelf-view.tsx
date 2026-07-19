@@ -40,26 +40,31 @@ export type ShelfGame = {
   description: string | null;
   imageUrl: string | null;
   neverPlayed: boolean;
+  /** Extension d'un jeu de base : petite boîte, rangée à côté du parent. */
+  isExtension: boolean;
+  parentName: string | null;
 };
 
 type Phase = "idle" | "from" | "to" | "open" | "closing";
 type Rect = { left: number; top: number; width: number; height: number };
 
-const PER_SHELF = 5;
-const CUBE = 320; // px — taille du cube 3D (proto)
+/** Largeur intérieure utile d'une étagère (700 - padding - marges). */
+const SHELF_INNER = 620;
+const BOX_GAP = 9;
+const CUBE = 320; // px — hauteur du cube 3D (proto)
 const FLY_EASE = "cubic-bezier(.3,.75,.25,1)";
 
 const FONT_SERIF = "var(--font-fraunces), serif";
 const FONT_SANS = "var(--font-sans), sans-serif";
 
-/** Visuel déterministe d'une boîte (mode, taille, palette) dérivé du nom. */
+/** Visuel déterministe d'une boîte dérivé du nom. Tout le monde est sur la
+ *  tranche (comme une vraie bibliothèque) — la couverture se découvre en
+ *  sortant la boîte. Extensions : nettement plus petites, reconnaissables. */
 function visualOf(g: ShelfGame) {
   const h = hueOf(g.name);
-  const spine = h % 5 < 2; // ~40 % de tranches, comme le proto
   return {
-    spine,
-    w: spine ? 30 + (h % 13) : 132 + (h % 19),
-    h: spine ? 156 + (h % 31) : 150 + ((h * 7) % 19),
+    w: g.isExtension ? 20 + (h % 8) : 32 + (h % 15),
+    h: g.isExtension ? 104 + (h % 22) : 156 + (h % 31),
     art: `linear-gradient(160deg, hsl(${h} 45% 38%), hsl(${h} 50% 20%))`,
     ink: `hsl(${h} 35% 90%)`,
     acc: `hsl(${(h + 45) % 360} 70% 62%)`,
@@ -94,6 +99,10 @@ export function ShelfView({
   // Miroir state de prefers-reduced-motion pour le rendu (durées à 0s) ;
   // la ref sert aux event handlers (parallaxe, sons).
   const [reduced, setReduced] = useState(false);
+  // Ratio largeur/hauteur de la couverture BGG du jeu sorti — mesuré au
+  // clic pour dimensionner la boîte 3D comme la vraie boîte (1 = carré en
+  // attendant / sans image). Borné pour rester crédible en étagère.
+  const [coverRatio, setCoverRatio] = useState(1);
 
   const caseRef = useRef<HTMLDivElement>(null);
   const acRef = useRef<AudioContext | null>(null);
@@ -211,6 +220,21 @@ export function ShelfView({
     if (sel) return;
     const r = e.currentTarget.getBoundingClientRect();
     sfx("open");
+    // Dimensionne la boîte 3D au ratio de la couverture (si image). La
+    // mesure est asynchrone mais quasi instantanée (image déjà en cache
+    // navigateur pour les jeux affichés) — défaut carré en attendant.
+    setCoverRatio(1);
+    if (g.imageUrl) {
+      const img = new Image();
+      img.onload = () => {
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+          setCoverRatio(
+            Math.min(1.45, Math.max(0.65, img.naturalWidth / img.naturalHeight)),
+          );
+        }
+      };
+      img.src = g.imageUrl;
+    }
     setSel(g.id);
     setRect({ left: r.left, top: r.top, width: r.width, height: r.height });
     setPhase("from");
@@ -278,11 +302,23 @@ export function ShelfView({
     return true;
   };
 
+  // Remplissage par largeur réelle (tranches fines = plus de jeux par
+  // étagère), en respectant l'ordre jeu de base → ses extensions.
   const shelves = useMemo(() => {
     const out: ShelfGame[][] = [];
-    for (let i = 0; i < games.length; i += PER_SHELF) {
-      out.push(games.slice(i, i + PER_SHELF));
+    let row: ShelfGame[] = [];
+    let width = 0;
+    for (const g of games) {
+      const w = visualOf(g).w + BOX_GAP;
+      if (width + w > SHELF_INNER && row.length > 0) {
+        out.push(row);
+        row = [];
+        width = 0;
+      }
+      row.push(g);
+      width += w;
     }
+    if (row.length > 0) out.push(row);
     return out;
   }, [games]);
 
@@ -293,7 +329,12 @@ export function ShelfView({
   const open = phase === "open";
   const dur = reduced ? "0s" : undefined;
 
-  // Position du cube volant : départ = rect de la boîte, arrivée = tiers
+  // Largeur de la boîte 3D : hauteur fixe (CUBE), largeur au ratio de la
+  // couverture BGG — la boîte sortie a les proportions de la vraie boîte.
+  const W = Math.round(CUBE * coverRatio);
+
+  // Position du cube volant : départ = rect de la boîte (tranche → rotateY
+  // 86°, on voit d'abord la tranche puis elle pivote), arrivée = tiers
   // gauche du viewport, pose rotateY(24) rotateX(-7).
   let flyStyle: React.CSSProperties = {};
   let cubeStyle: React.CSSProperties = {};
@@ -306,12 +347,12 @@ export function ShelfView({
     const ts = Math.min(
       1.45,
       (window.innerHeight * 0.52) / CUBE,
-      (window.innerWidth * 0.34) / CUBE,
+      (window.innerWidth * 0.34) / Math.max(CUBE, W),
     );
     const x = atRest ? tx : fx;
     const y = atRest ? ty : fy;
     const s = atRest ? ts : fs;
-    const rot = atRest ? 24 : SV.spine ? 86 : 0;
+    const rot = atRest ? 24 : 86;
     const rx = atRest ? -7 : 0;
     flyStyle = {
       position: "fixed",
@@ -449,46 +490,19 @@ export function ShelfView({
                       className="shelf-box focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                       style={{ padding: 0, border: "none", background: "none", opacity: hidden ? 0 : ok ? 1 : 0.15, filter: ok ? "none" : "grayscale(.7) brightness(.6)", cursor: "pointer", transition: "opacity .3s, filter .3s, transform .22s", animation: `rise .55s cubic-bezier(.2,.8,.3,1) both`, animationDelay: `${si * 0.1 + i * 0.05}s` }}
                     >
-                      {v.spine ? (
-                        <span style={{ width: v.w, height: v.h, position: "relative", background: v.art, borderRadius: "2px 3px 1px 2px", boxShadow: "inset 2px 0 4px rgba(255,255,255,.14), inset -2px 0 5px rgba(0,0,0,.4), 3px 5px 12px rgba(0,0,0,.5)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "space-between", padding: "9px 0", boxSizing: "border-box" }}>
-                          <span aria-hidden style={{ width: "56%", height: 3, background: v.acc, borderRadius: 2, opacity: 0.9 }} />
-                          <span style={{ writingMode: "vertical-rl", font: `700 12px ${FONT_SANS}`, color: v.ink, letterSpacing: ".06em", maxHeight: 128, overflow: "hidden", whiteSpace: "nowrap" }}>
-                            {g.name}
-                          </span>
-                          <span style={{ font: `800 7.5px ${FONT_SANS}`, color: v.acc, letterSpacing: ".08em" }}>
-                            {g.minPlayers === g.maxPlayers ? g.minPlayers : `${g.minPlayers}–${g.maxPlayers}`}
-                          </span>
+                      <span style={{ width: v.w, height: v.h, position: "relative", background: v.art, borderRadius: "2px 3px 1px 2px", boxShadow: "inset 2px 0 4px rgba(255,255,255,.14), inset -2px 0 5px rgba(0,0,0,.4), 3px 5px 12px rgba(0,0,0,.5)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "space-between", padding: g.isExtension ? "6px 0" : "9px 0", boxSizing: "border-box" }}>
+                        <span aria-hidden style={{ width: "56%", height: g.isExtension ? 2 : 3, background: v.acc, borderRadius: 2, opacity: 0.9 }} />
+                        <span style={{ writingMode: "vertical-rl", font: `700 ${g.isExtension ? 9.5 : 12}px ${FONT_SANS}`, color: v.ink, letterSpacing: ".06em", maxHeight: g.isExtension ? 86 : 128, overflow: "hidden", whiteSpace: "nowrap" }}>
+                          {g.name}
                         </span>
-                      ) : (
-                        <span style={{ width: v.w, height: v.h, position: "relative", display: "block", borderRadius: "2px 4px 4px 2px", background: v.art, boxShadow: "inset 3px 0 6px rgba(255,255,255,.10), inset -4px 0 9px rgba(0,0,0,.38), inset 0 -5px 8px rgba(0,0,0,.3), 4px 7px 16px rgba(0,0,0,.55)", overflow: "hidden" }}>
-                          {g.imageUrl ? (
-                            <>
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={g.imageUrl} alt="" loading="lazy" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
-                              <span aria-hidden style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "42%", background: "linear-gradient(transparent, rgba(10,5,2,.78))" }} />
-                              <span style={{ position: "absolute", left: 8, right: 8, bottom: 7, font: `800 11px ${FONT_SANS}`, color: "#f6ecd6", lineHeight: 1.1, textAlign: "left" }}>
-                                {g.name}
-                              </span>
-                            </>
-                          ) : (
-                            <span style={{ position: "absolute", inset: 0, padding: "12px 12px 10px", display: "flex", flexDirection: "column", justifyContent: "space-between", textAlign: "left" }}>
-                              <span style={{ font: `800 8px ${FONT_SANS}`, letterSpacing: ".16em", textTransform: "uppercase", color: v.acc }}>
-                                {g.type}
-                              </span>
-                              <span>
-                                <span style={{ display: "block", font: `500 19px ${FONT_SERIF}`, color: v.ink, lineHeight: 1.05, textWrap: "balance" }}>
-                                  {g.name}
-                                </span>
-                                {g.pitch ? (
-                                  <span style={{ display: "block", marginTop: 5, font: `italic 600 8.5px ${FONT_SANS}`, color: v.ink, opacity: 0.72 }}>
-                                    {g.pitch}
-                                  </span>
-                                ) : null}
-                              </span>
-                            </span>
-                          )}
+                        <span style={{ font: `800 7.5px ${FONT_SANS}`, color: v.acc, letterSpacing: ".08em" }}>
+                          {g.isExtension
+                            ? "EXT"
+                            : g.minPlayers === g.maxPlayers
+                              ? g.minPlayers
+                              : `${g.minPlayers}–${g.maxPlayers}`}
                         </span>
-                      )}
+                      </span>
                     </button>
                   );
                 })}
@@ -516,17 +530,17 @@ export function ShelfView({
           <div style={flyStyle}>
             <div style={cubeStyle}>
               {/* Dos */}
-              <div style={{ position: "absolute", left: "50%", top: "50%", width: CUBE, height: CUBE, margin: -CUBE / 2, transform: "rotateY(180deg) translateZ(32px)", background: "#241812", borderRadius: 4 }} />
+              <div style={{ position: "absolute", left: "50%", top: "50%", width: W, height: CUBE, margin: `${-CUBE / 2}px 0 0 ${-W / 2}px`, transform: "rotateY(180deg) translateZ(32px)", background: "#241812", borderRadius: 4 }} />
               {/* Dessus */}
-              <div style={{ position: "absolute", left: "50%", top: "50%", width: CUBE, height: 64, margin: `-32px 0 0 ${-CUBE / 2}px`, transform: "rotateX(90deg) translateZ(160px)", background: SV.art, filter: "brightness(1.15)" }} />
+              <div style={{ position: "absolute", left: "50%", top: "50%", width: W, height: 64, margin: `-32px 0 0 ${-W / 2}px`, transform: "rotateX(90deg) translateZ(160px)", background: SV.art, filter: "brightness(1.15)" }} />
               {/* Tranche gauche */}
-              <div style={{ position: "absolute", left: "50%", top: "50%", width: 64, height: CUBE, margin: `${-CUBE / 2}px 0 0 -32px`, transform: "rotateY(-90deg) translateZ(160px)", background: SV.art, filter: "brightness(.8)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <div style={{ position: "absolute", left: "50%", top: "50%", width: 64, height: CUBE, margin: `${-CUBE / 2}px 0 0 -32px`, transform: `rotateY(-90deg) translateZ(${W / 2}px)`, background: SV.art, filter: "brightness(.8)", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 <div style={{ writingMode: "vertical-rl", font: `800 17px ${FONT_SANS}`, color: SV.ink, letterSpacing: ".1em" }}>
                   {S.name}
                 </div>
               </div>
               {/* Face avant */}
-              <div style={{ position: "absolute", left: "50%", top: "50%", width: CUBE, height: CUBE, margin: -CUBE / 2, transform: "translateZ(32px)", background: SV.art, borderRadius: "3px 6px 6px 3px", overflow: "hidden", boxShadow: "inset 3px 0 8px rgba(255,255,255,.12), inset -5px 0 12px rgba(0,0,0,.3)" }}>
+              <div style={{ position: "absolute", left: "50%", top: "50%", width: W, height: CUBE, margin: `${-CUBE / 2}px 0 0 ${-W / 2}px`, transform: "translateZ(32px)", background: SV.art, borderRadius: "3px 6px 6px 3px", overflow: "hidden", boxShadow: "inset 3px 0 8px rgba(255,255,255,.12), inset -5px 0 12px rgba(0,0,0,.3)" }}>
                 {S.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={S.imageUrl} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
@@ -572,6 +586,11 @@ export function ShelfView({
             <h2 style={{ font: `500 46px ${FONT_SERIF}`, color: "#f6e8cd", margin: "16px 0 4px", lineHeight: 1.04, textWrap: "balance" }}>
               {S.name}
             </h2>
+            {S.isExtension && S.parentName ? (
+              <div style={{ font: `700 13px ${FONT_SANS}`, color: "#a98d68", marginBottom: 4 }}>
+                Extension de {S.parentName}
+              </div>
+            ) : null}
             {S.pitch ? (
               <div style={{ font: `italic 600 15px ${FONT_SANS}`, color: SV.acc }}>
                 {S.pitch}

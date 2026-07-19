@@ -28,7 +28,29 @@ export default async function ShelfPage() {
     listAidSummaries(),
   ]);
 
-  const shelfGames: ShelfGame[] = games.map((g) => ({
+  // Ordre d'étagère : chaque jeu de base est suivi de ses extensions
+  // possédées (petites boîtes reconnaissables, rangées à côté). Les
+  // extensions orphelines (parent en wishlist/absent) restent standalone.
+  const byId = new Map(games.map((g) => [g.id, g]));
+  const placed = new Set<string>();
+  const ordered: typeof games = [];
+  for (const g of games) {
+    if (g.parentGameId != null) continue;
+    ordered.push(g);
+    placed.add(g.id);
+    for (const e of g.extensions) {
+      const full = byId.get(e.id);
+      if (full && !full.wishlist) {
+        ordered.push(full);
+        placed.add(full.id);
+      }
+    }
+  }
+  for (const g of games) {
+    if (!placed.has(g.id)) ordered.push(g);
+  }
+
+  const shelfGames: ShelfGame[] = ordered.map((g) => ({
     id: g.id,
     name: g.name,
     minPlayers: g.minPlayers,
@@ -43,6 +65,8 @@ export default async function ShelfPage() {
     description: g.description,
     imageUrl: g.imageUrl,
     neverPlayed: !context.playedAtLeastOnceIds.has(g.id),
+    isExtension: g.parentGameId != null,
+    parentName: g.parentGame?.name ?? null,
   }));
 
   // Chips « Type » : les 6 tags les plus fréquents de la collection.

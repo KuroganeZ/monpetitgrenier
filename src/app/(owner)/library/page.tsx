@@ -10,7 +10,7 @@
 // LibraryFilters (?view=table).
 
 import Link from "next/link";
-import { Library, Plus, SearchX } from "lucide-react";
+import { Library, LibraryBig, Plus, SearchX } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { GameCard } from "@/components/game/game-card";
@@ -60,10 +60,19 @@ export default async function LibraryPage({ searchParams }: Props) {
           </p>
         </div>
 
-        <Link href="/library/new" className={buttonVariants({ size: "lg" })}>
-          <Plus />
-          Ajouter un jeu
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/shelf"
+            className={buttonVariants({ variant: "outline", size: "lg" })}
+          >
+            <LibraryBig />
+            Vue étagère
+          </Link>
+          <Link href="/library/new" className={buttonVariants({ size: "lg" })}>
+            <Plus />
+            Ajouter un jeu
+          </Link>
+        </div>
       </div>
 
       {allGames.length > 0 ? (

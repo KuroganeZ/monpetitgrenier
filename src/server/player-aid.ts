@@ -10,7 +10,11 @@ import { randomBytes } from "crypto";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import { playerAidSchema, type PlayerAid } from "@/lib/validation/player-aid";
+import {
+  isPlayerAidEmpty,
+  playerAidSchema,
+  type PlayerAid,
+} from "@/lib/validation/player-aid";
 
 export type PlayerAidWithShare = {
   aid: PlayerAid;
@@ -47,6 +51,27 @@ export async function getPlayerAid(
  * requête légère (contenu + nom du jeu). Exclut les jeux wishlist (pas
  * en collection → pas partagés). Null si introuvable ou contenu invalide.
  */
+/**
+ * Résumé des aides non vides, indexé par gameId : pitch (pour les taglines
+ * de la vue étagère) + présence (pour proposer « Mode table »). Une seule
+ * requête pour toute la collection ; contenu invalide = ignoré (loggé par
+ * les lecteurs complets, pas ici).
+ */
+export async function listAidSummaries(): Promise<
+  Map<string, { pitch: string | null }>
+> {
+  const rows = await db.playerAid.findMany({
+    select: { gameId: true, content: true },
+  });
+  const map = new Map<string, { pitch: string | null }>();
+  for (const row of rows) {
+    const parsed = playerAidSchema.safeParse(row.content);
+    if (!parsed.success || isPlayerAidEmpty(parsed.data)) continue;
+    map.set(row.gameId, { pitch: parsed.data.pitch ?? null });
+  }
+  return map;
+}
+
 export async function getPlayerAidByShareCode(
   shareCode: string,
 ): Promise<{ aid: PlayerAid; gameName: string } | null> {

@@ -1,0 +1,59 @@
+// « La Bibliothèque » — vue étagère immersive de la collection (plein
+// écran, hors du layout owner pour échapper au header/bottom-nav).
+// Recréation du design handoff « Bibliothèque de jeux animée » avec les
+// vraies données ; toute l'interaction vit dans ShelfView (client).
+//
+// Garde auth propre (même règle que le layout owner) : la collection est
+// une donnée du propriétaire.
+
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
+import { ShelfView, type ShelfGame } from "@/components/library/shelf-view";
+import { listGames } from "@/server/games";
+import { listAidSummaries } from "@/server/player-aid";
+import { getRecommendationContext } from "@/server/recommendation-context";
+
+export const metadata: Metadata = {
+  title: "La Bibliothèque — Mon Petit Grenier",
+};
+
+export default async function ShelfPage() {
+  const session = await auth();
+  if (!session?.user) redirect("/login");
+
+  const [games, context, aids] = await Promise.all([
+    listGames({ wishlist: false }),
+    getRecommendationContext(),
+    listAidSummaries(),
+  ]);
+
+  const shelfGames: ShelfGame[] = games.map((g) => ({
+    id: g.id,
+    name: g.name,
+    minPlayers: g.minPlayers,
+    maxPlayers: g.maxPlayers,
+    time: g.durationMax ?? g.durationMin,
+    complexity: g.complexity,
+    rating: g.personalNote?.rating ?? null,
+    type: g.types[0]?.name ?? "Jeu de société",
+    typeNames: g.types.map((t) => t.name),
+    pitch: aids.get(g.id)?.pitch ?? null,
+    hasAid: aids.has(g.id),
+    description: g.description,
+    imageUrl: g.imageUrl,
+    neverPlayed: !context.playedAtLeastOnceIds.has(g.id),
+  }));
+
+  // Chips « Type » : les 6 tags les plus fréquents de la collection.
+  const freq = new Map<string, number>();
+  for (const g of shelfGames) {
+    for (const t of g.typeNames) freq.set(t, (freq.get(t) ?? 0) + 1);
+  }
+  const typeOptions = [...freq.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([name]) => name);
+
+  return <ShelfView games={shelfGames} typeOptions={typeOptions} />;
+}

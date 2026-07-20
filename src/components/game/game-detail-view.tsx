@@ -26,6 +26,7 @@ import {
   Clock,
   Edit,
   ExternalLink,
+  LibraryBig,
   MoreHorizontal,
   PenLine,
   Puzzle,
@@ -186,6 +187,15 @@ export function GameDetailView({
               <Edit />
               Éditer
             </Link>
+            {!game.wishlist ? (
+              <Link
+                href={`/shelf?jeu=${game.id}`}
+                className={buttonVariants({ variant: "outline", size: "default" })}
+              >
+                <LibraryBig />
+                Voir en étagère
+              </Link>
+            ) : null}
             <DeleteGameDialog
               gameId={game.id}
               gameName={game.name}

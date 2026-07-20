@@ -79,5 +79,19 @@ export default async function ShelfPage() {
     .slice(0, 6)
     .map(([name]) => name);
 
-  return <ShelfView games={shelfGames} typeOptions={typeOptions} />;
+  // Vitrine « à (re)sortir » : premier jeu de base jamais joué (priorité à
+  // ceux qui ont une couverture — plus beaux exposés de face).
+  const candidates = shelfGames.filter((g) => !g.isExtension && g.neverPlayed);
+  const featuredId =
+    candidates.find((g) => g.imageUrl != null)?.id ??
+    candidates[0]?.id ??
+    null;
+
+  return (
+    <ShelfView
+      games={shelfGames}
+      typeOptions={typeOptions}
+      featuredId={featuredId}
+    />
+  );
 }

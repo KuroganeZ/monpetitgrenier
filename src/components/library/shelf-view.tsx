@@ -1,25 +1,28 @@
-// « La Bibliothèque » — étagères en bois, boîtes cliquables, sortie 3D.
-// Recréation du handoff design (haute fidélité : couleurs, timings, ombres)
-// adaptée à la stack :
-//   - Fraunces / Montserrat (fonts déjà chargées) au lieu de Young Serif /
-//     Nunito Sans
-//   - vraies données ; couverture réelle (imageUrl) sur les faces, sinon
-//     palette dérivée du nom (même hue que les monogrammes GamePlaceholder)
-//   - tagline = pitch de l'aide de jeu ; note perso réelle (★/5) ; badge
-//     « Jamais sorti » ; CTA « Voir la fiche » + « Mode table »
-//   - sons WebAudio (persistés localStorage), parallaxe — les deux coupés
-//     si prefers-reduced-motion
-//
-// Machine à états du vol 3D (port du proto) :
-//   idle → from (boîte posée sur son rect d'origine) → to (frame suivant,
-//   déclenche la transition .62s) → open (+660ms, panneau visible)
-//   → closing (trajet inverse) → idle (+580ms).
+// « La Bibliothèque » — étagères en bois, tranches cliquables, sortie 3D.
+// V2 (10 améliorations + réalisme) :
+//   - tranches dimensionnées par les données : largeur = durée, hauteur =
+//     complexité (l'étagère se lit d'un coup d'œil)
+//   - « Ranger par » : alphabétique / type (plaques laiton par étagère) /
+//     note / couleur — extensions toujours collées à leur jeu de base
+//   - « Surprends-moi » (sort une boîte au hasard parmi les filtrées),
+//     Entrée dans la recherche sort la 1re correspondance
+//   - deep-link ?jeu=<id> (ouverture auto + URL synchronisée)
+//   - vitrine « à (re)sortir » au sommet du meuble (boîte de face)
+//   - tranches parlantes : pastille dorée (note ≥ 4★), point clair
+//     (jamais sorti) ; inclinaisons naturelles déterministes
+//   - préchargement de la couverture au survol ; clavier ←/→ + Entrée,
+//     focus rendu au rangement, panneau role=dialog, clic sur la boîte 3D
+//     pour la ranger
+//   - armoire : veinage bois (grain SVG feTurbulence inline), montants
+//     latéraux, moulures ; fond : mur + plancher en lattes + ombre portée
+//     du meuble
+// Machine à états du vol 3D inchangée : idle → from → to → open → closing.
 
 "use client";
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, BookOpen, Eye } from "lucide-react";
+import { ArrowLeft, BookOpen, Dices, Eye } from "lucide-react";
 import { hueOf } from "@/components/game/game-placeholder";
 
 export type ShelfGame = {
@@ -47,24 +50,47 @@ export type ShelfGame = {
 
 type Phase = "idle" | "from" | "to" | "open" | "closing";
 type Rect = { left: number; top: number; width: number; height: number };
+type SortBy = "alpha" | "type" | "note" | "couleur";
 
 /** Largeur intérieure utile d'une étagère (700 - padding - marges). */
 const SHELF_INNER = 620;
 const BOX_GAP = 9;
-const CUBE = 320; // px — hauteur du cube 3D (proto)
+const CUBE = 320; // px — hauteur du cube 3D
 const FLY_EASE = "cubic-bezier(.3,.75,.25,1)";
 
 const FONT_SERIF = "var(--font-fraunces), serif";
 const FONT_SANS = "var(--font-sans), sans-serif";
 
-/** Visuel déterministe d'une boîte dérivé du nom. Tout le monde est sur la
- *  tranche (comme une vraie bibliothèque) — la couverture se découvre en
- *  sortant la boîte. Extensions : nettement plus petites, reconnaissables. */
+// Grain de bois : bruit fractal SVG inline (aucune ressource externe),
+// posé en overlay très léger sur les surfaces boisées.
+const GRAIN = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")`;
+
+const clamp = (v: number, lo: number, hi: number) =>
+  Math.min(hi, Math.max(lo, v));
+
+/**
+ * Visuel déterministe d'une tranche. Les dimensions PARLENT :
+ *   largeur ∝ durée (gros jeu = grosse boîte), hauteur ∝ complexité.
+ * Un peu de bruit (hash du nom) pour le naturel ; extensions nettement
+ * plus petites. Inclinaison subtile d'~1 boîte sur 7.
+ */
 function visualOf(g: ShelfGame) {
   const h = hueOf(g.name);
+  const w = g.isExtension
+    ? 19 + (h % 7)
+    : g.time == null
+      ? 32 + (h % 7)
+      : clamp(26 + g.time * 0.18, 27, 54) + (h % 5);
+  const ht = g.isExtension
+    ? 102 + (h % 20)
+    : g.complexity == null
+      ? 158 + (h % 14)
+      : clamp(140 + g.complexity * 12, 148, 190) + (h % 8);
+  const tilt = h % 7 === 0 ? (h % 2 === 0 ? 1 : -1) * (0.6 + (h % 10) * 0.07) : 0;
   return {
-    w: g.isExtension ? 20 + (h % 8) : 32 + (h % 15),
-    h: g.isExtension ? 104 + (h % 22) : 156 + (h % 31),
+    w: Math.round(w),
+    h: Math.round(ht),
+    tilt,
     art: `linear-gradient(160deg, hsl(${h} 45% 38%), hsl(${h} 50% 20%))`,
     ink: `hsl(${h} 35% 90%)`,
     acc: `hsl(${(h + 45) % 360} 70% 62%)`,
@@ -84,9 +110,12 @@ const norm = (s: string) =>
 export function ShelfView({
   games,
   typeOptions,
+  featuredId,
 }: {
   games: ShelfGame[];
   typeOptions: string[];
+  /** Jeu mis en vitrine (« à (re)sortir ») — boîte de face au sommet. */
+  featuredId: string | null;
 }) {
   const [sel, setSel] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -95,16 +124,16 @@ export function ShelfView({
   const [fPl, setFPl] = useState<string | null>(null);
   const [fTime, setFTime] = useState<string | null>(null);
   const [fType, setFType] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<SortBy>("alpha");
   const [sound, setSound] = useState(true);
-  // Miroir state de prefers-reduced-motion pour le rendu (durées à 0s) ;
-  // la ref sert aux event handlers (parallaxe, sons).
   const [reduced, setReduced] = useState(false);
   // Ratio largeur/hauteur de la couverture BGG du jeu sorti — mesuré au
-  // clic pour dimensionner la boîte 3D comme la vraie boîte (1 = carré en
-  // attendant / sans image). Borné pour rester crédible en étagère.
+  // clic pour dimensionner la boîte 3D comme la vraie boîte.
   const [coverRatio, setCoverRatio] = useState(1);
 
   const caseRef = useRef<HTMLDivElement>(null);
+  const boxRefs = useRef(new Map<string, HTMLButtonElement>());
+  const preloadedRef = useRef(new Set<string>());
   const acRef = useRef<AudioContext | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fitRef = useRef({ s: 1, rx: 0, ry: 0 });
@@ -114,19 +143,26 @@ export function ShelfView({
     selRef.current = sel;
   }, [sel]);
 
-  // Préférence son persistée. Lecture au mount (pas en initialisation de
-  // state : le rendu serveur ne connaît pas localStorage). setTimeout :
-  // applique hors du corps de l'effect (règle react-hooks contre les
-  // setState synchrones en effect).
+  // Préférences persistées (son, tri) + reduced-motion. setTimeout :
+  // applique hors du corps de l'effect (règle react-hooks).
   useEffect(() => {
     const prefersReduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
     reducedRef.current = prefersReduced;
-    const saved = window.localStorage.getItem("mpg_shelf_sound");
+    const savedSound = window.localStorage.getItem("mpg_shelf_sound");
+    const savedSort = window.localStorage.getItem("mpg_shelf_sort");
     const t = setTimeout(() => {
       if (prefersReduced) setReduced(true);
-      if (saved != null) setSound(saved === "1");
+      if (savedSound != null) setSound(savedSound === "1");
+      if (
+        savedSort === "alpha" ||
+        savedSort === "type" ||
+        savedSort === "note" ||
+        savedSort === "couleur"
+      ) {
+        setSortBy(savedSort);
+      }
     }, 0);
     return () => clearTimeout(t);
   }, []);
@@ -150,7 +186,6 @@ export function ShelfView({
       applyCase();
     };
     const onMove = (e: MouseEvent) => {
-      // Parallaxe coupée : boîte sortie, ou préférence reduced-motion.
       if (selRef.current || reducedRef.current) return;
       fitRef.current.ry = (e.clientX / window.innerWidth - 0.5) * 7;
       fitRef.current.rx = (e.clientY / window.innerHeight - 0.5) * -4;
@@ -167,7 +202,7 @@ export function ShelfView({
     };
   }, []);
 
-  // Sons WebAudio synthétiques (aucun fichier) — port direct du proto.
+  // Sons WebAudio synthétiques (aucun fichier).
   function sfx(kind: "open" | "close") {
     if (!sound || reducedRef.current) return;
     try {
@@ -216,13 +251,18 @@ export function ShelfView({
     }
   }
 
-  function pick(g: ShelfGame, e: React.MouseEvent<HTMLButtonElement>) {
-    if (sel) return;
-    const r = e.currentTarget.getBoundingClientRect();
+  function preload(g: ShelfGame) {
+    if (!g.imageUrl || preloadedRef.current.has(g.id)) return;
+    preloadedRef.current.add(g.id);
+    new Image().src = g.imageUrl;
+  }
+
+  function pick(g: ShelfGame, el: HTMLElement) {
+    if (selRef.current) return;
+    const r = el.getBoundingClientRect();
     sfx("open");
-    // Dimensionne la boîte 3D au ratio de la couverture (si image). La
-    // mesure est asynchrone mais quasi instantanée (image déjà en cache
-    // navigateur pour les jeux affichés) — défaut carré en attendant.
+    // Boîte 3D au ratio de la couverture (mesure quasi instantanée : image
+    // préchargée au survol / déjà en cache). Défaut carré en attendant.
     setCoverRatio(1);
     if (g.imageUrl) {
       const img = new Image();
@@ -238,9 +278,8 @@ export function ShelfView({
     setSel(g.id);
     setRect({ left: r.left, top: r.top, width: r.width, height: r.height });
     setPhase("from");
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => setPhase("to")),
-    );
+    window.history.replaceState(null, "", `/shelf?jeu=${g.id}`);
+    requestAnimationFrame(() => requestAnimationFrame(() => setPhase("to")));
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(
       () => setPhase("open"),
@@ -249,15 +288,19 @@ export function ShelfView({
   }
 
   function close() {
-    if (!selRef.current || phase === "closing") return;
+    const prev = selRef.current;
+    if (!prev || phase === "closing") return;
     sfx("close");
     setPhase("closing");
+    window.history.replaceState(null, "", "/shelf");
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(
       () => {
         setSel(null);
         setPhase("idle");
         setRect(null);
+        // Focus rendu à la boîte rangée (navigation clavier fluide).
+        boxRefs.current.get(prev)?.focus();
       },
       reducedRef.current ? 0 : 580,
     );
@@ -267,6 +310,24 @@ export function ShelfView({
     closeRef.current = close;
   });
 
+  function openById(id: string) {
+    const g = games.find((x) => x.id === id);
+    const el = boxRefs.current.get(id);
+    if (g && el) pick(g, el);
+  }
+  const openByIdRef = useRef(openById);
+  useEffect(() => {
+    openByIdRef.current = openById;
+  });
+
+  // Deep-link ?jeu=<id> : ouverture auto après l'animation d'apparition.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("jeu");
+    if (!id) return;
+    const t = setTimeout(() => openByIdRef.current(id), 750);
+    return () => clearTimeout(t);
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeRef.current();
@@ -275,10 +336,27 @@ export function ShelfView({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Flèches ←/→ : parcours des tranches au clavier (roving focus).
+  function onCaseKeyDown(e: React.KeyboardEvent) {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const el = caseRef.current;
+    if (!el) return;
+    const boxes = [...el.querySelectorAll<HTMLButtonElement>(".shelf-box")];
+    const i = boxes.indexOf(document.activeElement as HTMLButtonElement);
+    if (i < 0) return;
+    e.preventDefault();
+    const next = boxes[clamp(i + (e.key === "ArrowRight" ? 1 : -1), 0, boxes.length - 1)];
+    next?.focus();
+  }
+
   function toggleSound() {
     const next = !sound;
     setSound(next);
     window.localStorage.setItem("mpg_shelf_sound", next ? "1" : "0");
+  }
+  function changeSort(s: SortBy) {
+    setSortBy(s);
+    window.localStorage.setItem("mpg_shelf_sort", s);
   }
 
   // ---- Filtres ----
@@ -292,7 +370,6 @@ export function ShelfView({
         if (!(g.minPlayers <= n && n <= g.maxPlayers)) return false;
       }
     }
-    // Durée inconnue : jamais exclue (pas d'info, pas de sanction).
     if (g.time != null) {
       if (fTime === "court" && g.time > 30) return false;
       if (fTime === "moyen" && (g.time <= 30 || g.time > 60)) return false;
@@ -302,13 +379,51 @@ export function ShelfView({
     return true;
   };
 
-  // Remplissage par largeur réelle (tranches fines = plus de jeux par
-  // étagère), en respectant l'ordre jeu de base → ses extensions.
+  function surprise() {
+    const pool = games.filter((g) => match(g) && !g.isExtension);
+    if (pool.length === 0) return;
+    const g = pool[Math.floor(Math.random() * pool.length)];
+    openById(g.id);
+  }
+
+  function onSearchKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key !== "Enter") return;
+    const first = games.find((g) => match(g));
+    if (first) openById(first.id);
+  }
+
+  // ---- Tri + étagères ----
+  // Unités = jeu de base + ses extensions (les props arrivent dans cet
+  // ordre) : le tri déplace les unités entières, une extension ne quitte
+  // jamais son jeu.
   const shelves = useMemo(() => {
+    type Unit = { base: ShelfGame; all: ShelfGame[] };
+    const units: Unit[] = [];
+    for (const g of games) {
+      if (g.isExtension && units.length > 0 && units[units.length - 1].base.name === g.parentName) {
+        units[units.length - 1].all.push(g);
+      } else {
+        units.push({ base: g, all: [g] });
+      }
+    }
+    const key: Record<SortBy, (u: Unit) => string | number> = {
+      alpha: (u) => norm(u.base.name),
+      type: (u) => `${norm(u.base.type)}|${norm(u.base.name)}`,
+      note: (u) => -(u.base.rating ?? -1),
+      couleur: (u) => hueOf(u.base.name),
+    };
+    const k = key[sortBy];
+    const sorted = [...units].sort((a, b) => {
+      const ka = k(a);
+      const kb = k(b);
+      return ka < kb ? -1 : ka > kb ? 1 : norm(a.base.name) < norm(b.base.name) ? -1 : 1;
+    });
+    // La vitrine retire sa boîte des étagères (elle est exposée au sommet).
+    const flat = sorted.flatMap((u) => u.all).filter((g) => g.id !== featuredId);
     const out: ShelfGame[][] = [];
     let row: ShelfGame[] = [];
     let width = 0;
-    for (const g of games) {
+    for (const g of flat) {
       const w = visualOf(g).w + BOX_GAP;
       if (width + w > SHELF_INNER && row.length > 0) {
         out.push(row);
@@ -320,7 +435,11 @@ export function ShelfView({
     }
     if (row.length > 0) out.push(row);
     return out;
-  }, [games]);
+  }, [games, sortBy, featuredId]);
+
+  const featured = featuredId
+    ? (games.find((g) => g.id === featuredId) ?? null)
+    : null;
 
   const count = games.filter(match).length;
   const S = sel ? (games.find((g) => g.id === sel) ?? null) : null;
@@ -329,13 +448,8 @@ export function ShelfView({
   const open = phase === "open";
   const dur = reduced ? "0s" : undefined;
 
-  // Largeur de la boîte 3D : hauteur fixe (CUBE), largeur au ratio de la
-  // couverture BGG — la boîte sortie a les proportions de la vraie boîte.
   const W = Math.round(CUBE * coverRatio);
 
-  // Position du cube volant : départ = rect de la boîte (tranche → rotateY
-  // 86°, on voit d'abord la tranche puis elle pivote), arrivée = tiers
-  // gauche du viewport, pose rotateY(24) rotateX(-7).
   let flyStyle: React.CSSProperties = {};
   let cubeStyle: React.CSSProperties = {};
   if (S && SV && rect) {
@@ -359,7 +473,8 @@ export function ShelfView({
       left: 0,
       top: 0,
       zIndex: 50,
-      pointerEvents: "none",
+      cursor: open ? "pointer" : undefined,
+      pointerEvents: open ? "auto" : "none",
       perspective: 1300,
       transform: `translate(${x}px,${y}px) scale(${s})`,
       transition: `transform ${dur ?? ".62s"} ${FLY_EASE}`,
@@ -377,57 +492,114 @@ export function ShelfView({
     };
   }
 
+  /** Tranche (spine) d'un jeu — partagé étagères / rendu commun. */
+  function SpineBox({ g, lean = 0 }: { g: ShelfGame; lean?: number }) {
+    const v = visualOf(g);
+    const hidden = sel === g.id && phase !== "idle";
+    const ok = match(g);
+    return (
+      <button
+        type="button"
+        ref={(el) => {
+          if (el) boxRefs.current.set(g.id, el);
+          else boxRefs.current.delete(g.id);
+        }}
+        onClick={(e) => pick(g, e.currentTarget)}
+        onMouseEnter={() => preload(g)}
+        onFocus={() => preload(g)}
+        aria-label={`Sortir ${g.name}${g.isExtension ? " (extension)" : ""} de l'étagère`}
+        className="shelf-box focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        style={{ padding: 0, border: "none", background: "none", opacity: hidden ? 0 : ok ? 1 : 0.15, filter: ok ? "none" : "grayscale(.7) brightness(.6)", cursor: "pointer", transition: "opacity .3s, filter .3s", animation: "rise .55s cubic-bezier(.2,.8,.3,1) both" }}
+      >
+        <span
+          style={{
+            ["--tilt" as string]: `${lean || v.tilt}deg`,
+            width: v.w,
+            height: v.h,
+            position: "relative",
+            background: v.art,
+            borderRadius: "2px 3px 1px 2px",
+            boxShadow: "inset 2px 0 4px rgba(255,255,255,.14), inset -2px 0 5px rgba(0,0,0,.4), 3px 5px 12px rgba(0,0,0,.5)",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: g.isExtension ? "6px 0" : "9px 0",
+            boxSizing: "border-box",
+            transform: `rotate(${lean || v.tilt}deg)`,
+            transformOrigin: lean ? "bottom left" : "bottom center",
+          }}
+        >
+          <span aria-hidden style={{ width: "56%", height: g.isExtension ? 2 : 3, background: v.acc, borderRadius: 2, opacity: 0.9 }} />
+          {/* Tranches parlantes : ★ dorée (note ≥ 4), point clair (jamais
+              sorti). Discret — 4-5 px. */}
+          {(g.rating ?? 0) >= 4 || g.neverPlayed ? (
+            <span aria-hidden style={{ position: "absolute", top: g.isExtension ? 12 : 18, display: "flex", gap: 3 }}>
+              {(g.rating ?? 0) >= 4 ? (
+                <span style={{ width: 5, height: 5, borderRadius: "50%", background: "#f2c24e", boxShadow: "0 0 4px rgba(242,194,78,.8)" }} />
+              ) : null}
+              {g.neverPlayed ? (
+                <span style={{ width: 4, height: 4, borderRadius: "50%", background: "rgba(240,235,220,.85)" }} />
+              ) : null}
+            </span>
+          ) : null}
+          <span style={{ writingMode: "vertical-rl", font: `700 ${g.isExtension ? 9.5 : 12}px ${FONT_SANS}`, color: v.ink, letterSpacing: ".06em", maxHeight: g.isExtension ? 82 : 124, overflow: "hidden", whiteSpace: "nowrap" }}>
+            {g.name}
+          </span>
+          <span style={{ font: `800 7.5px ${FONT_SANS}`, color: v.acc, letterSpacing: ".08em" }}>
+            {g.isExtension
+              ? "EXT"
+              : g.minPlayers === g.maxPlayers
+                ? g.minPlayers
+                : `${g.minPlayers}–${g.maxPlayers}`}
+          </span>
+        </span>
+      </button>
+    );
+  }
+
   return (
     <div
-      style={{
-        height: "100vh",
-        display: "flex",
-        flexDirection: "column",
-        position: "relative",
-        overflow: "hidden",
-        background:
-          "radial-gradient(130% 100% at 30% -8%, #4a3423 0%, #2b1c12 55%, #1a100a 100%)",
-        fontFamily: FONT_SANS,
-      }}
+      style={{ height: "100vh", display: "flex", flexDirection: "column", position: "relative", overflow: "hidden", background: "radial-gradient(130% 100% at 30% -8%, #4a3423 0%, #2b1c12 55%, #1a100a 100%)", fontFamily: FONT_SANS }}
     >
       {/* Halos lumineux */}
-      <div
-        aria-hidden
-        style={{ position: "absolute", left: "6%", top: "-16%", width: 660, height: 660, borderRadius: "50%", background: "radial-gradient(circle, rgba(255,190,110,.15), transparent 65%)", pointerEvents: "none" }}
-      />
-      <div
-        aria-hidden
-        style={{ position: "absolute", right: "2%", bottom: "-12%", width: 560, height: 440, borderRadius: "50%", background: "radial-gradient(circle, rgba(255,160,80,.10), transparent 65%)", pointerEvents: "none" }}
-      />
+      <div aria-hidden style={{ position: "absolute", left: "6%", top: "-16%", width: 660, height: 660, borderRadius: "50%", background: "radial-gradient(circle, rgba(255,190,110,.15), transparent 65%)", pointerEvents: "none" }} />
+      <div aria-hidden style={{ position: "absolute", right: "2%", bottom: "-12%", width: 560, height: 440, borderRadius: "50%", background: "radial-gradient(circle, rgba(255,160,80,.10), transparent 65%)", pointerEvents: "none" }} />
 
       {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", gap: 18, padding: "20px 38px 8px", position: "relative", zIndex: 5, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "20px 38px 8px", position: "relative", zIndex: 5, flexWrap: "wrap" }}>
         <div style={{ marginRight: "auto" }}>
           <div style={{ display: "flex", alignItems: "baseline", gap: 14 }}>
             <h1 style={{ margin: 0, font: `400 27px ${FONT_SERIF}`, color: "#f2e2c2" }}>
               La Bibliothèque
             </h1>
-            <Link
-              href="/library"
-              className="transition hover:opacity-80"
-              style={{ display: "inline-flex", alignItems: "center", gap: 5, font: `700 11.5px ${FONT_SANS}`, color: "#a98d68" }}
-            >
+            <Link href="/library" className="transition hover:opacity-80" style={{ display: "inline-flex", alignItems: "center", gap: 5, font: `700 11.5px ${FONT_SANS}`, color: "#a98d68" }}>
               <ArrowLeft size={13} />
               Vue classique
             </Link>
           </div>
           <div style={{ font: `600 12px ${FONT_SANS}`, color: "#a98d68", marginTop: 3 }}>
             {games.length} jeu{games.length > 1 ? "x" : ""} de société ·
-            cliquez sur une boîte pour la sortir de l&apos;étagère
+            cliquez sur une tranche pour sortir la boîte
           </div>
         </div>
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
+          onKeyDown={onSearchKeyDown}
           placeholder="Rechercher un jeu…"
-          aria-label="Rechercher un jeu"
+          aria-label="Rechercher un jeu (Entrée sort la première correspondance)"
           style={{ width: 230, padding: "9px 15px", borderRadius: 999, border: "1px solid rgba(240,215,170,.22)", background: "rgba(255,255,255,.05)", color: "#f0dfc0", font: `600 13px ${FONT_SANS}`, outline: "none" }}
         />
+        <button
+          type="button"
+          onClick={surprise}
+          title="Sortir une boîte au hasard (parmi les filtres actifs)"
+          style={{ display: "inline-flex", alignItems: "center", gap: 7, padding: "9px 16px", borderRadius: 999, font: `700 12px ${FONT_SANS}`, cursor: "pointer", border: "1px solid rgba(240,215,170,.26)", background: "rgba(201,138,60,.18)", color: "#f0c684", transition: "all .2s" }}
+        >
+          <Dices size={14} />
+          Surprends-moi
+        </button>
         <button
           type="button"
           onClick={toggleSound}
@@ -438,8 +610,8 @@ export function ShelfView({
         </button>
       </div>
 
-      {/* Filtres */}
-      <div style={{ display: "flex", alignItems: "center", gap: 20, flexWrap: "wrap", padding: "6px 38px 12px", position: "relative", zIndex: 5 }}>
+      {/* Filtres + rangement */}
+      <div style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap", padding: "6px 38px 12px", position: "relative", zIndex: 5 }}>
         <FilterGroup label="Joueurs">
           <Chip label="Tous" on={!fPl} onClick={() => setFPl(null)} />
           {["2", "3", "4", "5+"].map((v) => (
@@ -460,6 +632,12 @@ export function ShelfView({
             ))}
           </FilterGroup>
         ) : null}
+        <FilterGroup label="Ranger par">
+          <Chip label="A→Z" on={sortBy === "alpha"} onClick={() => changeSort("alpha")} />
+          <Chip label="Type" on={sortBy === "type"} onClick={() => changeSort("type")} />
+          <Chip label="Note" on={sortBy === "note"} onClick={() => changeSort("note")} />
+          <Chip label="Couleur" on={sortBy === "couleur"} onClick={() => changeSort("couleur")} />
+        </FilterGroup>
         <span style={{ marginLeft: "auto", font: `700 12px ${FONT_SANS}`, color: "#a98d68" }}>
           {count} / {games.length} jeu{games.length > 1 ? "x" : ""}
         </span>
@@ -467,79 +645,106 @@ export function ShelfView({
 
       {/* Scène */}
       <div style={{ flex: 1, position: "relative", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", perspective: 1600 }}>
+        {/* Plancher en lattes + plinthe */}
+        <div aria-hidden style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 130, background: "repeating-linear-gradient(90deg, rgba(255,205,150,.045) 0 2px, transparent 2px 88px), linear-gradient(180deg, #241409, #150c05)", borderTop: "1px solid rgba(255,215,165,.10)", pointerEvents: "none" }}>
+          <div style={{ position: "absolute", inset: 0, backgroundImage: GRAIN, opacity: 0.08, mixBlendMode: "overlay" }} />
+        </div>
+        {/* Ombre portée du meuble sur le plancher */}
+        <div aria-hidden style={{ position: "absolute", left: "50%", bottom: 96, width: 780, height: 46, transform: "translateX(-50%)", background: "radial-gradient(ellipse at center, rgba(0,0,0,.55), transparent 70%)", filter: "blur(6px)", pointerEvents: "none" }} />
+
         <div
           ref={caseRef}
-          style={{ width: 700, position: "relative", background: "linear-gradient(90deg, rgba(0,0,0,.10) 0 2px, transparent 2px 46px), linear-gradient(180deg, #7c4f28, #5c391c 60%, #4a2c14)", borderRadius: "8px 8px 4px 4px", padding: "22px 26px 6px", boxShadow: "0 34px 70px rgba(0,0,0,.65), inset 0 2px 0 rgba(255,225,180,.22)", transition: "transform .25s ease-out" }}
+          onKeyDown={onCaseKeyDown}
+          style={{ width: 700, position: "relative", background: "linear-gradient(90deg, rgba(0,0,0,.10) 0 2px, transparent 2px 46px), repeating-linear-gradient(178deg, rgba(0,0,0,.05) 0 1px, transparent 1px 7px), linear-gradient(180deg, #7c4f28, #5c391c 60%, #4a2c14)", borderRadius: "8px 8px 4px 4px", padding: "22px 26px 6px", boxShadow: "0 34px 70px rgba(0,0,0,.65), inset 0 2px 0 rgba(255,225,180,.22)", transition: "transform .25s ease-out" }}
         >
-          {/* Corniche */}
-          <div aria-hidden style={{ position: "absolute", left: -11, right: -11, top: -13, height: 17, background: "linear-gradient(180deg, #8f5d32, #5e3a1e)", borderRadius: 4, boxShadow: "0 4px 8px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,225,180,.3)" }} />
+          {/* Grain de bois sur toute l'armoire */}
+          <div aria-hidden style={{ position: "absolute", inset: 0, borderRadius: "8px 8px 4px 4px", backgroundImage: GRAIN, opacity: 0.12, mixBlendMode: "overlay", pointerEvents: "none" }} />
+          {/* Montants latéraux (profondeur) */}
+          <div aria-hidden style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 10, background: "linear-gradient(90deg, rgba(255,220,170,.16), rgba(0,0,0,.28))", borderRadius: "8px 0 0 4px", pointerEvents: "none" }} />
+          <div aria-hidden style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 10, background: "linear-gradient(270deg, rgba(255,220,170,.10), rgba(0,0,0,.32))", borderRadius: "0 8px 4px 0", pointerEvents: "none" }} />
+          {/* Corniche moulurée (double bandeau) */}
+          <div aria-hidden style={{ position: "absolute", left: -14, right: -14, top: -17, height: 12, background: "linear-gradient(180deg, #96633a, #6b4423)", borderRadius: 4, boxShadow: "0 2px 4px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,228,185,.35)" }} />
+          <div aria-hidden style={{ position: "absolute", left: -10, right: -10, top: -7, height: 10, background: "linear-gradient(180deg, #8f5d32, #5e3a1e)", boxShadow: "0 4px 8px rgba(0,0,0,.45)" }} />
+
+          {/* Vitrine « à (re)sortir » : une boîte de face sur son présentoir */}
+          {featured ? (
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "2px 0 12px", position: "relative" }}>
+              <button
+                type="button"
+                ref={(el) => {
+                  if (el) boxRefs.current.set(featured.id, el);
+                  else boxRefs.current.delete(featured.id);
+                }}
+                onClick={(e) => pick(featured, e.currentTarget)}
+                onMouseEnter={() => preload(featured)}
+                onFocus={() => preload(featured)}
+                aria-label={`Sortir ${featured.name} de la vitrine`}
+                className="shelf-box focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                style={{ padding: 0, border: "none", background: "none", cursor: "pointer", opacity: sel === featured.id && phase !== "idle" ? 0 : 1, transition: "opacity .3s", animation: "rise .55s cubic-bezier(.2,.8,.3,1) both" }}
+              >
+                <span style={{ width: 118, height: 112, position: "relative", display: "block", borderRadius: 3, background: visualOf(featured).art, boxShadow: "inset 2px 0 5px rgba(255,255,255,.12), inset -3px 0 7px rgba(0,0,0,.35), 5px 8px 18px rgba(0,0,0,.6)", overflow: "hidden" }}>
+                  {featured.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={featured.imageUrl} alt="" loading="lazy" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+                  ) : (
+                    <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: 10, font: `500 15px ${FONT_SERIF}`, color: visualOf(featured).ink, textAlign: "center", lineHeight: 1.1 }}>
+                      {featured.name}
+                    </span>
+                  )}
+                </span>
+              </button>
+              {/* Plaque laiton du présentoir */}
+              <span style={{ marginTop: 6, padding: "2px 10px", borderRadius: 3, background: "linear-gradient(180deg, #b08a45, #8a6528)", boxShadow: "inset 0 1px 0 rgba(255,235,190,.5), 0 1px 3px rgba(0,0,0,.5)", font: `800 8.5px ${FONT_SANS}`, letterSpacing: ".14em", textTransform: "uppercase", color: "#2e1f0c" }}>
+                À (re)sortir
+              </span>
+            </div>
+          ) : null}
 
           {shelves.map((row, si) => (
             <div key={si}>
-              <div style={{ height: 206, padding: "0 14px", display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 9, background: "linear-gradient(90deg, rgba(255,255,255,.02) 0 2px, transparent 2px 88px), linear-gradient(180deg, #1c100a, #33200f 72%, #3d2817)", boxShadow: "inset 0 16px 28px rgba(0,0,0,.55), inset 5px 0 12px rgba(0,0,0,.4), inset -5px 0 12px rgba(0,0,0,.4)" }}>
-                {row.map((g, i) => {
-                  const v = visualOf(g);
-                  const ok = match(g);
-                  const hidden = sel === g.id && phase !== "idle";
-                  return (
-                    <button
-                      key={g.id}
-                      type="button"
-                      onClick={(e) => pick(g, e)}
-                      aria-label={`Sortir ${g.name} de l'étagère`}
-                      className="shelf-box focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-                      style={{ padding: 0, border: "none", background: "none", opacity: hidden ? 0 : ok ? 1 : 0.15, filter: ok ? "none" : "grayscale(.7) brightness(.6)", cursor: "pointer", transition: "opacity .3s, filter .3s, transform .22s", animation: `rise .55s cubic-bezier(.2,.8,.3,1) both`, animationDelay: `${si * 0.1 + i * 0.05}s` }}
-                    >
-                      <span style={{ width: v.w, height: v.h, position: "relative", background: v.art, borderRadius: "2px 3px 1px 2px", boxShadow: "inset 2px 0 4px rgba(255,255,255,.14), inset -2px 0 5px rgba(0,0,0,.4), 3px 5px 12px rgba(0,0,0,.5)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "space-between", padding: g.isExtension ? "6px 0" : "9px 0", boxSizing: "border-box" }}>
-                        <span aria-hidden style={{ width: "56%", height: g.isExtension ? 2 : 3, background: v.acc, borderRadius: 2, opacity: 0.9 }} />
-                        <span style={{ writingMode: "vertical-rl", font: `700 ${g.isExtension ? 9.5 : 12}px ${FONT_SANS}`, color: v.ink, letterSpacing: ".06em", maxHeight: g.isExtension ? 86 : 128, overflow: "hidden", whiteSpace: "nowrap" }}>
-                          {g.name}
-                        </span>
-                        <span style={{ font: `800 7.5px ${FONT_SANS}`, color: v.acc, letterSpacing: ".08em" }}>
-                          {g.isExtension
-                            ? "EXT"
-                            : g.minPlayers === g.maxPlayers
-                              ? g.minPlayers
-                              : `${g.minPlayers}–${g.maxPlayers}`}
-                        </span>
-                      </span>
-                    </button>
-                  );
-                })}
+              <div style={{ height: 206, padding: "0 14px", display: "flex", alignItems: "flex-end", justifyContent: "center", gap: BOX_GAP, position: "relative", background: "linear-gradient(90deg, rgba(255,255,255,.02) 0 2px, transparent 2px 88px), linear-gradient(180deg, #1c100a, #33200f 72%, #3d2817)", boxShadow: "inset 0 16px 28px rgba(0,0,0,.55), inset 5px 0 12px rgba(0,0,0,.4), inset -5px 0 12px rgba(0,0,0,.4)" }}>
+                {/* Plaque laiton par étagère quand on range par type */}
+                {sortBy === "type" && row.length > 0 ? (
+                  <span style={{ position: "absolute", top: 8, left: 12, padding: "2px 9px", borderRadius: 3, background: "linear-gradient(180deg, #b08a45, #8a6528)", boxShadow: "inset 0 1px 0 rgba(255,235,190,.5), 0 1px 3px rgba(0,0,0,.5)", font: `800 8px ${FONT_SANS}`, letterSpacing: ".14em", textTransform: "uppercase", color: "#2e1f0c" }}>
+                    {row[0].type}
+                  </span>
+                ) : null}
+                {row.map((g, i) => (
+                  <SpineBox
+                    key={g.id}
+                    g={g}
+                    lean={i === row.length - 1 && hueOf(g.name) % 4 === 0 && !g.isExtension ? 4.5 : 0}
+                  />
+                ))}
               </div>
               {/* Tablette */}
-              <div aria-hidden style={{ height: 14, margin: "0 -18px", background: "linear-gradient(180deg, #9a6a3a, #6b4423 55%, #4e2f15)", borderRadius: 2, boxShadow: "0 6px 12px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,220,170,.35)" }} />
+              <div aria-hidden style={{ height: 14, margin: "0 -18px", position: "relative", background: "linear-gradient(180deg, #9a6a3a, #6b4423 55%, #4e2f15)", borderRadius: 2, boxShadow: "0 6px 12px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,220,170,.35)" }}>
+                <span style={{ position: "absolute", inset: 0, backgroundImage: GRAIN, opacity: 0.14, mixBlendMode: "overlay" }} />
+              </div>
             </div>
           ))}
 
-          {/* Socle */}
+          {/* Socle + pieds */}
           <div aria-hidden style={{ position: "absolute", left: -13, right: -13, bottom: -15, height: 22, background: "linear-gradient(180deg, #8a5a30, #4e2f15)", borderRadius: 3, boxShadow: "0 8px 16px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,225,180,.25)" }} />
+          <div aria-hidden style={{ position: "absolute", left: 6, bottom: -27, width: 26, height: 14, background: "linear-gradient(180deg, #5e3a1e, #3a2210)", borderRadius: "0 0 3px 3px" }} />
+          <div aria-hidden style={{ position: "absolute", right: 6, bottom: -27, width: 26, height: 14, background: "linear-gradient(180deg, #5e3a1e, #3a2210)", borderRadius: "0 0 3px 3px" }} />
         </div>
-        <div aria-hidden style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 110, background: "linear-gradient(180deg, transparent, rgba(8,4,2,.6))", pointerEvents: "none" }} />
       </div>
 
       {/* Overlay boîte sortie */}
       {S && SV ? (
         <>
-          <div
-            onClick={close}
-            aria-hidden
-            style={{ position: "fixed", inset: 0, zIndex: 40, background: "rgba(14,8,4,.74)", backdropFilter: "blur(8px)", opacity: atRest ? 1 : 0, transition: `opacity ${dur ?? ".5s"}` }}
-          />
-          {/* Cube 3D */}
-          <div style={flyStyle}>
+          <div onClick={close} aria-hidden style={{ position: "fixed", inset: 0, zIndex: 40, background: "rgba(14,8,4,.74)", backdropFilter: "blur(8px)", opacity: atRest ? 1 : 0, transition: `opacity ${dur ?? ".5s"}` }} />
+          {/* Cube 3D — cliquer la boîte la range aussi */}
+          <div style={flyStyle} onClick={close}>
             <div style={cubeStyle}>
-              {/* Dos */}
               <div style={{ position: "absolute", left: "50%", top: "50%", width: W, height: CUBE, margin: `${-CUBE / 2}px 0 0 ${-W / 2}px`, transform: "rotateY(180deg) translateZ(32px)", background: "#241812", borderRadius: 4 }} />
-              {/* Dessus */}
               <div style={{ position: "absolute", left: "50%", top: "50%", width: W, height: 64, margin: `-32px 0 0 ${-W / 2}px`, transform: "rotateX(90deg) translateZ(160px)", background: SV.art, filter: "brightness(1.15)" }} />
-              {/* Tranche gauche */}
               <div style={{ position: "absolute", left: "50%", top: "50%", width: 64, height: CUBE, margin: `${-CUBE / 2}px 0 0 -32px`, transform: `rotateY(-90deg) translateZ(${W / 2}px)`, background: SV.art, filter: "brightness(.8)", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 <div style={{ writingMode: "vertical-rl", font: `800 17px ${FONT_SANS}`, color: SV.ink, letterSpacing: ".1em" }}>
                   {S.name}
                 </div>
               </div>
-              {/* Face avant */}
               <div style={{ position: "absolute", left: "50%", top: "50%", width: W, height: CUBE, margin: `${-CUBE / 2}px 0 0 ${-W / 2}px`, transform: "translateZ(32px)", background: SV.art, borderRadius: "3px 6px 6px 3px", overflow: "hidden", boxShadow: "inset 3px 0 8px rgba(255,255,255,.12), inset -5px 0 12px rgba(0,0,0,.3)" }}>
                 {S.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -566,7 +771,12 @@ export function ShelfView({
           </div>
 
           {/* Panneau d'infos */}
-          <div style={{ position: "fixed", top: "50%", right: "6vw", width: "min(420px, 36vw)", zIndex: 55, transform: `translateY(-50%) translateX(${open ? 0 : 36}px)`, opacity: open ? 1 : 0, pointerEvents: open ? "auto" : "none", transition: `opacity ${dur ?? ".45s"} ease, transform ${dur ?? ".45s"} ease` }}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={S.name}
+            style={{ position: "fixed", top: "50%", right: "6vw", width: "min(420px, 36vw)", zIndex: 55, transform: `translateY(-50%) translateX(${open ? 0 : 36}px)`, opacity: open ? 1 : 0, pointerEvents: open ? "auto" : "none", transition: `opacity ${dur ?? ".45s"} ease, transform ${dur ?? ".45s"} ease` }}
+          >
             <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
               <span style={{ font: `800 10px ${FONT_SANS}`, letterSpacing: ".18em", textTransform: "uppercase", color: "#241510", background: SV.acc, padding: "5px 11px", borderRadius: 999 }}>
                 {S.type}
@@ -626,7 +836,6 @@ export function ShelfView({
                 </div>
               </div>
             </div>
-            {/* CTA réels — la vue étagère mène à la fiche et à la table. */}
             <div style={{ display: "flex", gap: 10, marginTop: 26, flexWrap: "wrap" }}>
               <Link
                 href={`/library/${S.id}`}
@@ -648,7 +857,7 @@ export function ShelfView({
               ) : null}
             </div>
             <div style={{ marginTop: 18, font: `600 11.5px ${FONT_SANS}`, color: "#8f7454" }}>
-              Échap ou clic à côté pour ranger la boîte
+              Échap, clic sur la boîte ou à côté pour la ranger
             </div>
           </div>
 
@@ -662,16 +871,17 @@ export function ShelfView({
         </>
       ) : null}
 
-      {/* Keyframe d'apparition + hover — styles locaux à la vue. Le hover
-          vit sur le span interne : l'animation rise (fill both) sur le
-          bouton écraserait un transform hover posé au même niveau. */}
+      {/* Keyframe d'apparition + hover — le hover vit sur le span interne
+          (l'animation rise fill both sur le bouton écraserait un transform
+          hover posé au même niveau). Le rotate d'inclinaison est préservé
+          via la variable --tilt. */}
       <style>{`
         @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
         .shelf-box > span { transition: transform .22s; }
-        .shelf-box:hover > span { transform: translateY(-9px); }
+        .shelf-box:hover > span { transform: translateY(-9px) rotate(var(--tilt, 0deg)); }
         @media (prefers-reduced-motion: reduce) {
           .shelf-box { animation: none !important; }
-          .shelf-box:hover > span { transform: none; }
+          .shelf-box:hover > span { transform: rotate(var(--tilt, 0deg)); }
         }
       `}</style>
     </div>

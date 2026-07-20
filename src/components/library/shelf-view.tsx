@@ -211,10 +211,28 @@ export function ShelfView({
     window.addEventListener("mousemove", onMove);
     fit();
     const t = setTimeout(fit, 300);
+    // La hauteur de scène change SANS resize de fenêtre : la barre de
+    // filtres se replie sur 2-3 lignes selon la longueur des noms de type,
+    // les polices arrivent, la vitrine charge sa couverture. Sans ça le
+    // scale reste calculé sur l'ancienne mise en page et le meuble
+    // dépasse du conteneur `overflow: hidden` — les étagères basses
+    // disparaissent purement et simplement.
+    const ro = new ResizeObserver(fit);
+    const caseEl = caseRef.current;
+    if (caseEl) {
+      ro.observe(caseEl);
+      if (caseEl.parentElement) ro.observe(caseEl.parentElement);
+    }
+    // Ceintures et bretelles : les polices (Fraunces) et la couverture de
+    // la vitrine changent la hauteur du meuble après le premier calcul.
+    document.fonts?.ready.then(fit).catch(() => {});
+    window.addEventListener("load", fit);
     return () => {
       window.removeEventListener("resize", fit);
       window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("load", fit);
       clearTimeout(t);
+      ro.disconnect();
     };
   }, []);
 
@@ -647,7 +665,7 @@ export function ShelfView({
           <FilterGroup label="Type">
             <Chip label="Tous" on={!fType} onClick={() => setFType(null)} />
             {typeOptions.map((v) => (
-              <Chip key={v} label={v} on={fType === v} onClick={() => setFType(fType === v ? null : v)} />
+              <Chip key={v} label={shortType(v)} full={v} on={fType === v} onClick={() => setFType(fType === v ? null : v)} />
             ))}
           </FilterGroup>
         ) : null}
@@ -1032,6 +1050,17 @@ export function ShelfView({
   );
 }
 
+/**
+ * Étiquette courte d'un type BGG. Les noms complets (« Placement
+ * d'ouvriers (worker placement) ») replient la barre de filtres sur 3
+ * lignes, ce qui mange la hauteur de scène et rapetisse le meuble
+ * d'autant. Le nom complet reste en title/aria-label.
+ */
+function shortType(name: string): string {
+  const base = name.split(" (")[0].trim();
+  return base.length > 20 ? `${base.slice(0, 19).trimEnd()}…` : base;
+}
+
 function FilterGroup({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -1043,12 +1072,14 @@ function FilterGroup({ label, children }: { label: string; children: React.React
   );
 }
 
-function Chip({ label, on, onClick }: { label: string; on: boolean; onClick: () => void }) {
+function Chip({ label, on, onClick, full }: { label: string; on: boolean; onClick: () => void; full?: string }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={on}
+      title={full ?? undefined}
+      aria-label={full ?? undefined}
       style={{ padding: "5px 12px", borderRadius: 999, font: `700 11.5px ${FONT_SANS}`, cursor: "pointer", border: `1px solid ${on ? "transparent" : "rgba(240,215,170,.26)"}`, background: on ? "#c98a3c" : "rgba(255,255,255,.04)", color: on ? "#241510" : "#d8c3a0", transition: "all .2s" }}
     >
       {label}

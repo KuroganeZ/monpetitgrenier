@@ -1022,7 +1022,13 @@ export function ShelfView({
           hover posé au même niveau). Le rotate d'inclinaison est préservé
           via la variable --tilt. */}
       <style>{`
-        @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+        /* N'anime QUE la position, jamais l'opacité : avec fill: both, une
+           animation qui ne démarre pas (onglet ouvert en arrière-plan,
+           restauration bfcache, frame 0 figée) resterait bloquée sur son
+           état initial. Si c'était opacity: 0, les boîtes disparaîtraient
+           définitivement. Bloquée ici, une tranche est juste 16 px plus
+           bas — jamais invisible. */
+        @keyframes rise { from { transform: translateY(16px); } to { transform: translateY(0); } }
         /* Poussières : montée lente + dérive latérale, dans le faisceau. */
         @keyframes dust-float {
           0%   { transform: translate3d(0,0,0); opacity: 0; }

@@ -534,7 +534,9 @@ export function ShelfView({
     // Profondeur dans le caisson : les boîtes ne sont pas alignées au
     // cordeau (comme en vrai). Le wrapper porte le translateZ — le bouton
     // garde son animation `rise` (qui écraserait un transform posé ici).
-    const z = -(5 + (hueOf(g.name) % 14));
+    // Z positif, mesuré depuis le fond du caisson : entre +27 et +41 pour
+    // une profondeur de 46, donc bien dedans sans dépasser du dormant.
+    const z = DEPTH - 5 - (hueOf(g.name) % 14);
     return (
       <div style={{ transform: `translateZ(${z}px)`, transformStyle: "preserve-3d" }}>
       <button
@@ -763,16 +765,17 @@ export function ShelfView({
         >
           {/* Grain de bois sur toute l'armoire */}
           <div aria-hidden style={{ position: "absolute", inset: 0, borderRadius: "8px 8px 4px 4px", backgroundImage: GRAIN, opacity: 0.12, mixBlendMode: "overlay", pointerEvents: "none" }} />
-          {/* Montants latéraux (profondeur) */}
-          <div aria-hidden style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 10, background: "linear-gradient(90deg, rgba(255,220,170,.16), rgba(0,0,0,.28))", borderRadius: "8px 0 0 4px", pointerEvents: "none" }} />
-          <div aria-hidden style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 10, background: "linear-gradient(270deg, rgba(255,220,170,.10), rgba(0,0,0,.32))", borderRadius: "0 8px 4px 0", pointerEvents: "none" }} />
+          {/* Montants latéraux (profondeur) — au nu de l'ouverture des
+              caissons (+DEPTH), sinon ils passeraient derrière elle. */}
+          <div aria-hidden style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 10, transform: `translateZ(${DEPTH}px)`, background: "linear-gradient(90deg, rgba(255,220,170,.16), rgba(0,0,0,.28))", borderRadius: "8px 0 0 4px", pointerEvents: "none" }} />
+          <div aria-hidden style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 10, transform: `translateZ(${DEPTH}px)`, background: "linear-gradient(270deg, rgba(255,220,170,.10), rgba(0,0,0,.32))", borderRadius: "0 8px 4px 0", pointerEvents: "none" }} />
           {/* Corniche moulurée (double bandeau) */}
-          <div aria-hidden style={{ position: "absolute", left: -14, right: -14, top: -17, height: 12, background: "linear-gradient(180deg, #96633a, #6b4423)", borderRadius: 4, boxShadow: "0 2px 4px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,228,185,.35)" }} />
-          <div aria-hidden style={{ position: "absolute", left: -10, right: -10, top: -7, height: 10, background: "linear-gradient(180deg, #8f5d32, #5e3a1e)", boxShadow: "0 4px 8px rgba(0,0,0,.45)" }} />
+          <div aria-hidden style={{ position: "absolute", left: -14, right: -14, top: -17, height: 12, transform: `translateZ(${DEPTH}px)`, background: "linear-gradient(180deg, #96633a, #6b4423)", borderRadius: 4, boxShadow: "0 2px 4px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,228,185,.35)" }} />
+          <div aria-hidden style={{ position: "absolute", left: -10, right: -10, top: -7, height: 10, transform: `translateZ(${DEPTH}px)`, background: "linear-gradient(180deg, #8f5d32, #5e3a1e)", boxShadow: "0 4px 8px rgba(0,0,0,.45)" }} />
 
           {/* Vitrine « à (re)sortir » : une boîte de face sur son présentoir */}
           {featured ? (
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "2px 0 12px", position: "relative", transformStyle: "preserve-3d", transform: "translateZ(14px)" }}>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "2px 0 12px", position: "relative", transformStyle: "preserve-3d", transform: `translateZ(${DEPTH}px)` }}>
               <button
                 type="button"
                 ref={(el) => {
@@ -804,33 +807,39 @@ export function ShelfView({
             </div>
           ) : null}
 
-          {/* Chaque caisson est une vraie boîte ouverte : fond repoussé à
-              -DEPTH, deux joues et le dessus/dessous rabattus à 90°. Les
-              tranches vivent DEDANS (translateZ négatif) — d'où le
-              glissement en profondeur quand la caméra bouge. */}
+          {/* Chaque caisson est une vraie boîte ouverte, construite en
+              profondeur POSITIVE : le fond reste sur le plan de la rangée
+              (Z=0) et tout le reste — joues, plafond, plancher, tranches —
+              vient vers le spectateur.
+
+              Surtout ne pas repasser en Z négatif : le meuble a son propre
+              fond opaque et un `transform` avec `preserve-3d`, donc ses
+              descendants à Z négatif passent DERRIÈRE son plan de peinture
+              et deviennent invisibles, tout en restant dans le DOM et
+              cliquables. C'est ce qui faisait disparaître les tranches. */}
           {shelves.map((row, si) => (
             <div key={si} style={{ position: "relative", transformStyle: "preserve-3d" }}>
               <div style={{ height: 206, padding: "0 14px", display: "flex", alignItems: "flex-end", justifyContent: "center", gap: BOX_GAP, position: "relative", transformStyle: "preserve-3d" }}>
-                {/* Fond du caisson */}
-                <div aria-hidden style={{ position: "absolute", inset: 0, transform: `translateZ(-${DEPTH}px)`, background: "linear-gradient(180deg, #150c06 0%, #26160c 60%, #2f1c0f 100%)", boxShadow: "inset 0 24px 48px rgba(0,0,0,.75)" }}>
+                {/* Fond du caisson — reste sur le plan de la rangée (Z=0) */}
+                <div aria-hidden style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, #150c06 0%, #26160c 60%, #2f1c0f 100%)", boxShadow: "inset 0 24px 48px rgba(0,0,0,.75)" }}>
                   <span style={{ position: "absolute", inset: 0, backgroundImage: GRAIN, opacity: 0.18, mixBlendMode: "overlay" }} />
                   <span style={{ position: "absolute", inset: 0, background: "repeating-linear-gradient(90deg, rgba(255,255,255,.022) 0 2px, transparent 2px 92px)" }} />
                 </div>
-                {/* Joue gauche / droite */}
-                <div aria-hidden style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: DEPTH, transformOrigin: "left center", transform: "rotateY(90deg)", background: "linear-gradient(90deg, #593519, #2a1809)" }} />
-                <div aria-hidden style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: DEPTH, transformOrigin: "right center", transform: "rotateY(-90deg)", background: "linear-gradient(270deg, #40260f, #1e1008)" }} />
+                {/* Joue gauche / droite — rabattues VERS L'AVANT (+Z) */}
+                <div aria-hidden style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: DEPTH, transformOrigin: "left center", transform: "rotateY(-90deg)", background: "linear-gradient(90deg, #2a1809, #593519)" }} />
+                <div aria-hidden style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: DEPTH, transformOrigin: "right center", transform: "rotateY(90deg)", background: "linear-gradient(270deg, #1e1008, #40260f)" }} />
                 {/* Dessous de la tablette du dessus (plafond du caisson) */}
-                <div aria-hidden style={{ position: "absolute", left: 0, right: 0, top: 0, height: DEPTH, transformOrigin: "center top", transform: "rotateX(-90deg)", background: "linear-gradient(180deg, #120a05, #291809)" }} />
+                <div aria-hidden style={{ position: "absolute", left: 0, right: 0, top: 0, height: DEPTH, transformOrigin: "center top", transform: "rotateX(90deg)", background: "linear-gradient(180deg, #291809, #120a05)" }} />
                 {/* Surface de la tablette (les boîtes posent dessus) */}
-                <div aria-hidden style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: DEPTH, transformOrigin: "center bottom", transform: "rotateX(90deg)", background: "linear-gradient(180deg, #6b4423 0%, #4a2c14 70%, #35200e 100%)" }}>
+                <div aria-hidden style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: DEPTH, transformOrigin: "center bottom", transform: "rotateX(-90deg)", background: "linear-gradient(180deg, #35200e 0%, #4a2c14 30%, #6b4423 100%)" }}>
                   <span style={{ position: "absolute", inset: 0, backgroundImage: GRAIN, opacity: 0.16, mixBlendMode: "overlay" }} />
                 </div>
-                {/* Lumière rasante venant du haut-gauche */}
-                <div aria-hidden style={{ position: "absolute", inset: 0, transform: `translateZ(-${DEPTH - 3}px)`, background: "linear-gradient(152deg, rgba(255,206,140,.16) 0%, transparent 58%)", pointerEvents: "none" }} />
+                {/* Lumière rasante venant du haut-gauche, juste devant le fond */}
+                <div aria-hidden style={{ position: "absolute", inset: 0, transform: "translateZ(3px)", background: "linear-gradient(152deg, rgba(255,206,140,.16) 0%, transparent 58%)", pointerEvents: "none" }} />
 
                 {/* Plaque laiton par étagère quand on range par type */}
                 {sortBy === "type" && row.length > 0 ? (
-                  <span style={{ position: "absolute", top: 8, left: 12, padding: "2px 9px", borderRadius: 3, transform: "translateZ(2px)", background: "linear-gradient(180deg, #b08a45, #8a6528)", boxShadow: "inset 0 1px 0 rgba(255,235,190,.5), 0 1px 3px rgba(0,0,0,.5)", font: `800 8px ${FONT_SANS}`, letterSpacing: ".14em", textTransform: "uppercase", color: "#2e1f0c" }}>
+                  <span style={{ position: "absolute", top: 8, left: 12, padding: "2px 9px", borderRadius: 3, transform: `translateZ(${DEPTH - 2}px)`, background: "linear-gradient(180deg, #b08a45, #8a6528)", boxShadow: "inset 0 1px 0 rgba(255,235,190,.5), 0 1px 3px rgba(0,0,0,.5)", font: `800 8px ${FONT_SANS}`, letterSpacing: ".14em", textTransform: "uppercase", color: "#2e1f0c" }}>
                     {row[0].type}
                   </span>
                 ) : null}
@@ -843,12 +852,13 @@ export function ShelfView({
                   />
                 ))}
 
-                {/* Occlusion ambiante du dormant (devant les boîtes) */}
-                <div aria-hidden style={{ position: "absolute", inset: 0, pointerEvents: "none", boxShadow: "inset 0 18px 26px rgba(0,0,0,.5), inset 7px 0 16px rgba(0,0,0,.45), inset -7px 0 16px rgba(0,0,0,.45), inset 0 -6px 12px rgba(0,0,0,.35)" }} />
+                {/* Occlusion ambiante du dormant — au nu de l'ouverture,
+                    donc devant les tranches (qui vont jusqu'à +DEPTH-5). */}
+                <div aria-hidden style={{ position: "absolute", inset: 0, transform: `translateZ(${DEPTH}px)`, pointerEvents: "none", boxShadow: "inset 0 18px 26px rgba(0,0,0,.5), inset 7px 0 16px rgba(0,0,0,.45), inset -7px 0 16px rgba(0,0,0,.45), inset 0 -6px 12px rgba(0,0,0,.35)" }} />
               </div>
 
               {/* Chant de la tablette (face avant, affleurant le meuble) */}
-              <div aria-hidden style={{ height: 14, margin: "0 -18px", position: "relative", background: "linear-gradient(180deg, #a5713e 0%, #7a5027 46%, #4e2f15 100%)", borderRadius: 2, boxShadow: "0 8px 16px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,225,180,.42)" }}>
+              <div aria-hidden style={{ height: 14, margin: "0 -18px", position: "relative", transform: `translateZ(${DEPTH}px)`, background: "linear-gradient(180deg, #a5713e 0%, #7a5027 46%, #4e2f15 100%)", borderRadius: 2, boxShadow: "0 8px 16px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,225,180,.42)" }}>
                 <span style={{ position: "absolute", inset: 0, backgroundImage: GRAIN, opacity: 0.14, mixBlendMode: "overlay" }} />
               </div>
             </div>

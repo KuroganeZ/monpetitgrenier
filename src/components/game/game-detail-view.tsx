@@ -60,10 +60,15 @@ import {
 import { formatRelativeTime } from "@/lib/format-date";
 import { formatDuration, formatPlayersLong } from "@/lib/format-game";
 import type {
+  DeletePlayAction,
+  LogPlayAction,
+} from "@/components/game/game-play-controls";
+import type {
   GamePlaySession,
   GamePlayStats,
   GameWithNote,
 } from "@/server/games";
+import type { PlayEntry } from "@/server/plays";
 
 type Props = {
   game: GameWithNote;
@@ -72,8 +77,15 @@ type Props = {
    * `playStats.totalPlayed` sert aussi pour la ligne mémoire du hero.
    */
   playStats: GamePlayStats;
-  /** Historique chronologique inverse des parties (≤10 entrées). */
+  /** Historique chronologique inverse des parties de soirée (≤10 entrées) —
+   *  sert à enrichir le journal (gagnant, note, scores). */
   playHistory: GamePlaySession[];
+  /** Journal complet des parties (soirée + hors soirée), source Play. */
+  plays: PlayEntry[];
+  /** Enregistre une partie hors soirée depuis la fiche. */
+  logPlayAction: LogPlayAction;
+  /** Supprime une partie hors soirée du journal. */
+  deletePlayAction: DeletePlayAction;
   /** Lien de retour ("Retour à la bibliothèque" / "Retour à la wishlist"). */
   backHref: string;
   backLabel: string;
@@ -121,6 +133,9 @@ export function GameDetailView({
   game,
   playStats,
   playHistory,
+  plays,
+  logPlayAction,
+  deletePlayAction,
   backHref,
   backLabel,
   deleteAction,
@@ -544,7 +559,15 @@ export function GameDetailView({
       {/* Historique des parties — auto-caché si totalPlayed=0. Cible de
           l'ancre « mémoire » du hero. */}
       <div id="historique" className="animate-fade-up scroll-mt-20 [animation-delay:360ms]">
-        <GamePlayHistory stats={playStats} history={playHistory} />
+        <GamePlayHistory
+          gameId={game.id}
+          stats={playStats}
+          history={playHistory}
+          plays={plays}
+          canLog={!game.wishlist}
+          logPlayAction={logPlayAction}
+          deletePlayAction={deletePlayAction}
+        />
       </div>
     </div>
   );

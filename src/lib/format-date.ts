@@ -15,6 +15,19 @@ export function formatNightDate(date: Date): string {
 }
 
 /**
+ * Date seule (sans heure), pour une partie du journal datée au jour.
+ * Mono-fuseau français comme formatNightDate.
+ */
+export function formatPlayDate(date: Date): string {
+  return new Intl.DateTimeFormat("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "Europe/Paris",
+  }).format(date);
+}
+
+/**
  * Convertit une Date en chaîne `YYYY-MM-DDTHH:mm` pour un input
  * `datetime-local` (toujours interprété dans la TZ du navigateur).
  */

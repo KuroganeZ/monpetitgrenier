@@ -10,12 +10,85 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import {
   deleteGame,
+  getGameById,
   linkExtensionToGame,
   toggleGameWishlist,
   unlinkExtensionFromGame,
 } from "@/server/games";
+import { createPlay, deletePlay } from "@/server/plays";
 import { regeneratePlayerAidShareCode } from "@/server/player-aid";
+import {
+  normalizePlayForDb,
+  playFormSchema,
+  type PlayFormValues,
+} from "@/lib/validation/play";
 import { logger } from "@/lib/logger";
+
+/**
+ * Enregistre une partie hors soirée pour un jeu de la collection.
+ * Refuse les jeux en wishlist (on ne joue pas un jeu qu'on ne possède
+ * pas). Le contexte SOIREE n'est jamais créé ici (réservé au couplage
+ * soirée, livrable 1c).
+ */
+export async function logPlayAction(
+  gameId: string,
+  input: PlayFormValues,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { ok: false, error: "Non authentifié" };
+  }
+
+  const parsed = playFormSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: "Saisie invalide." };
+  }
+
+  try {
+    const game = await getGameById(gameId);
+    if (!game) return { ok: false, error: "Jeu introuvable." };
+    if (game.wishlist) {
+      return { ok: false, error: "Ce jeu est en wishlist — pas encore joué." };
+    }
+
+    await createPlay(gameId, normalizePlayForDb(parsed.data));
+    revalidatePath(`/library/${gameId}`);
+    return { ok: true };
+  } catch (err) {
+    logger.error("logPlayAction", { err });
+    return { ok: false, error: "Erreur lors de l'enregistrement. Réessaie." };
+  }
+}
+
+/**
+ * Supprime une partie du journal. Ne supprime que les parties hors soirée
+ * (deletePlay refuse celles rattachées à une soirée — elles se dé-marquent
+ * depuis la soirée).
+ */
+export async function deletePlayAction(
+  playId: string,
+  gameId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { ok: false, error: "Non authentifié" };
+  }
+
+  try {
+    const ok = await deletePlay(playId);
+    if (!ok) {
+      return {
+        ok: false,
+        error: "Cette partie vient d'une soirée — retire-la depuis la soirée.",
+      };
+    }
+    revalidatePath(`/library/${gameId}`);
+    return { ok: true };
+  } catch (err) {
+    logger.error("deletePlayAction", { err });
+    return { ok: false, error: "Erreur lors de la suppression. Réessaie." };
+  }
+}
 
 /**
  * Révoque le lien de partage de l'aide de jeu (nouveau shareCode : les

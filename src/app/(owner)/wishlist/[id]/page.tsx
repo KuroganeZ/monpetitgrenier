@@ -12,9 +12,12 @@ import {
   listGamesLinkableAsExtension,
   listGamesLinkableAsParent,
 } from "@/server/games";
+import { listPlays } from "@/server/plays";
 import {
   deleteGameAction,
+  deletePlayAction,
   linkExtensionAction,
+  logPlayAction,
   toggleWishlistAction,
   unlinkExtensionAction,
 } from "./actions";
@@ -32,9 +35,10 @@ export default async function WishlistGameDetailPage({ params }: Props) {
   if (!game.wishlist) redirect(`/library/${id}`);
 
   const isExtension = game.parentGameId !== null;
-  const [playStats, playHistory, linkableGames] = await Promise.all([
+  const [playStats, playHistory, plays, linkableGames] = await Promise.all([
     getGamePlayStats(id),
     getGamePlayHistory(id),
+    listPlays(id),
     isExtension
       ? listGamesLinkableAsParent(id)
       : listGamesLinkableAsExtension(id),
@@ -45,6 +49,9 @@ export default async function WishlistGameDetailPage({ params }: Props) {
       game={game}
       playStats={playStats}
       playHistory={playHistory}
+      plays={plays}
+      logPlayAction={logPlayAction}
+      deletePlayAction={deletePlayAction}
       backHref="/wishlist"
       backLabel="Retour à la wishlist"
       deleteAction={deleteGameAction}

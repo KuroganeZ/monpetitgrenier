@@ -1,164 +1,268 @@
-// Section "Historique des parties" sur la fiche jeu.
+// Section "Historique des parties" sur la fiche jeu (server component).
 //
-// Affichée en bas de GameDetailView. Comporte :
-//   - Un bandeau de stats : nombre total joué + moyenne des notes +
-//     date de la dernière partie
-//   - Une liste chronologique inverse (plus récent d'abord) des parties
-//     avec date, soirée, gagnant, note, scores des joueurs, commentaire
+// Journal unifié construit sur Play (source de vérité) :
+//   - Bandeau de stats : total joué + moyenne des notes + dernière partie.
+//   - Bouton « J'y ai joué » pour logger une partie hors soirée.
+//   - Liste chronologique inverse mêlant parties de soirée (enrichies :
+//     gagnant, note, scores, commentaire — via la session soirée) et
+//     parties hors soirée (date, contexte, joueurs, suppression).
 //
-// Si le jeu n'a jamais été joué (totalPlayed=0), on cache la section
-// pour ne pas polluer la fiche. Les jeux en wishlist par exemple n'ont
-// jamais d'historique.
+// Les parties de soirée restent en lecture seule ici (elles se gèrent
+// depuis la soirée) ; seules les parties hors soirée ont une corbeille.
+//
+// Section masquée seulement si le jeu n'est pas jouable ET jamais joué
+// (ex. wishlist) — sinon on affiche au moins le bouton de log.
 
 import Link from "next/link";
-import { Calendar, History, Sparkles, Star, Trophy } from "lucide-react";
+import {
+  Calendar,
+  Dice5,
+  History,
+  House,
+  MapPin,
+  Sparkles,
+  Star,
+  Trophy,
+  User,
+  Users,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { formatNightDate, formatRelativeTime } from "@/lib/format-date";
+import {
+  DeletePlayButton,
+  LogPlayButton,
+  type DeletePlayAction,
+  type LogPlayAction,
+} from "@/components/game/game-play-controls";
+import { formatNightDate, formatPlayDate, formatRelativeTime } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import type { GamePlaySession, GamePlayStats } from "@/server/games";
+import type { PlayEntry } from "@/server/plays";
 
 type Props = {
+  gameId: string;
   stats: GamePlayStats;
   history: GamePlaySession[];
+  plays: PlayEntry[];
+  /** Le jeu peut-il être joué (collection, pas wishlist) ? */
+  canLog: boolean;
+  logPlayAction: LogPlayAction;
+  deletePlayAction: DeletePlayAction;
 };
 
-export function GamePlayHistory({ stats, history }: Props) {
-  if (stats.totalPlayed === 0) return null;
+const CONTEXT_META: Record<
+  PlayEntry["context"],
+  { label: string; icon: React.ComponentType<{ className?: string }> }
+> = {
+  SOLO: { label: "Solo", icon: User },
+  MAISON: { label: "À la maison", icon: House },
+  SOIREE: { label: "Soirée", icon: Users },
+  EXTERIEUR: { label: "Ailleurs", icon: MapPin },
+};
+
+export function GamePlayHistory({
+  gameId,
+  stats,
+  history,
+  plays,
+  canLog,
+  logPlayAction,
+  deletePlayAction,
+}: Props) {
+  // Wishlist jamais jouée : rien à montrer (pas de log possible non plus).
+  if (!canLog && stats.totalPlayed === 0) return null;
+
+  // Enrichissement des lignes de soirée : une partie Play rattachée à une
+  // soirée retrouve son détail (gagnant, note, scores) par nightId.
+  // Un jeu n'apparaît qu'une fois par soirée (@@unique[nightId, gameId]).
+  const sessionByNight = new Map(history.map((h) => [h.nightId, h]));
 
   return (
     <section className="space-y-3">
-      <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-        <History className="size-4" />
-        Historique des parties
-      </h2>
-
-      {/* Bandeau stats résumées. Toujours affiché si totalPlayed > 0. */}
-      <div className="grid grid-cols-3 gap-3 rounded-xl border bg-card p-4">
-        <div className="text-center">
-          <p className="text-2xl font-semibold">{stats.totalPlayed}</p>
-          <p className="text-xs text-muted-foreground">
-            Partie{stats.totalPlayed > 1 ? "s" : ""}
-          </p>
-        </div>
-        <div className="text-center">
-          {stats.averageRating != null ? (
-            <>
-              <p className="flex items-center justify-center gap-1 text-2xl font-semibold">
-                <Star className="size-5 fill-amber-500 text-amber-500" />
-                {stats.averageRating.toFixed(1)}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Moyenne ({stats.ratedCount} note{stats.ratedCount > 1 ? "s" : ""})
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="text-2xl font-semibold text-muted-foreground">—</p>
-              <p className="text-xs text-muted-foreground">
-                Aucune note encore
-              </p>
-            </>
-          )}
-        </div>
-        <div className="text-center">
-          {stats.lastPlayedAt ? (
-            <>
-              <p className="text-sm font-medium leading-tight">
-                {formatRelativeTime(stats.lastPlayedAt)}
-              </p>
-              <p className="text-xs text-muted-foreground">Dernière partie</p>
-            </>
-          ) : (
-            <>
-              <p className="text-sm font-medium text-muted-foreground">—</p>
-              <p className="text-xs text-muted-foreground">Dernière partie</p>
-            </>
-          )}
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
+          <History className="size-4" />
+          Historique des parties
+        </h2>
+        {canLog ? (
+          <LogPlayButton gameId={gameId} action={logPlayAction} />
+        ) : null}
       </div>
 
-      {/* Liste des parties (la plus récente d'abord). On la cap à 10
-          côté serveur — si l'utilisateur veut tout voir, on ajoutera
-          plus tard une pagination. */}
-      {history.length > 0 ? (
-        <ul className="divide-y rounded-xl border bg-card">
-          {history.map((h) => (
-            <li key={h.nightGameId} className="space-y-2 px-4 py-3">
-              {/* Ligne 1 : date + lien vers la soirée */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Link
-                  href={`/nights/${h.nightId}`}
-                  className="inline-flex items-center gap-1.5 text-sm font-medium hover:text-amber-700 hover:underline dark:hover:text-amber-400"
-                >
-                  <Calendar className="size-3.5 text-muted-foreground" />
-                  <span className="capitalize">{formatNightDate(h.nightDate)}</span>
-                  <span className="text-muted-foreground">·</span>
-                  <span className="text-muted-foreground">{h.nightTitle}</span>
-                </Link>
-                {h.rating != null ? (
-                  <span
-                    className="inline-flex items-center gap-0.5 text-amber-600"
-                    aria-label={`Note ${h.rating} sur 5`}
-                  >
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <Star
-                        key={i}
-                        className={cn(
-                          "size-3.5",
-                          i < h.rating!
-                            ? "fill-amber-500 text-amber-500"
-                            : "text-muted-foreground/30",
-                        )}
-                      />
-                    ))}
-                  </span>
-                ) : null}
-              </div>
-
-              {/* Ligne 2 : gagnant + scores des joueurs (chips). Cachée
-                  si rien à afficher. */}
-              {h.winner || h.playerScores.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                  {h.winner ? (
-                    <Badge
-                      variant="secondary"
-                      className="gap-1 bg-amber-50 font-normal text-amber-700 dark:bg-amber-950 dark:text-amber-300"
-                    >
-                      <Trophy className="size-3" />
-                      {h.winner.name}
-                    </Badge>
-                  ) : null}
-                  {h.playerScores.map((s) => {
-                    const isWinner = h.winner?.id === s.participantId;
-                    return (
-                      <Badge
-                        key={s.participantId}
-                        variant="secondary"
-                        className={cn(
-                          "gap-1 font-normal",
-                          isWinner &&
-                            "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
-                        )}
-                      >
-                        {s.participantName}
-                        <span className="font-semibold">{s.score}</span>
-                      </Badge>
-                    );
-                  })}
-                </div>
-              ) : null}
-
-              {/* Commentaire libre, si présent */}
-              {h.playNote ? (
-                <p className="inline-flex items-start gap-1.5 text-xs italic text-muted-foreground">
-                  <Sparkles className="mt-0.5 size-3 shrink-0 text-amber-600" />
-                  {h.playNote}
+      {/* Bandeau stats — affiché dès qu'il y a au moins une partie. */}
+      {stats.totalPlayed > 0 ? (
+        <div className="grid grid-cols-3 gap-3 rounded-xl border bg-card p-4">
+          <div className="text-center">
+            <p className="text-2xl font-semibold">{stats.totalPlayed}</p>
+            <p className="text-xs text-muted-foreground">
+              Partie{stats.totalPlayed > 1 ? "s" : ""}
+            </p>
+          </div>
+          <div className="text-center">
+            {stats.averageRating != null ? (
+              <>
+                <p className="flex items-center justify-center gap-1 text-2xl font-semibold">
+                  <Star className="size-5 fill-amber-500 text-amber-500" />
+                  {stats.averageRating.toFixed(1)}
                 </p>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+                <p className="text-xs text-muted-foreground">
+                  Moyenne ({stats.ratedCount} note{stats.ratedCount > 1 ? "s" : ""})
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-2xl font-semibold text-muted-foreground">—</p>
+                <p className="text-xs text-muted-foreground">
+                  Aucune note encore
+                </p>
+              </>
+            )}
+          </div>
+          <div className="text-center">
+            {stats.lastPlayedAt ? (
+              <>
+                <p className="text-sm font-medium leading-tight">
+                  {formatRelativeTime(stats.lastPlayedAt)}
+                </p>
+                <p className="text-xs text-muted-foreground">Dernière partie</p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-medium text-muted-foreground">—</p>
+                <p className="text-xs text-muted-foreground">Dernière partie</p>
+              </>
+            )}
+          </div>
+        </div>
       ) : null}
+
+      {plays.length > 0 ? (
+        <ul className="divide-y rounded-xl border bg-card">
+          {plays.map((p) => {
+            const session = p.nightId ? sessionByNight.get(p.nightId) : null;
+            const meta = CONTEXT_META[p.context];
+            const Icon = meta.icon;
+            return (
+              <li key={p.id} className="space-y-2 px-4 py-3">
+                {/* Ligne 1 : date + contexte (lien soirée si applicable) */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                    {p.nightId ? (
+                      <Link
+                        href={`/nights/${p.nightId}`}
+                        className="inline-flex items-center gap-1.5 font-medium hover:text-amber-700 hover:underline dark:hover:text-amber-400"
+                      >
+                        <Calendar className="size-3.5 text-muted-foreground" />
+                        <span className="capitalize">
+                          {formatNightDate(p.playedAt)}
+                        </span>
+                        {p.nightTitle ? (
+                          <>
+                            <span className="text-muted-foreground">·</span>
+                            <span className="text-muted-foreground">
+                              {p.nightTitle}
+                            </span>
+                          </>
+                        ) : null}
+                      </Link>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <Icon className="size-3.5 text-muted-foreground" />
+                        <span className="capitalize">
+                          {formatPlayDate(p.playedAt)}
+                        </span>
+                      </span>
+                    )}
+                    <Badge variant="secondary" className="gap-1 font-normal">
+                      <Icon className="size-3" />
+                      {meta.label}
+                    </Badge>
+                    {p.playersCount != null ? (
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                        <Dice5 className="size-3" />
+                        {p.playersCount} joueur{p.playersCount > 1 ? "s" : ""}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {session?.rating != null ? (
+                      <span
+                        className="inline-flex items-center gap-0.5 text-amber-600"
+                        aria-label={`Note ${session.rating} sur 5`}
+                      >
+                        {Array.from({ length: 5 }).map((_, i) => (
+                          <Star
+                            key={i}
+                            className={cn(
+                              "size-3.5",
+                              i < session.rating!
+                                ? "fill-amber-500 text-amber-500"
+                                : "text-muted-foreground/30",
+                            )}
+                          />
+                        ))}
+                      </span>
+                    ) : null}
+                    {/* Seules les parties hors soirée se suppriment ici. */}
+                    {p.nightId == null ? (
+                      <DeletePlayButton
+                        playId={p.id}
+                        gameId={gameId}
+                        action={deletePlayAction}
+                      />
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* Ligne 2 : gagnant + scores (parties de soirée seulement) */}
+                {session && (session.winner || session.playerScores.length > 0) ? (
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    {session.winner ? (
+                      <Badge
+                        variant="secondary"
+                        className="gap-1 bg-amber-50 font-normal text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+                      >
+                        <Trophy className="size-3" />
+                        {session.winner.name}
+                      </Badge>
+                    ) : null}
+                    {session.playerScores.map((s) => {
+                      const isWinner = session.winner?.id === s.participantId;
+                      return (
+                        <Badge
+                          key={s.participantId}
+                          variant="secondary"
+                          className={cn(
+                            "gap-1 font-normal",
+                            isWinner &&
+                              "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
+                          )}
+                        >
+                          {s.participantName}
+                          <span className="font-semibold">{s.score}</span>
+                        </Badge>
+                      );
+                    })}
+                  </div>
+                ) : null}
+
+                {/* Commentaire libre de la partie de soirée, si présent */}
+                {session?.playNote ? (
+                  <p className="inline-flex items-start gap-1.5 text-xs italic text-muted-foreground">
+                    <Sparkles className="mt-0.5 size-3 shrink-0 text-amber-600" />
+                    {session.playNote}
+                  </p>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm italic text-muted-foreground">
+          Aucune partie enregistrée. Clique sur «&nbsp;J&apos;y ai joué&nbsp;»
+          après une partie pour nourrir tes stats.
+        </p>
+      )}
     </section>
   );
 }

@@ -15,9 +15,12 @@ import {
   listGamesLinkableAsExtension,
   listGamesLinkableAsParent,
 } from "@/server/games";
+import { listPlays } from "@/server/plays";
 import {
   deleteGameAction,
+  deletePlayAction,
   linkExtensionAction,
+  logPlayAction,
   regenerateAidShareCodeAction,
   toggleWishlistAction,
   unlinkExtensionAction,
@@ -43,14 +46,16 @@ export default async function LibraryGameDetailPage({
   // La liste des jeux candidats pour la liaison d'extension dépend du
   // statut du jeu courant (extension ou jeu de base potentiel).
   const isExtension = game.parentGameId !== null;
-  const [playStats, playHistory, linkableGames, playerAid] = await Promise.all([
-    getGamePlayStats(id),
-    getGamePlayHistory(id),
-    isExtension
-      ? listGamesLinkableAsParent(id)
-      : listGamesLinkableAsExtension(id),
-    getPlayerAid(id),
-  ]);
+  const [playStats, playHistory, plays, linkableGames, playerAid] =
+    await Promise.all([
+      getGamePlayStats(id),
+      getGamePlayHistory(id),
+      listPlays(id),
+      isExtension
+        ? listGamesLinkableAsParent(id)
+        : listGamesLinkableAsExtension(id),
+      getPlayerAid(id),
+    ]);
 
   const editAidHref = `/library/${id}/aid/edit`;
   // Une aide vidée (toutes sections vides) est traitée comme absente : on
@@ -63,6 +68,9 @@ export default async function LibraryGameDetailPage({
         game={game}
         playStats={playStats}
         playHistory={playHistory}
+        plays={plays}
+        logPlayAction={logPlayAction}
+        deletePlayAction={deletePlayAction}
         backHref="/library"
         backLabel="Retour à la bibliothèque"
         deleteAction={deleteGameAction}

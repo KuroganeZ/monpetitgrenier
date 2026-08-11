@@ -1,0 +1,131 @@
+// Accès serveur au journal de parties (Play). Seul module autorisé à
+// toucher Prisma pour cette entité.
+//
+// Play est la source de vérité de l'historique de jeu : parties de soirée
+// (créées par le couplage NightGame → Play, livrable 1c) ET parties hors
+// soirée loggées à la main. Les stats (getGamePlayStats,
+// getRecommendationContext) lisent ici, pas NightGame.wasPlayed.
+
+import "server-only";
+import type { PlayContext } from "@prisma/client";
+import { db } from "@/lib/db";
+
+export type PlayEntry = {
+  id: string;
+  playedAt: Date;
+  playersCount: number | null;
+  context: PlayContext;
+  /** Non-null si la partie provient d'une soirée (titre pour l'affichage). */
+  nightId: string | null;
+  nightTitle: string | null;
+};
+
+/** Journal des parties d'un jeu, la plus récente d'abord. */
+export async function listPlays(gameId: string): Promise<PlayEntry[]> {
+  const rows = await db.play.findMany({
+    where: { gameId },
+    orderBy: { playedAt: "desc" },
+    select: {
+      id: true,
+      playedAt: true,
+      playersCount: true,
+      context: true,
+      nightId: true,
+      night: { select: { title: true } },
+    },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    playedAt: r.playedAt,
+    playersCount: r.playersCount,
+    context: r.context,
+    nightId: r.nightId,
+    nightTitle: r.night?.title ?? null,
+  }));
+}
+
+/** Nombre total de parties d'un jeu (soirée + hors soirée). */
+export async function getPlayCount(gameId: string): Promise<number> {
+  return db.play.count({ where: { gameId } });
+}
+
+/** Date de la dernière partie d'un jeu, ou null si jamais joué. */
+export async function getLastPlayedAt(gameId: string): Promise<Date | null> {
+  const row = await db.play.findFirst({
+    where: { gameId },
+    orderBy: { playedAt: "desc" },
+    select: { playedAt: true },
+  });
+  return row?.playedAt ?? null;
+}
+
+/** IDs de tous les jeux joués au moins une fois (toutes périodes). */
+export async function getPlayedAtLeastOnceIds(): Promise<Set<string>> {
+  const rows = await db.play.findMany({
+    select: { gameId: true },
+    distinct: ["gameId"],
+  });
+  return new Set(rows.map((r) => r.gameId));
+}
+
+/**
+ * IDs des jeux joués lors des `recentDays` derniers JOURS de jeu (pas des
+ * N derniers jours calendaires) : généralise l'ancien « 3 dernières
+ * soirées » aux parties hors soirée. Sert à la reco pour favoriser la
+ * variété (un jeu récent est repoussé). Volume perso faible → tri en JS.
+ */
+export async function getRecentlyPlayedGameIds(
+  recentDays = 3,
+): Promise<Set<string>> {
+  const rows = await db.play.findMany({
+    orderBy: { playedAt: "desc" },
+    select: { gameId: true, playedAt: true },
+  });
+  const days = new Set<string>();
+  const ids = new Set<string>();
+  for (const r of rows) {
+    const day = r.playedAt.toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
+    if (!days.has(day)) {
+      if (days.size >= recentDays) break;
+      days.add(day);
+    }
+    ids.add(r.gameId);
+  }
+  return ids;
+}
+
+/**
+ * Enregistre une partie hors soirée. L'input doit être déjà validé (Zod)
+ * par l'appelant (Server Action). Le contexte SOIREE est réservé au
+ * couplage soirée (livrable 1c) — pas passé par ici.
+ */
+export async function createPlay(
+  gameId: string,
+  input: { playedAt: Date; playersCount: number | null; context: PlayContext },
+): Promise<{ id: string }> {
+  const created = await db.play.create({
+    data: {
+      gameId,
+      playedAt: input.playedAt,
+      playersCount: input.playersCount,
+      context: input.context,
+    },
+    select: { id: true },
+  });
+  return created;
+}
+
+/**
+ * Supprime une entrée du journal. Retourne false si l'entrée n'existe pas
+ * ou provient d'une soirée (une partie de soirée se dé-marque depuis la
+ * soiree, pas depuis le journal — on ne la supprime pas ici).
+ */
+export async function deletePlay(id: string): Promise<boolean> {
+  const play = await db.play.findUnique({
+    where: { id },
+    select: { nightId: true },
+  });
+  if (!play || play.nightId != null) return false;
+  await db.play.delete({ where: { id } });
+  return true;
+}

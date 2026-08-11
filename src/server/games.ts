@@ -12,6 +12,7 @@ import { db } from "@/lib/db";
 import type { BggGameDetails } from "@/lib/bgg";
 import { slugify } from "@/lib/slug";
 import { normalizeForDb, type GameFormValues } from "@/lib/validation/game";
+import { getLastPlayedAt, getPlayCount } from "@/server/plays";
 
 // Type utilisé partout où on manipule un jeu côté UI.
 // Inclut :
@@ -67,13 +68,17 @@ export async function getGameById(id: string): Promise<GameWithNote | null> {
 }
 
 export type GamePlayStats = {
-  /** Nombre de parties marquées "joué" (NightGame.wasPlayed=true). */
+  /** Nombre total de parties (soirée + hors soirée), source Play. */
   totalPlayed: number;
-  /** Moyenne des ratings (1-5) sur les parties notées. null si aucune note. */
+  /**
+   * Moyenne des notes (1-5) des parties de soirée notées. null si aucune.
+   * Seules les parties de soirée portent une note en l'état (les parties
+   * du journal hors soirée n'ont pas de note en 1a).
+   */
   averageRating: number | null;
-  /** Nombre de parties qui ont une note saisie (utilisé pour le N de la moyenne). */
+  /** Nombre de parties notées ayant contribué à la moyenne. */
   ratedCount: number;
-  /** Date de la dernière partie jouée. null si jamais joué. */
+  /** Date de la dernière partie (source Play). null si jamais joué. */
   lastPlayedAt: Date | null;
 };
 
@@ -82,33 +87,30 @@ export type GamePlayStats = {
  * page fiche pour donner un aperçu chiffré ("Joué 5 fois · ★4.2 (3 notes)
  * · Dernière partie il y a 3 semaines").
  *
+ * totalPlayed / lastPlayedAt viennent de Play (journal complet). La moyenne
+ * des notes reste tirée des parties de soirée, seules notées à ce stade.
  * Les jeux jamais joués retournent { totalPlayed: 0, ... null }.
  */
 export async function getGamePlayStats(
   gameId: string,
 ): Promise<GamePlayStats> {
-  const [aggregates, lastPlayed, ratedCount] = await Promise.all([
-    db.nightGame.aggregate({
-      where: { gameId, wasPlayed: true },
-      _count: { _all: true },
-      _avg: { rating: true },
-    }),
-    db.nightGame.findFirst({
-      where: { gameId, wasPlayed: true },
-      orderBy: { night: { date: "desc" } },
-      select: { night: { select: { date: true } } },
-    }),
-    // ratedCount séparé car _avg ignore les null mais on veut savoir
-    // combien de notes ont contribué à la moyenne.
-    db.nightGame.count({
-      where: { gameId, wasPlayed: true, rating: { not: null } },
-    }),
-  ]);
+  const [totalPlayed, lastPlayedAt, aggregates, ratedCount] =
+    await Promise.all([
+      getPlayCount(gameId),
+      getLastPlayedAt(gameId),
+      db.nightGame.aggregate({
+        where: { gameId, wasPlayed: true, rating: { not: null } },
+        _avg: { rating: true },
+      }),
+      db.nightGame.count({
+        where: { gameId, wasPlayed: true, rating: { not: null } },
+      }),
+    ]);
   return {
-    totalPlayed: aggregates._count._all,
+    totalPlayed,
     averageRating: aggregates._avg.rating,
     ratedCount,
-    lastPlayedAt: lastPlayed?.night.date ?? null,
+    lastPlayedAt,
   };
 }
 

@@ -37,6 +37,16 @@ enum GameTypeCategory {
   THEME
 }
 
+/// Contexte d'une partie (Play). Distingue les parties de soirée organisée
+/// des parties du quotidien, pour ne pas biaiser les stats vers le seul
+/// circuit « soirée ».
+enum PlayContext {
+  SOLO
+  MAISON
+  SOIREE
+  EXTERIEUR
+}
+
 // ──────────────────────────────────────────────────────────────────────────
 //   Modèles
 // ──────────────────────────────────────────────────────────────────────────
@@ -118,8 +128,34 @@ model Game {
   personalNote PersonalGameNote?
   nightGames   NightGame[]
   playerAid    PlayerAid?
+  plays        Play[]
 
   @@index([parentGameId])
+}
+
+/// Une partie jouée. Source de vérité de l'historique de jeu — qu'elle
+/// vienne d'une soirée organisée (nightId non-null, créée en même temps
+/// que NightGame.wasPlayed) ou d'une partie hors soirée (nightId null,
+/// loggée à la main depuis la fiche). Toutes les stats de fréquence,
+/// dormance et coût/partie lisent Play, jamais NightGame.wasPlayed seul.
+model Play {
+  id           String      @id @default(cuid())
+  gameId       String
+  // Date de la partie (pas createdAt) : saisissable a posteriori pour
+  // logger « j'y ai joué hier ».
+  playedAt     DateTime
+  playersCount Int?
+  context      PlayContext @default(MAISON)
+  // Renseigné si la partie provient d'une soirée. SetNull : supprimer une
+  // soirée n'efface pas l'historique de jeu (la partie a bien eu lieu).
+  nightId      String?
+  createdAt    DateTime    @default(now())
+
+  game  Game   @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  night Night? @relation(fields: [nightId], references: [id], onDelete: SetNull)
+
+  @@index([gameId, playedAt])
+  @@index([nightId])
 }
 
 /// Aide de jeu (player aid) attachée à un Game. Le contenu structuré
@@ -199,6 +235,7 @@ model Night {
   owner        User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   participants Participant[]
   nightGames   NightGame[]
+  plays        Play[]
 }
 
 /// Personne participant à une soirée. Pas de compte : identification par cookie + prénom.

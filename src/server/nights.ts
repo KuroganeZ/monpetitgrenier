@@ -3,6 +3,7 @@
 import "server-only";
 import { randomBytes } from "crypto";
 import type { Prisma } from "@prisma/client";
+import { PlayContext } from "@prisma/client";
 import { db } from "@/lib/db";
 import {
   normalizeNightForDb,
@@ -222,7 +223,20 @@ export async function addGameToNight(
 
 /** Retire un jeu proposé d'une soirée (cascade sur les votes). */
 export async function removeGameFromNight(nightGameId: string): Promise<void> {
-  await db.nightGame.delete({ where: { id: nightGameId } });
+  const ng = await db.nightGame.findUnique({
+    where: { id: nightGameId },
+    select: { gameId: true, nightId: true },
+  });
+  if (!ng) return;
+  // Retirer un jeu de la soirée retire aussi sa partie de soirée du
+  // journal (si elle avait été marquée jouée), en transaction : pas de
+  // Play orphelin pointant vers une soirée qui ne liste plus le jeu.
+  await db.$transaction(async (tx) => {
+    await tx.play.deleteMany({
+      where: { nightId: ng.nightId, gameId: ng.gameId },
+    });
+    await tx.nightGame.delete({ where: { id: nightGameId } });
+  });
 }
 
 /**
@@ -313,16 +327,55 @@ export async function setNightRecap(
 }
 
 /**
- * Bascule le flag "wasPlayed" sur un NightGame (a posteriori, après la soirée).
- * À appeler depuis une Server Action qui a déjà vérifié l'ownership.
+ * Bascule le flag "wasPlayed" sur un NightGame (a posteriori, après la
+ * soirée) ET couple le journal Play en conséquence, dans une transaction :
+ *   - played=true  → crée un Play (context SOIREE, daté du jour de la
+ *     soirée, rattaché à nightId) s'il n'existe pas déjà.
+ *   - played=false → supprime le Play de soirée pour ce jeu.
+ *
+ * C'est le seul endroit où wasPlayed devient true, donc le seul point de
+ * couplage : le journal reste la source de vérité des stats sans jamais
+ * diverger de wasPlayed. À appeler depuis une Server Action qui a déjà
+ * vérifié l'ownership.
  */
 export async function setNightGamePlayed(
   nightGameId: string,
   played: boolean,
 ): Promise<void> {
-  await db.nightGame.update({
+  const ng = await db.nightGame.findUnique({
     where: { id: nightGameId },
-    data: { wasPlayed: played },
+    select: { gameId: true, nightId: true, night: { select: { date: true } } },
+  });
+  if (!ng) return;
+
+  await db.$transaction(async (tx) => {
+    await tx.nightGame.update({
+      where: { id: nightGameId },
+      data: { wasPlayed: played },
+    });
+
+    if (played) {
+      // Idempotent : pas de contrainte unique (nightId, gameId) sur Play,
+      // donc on garde-fou manuellement pour ne pas doubler la partie.
+      const existing = await tx.play.findFirst({
+        where: { nightId: ng.nightId, gameId: ng.gameId },
+        select: { id: true },
+      });
+      if (!existing) {
+        await tx.play.create({
+          data: {
+            gameId: ng.gameId,
+            nightId: ng.nightId,
+            playedAt: ng.night.date,
+            context: PlayContext.SOIREE,
+          },
+        });
+      }
+    } else {
+      await tx.play.deleteMany({
+        where: { nightId: ng.nightId, gameId: ng.gameId },
+      });
+    }
   });
 }
 

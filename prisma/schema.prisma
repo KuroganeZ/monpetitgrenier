@@ -203,6 +203,10 @@ model PersonalGameNote {
   owned     Boolean @default(true)
   rating    Int? // 1..5 — CHECK "PersonalGameNote_rating_range" (SQL)
   comment   String?
+  // Prix d'achat en CENTIMES (entier : pas de flottant sur de l'argent).
+  // Sert au coût par partie affiché sur la fiche. Null = non renseigné.
+  // Donnée perso → ici plutôt que sur Game, pour survivre à un réimport BGG.
+  priceCents Int?
   overrides Json? // champs édités manuellement après import BGG
 
   createdAt DateTime @default(now())

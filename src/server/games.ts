@@ -201,7 +201,8 @@ export async function createGame(
   const data = normalizeForDb(input);
   const slug = await findFreeSlug(slugify(data.name));
 
-  const hasNote = data.rating != null || data.comment != null;
+  const hasNote =
+    data.rating != null || data.comment != null || data.priceCents != null;
 
   const created = await db.$transaction(async (tx) => {
     const game = await tx.game.create({
@@ -238,6 +239,7 @@ export async function createGame(
           gameId: game.id,
           rating: data.rating,
           comment: data.comment,
+          priceCents: data.priceCents,
         },
       });
     }
@@ -269,7 +271,8 @@ export async function updateGame(
   const slug =
     existing.name === data.name ? undefined : await findFreeSlug(slugify(data.name));
 
-  const hasNote = data.rating != null || data.comment != null;
+  const hasNote =
+    data.rating != null || data.comment != null || data.priceCents != null;
 
   await db.$transaction(async (tx) => {
     await tx.game.update({
@@ -301,12 +304,18 @@ export async function updateGame(
     if (hasNote) {
       await tx.personalGameNote.upsert({
         where: { gameId: id },
-        update: { rating: data.rating, comment: data.comment, userId: ownerId },
+        update: {
+          rating: data.rating,
+          comment: data.comment,
+          priceCents: data.priceCents,
+          userId: ownerId,
+        },
         create: {
           gameId: id,
           userId: ownerId,
           rating: data.rating,
           comment: data.comment,
+          priceCents: data.priceCents,
         },
       });
     } else {
@@ -612,5 +621,10 @@ export function gameToFormValues(game: GameWithNote): GameFormValues {
     imageUrl: game.imageUrl ?? "",
     rating: game.personalNote?.rating ?? null,
     comment: game.personalNote?.comment ?? "",
+    // Centimes (DB) → euros (formulaire).
+    price:
+      game.personalNote?.priceCents == null
+        ? null
+        : game.personalNote.priceCents / 100,
   };
 }

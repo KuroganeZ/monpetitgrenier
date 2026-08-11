@@ -43,6 +43,45 @@ export function estimateTotalDuration(
   return count === 0 ? null : Math.round(total);
 }
 
+/** Prix en centimes → "34,90 €" (sans décimales si montant rond). */
+export function formatPrice(cents: number): string {
+  return new Intl.NumberFormat("fr-FR", {
+    style: "currency",
+    currency: "EUR",
+    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(cents / 100);
+}
+
+export type CostPerPlay =
+  | { kind: "none" }
+  | { kind: "never-played"; price: string }
+  | { kind: "value"; price: string; perPlay: string; playCount: number };
+
+/**
+ * Coût par partie d'un jeu : prix d'achat / nombre de parties.
+ *
+ * Trois cas, volontairement distincts côté UI :
+ *   - "none"         : pas de prix saisi → rien à afficher.
+ *   - "never-played" : prix connu mais 0 partie → pas de division par zéro,
+ *                      on montre le prix seul (« à sortir ! »).
+ *   - "value"        : le vrai ratio.
+ */
+export function computeCostPerPlay(
+  priceCents: number | null,
+  playCount: number,
+): CostPerPlay {
+  if (priceCents == null) return { kind: "none" };
+  const price = formatPrice(priceCents);
+  if (playCount <= 0) return { kind: "never-played", price };
+  return {
+    kind: "value",
+    price,
+    perPlay: formatPrice(Math.round(priceCents / playCount)),
+    playCount,
+  };
+}
+
 /** Convertit des minutes en "Xh" / "Xh30" / "XX min". */
 export function formatMinutesAsDuration(minutes: number): string {
   if (minutes < 60) return `${minutes} min`;

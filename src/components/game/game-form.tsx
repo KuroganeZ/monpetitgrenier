@@ -686,6 +686,36 @@ export function GameForm({
 
           <FormField
             control={form.control}
+            name="price"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Prix d&apos;achat</FormLabel>
+                <FormControl>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={1000}
+                    step="0.01"
+                    inputMode="decimal"
+                    placeholder="en euros"
+                    value={field.value ?? ""}
+                    onChange={(e) =>
+                      field.onChange(
+                        e.target.value === "" ? null : Number(e.target.value),
+                      )
+                    }
+                  />
+                </FormControl>
+                <FormDescription>
+                  Sert à calculer le coût par partie sur la fiche
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
             name="comment"
             render={({ field }) => (
               <FormItem>

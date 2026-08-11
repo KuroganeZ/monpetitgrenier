@@ -24,6 +24,7 @@ import {
   BookOpen,
   Bookmark,
   Clock,
+  Coins,
   Edit,
   ExternalLink,
   LibraryBig,
@@ -58,7 +59,11 @@ import {
   type ToggleWishlistAction,
 } from "@/components/game/toggle-wishlist-button";
 import { formatRelativeTime } from "@/lib/format-date";
-import { formatDuration, formatPlayersLong } from "@/lib/format-game";
+import {
+  computeCostPerPlay,
+  formatDuration,
+  formatPlayersLong,
+} from "@/lib/format-game";
 import type {
   DeletePlayAction,
   LogPlayAction,
@@ -152,6 +157,12 @@ export function GameDetailView({
   const note = game.personalNote;
   const lastWinner = playHistory[0]?.winner?.name ?? null;
   const lastPlayedAgo = formatRelativeTime(playStats.lastPlayedAt);
+  // Coût par partie : prix perso / parties du journal (Play, donc soirée
+  // ET hors soirée — c'est ce qui le rend juste depuis S1).
+  const costPerPlay = computeCostPerPlay(
+    note?.priceCents ?? null,
+    playStats.totalPlayed,
+  );
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
@@ -457,6 +468,36 @@ export function GameDetailView({
             icon={<Archive className="size-4 text-amber-600" />}
             label="Rangement"
             value={game.storageLocation}
+          />
+        ) : null}
+        {/* Coût par partie — seulement si un prix d'achat est saisi. Un jeu
+            jamais joué affiche son prix plutôt qu'une division par zéro. */}
+        {costPerPlay.kind === "value" ? (
+          <StatItem
+            icon={<Coins className="size-4 text-amber-600" />}
+            label="Coût par partie"
+            value={
+              <span className="inline-flex items-baseline gap-1.5">
+                {costPerPlay.perPlay}
+                <span className="text-xs font-normal text-muted-foreground">
+                  ({costPerPlay.price} / {costPerPlay.playCount} partie
+                  {costPerPlay.playCount > 1 ? "s" : ""})
+                </span>
+              </span>
+            }
+          />
+        ) : costPerPlay.kind === "never-played" ? (
+          <StatItem
+            icon={<Coins className="size-4 text-amber-600" />}
+            label="Coût par partie"
+            value={
+              <span className="inline-flex items-baseline gap-1.5">
+                {costPerPlay.price}
+                <span className="text-xs font-normal text-muted-foreground">
+                  (jamais joué — à sortir !)
+                </span>
+              </span>
+            }
           />
         ) : null}
       </section>

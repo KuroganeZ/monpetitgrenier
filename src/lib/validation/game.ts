@@ -73,6 +73,13 @@ export const gameFormSchema = z
 
     rating: z.number().int().min(1).max(5).nullable(),
     comment: z.string().trim().max(10000, "Trop long"),
+    // Prix d'achat en EUROS côté formulaire (converti en centimes pour la
+    // DB par normalizeForDb). Décimales autorisées (34,90 €).
+    price: z
+      .number()
+      .min(0, "Positif")
+      .max(1000, "≤ 1000 €")
+      .nullable(),
   })
   .refine((d) => d.minPlayers <= d.maxPlayers, {
     message: "Doit être ≥ au minimum",
@@ -116,6 +123,7 @@ export const defaultGameFormValues: GameFormValues = {
   imageUrl: "",
   rating: null,
   comment: "",
+  price: null,
 };
 
 /** Convertit les "" en null avant insertion en DB. */
@@ -140,5 +148,7 @@ export function normalizeForDb(input: GameFormValues) {
     imageUrl: input.imageUrl || null,
     rating: input.rating,
     comment: input.comment || null,
+    // Euros → centimes : Math.round évite les 3490.0000000000005 du binaire.
+    priceCents: input.price == null ? null : Math.round(input.price * 100),
   };
 }

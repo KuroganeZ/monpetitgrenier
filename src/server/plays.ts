@@ -44,6 +44,30 @@ export async function listPlays(gameId: string): Promise<PlayEntry[]> {
   }));
 }
 
+export type PlayAggregate = { playCount: number; lastPlayedAt: Date };
+
+/**
+ * Agrégats du journal par jeu, en UNE requête : nombre de parties et date
+ * de la dernière. Les jeux jamais joués sont absents de la Map (pas de
+ * ligne Play) — l'appelant traite l'absence comme « jamais sorti ».
+ */
+export async function getPlayAggregates(): Promise<Map<string, PlayAggregate>> {
+  const rows = await db.play.groupBy({
+    by: ["gameId"],
+    _count: { _all: true },
+    _max: { playedAt: true },
+  });
+  const map = new Map<string, PlayAggregate>();
+  for (const r of rows) {
+    if (r._max.playedAt == null) continue;
+    map.set(r.gameId, {
+      playCount: r._count._all,
+      lastPlayedAt: r._max.playedAt,
+    });
+  }
+  return map;
+}
+
 /** Nombre total de parties d'un jeu (soirée + hors soirée). */
 export async function getPlayCount(gameId: string): Promise<number> {
   return db.play.count({ where: { gameId } });

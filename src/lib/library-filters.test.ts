@@ -14,7 +14,9 @@ import {
   applyLibraryFilters,
   hasActiveFilters,
   parseLibraryFilters,
+  sortLibraryGames,
   type LibraryFilterValues,
+  type PlayStatsByGame,
 } from "./library-filters";
 import type { GameWithNote } from "@/server/games";
 
@@ -74,9 +76,11 @@ describe("parseLibraryFilters", () => {
       players: null,
       maxDuration: null,
       maxComplexity: null,
+      minRating: null,
       typeIds: [],
       hideExtensions: false,
       view: "table",
+      sort: "nom",
       status: "all",
     });
   });
@@ -231,11 +235,91 @@ describe("hasActiveFilters", () => {
     expect(hasActiveFilters({ ...defaults(), players: 4 })).toBe(true);
     expect(hasActiveFilters({ ...defaults(), maxDuration: 60 })).toBe(true);
     expect(hasActiveFilters({ ...defaults(), maxComplexity: 3 })).toBe(true);
+    expect(hasActiveFilters({ ...defaults(), minRating: 4 })).toBe(true);
     expect(hasActiveFilters({ ...defaults(), typeIds: ["t1"] })).toBe(true);
     expect(hasActiveFilters({ ...defaults(), hideExtensions: true })).toBe(true);
   });
 
-  it("ignore la vue et le statut (pas des filtres)", () => {
+  it("ignore la vue, le tri et le statut (pas des filtres)", () => {
     expect(hasActiveFilters({ ...defaults(), view: "grid" })).toBe(false);
+    expect(hasActiveFilters({ ...defaults(), sort: "dormance" })).toBe(false);
+  });
+});
+
+// ─── minRating ───────────────────────────────────────────────────────────────
+
+describe("applyLibraryFilters — note perso", () => {
+  const noted = (rating: number | null, name: string) =>
+    makeGame({
+      name,
+      personalNote: rating == null
+        ? null
+        : ({ rating } as GameWithNote["personalNote"]),
+    });
+
+  it("garde les jeux dont la note est ≥ au seuil", () => {
+    const games = [noted(5, "cinq"), noted(4, "quatre"), noted(2, "deux")];
+    const out = applyLibraryFilters(games, { ...defaults(), minRating: 4 });
+    expect(out.map((g) => g.name)).toEqual(["cinq", "quatre"]);
+  });
+
+  it("exclut les jeux non notés (absence = pas de note, pas 0)", () => {
+    const games = [noted(5, "noté"), noted(null, "pas noté")];
+    const out = applyLibraryFilters(games, { ...defaults(), minRating: 1 });
+    expect(out.map((g) => g.name)).toEqual(["noté"]);
+  });
+});
+
+// ─── sortLibraryGames ────────────────────────────────────────────────────────
+
+describe("sortLibraryGames", () => {
+  const d = (iso: string) => new Date(iso);
+  const a = makeGame({ id: "a", name: "Alpha" });
+  const b = makeGame({ id: "b", name: "Bravo" });
+  const c = makeGame({ id: "c", name: "Charlie" });
+
+  const stats: PlayStatsByGame = new Map([
+    ["a", { playCount: 5, lastPlayedAt: d("2026-06-01") }],
+    ["b", { playCount: 1, lastPlayedAt: d("2026-01-15") }],
+    // "c" absent = jamais joué
+  ]);
+
+  it("laisse l'ordre intact pour le tri par nom", () => {
+    const games = [c, a, b];
+    expect(sortLibraryGames(games, "nom", stats)).toBe(games);
+  });
+
+  it("dormance : jamais sortis d'abord, puis du plus ancien", () => {
+    const out = sortLibraryGames([a, b, c], "dormance", stats);
+    expect(out.map((g) => g.id)).toEqual(["c", "b", "a"]);
+  });
+
+  it("parties : les plus joués d'abord, jamais joués en dernier", () => {
+    const out = sortLibraryGames([b, c, a], "parties", stats);
+    expect(out.map((g) => g.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("note : les mieux notés d'abord, non notés en dernier", () => {
+    const n = (id: string, name: string, rating: number | null) =>
+      makeGame({
+        id,
+        name,
+        personalNote: rating == null
+          ? null
+          : ({ rating } as GameWithNote["personalNote"]),
+      });
+    const out = sortLibraryGames(
+      [n("x", "X", null), n("y", "Y", 3), n("z", "Z", 5)],
+      "note",
+      new Map(),
+    );
+    expect(out.map((g) => g.id)).toEqual(["z", "y", "x"]);
+  });
+
+  it("départage par nom à égalité et ne mute pas l'entrée", () => {
+    const games = [c, b, a];
+    const out = sortLibraryGames(games, "note", new Map());
+    expect(out.map((g) => g.name)).toEqual(["Alpha", "Bravo", "Charlie"]);
+    expect(games.map((g) => g.id)).toEqual(["c", "b", "a"]);
   });
 });

@@ -21,7 +21,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { LayoutGrid, Rows3, Search, SlidersHorizontal, X } from "lucide-react";
+import {
+  ArrowDownWideNarrow,
+  LayoutGrid,
+  Rows3,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import type { GameTypeCategory } from "@prisma/client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -32,11 +39,22 @@ import {
   CATEGORY_ORDER,
 } from "@/lib/default-game-types";
 import { cn } from "@/lib/utils";
-import type { LibraryFilterValues } from "@/lib/library-filters";
+import type {
+  LibraryFilterValues,
+  LibrarySort,
+} from "@/lib/library-filters";
 
 const PLAYER_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12];
 const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
 const COMPLEXITY_OPTIONS = [1.5, 2, 2.5, 3, 3.5, 4, 5];
+const RATING_OPTIONS = [5, 4, 3, 2, 1];
+
+const SORT_LABELS: Record<LibrarySort, string> = {
+  nom: "Nom (A→Z)",
+  dormance: "Les oubliés d'abord",
+  note: "Mieux notés d'abord",
+  parties: "Plus joués d'abord",
+};
 
 type AvailableType = {
   id: string;
@@ -87,9 +105,11 @@ export function LibraryFilters({
       players: number | null;
       maxDuration: number | null;
       maxComplexity: number | null;
+      minRating: number | null;
       tags: string[];
       hideExt: boolean;
       view: "grid" | "table";
+      sort: LibrarySort;
       status: "all" | "owned" | "wishlist";
     }>,
   ) {
@@ -117,8 +137,11 @@ export function LibraryFilters({
     if ("players" in next) apply("players", next.players);
     if ("maxDuration" in next) apply("maxDuration", next.maxDuration);
     if ("maxComplexity" in next) apply("maxComplexity", next.maxComplexity);
+    if ("minRating" in next) apply("minRating", next.minRating);
     if ("tags" in next) apply("tags", next.tags);
     if ("hideExt" in next) apply("hideExt", next.hideExt);
+    // nom = défaut → param omis, comme pour la vue.
+    if ("sort" in next) apply("sort", next.sort === "nom" ? null : next.sort);
     // table = défaut → on omet le param ; grid = explicite → on le persiste
     if ("view" in next) apply("view", next.view === "table" ? null : next.view);
     if ("status" in next)
@@ -160,6 +183,7 @@ export function LibraryFilters({
     initial.players != null ||
     initial.maxDuration != null ||
     initial.maxComplexity != null ||
+    initial.minRating != null ||
     initial.typeIds.length > 0 ||
     initial.hideExtensions ||
     (!hideStatusToggle && initial.status !== "all");
@@ -170,6 +194,7 @@ export function LibraryFilters({
     (initial.players != null ? 1 : 0) +
     (initial.maxDuration != null ? 1 : 0) +
     (initial.maxComplexity != null ? 1 : 0) +
+    (initial.minRating != null ? 1 : 0) +
     (initial.typeIds.length > 0 ? 1 : 0) +
     (initial.hideExtensions ? 1 : 0);
 
@@ -187,6 +212,26 @@ export function LibraryFilters({
             className="pl-9"
           />
         </div>
+
+        {/* Tri : dans la ligne principale (pas dans le panel avancé) — on
+            change d'ordre bien plus souvent qu'on n'affine un filtre. */}
+        <label className="inline-flex items-center gap-2 text-sm">
+          <ArrowDownWideNarrow className="size-4 shrink-0 text-muted-foreground" />
+          <span className="sr-only">Trier par</span>
+          <select
+            value={initial.sort}
+            onChange={(e) =>
+              pushParams({ sort: e.target.value as LibrarySort })
+            }
+            className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+          >
+            {(Object.keys(SORT_LABELS) as LibrarySort[]).map((s) => (
+              <option key={s} value={s}>
+                {SORT_LABELS[s]}
+              </option>
+            ))}
+          </select>
+        </label>
 
         {/* Toggle vue grid/table. Boutons icon, plus compact qu'un select. */}
         <div className="inline-flex items-center gap-0.5 rounded-lg border bg-muted/30 p-0.5">
@@ -353,6 +398,13 @@ export function LibraryFilters({
                 formatOption={(n) => `≤ ${n}`}
                 onChange={(v) => pushParams({ maxComplexity: v })}
               />
+              <FilterSelect
+                label="Ma note"
+                value={initial.minRating}
+                options={RATING_OPTIONS}
+                formatOption={(n) => `${"★".repeat(n)} et +`}
+                onChange={(v) => pushParams({ minRating: v })}
+              />
             </div>
           </fieldset>
 
@@ -383,11 +435,12 @@ export function LibraryFilters({
                 size="sm"
                 onClick={() => {
                   setQ("");
-                  // On préserve la vue choisie (grid/table) — c'est une
-                  // préférence d'affichage, pas un filtre à reset.
-                  // table = défaut → pas besoin de le persister.
+                  // On préserve la vue ET le tri — ce sont des préférences
+                  // d'affichage, pas des filtres à reset. Les valeurs par
+                  // défaut (table / nom) n'ont pas besoin d'être persistées.
                   const sp = new URLSearchParams();
                   if (initial.view === "grid") sp.set("view", "grid");
+                  if (initial.sort !== "nom") sp.set("sort", initial.sort);
                   const qs = sp.toString();
                   router.replace(
                     qs ? `${pathname}?${qs}` : pathname,

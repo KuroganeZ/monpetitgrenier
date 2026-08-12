@@ -12,7 +12,11 @@ import { db } from "@/lib/db";
 import type { BggGameDetails } from "@/lib/bgg";
 import { slugify } from "@/lib/slug";
 import { normalizeForDb, type GameFormValues } from "@/lib/validation/game";
-import { getLastPlayedAt, getPlayCount } from "@/server/plays";
+import {
+  getLastPlayedAt,
+  getPlayAggregates,
+  getPlayCount,
+} from "@/server/plays";
 
 // Type utilisé partout où on manipule un jeu côté UI.
 // Inclut :
@@ -65,6 +69,68 @@ export async function getGameById(id: string): Promise<GameWithNote | null> {
     where: { id },
     include: GAME_INCLUDE,
   });
+}
+
+export type DormantGame = {
+  id: string;
+  name: string;
+  imageUrl: string | null;
+  thumbnailUrl: string | null;
+  /** Date de la dernière partie. null = jamais sorti. */
+  lastPlayedAt: Date | null;
+  playCount: number;
+  /** Depuis quand le jeu est dans la collection (pour les jamais joués). */
+  addedAt: Date;
+};
+
+/**
+ * Jeux de la collection classés par dormance : jamais sortis d'abord (les
+ * plus anciennement possédés en tête — ce sont les plus « coupables »),
+ * puis les autres du plus ancien au plus récent.
+ *
+ * Source : le journal Play, donc soirées ET parties du quotidien.
+ *
+ * Les extensions sont exclues : on ne joue pas une extension seule, on
+ * joue le jeu de base avec — une extension « jamais sortie » serait un
+ * faux positif. Même règle que listGamesNotInNight.
+ */
+export async function listDormantGames(): Promise<DormantGame[]> {
+  const [games, aggregates] = await Promise.all([
+    db.game.findMany({
+      where: { wishlist: false, parentGameId: null },
+      select: {
+        id: true,
+        name: true,
+        imageUrl: true,
+        thumbnailUrl: true,
+        createdAt: true,
+      },
+    }),
+    getPlayAggregates(),
+  ]);
+
+  return games
+    .map((g) => {
+      const agg = aggregates.get(g.id);
+      return {
+        id: g.id,
+        name: g.name,
+        imageUrl: g.imageUrl,
+        thumbnailUrl: g.thumbnailUrl,
+        lastPlayedAt: agg?.lastPlayedAt ?? null,
+        playCount: agg?.playCount ?? 0,
+        addedAt: g.createdAt,
+      };
+    })
+    .sort((a, b) => {
+      // Jamais sortis en tête, entre eux du plus anciennement possédé.
+      if (a.lastPlayedAt == null && b.lastPlayedAt == null) {
+        return a.addedAt.getTime() - b.addedAt.getTime();
+      }
+      if (a.lastPlayedAt == null) return -1;
+      if (b.lastPlayedAt == null) return 1;
+      return a.lastPlayedAt.getTime() - b.lastPlayedAt.getTime();
+    });
 }
 
 export type GamePlayStats = {

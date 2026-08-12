@@ -1,7 +1,8 @@
 // Accès serveur aux statistiques d'historique de parties.
-// S'appuie sur NightGame.wasPlayed (rempli a posteriori par l'owner).
+// Source : le journal Play — soirées ET parties du quotidien.
 
 import "server-only";
+import type { PlayContext } from "@prisma/client";
 import { db } from "@/lib/db";
 
 export type TopPlayedGame = {
@@ -13,22 +14,22 @@ export type TopPlayedGame = {
 };
 
 export type PlaySession = {
-  nightGameId: string;
+  playId: string;
   gameId: string;
   gameName: string;
   imageUrl: string | null;
   thumbnailUrl: string | null;
-  nightId: string;
-  nightTitle: string;
-  nightDate: Date;
+  playedAt: Date;
+  context: PlayContext;
+  /** Non-null si la partie vient d'une soirée. */
+  nightId: string | null;
+  nightTitle: string | null;
 };
 
 /** Top jeux les plus joués, triés par nombre de parties décroissant. */
 export async function getTopPlayedGames(limit = 10): Promise<TopPlayedGame[]> {
-  // Groupby sur gameId avec count, joint sur Game pour récupérer le nom.
-  const grouped = await db.nightGame.groupBy({
+  const grouped = await db.play.groupBy({
     by: ["gameId"],
-    where: { wasPlayed: true },
     _count: { _all: true },
     orderBy: { _count: { gameId: "desc" } },
     take: limit,
@@ -60,23 +61,29 @@ export async function getTopPlayedGames(limit = 10): Promise<TopPlayedGame[]> {
 export async function getRecentPlaySessions(
   limit = 20,
 ): Promise<PlaySession[]> {
-  const rows = await db.nightGame.findMany({
-    where: { wasPlayed: true },
-    include: {
-      game: { select: { id: true, name: true, imageUrl: true, thumbnailUrl: true } },
-      night: { select: { id: true, title: true, date: true } },
-    },
-    orderBy: { night: { date: "desc" } },
+  const rows = await db.play.findMany({
+    orderBy: { playedAt: "desc" },
     take: limit,
+    select: {
+      id: true,
+      playedAt: true,
+      context: true,
+      nightId: true,
+      game: {
+        select: { id: true, name: true, imageUrl: true, thumbnailUrl: true },
+      },
+      night: { select: { title: true } },
+    },
   });
   return rows.map((r) => ({
-    nightGameId: r.id,
+    playId: r.id,
     gameId: r.game.id,
     gameName: r.game.name,
     imageUrl: r.game.imageUrl,
     thumbnailUrl: r.game.thumbnailUrl,
-    nightId: r.night.id,
-    nightTitle: r.night.title,
-    nightDate: r.night.date,
+    playedAt: r.playedAt,
+    context: r.context,
+    nightId: r.nightId,
+    nightTitle: r.night?.title ?? null,
   }));
 }

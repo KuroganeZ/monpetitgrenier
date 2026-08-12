@@ -1,16 +1,23 @@
 // Page Historique — top jeux les plus joués + dernières parties.
-// Les données viennent de NightGame.wasPlayed, marqué par l'owner après la soirée.
+// Source : le journal Play (soirées + parties du quotidien).
 
 import Link from "next/link";
 import { Calendar, History, Trophy } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/shared/empty-state";
-import { formatNightDate } from "@/lib/format-date";
+import { formatNightDate, formatPlayDate } from "@/lib/format-date";
 import {
   getRecentPlaySessions,
   getTopPlayedGames,
 } from "@/server/history";
+
+const CONTEXT_LABELS: Record<string, string> = {
+  SOLO: "Solo",
+  MAISON: "À la maison",
+  SOIREE: "Soirée",
+  EXTERIEUR: "Ailleurs",
+};
 
 export default async function HistoryPage() {
   const [topGames, recentPlays] = await Promise.all([
@@ -89,7 +96,7 @@ export default async function HistoryPage() {
               </h2>
               <ul className="space-y-2">
                 {recentPlays.map((p) => (
-                  <li key={p.nightGameId}>
+                  <li key={p.playId}>
                     <Card className="py-3">
                       <CardContent className="flex items-center gap-3 px-4">
                         {p.imageUrl ? (
@@ -110,16 +117,26 @@ export default async function HistoryPage() {
                           >
                             {p.gameName}
                           </Link>
-                          <Link
-                            href={`/nights/${p.nightId}`}
-                            className="block truncate text-xs text-muted-foreground hover:text-foreground"
-                          >
-                            <span className="capitalize">
-                              {formatNightDate(p.nightDate)}
+                          {p.nightId ? (
+                            <Link
+                              href={`/nights/${p.nightId}`}
+                              className="block truncate text-xs text-muted-foreground hover:text-foreground"
+                            >
+                              <span className="capitalize">
+                                {formatNightDate(p.playedAt)}
+                              </span>
+                              {" · "}
+                              {p.nightTitle}
+                            </Link>
+                          ) : (
+                            <span className="block truncate text-xs text-muted-foreground">
+                              <span className="capitalize">
+                                {formatPlayDate(p.playedAt)}
+                              </span>
+                              {" · "}
+                              {CONTEXT_LABELS[p.context]}
                             </span>
-                            {" · "}
-                            {p.nightTitle}
-                          </Link>
+                          )}
                         </div>
                       </CardContent>
                     </Card>

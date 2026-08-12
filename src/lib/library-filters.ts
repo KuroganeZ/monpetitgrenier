@@ -10,6 +10,22 @@
 
 import type { GameWithNote } from "@/server/games";
 
+/**
+ * Ordres d'affichage de la bibliothèque.
+ *   - nom      : alphabétique (défaut, ordre déjà rendu par listGames)
+ *   - dormance : les oubliés d'abord (jamais sortis, puis plus anciens)
+ *   - note     : mes préférés d'abord
+ *   - parties  : les plus joués d'abord
+ */
+export const LIBRARY_SORTS = ["nom", "dormance", "note", "parties"] as const;
+export type LibrarySort = (typeof LIBRARY_SORTS)[number];
+
+/** Agrégats du journal utilisés par les tris (cf. getPlayAggregates). */
+export type PlayStatsByGame = Map<
+  string,
+  { playCount: number; lastPlayedAt: Date }
+>;
+
 /** Valeurs des filtres + état d'affichage de la bibliothèque/wishlist. */
 export type LibraryFilterValues = {
   /** Recherche texte (nom, description, éditeur, designer). */
@@ -20,6 +36,8 @@ export type LibraryFilterValues = {
   maxDuration: number | null;
   /** Complexité max — match si complexity ≤ N. */
   maxComplexity: number | null;
+  /** Note perso minimale (1..5) — match si personalNote.rating ≥ N. */
+  minRating: number | null;
   /**
    * Tags requis (AND). Un jeu match si TOUS les tags cochés sont présents
    * sur le jeu. Plus restrictif que OR mais plus précis pour cibler.
@@ -29,6 +47,8 @@ export type LibraryFilterValues = {
   hideExtensions: boolean;
   /** Mode d'affichage. "grid" par défaut, "table" pour la vue dense. */
   view: "grid" | "table";
+  /** Ordre d'affichage. "nom" par défaut. */
+  sort: LibrarySort;
   /**
    * "all" (defaut), "owned" (en collection), "wishlist" (souhaite).
    * Pas exposé dans l'UI sur /library ni /wishlist (statut implicite),
@@ -61,6 +81,13 @@ function readBoolParam(v: string | string[] | undefined): boolean {
   return typeof v === "string" && (v === "1" || v === "true");
 }
 
+function readSortParam(v: string | string[] | undefined): LibrarySort {
+  return typeof v === "string" &&
+    (LIBRARY_SORTS as readonly string[]).includes(v)
+    ? (v as LibrarySort)
+    : "nom";
+}
+
 function readViewParam(
   v: string | string[] | undefined,
 ): "grid" | "table" {
@@ -82,9 +109,11 @@ export function parseLibraryFilters(
     players: readNumberParam(sp.players),
     maxDuration: readNumberParam(sp.maxDuration),
     maxComplexity: readNumberParam(sp.maxComplexity),
+    minRating: readNumberParam(sp.minRating),
     typeIds: readStringListParam(sp.tags),
     hideExtensions: readBoolParam(sp.hideExt),
     view: readViewParam(sp.view),
+    sort: readSortParam(sp.sort),
     // Pas de UI : on force "owned" côté /library et la page /wishlist
     // n'utilise pas ce champ (forcément wishlist). Default "all" pour
     // garder le type cohérent.
@@ -127,6 +156,13 @@ export function applyLibraryFilters(
     if (f.maxComplexity != null) {
       if (g.complexity != null && g.complexity > f.maxComplexity) return false;
     }
+    if (f.minRating != null) {
+      // Pas de note = exclu quand on filtre par note (contrairement aux
+      // filtres de compatibilité où l'absence d'info n'exclut pas) :
+      // demander « mes 4★+ » veut dire « ceux que j'ai notés 4 ou 5 ».
+      const rating = g.personalNote?.rating;
+      if (rating == null || rating < f.minRating) return false;
+    }
     if (f.typeIds.length > 0) {
       // AND : tous les tags requis doivent être présents sur le jeu.
       const gameTypeIds = new Set(g.types.map((t) => t.id));
@@ -136,6 +172,55 @@ export function applyLibraryFilters(
       if (g.parentGame != null) return false;
     }
     return true;
+  });
+}
+
+/**
+ * Trie une liste de jeux selon l'ordre demandé. Fonction pure : les stats
+ * de jeu viennent d'une Map fournie par l'appelant (cf. getPlayAggregates),
+ * jamais d'un accès DB ici.
+ *
+ * Ne mute pas l'entrée. "nom" retourne la liste telle quelle — listGames
+ * la fournit déjà triée alphabétiquement.
+ *
+ * Départage systématique par nom : sans lui, deux jeux à égalité (même
+ * note, jamais joués…) s'afficheraient dans un ordre instable.
+ */
+export function sortLibraryGames(
+  games: GameWithNote[],
+  sort: LibrarySort,
+  stats: PlayStatsByGame,
+): GameWithNote[] {
+  if (sort === "nom") return games;
+
+  const byName = (a: GameWithNote, b: GameWithNote) =>
+    a.name.localeCompare(b.name, "fr");
+
+  return [...games].sort((a, b) => {
+    const sa = stats.get(a.id);
+    const sb = stats.get(b.id);
+
+    if (sort === "parties") {
+      const diff = (sb?.playCount ?? 0) - (sa?.playCount ?? 0);
+      return diff !== 0 ? diff : byName(a, b);
+    }
+
+    if (sort === "note") {
+      // Non notés en dernier (-1), pas mélangés aux 1★.
+      const diff =
+        (b.personalNote?.rating ?? -1) - (a.personalNote?.rating ?? -1);
+      return diff !== 0 ? diff : byName(a, b);
+    }
+
+    // dormance : jamais sortis d'abord, puis du plus anciennement joué.
+    // Même règle que listDormantGames, appliquée ici aux jeux filtrés.
+    const la = sa?.lastPlayedAt ?? null;
+    const lb = sb?.lastPlayedAt ?? null;
+    if (la == null && lb == null) return byName(a, b);
+    if (la == null) return -1;
+    if (lb == null) return 1;
+    const diff = la.getTime() - lb.getTime();
+    return diff !== 0 ? diff : byName(a, b);
   });
 }
 
@@ -161,6 +246,7 @@ export function hasActiveFilters(f: LibraryFilterValues): boolean {
     f.players != null ||
     f.maxDuration != null ||
     f.maxComplexity != null ||
+    f.minRating != null ||
     f.typeIds.length > 0 ||
     f.hideExtensions
   );

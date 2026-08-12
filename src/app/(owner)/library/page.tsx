@@ -21,9 +21,11 @@ import {
   foldExtensionsUnderParents,
   hasActiveFilters,
   parseLibraryFilters,
+  sortLibraryGames,
 } from "@/lib/library-filters";
 import { listGames } from "@/server/games";
 import { listGameTypes } from "@/server/game-types";
+import { getPlayAggregates } from "@/server/plays";
 import { getRecommendationContext } from "@/server/recommendation-context";
 
 type Props = {
@@ -34,15 +36,22 @@ export default async function LibraryPage({ searchParams }: Props) {
   const sp = await searchParams;
   const filters = parseLibraryFilters(sp);
 
-  const [allGames, allTypes, playContext] = await Promise.all([
+  const [allGames, allTypes, playContext, playStats] = await Promise.all([
     listGames(),
     listGameTypes(),
     getRecommendationContext(),
+    getPlayAggregates(),
   ]);
   const filtered = applyLibraryFilters(allGames, filters);
   // Extensions dont le jeu de base est visible : repliées dans son dépliant
   // (grille + table), pas d'entrée séparée. Une seule source pour les 2 vues.
-  const displayGames = foldExtensionsUnderParents(filtered);
+  // Le tri vient APRÈS le repli : les extensions suivent leur parent, donc
+  // seuls les jeux réellement affichés participent à l'ordre.
+  const displayGames = sortLibraryGames(
+    foldExtensionsUnderParents(filtered),
+    filters.sort,
+    playStats,
+  );
   const hasAnyFilter = hasActiveFilters(filters);
   const ownedCount = allGames.filter((g) => !g.wishlist).length;
 

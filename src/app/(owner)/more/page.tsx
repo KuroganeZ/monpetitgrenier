@@ -8,6 +8,7 @@ import {
   Bookmark,
   ChevronRight,
   History,
+  Lightbulb,
   LogOut,
   Moon,
   Settings,
@@ -18,6 +19,7 @@ import { Button } from "@/components/ui/button";
 
 const LINKS = [
   { href: "/library?status=wishlist", label: "Ma wishlist", icon: Bookmark },
+  { href: "/bilan", label: "Bilan", icon: Lightbulb },
   { href: "/oublies", label: "Les oubliés", icon: Moon },
   { href: "/leaderboard", label: "Classements", icon: Trophy },
   { href: "/history", label: "Historique des parties", icon: History },

@@ -87,6 +87,19 @@ export async function getTypicalPlayersCount(): Promise<number | null> {
   return rows[0]?.playersCount ?? null;
 }
 
+/**
+ * Dates de toutes les parties du journal, les plus récentes d'abord.
+ * Sert aux calculs de rythme (cf. lib/insights) qui doivent compter des
+ * parties, pas des jeux. Volume perso faible → pas de pagination.
+ */
+export async function listPlayDates(): Promise<Date[]> {
+  const rows = await db.play.findMany({
+    orderBy: { playedAt: "desc" },
+    select: { playedAt: true },
+  });
+  return rows.map((r) => r.playedAt);
+}
+
 /** Nombre total de parties d'un jeu (soirée + hors soirée). */
 export async function getPlayCount(gameId: string): Promise<number> {
   return db.play.count({ where: { gameId } });

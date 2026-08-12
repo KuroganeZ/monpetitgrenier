@@ -68,6 +68,25 @@ export async function getPlayAggregates(): Promise<Map<string, PlayAggregate>> {
   return map;
 }
 
+/**
+ * Nombre de joueurs le plus fréquent dans le journal (le mode, pas la
+ * moyenne : « on est souvent 4 » est plus utile qu'un 3,7 qui ne
+ * correspond à aucune soirée réelle). null si aucune partie n'a de
+ * nombre de joueurs saisi.
+ *
+ * Sert à pré-remplir « Ce soir ? » avec la configuration habituelle.
+ */
+export async function getTypicalPlayersCount(): Promise<number | null> {
+  const rows = await db.play.groupBy({
+    by: ["playersCount"],
+    where: { playersCount: { not: null } },
+    _count: { _all: true },
+    orderBy: { _count: { playersCount: "desc" } },
+    take: 1,
+  });
+  return rows[0]?.playersCount ?? null;
+}
+
 /** Nombre total de parties d'un jeu (soirée + hors soirée). */
 export async function getPlayCount(gameId: string): Promise<number> {
   return db.play.count({ where: { gameId } });

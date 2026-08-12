@@ -10,7 +10,13 @@
 // LibraryFilters (?view=table).
 
 import Link from "next/link";
-import { Library, LibraryBig, Plus, SearchX } from "lucide-react";
+import {
+  Library,
+  LibraryBig,
+  Plus,
+  SearchX,
+  TriangleAlert,
+} from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { GameCard } from "@/components/game/game-card";
@@ -23,6 +29,7 @@ import {
   parseLibraryFilters,
   sortLibraryGames,
 } from "@/lib/library-filters";
+import { findOrphanExtensions } from "@/lib/extensions";
 import { listGames } from "@/server/games";
 import { listGameTypes } from "@/server/game-types";
 import { getPlayAggregates } from "@/server/plays";
@@ -54,6 +61,17 @@ export default async function LibraryPage({ searchParams }: Props) {
   );
   const hasAnyFilter = hasActiveFilters(filters);
   const ownedCount = allGames.filter((g) => !g.wishlist).length;
+  // Extensions possédées sans leur jeu de base : injouables en l'état.
+  // Calculé sur TOUTE la collection (pas la vue filtrée) — c'est une
+  // anomalie de collection, pas un résultat de recherche.
+  const orphans = findOrphanExtensions(
+    allGames.map((g) => ({
+      id: g.id,
+      name: g.name,
+      wishlist: g.wishlist,
+      parentGameId: g.parentGameId,
+    })),
+  );
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
@@ -83,6 +101,32 @@ export default async function LibraryPage({ searchParams }: Props) {
           </Link>
         </div>
       </div>
+
+      {orphans.length > 0 ? (
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/50">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div className="text-amber-900 dark:text-amber-200">
+            <p className="font-medium">
+              {orphans.length} extension{orphans.length > 1 ? "s" : ""} sans
+              son jeu de base
+            </p>
+            <p className="mt-0.5">
+              {orphans.map((o, i) => (
+                <span key={o.extensionId}>
+                  {i > 0 ? ", " : ""}
+                  <Link
+                    href={`/library/${o.extensionId}`}
+                    className="underline underline-offset-2"
+                  >
+                    {o.extensionName}
+                  </Link>
+                  {o.parentName ? ` (il manque ${o.parentName})` : ""}
+                </span>
+              ))}
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       {allGames.length > 0 ? (
         <LibraryFilters initial={filters} availableTypes={allTypes} />

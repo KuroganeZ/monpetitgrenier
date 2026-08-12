@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickTonight, type TonightGame } from "./tonight";
+import { explainPick, pickTonight, type TonightGame } from "./tonight";
 
 function game(over: Partial<TonightGame> & { id: string }): TonightGame {
   return {
@@ -79,5 +79,84 @@ describe("pickTonight", () => {
     ];
     const ids = pickTonight(games, { players: 3, maxMinutes: null, mood: "tous", envie: "tous" }).map((g) => g.id);
     expect(ids).toEqual(["simple", "complexe", "recent"]);
+  });
+});
+
+// ─── explainPick ────────────────────────────────────────────────────────────
+
+describe("explainPick", () => {
+  const NOW = new Date("2026-07-21T12:00:00Z");
+  const daysAgo = (n: number) =>
+    new Date(NOW.getTime() - n * 86_400_000);
+
+  it("jamais joué → découverte, avant toute autre raison", () => {
+    const g = game({
+      id: "neuf",
+      neverPlayed: true,
+      isRecentlyPlayed: true,
+      priceCents: null,
+    });
+    expect(explainPick(g, NOW)).toEqual({
+      kind: "decouverte",
+      label: "Jamais sorti de sa boîte",
+    });
+  });
+
+  it("jamais joué ET payé → mentionne l'argent déjà dépensé", () => {
+    const g = game({ id: "cher", neverPlayed: true, priceCents: 4500 });
+    expect(explainPick(g, NOW).label).toBe("Jamais sorti — et déjà payé");
+  });
+
+  it("coût par partie élevé → à amortir, avec le montant", () => {
+    const g = game({
+      id: "cher",
+      playCount: 2,
+      priceCents: 6000, // 30 €/partie
+      lastPlayedAt: daysAgo(10),
+    });
+    expect(explainPick(g, NOW)).toEqual({
+      kind: "amortir",
+      label: "À amortir — 30 € la partie",
+    });
+  });
+
+  it("coût par partie faible → pas d'argument d'amortissement", () => {
+    const g = game({
+      id: "rentable",
+      playCount: 20,
+      priceCents: 6000, // 3 €/partie
+      lastPlayedAt: daysAgo(10),
+      isRecentlyPlayed: true,
+    });
+    expect(explainPick(g, NOW).kind).toBe("recent");
+  });
+
+  it("dormant → délai humain en mois", () => {
+    const g = game({ id: "dort", playCount: 3, lastPlayedAt: daysAgo(150) });
+    expect(explainPick(g, NOW)).toEqual({
+      kind: "dormant",
+      label: "Pas sorti depuis 5 mois",
+    });
+  });
+
+  it("dormant depuis plus d'un an → délai en années", () => {
+    const g = game({ id: "vieux", playCount: 1, lastPlayedAt: daysAgo(800) });
+    expect(explainPick(g, NOW).label).toBe("Pas sorti depuis 2 ans");
+  });
+
+  it("joué il y a peu → pas dormant", () => {
+    const g = game({ id: "frais", playCount: 4, lastPlayedAt: daysAgo(20) });
+    expect(explainPick(g, NOW).kind).toBe("valeur-sure");
+  });
+
+  it("sans donnée de prix ni de date → valeur sûre", () => {
+    expect(explainPick(game({ id: "nu" }), NOW).kind).toBe("valeur-sure");
+  });
+
+  it("ne divise jamais par zéro quand le prix existe sans partie", () => {
+    const g = game({ id: "zero", playCount: 0, priceCents: 5000 });
+    expect(() => explainPick(g, NOW)).not.toThrow();
+    expect(explainPick(g, NOW).label).not.toContain("Infinity");
+    expect(explainPick(g, NOW).label).not.toContain("NaN");
   });
 });

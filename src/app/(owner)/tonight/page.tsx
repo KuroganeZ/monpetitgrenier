@@ -20,12 +20,15 @@ import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { EmptyState } from "@/components/shared/empty-state";
 import { formatDuration, formatPlayers } from "@/lib/format-game";
 import {
+  explainPick,
   pickTonight,
   type Envie,
   type Mood,
+  type PickReason,
   type TonightGame,
 } from "@/lib/tonight";
 import { listGames } from "@/server/games";
+import { getPlayAggregates, getTypicalPlayersCount } from "@/server/plays";
 import { getRecommendationContext } from "@/server/recommendation-context";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +59,17 @@ const ENVIES: { value: Envie; label: string }[] = [
   { value: "tous", label: "Peu importe" },
 ];
 
+/** Couleur du badge selon la nature de la raison (cf. explainPick). */
+const REASON_STYLES: Record<PickReason["kind"], string> = {
+  decouverte:
+    "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200",
+  amortir: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+  dormant: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
+  recent: "bg-muted text-muted-foreground",
+  "valeur-sure":
+    "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
+};
+
 function first(v: string | string[] | undefined): string {
   return Array.isArray(v) ? (v[0] ?? "") : (v ?? "");
 }
@@ -79,27 +93,41 @@ export default async function TonightPage({ searchParams }: Props) {
   // obligatoire — les autres ont un défaut « peu importe »).
   let results: (TonightGame & { imageUrl: string | null })[] | null = null;
   if (players != null) {
-    const [games, context] = await Promise.all([
+    const [games, context, stats] = await Promise.all([
       listGames({ wishlist: false }),
       getRecommendationContext(),
+      getPlayAggregates(),
     ]);
-    const pool = games.map((g) => ({
-      id: g.id,
-      name: g.name,
-      minPlayers: g.minPlayers,
-      maxPlayers: g.maxPlayers,
-      complexity: g.complexity,
-      durationMin: g.durationMin,
-      durationMax: g.durationMax,
-      neverPlayed: !context.playedAtLeastOnceIds.has(g.id),
-      isRecentlyPlayed: context.recentlyPlayedGameIds.has(g.id),
-      imageUrl: g.imageUrl,
-    }));
+    const pool = games.map((g) => {
+      const agg = stats.get(g.id);
+      return {
+        id: g.id,
+        name: g.name,
+        minPlayers: g.minPlayers,
+        maxPlayers: g.maxPlayers,
+        complexity: g.complexity,
+        durationMin: g.durationMin,
+        durationMax: g.durationMax,
+        neverPlayed: !context.playedAtLeastOnceIds.has(g.id),
+        isRecentlyPlayed: context.recentlyPlayedGameIds.has(g.id),
+        // Enrichissements qui nourrissent la RAISON affichée (explainPick).
+        lastPlayedAt: agg?.lastPlayedAt ?? null,
+        playCount: agg?.playCount ?? 0,
+        priceCents: g.personalNote?.priceCents ?? null,
+        imageUrl: g.imageUrl,
+      };
+    });
     const imageById = new Map(pool.map((g) => [g.id, g.imageUrl]));
     results = pickTonight(pool, { players, maxMinutes, mood, envie }).map(
       (g) => ({ ...g, imageUrl: imageById.get(g.id) ?? null }),
     );
   }
+
+  // Pré-remplissage : la config habituelle, déduite du journal (le nombre
+  // de joueurs le plus fréquent). Pré-coche la chip SANS lancer la
+  // recherche — les résultats n'apparaissent qu'après soumission.
+  const typicalPlayers = players == null ? await getTypicalPlayersCount() : null;
+  const checkedPlayers = players ?? typicalPlayers;
 
   const top3 = results?.slice(0, 3) ?? [];
   const rest = results?.slice(3, 9) ?? [];
@@ -132,16 +160,21 @@ export default async function TonightPage({ searchParams }: Props) {
                 name="players"
                 value={String(n)}
                 label={String(n)}
-                checked={players === n}
+                checked={checkedPlayers === n}
               />
             ))}
             <ChipRadio
               name="players"
               value="7"
               label="7 +"
-              checked={players != null && players >= 7}
+              checked={checkedPlayers != null && checkedPlayers >= 7}
             />
           </div>
+          {typicalPlayers != null ? (
+            <p className="text-xs text-muted-foreground">
+              D&apos;habitude vous êtes {typicalPlayers} — pré-sélectionné.
+            </p>
+          ) : null}
         </div>
 
         <div className="space-y-2">
@@ -233,8 +266,13 @@ export default async function TonightPage({ searchParams }: Props) {
                         href={`/library/${g.id}`}
                         className="flex min-h-12 items-center gap-3 px-4 py-2 transition active:bg-muted/50"
                       >
-                        <span className="flex-1 truncate font-medium">
-                          {g.name}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">
+                            {g.name}
+                          </span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {explainPick(g).label}
+                          </span>
                         </span>
                         <span className="shrink-0 text-xs text-muted-foreground">
                           {formatPlayers(g.minPlayers, g.maxPlayers)}
@@ -297,11 +335,8 @@ function TonightCard({
   rank: number;
 }) {
   const duration = formatDuration(game.durationMin, game.durationMax);
-  const badge = game.neverPlayed
-    ? { label: "Jamais sorti", cls: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200" }
-    : game.isRecentlyPlayed
-      ? { label: "Sorti récemment", cls: "bg-muted text-muted-foreground" }
-      : { label: "Valeur sûre", cls: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" };
+  const reason = explainPick(game);
+  const badge = { label: reason.label, cls: REASON_STYLES[reason.kind] };
 
   return (
     <Link

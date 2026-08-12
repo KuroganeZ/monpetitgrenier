@@ -27,6 +27,7 @@ import {
   Plus,
   Puzzle,
   Search,
+  TriangleAlert,
   Unlink,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -40,6 +41,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
+import { breakdownExtensions, statusOf } from "@/lib/extensions";
 
 export type LinkableGame = {
   id: string;
@@ -70,6 +72,11 @@ type Props = {
   gameId: string;
   parentGame: { id: string; name: string; wishlist: boolean } | null;
   extensions: Extension[];
+  /**
+   * Ce jeu est-il possédé (pas en wishlist) ? Sert à détecter le cas
+   * « j'ai l'extension mais pas le jeu de base », qui la rend injouable.
+   */
+  isOwned?: boolean;
   /** Liste des jeux candidats pour être ajoutés/changés. Filtrée serveur. */
   linkableGames: LinkableGame[];
   linkAction: LinkExtensionAction;
@@ -80,6 +87,7 @@ export function ExtensionsSection({
   gameId,
   parentGame,
   extensions,
+  isOwned = true,
   linkableGames,
   linkAction,
   unlinkAction,
@@ -91,6 +99,14 @@ export function ExtensionsSection({
   const [pendingId, setPendingId] = useState<string | null>(null);
 
   const isExtension = parentGame !== null;
+  // Extension possédée dont le jeu de base ne l'est pas : injouable en
+  // l'état. Le seul cas qui mérite une alerte (cf. lib/extensions.ts).
+  const orphan =
+    isExtension && isOwned && statusOf(
+      { id: gameId, name: "", wishlist: !isOwned, parentGameId: parentGame.id },
+      { id: parentGame.id, name: parentGame.name, wishlist: parentGame.wishlist, parentGameId: null },
+    ) === "orpheline";
+  const breakdown = breakdownExtensions(extensions);
 
   // Filtre simple en JS (volume faible : la collection complète).
   const filtered = useMemo(() => {
@@ -149,7 +165,28 @@ export function ExtensionsSection({
       <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
         <Puzzle className="size-4" />
         {isExtension ? "Jeu de base" : "Extensions"}
+        {!isExtension && breakdown.total > 0 ? (
+          <span className="font-normal normal-case tracking-normal">
+            · {breakdown.owned} possédée{breakdown.owned > 1 ? "s" : ""}
+            {breakdown.wishlist > 0
+              ? `, ${breakdown.wishlist} souhaitée${breakdown.wishlist > 1 ? "s" : ""}`
+              : ""}
+          </span>
+        ) : null}
       </h2>
+
+      {/* Extension possédée sans son jeu de base : injouable en l'état. */}
+      {orphan ? (
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/50">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <p className="text-amber-900 dark:text-amber-200">
+            <span className="font-medium">Injouable en l&apos;état.</span>{" "}
+            {parentGame?.wishlist
+              ? `Tu possèdes cette extension mais « ${parentGame.name} » est encore en wishlist.`
+              : "Le jeu de base n'est plus dans ta collection."}
+          </p>
+        </div>
+      ) : null}
 
       {isExtension && parentGame ? (
         // Cas "ce jeu est une extension" — bandeau parent + actions.

@@ -584,6 +584,7 @@ export function GameDetailView({
         <ExtensionsSection
           gameId={game.id}
           parentGame={game.parentGame}
+          isOwned={!game.wishlist}
           extensions={game.extensions.map((e) => ({
             id: e.id,
             name: e.name,

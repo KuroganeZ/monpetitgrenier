@@ -37,6 +37,8 @@ export function PlayerAidView({
   shareCode,
   regenerateShareAction,
   expert = false,
+  modeHrefs,
+  stickyTop = "top-0",
 }: {
   aid: PlayerAid | null;
   editHref?: string;
@@ -48,6 +50,20 @@ export function PlayerAidView({
     { ok: true; shareCode: string } | { ok: false; error: string }
   >;
   expert?: boolean;
+  /**
+   * Liens du toggle Débutant/Expert, construits par l'appelant quand
+   * l'URL porte d'autres paramètres à préserver (l'onglet de la fiche).
+   * Sans ça, `?aidMode=…` remplacerait toute la query string et ferait
+   * sortir de l'onglet. Défaut = comportement historique, pour les pages
+   * sans autre paramètre (/aide/[shareCode], mode table).
+   */
+  modeHrefs?: { beginner: string; expert: string };
+  /**
+   * Classe d'offset de la nav d'ancres sticky. Défaut « top-0 ». Dans la
+   * fiche jeu, la barre d'onglets occupe déjà le haut : deux éléments
+   * collés à top-0 se superposeraient.
+   */
+  stickyTop?: string;
 }) {
   if (!aid) return null;
 
@@ -154,7 +170,7 @@ export function PlayerAidView({
           expert = compact. */}
       <div className="inline-flex w-fit rounded-lg border p-0.5 text-sm">
         <Link
-          href="?aidMode=debutant"
+          href={modeHrefs?.beginner ?? "?aidMode=debutant"}
           scroll={false}
           className={cn(
             "rounded-md px-3 py-1 transition",
@@ -164,7 +180,7 @@ export function PlayerAidView({
           Débutant
         </Link>
         <Link
-          href="?aidMode=expert"
+          href={modeHrefs?.expert ?? "?aidMode=expert"}
           scroll={false}
           className={cn(
             "rounded-md px-3 py-1 transition",
@@ -176,7 +192,12 @@ export function PlayerAidView({
       </div>
 
       {/* Nav d'ancres — sticky, scroll horizontal sur mobile */}
-      <nav className="sticky top-0 z-10 -mx-1 flex gap-2 overflow-x-auto bg-background/80 px-1 py-1 backdrop-blur">
+      <nav
+        className={cn(
+          "sticky z-10 -mx-1 flex gap-2 overflow-x-auto bg-background/80 px-1 py-1 backdrop-blur",
+          stickyTop,
+        )}
+      >
         {sections.map((s) => (
           <a
             key={s.id}

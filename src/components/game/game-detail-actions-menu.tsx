@@ -1,0 +1,80 @@
+// Menu « ⋯ » du hero : wishlist / éditer / étagère / supprimer.
+//
+// Extrait de game-detail-view pour alléger l'orchestrateur. Server
+// Component dont deux enfants sont clients (ToggleWishlistButton,
+// DeleteGameDialog) : ils appellent des Server Actions.
+//
+// <details> natif — ponytail : ne se referme pas au clic extérieur
+// (plafond accepté, un vrai dropdown demanderait un composant client
+// dédié). Ne pas lui ajouter d'attribut `open` conditionnel : ce serait
+// un mismatch d'hydratation.
+
+import Link from "next/link";
+import { Edit, LibraryBig, MoreHorizontal } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  DeleteGameDialog,
+  type DeleteGameAction,
+} from "@/components/game/delete-game-dialog";
+import {
+  ToggleWishlistButton,
+  type ToggleWishlistAction,
+} from "@/components/game/toggle-wishlist-button";
+
+type Props = {
+  gameId: string;
+  gameName: string;
+  isWishlist: boolean;
+  toggleWishlistAction: ToggleWishlistAction;
+  deleteAction: DeleteGameAction;
+  redirectAfterDelete: string;
+};
+
+export function GameDetailActionsMenu({
+  gameId,
+  gameName,
+  isWishlist,
+  toggleWishlistAction,
+  deleteAction,
+  redirectAfterDelete,
+}: Props) {
+  return (
+    <details className="absolute right-3 top-3 z-20 sm:right-5 sm:top-5">
+      <summary
+        aria-label="Plus d'actions"
+        className="flex size-9 cursor-pointer list-none items-center justify-center rounded-full border bg-background/80 backdrop-blur transition hover:bg-background [&::-webkit-details-marker]:hidden"
+      >
+        <MoreHorizontal className="size-4" />
+      </summary>
+      <div className="animate-fade-up absolute right-0 mt-2 flex w-56 flex-col items-stretch gap-1.5 rounded-xl border bg-card p-2 shadow-lg">
+        <ToggleWishlistButton
+          gameId={gameId}
+          isWishlist={isWishlist}
+          action={toggleWishlistAction}
+        />
+        <Link
+          href={`/library/${gameId}/edit`}
+          className={buttonVariants({ variant: "outline", size: "default" })}
+        >
+          <Edit />
+          Éditer
+        </Link>
+        {!isWishlist ? (
+          <Link
+            href={`/shelf?jeu=${gameId}`}
+            className={buttonVariants({ variant: "outline", size: "default" })}
+          >
+            <LibraryBig />
+            Voir en étagère
+          </Link>
+        ) : null}
+        <DeleteGameDialog
+          gameId={gameId}
+          gameName={gameName}
+          action={deleteAction}
+          redirectAfterDelete={redirectAfterDelete}
+        />
+      </div>
+    </details>
+  );
+}

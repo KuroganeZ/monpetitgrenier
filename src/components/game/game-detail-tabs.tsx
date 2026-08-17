@@ -1,0 +1,121 @@
+// Barre d'onglets de la fiche jeu.
+//
+// Server Component : ce ne sont que des liens. Pas de "use client", pas de
+// useState, pas de dépendance — la navigation par onglets fonctionne même
+// sans JavaScript, et chaque onglet a sa propre URL partageable.
+//
+// Balisage : <nav> + aria-current="page", PAS role="tablist". Le rôle
+// « tab » promettrait à un lecteur d'écran un panneau échangé sans
+// changement de page et une navigation aux flèches ; ici l'URL change et
+// le document est re-rendu par le serveur. C'est de la navigation, et
+// aria-current est annoncé nativement (« page actuelle »). Même choix que
+// la bottom-nav.
+
+import Link from "next/link";
+import { BookOpen, History, Info } from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  GAME_TAB_LABELS,
+  buildTabHref,
+  type GameTabKey,
+} from "@/lib/game-detail-tabs";
+
+const ICONS: Record<GameTabKey, React.ComponentType<{ className?: string }>> = {
+  jeu: Info,
+  regles: BookOpen,
+  parties: History,
+};
+
+type Props = {
+  /** Onglets à afficher, dans l'ordre. La fiche invité en passe moins. */
+  tabs: readonly GameTabKey[];
+  active: GameTabKey;
+  /** Chemin de la page courante (les hrefs sont absolus, cf. buildTabHref). */
+  pathname: string;
+  /** searchParams courants — préservés dans chaque lien (aidMode…). */
+  searchParams: Record<string, string | string[] | undefined>;
+  /** Nombre de parties : badge sur l'onglet « Nos parties ». */
+  playCount?: number;
+  /** Une aide de jeu existe : pastille sur « Comment on joue ». */
+  hasAid?: boolean;
+};
+
+export function GameDetailTabs({
+  tabs,
+  active,
+  pathname,
+  searchParams,
+  playCount = 0,
+  hasAid = false,
+}: Props) {
+  // Un seul onglet ne mérite pas de barre : ce serait un mensonge
+  // d'interface (rien à choisir).
+  if (tabs.length < 2) return null;
+
+  return (
+    <nav
+      aria-label="Sections de la fiche"
+      // sticky : le journal et l'aide sont longs ; revenir aux autres
+      // onglets depuis le bas ne doit pas demander de tout remonter.
+      // z-30 pour passer sous la bottom-nav (z-50).
+      className="sticky top-0 z-30 -mx-4 border-b bg-background/85 px-4 py-1 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:px-1.5"
+    >
+      <ul className="flex items-stretch gap-1">
+        {tabs.map((key) => {
+          const isActive = key === active;
+          const Icon = ICONS[key];
+          return (
+            <li key={key} className="min-w-0 flex-1 sm:flex-none">
+              <Link
+                href={buildTabHref(pathname, searchParams, key)}
+                // Conserve la position de défilement : sans ça, changer
+                // d'onglet entre un panneau court et un panneau long
+                // téléporte l'utilisateur.
+                scroll={false}
+                aria-current={isActive ? "page" : undefined}
+                className={cn(
+                  // min-h-11 = 44px, seuil de confort tactile (on consulte
+                  // debout, autour d'une table).
+                  "flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-sm font-medium transition sm:px-4",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                  isActive
+                    ? "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground active:bg-muted",
+                )}
+              >
+                <Icon className="hidden size-4 shrink-0 sm:block" aria-hidden />
+                <span className="truncate">{GAME_TAB_LABELS[key]}</span>
+
+                {/* Badge de parties : masqué à 0 (un « 0 » décourage sans
+                    informer) et sur les très petits écrans, où le libellé
+                    prime. */}
+                {key === "parties" && playCount > 0 ? (
+                  <span
+                    className={cn(
+                      "hidden shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums min-[360px]:inline-block",
+                      isActive
+                        ? "bg-amber-200 text-amber-900 dark:bg-amber-800 dark:text-amber-50"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {playCount > 99 ? "99+" : playCount}
+                    <span className="sr-only"> parties enregistrées</span>
+                  </span>
+                ) : null}
+
+                {/* Pastille « une aide existe » : distingue une aide prête
+                    d'une aide à créer, sans occuper de place. */}
+                {key === "regles" && hasAid ? (
+                  <span
+                    aria-hidden
+                    className="size-1.5 shrink-0 rounded-full bg-amber-500"
+                  />
+                ) : null}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}

@@ -16,6 +16,7 @@ import {
   listGamesLinkableAsParent,
 } from "@/server/games";
 import { listPlays } from "@/server/plays";
+import { buildHref, parseGameTab } from "@/lib/game-detail-tabs";
 import {
   deleteGameAction,
   deletePlayAction,
@@ -36,7 +37,10 @@ export default async function LibraryGameDetailPage({
   searchParams,
 }: Props) {
   const { id } = await params;
-  const expertMode = (await searchParams).aidMode === "expert";
+  const sp = await searchParams;
+  const expertMode = sp.aidMode === "expert";
+  const activeTab = parseGameTab(sp.onglet);
+  const pathname = `/library/${id}`;
   const game = await getGameById(id);
   if (!game) notFound();
 
@@ -82,21 +86,33 @@ export default async function LibraryGameDetailPage({
         tableModeHref={hasAid ? `/library/${id}/table` : null}
         editAidHref={editAidHref}
         pitch={hasAid ? (playerAid.aid.pitch ?? null) : null}
+        activeTab={activeTab}
+        pathname={pathname}
+        searchParams={sp}
+        aidPanel={
+          // L'aide vit dans l'onglet « Comment on joue ». Passée en
+          // ReactNode : la wishlist n'en a pas, et GameDetailView n'a pas
+          // à connaître getPlayerAid.
+          hasAid ? (
+            <PlayerAidView
+              aid={playerAid.aid}
+              editHref={editAidHref}
+              tableHref={`/library/${id}/table`}
+              shareCode={playerAid.shareCode}
+              regenerateShareAction={regenerateAidShareCodeAction.bind(null, id)}
+              expert={expertMode}
+              // Préserve ?onglet= : sinon basculer Débutant/Expert
+              // renverrait sur le premier onglet.
+              modeHrefs={{
+                beginner: buildHref(pathname, sp, { aidMode: "debutant" }),
+                expert: buildHref(pathname, sp, { aidMode: "expert" }),
+              }}
+              // La barre d'onglets occupe déjà le haut.
+              stickyTop="top-14"
+            />
+          ) : null
+        }
       />
-      {/* L'aide complète — cible de l'ancre « Voir l'aide » du hero. Le CTA
-          de création (si pas d'aide) est la carte ambre dans GameDetailView. */}
-      {hasAid ? (
-        <div id="aide" className="scroll-mt-20">
-          <PlayerAidView
-            aid={playerAid.aid}
-            editHref={editAidHref}
-            tableHref={`/library/${id}/table`}
-            shareCode={playerAid.shareCode}
-            regenerateShareAction={regenerateAidShareCodeAction.bind(null, id)}
-            expert={expertMode}
-          />
-        </div>
-      ) : null}
     </div>
   );
 }

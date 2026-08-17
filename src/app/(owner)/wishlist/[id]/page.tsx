@@ -13,6 +13,7 @@ import {
   listGamesLinkableAsParent,
 } from "@/server/games";
 import { listPlays } from "@/server/plays";
+import { parseGameTab } from "@/lib/game-detail-tabs";
 import {
   deleteGameAction,
   deletePlayAction,
@@ -24,10 +25,16 @@ import {
 
 type Props = {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-export default async function WishlistGameDetailPage({ params }: Props) {
+export default async function WishlistGameDetailPage({
+  params,
+  searchParams,
+}: Props) {
   const { id } = await params;
+  const sp = await searchParams;
+  const activeTab = parseGameTab(sp.onglet);
   const game = await getGameById(id);
   if (!game) notFound();
 
@@ -60,6 +67,9 @@ export default async function WishlistGameDetailPage({ params }: Props) {
       linkableGames={linkableGames}
       linkExtensionAction={linkExtensionAction}
       unlinkExtensionAction={unlinkExtensionAction}
+      activeTab={activeTab}
+      pathname={`/wishlist/${id}`}
+      searchParams={sp}
     />
   );
 }

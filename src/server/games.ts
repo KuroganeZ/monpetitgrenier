@@ -8,6 +8,7 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { GameSource } from "@prisma/client";
+import type { GameTypeCategory } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { BggGameDetails } from "@/lib/bgg";
 import { slugify } from "@/lib/slug";
@@ -693,4 +694,93 @@ export function gameToFormValues(game: GameWithNote): GameFormValues {
         ? null
         : game.personalNote.priceCents / 100,
   };
+}
+
+// ─── Fiche jeu côté INVITÉ ──────────────────────────────────────────────
+
+/**
+ * Jeu tel qu'un invité peut le voir. Type volontairement SANS
+ * `personalNote` : toute tentative de lire une note, un commentaire ou un
+ * prix d'achat depuis une vue invité devient une erreur de compilation,
+ * pas une relecture à faire.
+ */
+export type GuestGame = {
+  id: string;
+  name: string;
+  minPlayers: number;
+  maxPlayers: number;
+  durationMin: number | null;
+  durationMax: number | null;
+  complexity: number | null;
+  minAge: number | null;
+  setupMinutes: number | null;
+  explainMinutes: number | null;
+  description: string | null;
+  rules: string | null;
+  imageUrl: string | null;
+  thumbnailUrl: string | null;
+  publisher: string | null;
+  designer: string | null;
+  bggId: number | null;
+  types: Array<{ id: string; name: string; category: GameTypeCategory; emoji: string | null }>;
+  parentGame: { id: string; name: string } | null;
+  /** Extensions POSSÉDÉES uniquement (une wishlist ne regarde personne). */
+  extensions: Array<{ id: string; name: string }>;
+  /** Code de partage de l'aide, s'il en existe une. */
+  aidShareCode: string | null;
+};
+
+/**
+ * Fiche d'un jeu pour un invité, autorisée par le shareCode de la soirée.
+ *
+ * L'appartenance est dans le `where`, pas dans un filtre applicatif : un
+ * jeu qui n'est pas proposé à cette soirée renvoie null. Impossible
+ * d'énumérer la collection avec un shareCode valide.
+ *
+ * `select` explicite (jamais `include`) : les champs absents de cette
+ * liste blanche ne peuvent pas fuiter. Sont délibérément exclus —
+ * personalNote (note, commentaire, priceCents), storageLocation (où est
+ * rangée la boîte chez l'owner), wishlist, et toute donnée de parties.
+ */
+export async function getGameForGuest(
+  shareCode: string,
+  gameId: string,
+): Promise<GuestGame | null> {
+  const row = await db.game.findFirst({
+    where: {
+      id: gameId,
+      nightGames: { some: { night: { shareCode } } },
+    },
+    select: {
+      id: true,
+      name: true,
+      minPlayers: true,
+      maxPlayers: true,
+      durationMin: true,
+      durationMax: true,
+      complexity: true,
+      minAge: true,
+      setupMinutes: true,
+      explainMinutes: true,
+      description: true,
+      rules: true,
+      imageUrl: true,
+      thumbnailUrl: true,
+      publisher: true,
+      designer: true,
+      bggId: true,
+      types: true,
+      parentGame: { select: { id: true, name: true } },
+      extensions: {
+        where: { wishlist: false },
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      },
+      playerAid: { select: { shareCode: true } },
+    },
+  });
+  if (!row) return null;
+
+  const { playerAid, ...game } = row;
+  return { ...game, aidShareCode: playerAid?.shareCode ?? null };
 }

@@ -50,14 +50,31 @@ export default async function LibraryGameDetailPage({
   // La liste des jeux candidats pour la liaison d'extension dépend du
   // statut du jeu courant (extension ou jeu de base potentiel).
   const isExtension = game.parentGameId !== null;
+
+  // Chargements conditionnels : chaque onglet ne paie que ce qu'il rend.
+  // listGamesLinkable* liste TOUTE la collection pour peupler un dialog
+  // de selection que la plupart des visites n'ouvrent jamais ; listPlays
+  // ramene le journal complet, non borne.
+  //
+  // Toujours charge, car le hero et le bandeau en dependent quel que soit
+  // l'onglet : les stats, le nom du dernier vainqueur, et l'aide (dont le
+  // pitch s'affiche dans le hero).
+  const needPlays = activeTab === "parties";
+  const needLinkable = activeTab === "jeu";
   const [playStats, playHistory, plays, linkableGames, playerAid] =
     await Promise.all([
       getGamePlayStats(id),
-      getGamePlayHistory(id),
-      listPlays(id),
-      isExtension
-        ? listGamesLinkableAsParent(id)
-        : listGamesLinkableAsExtension(id),
+      // Le hero ne lit que playHistory[0] (dernier vainqueur) : inutile de
+      // ramener 10 sessions hors de l'onglet qui les affiche.
+      getGamePlayHistory(id, needPlays ? 10 : 1),
+      // Tableaux vides hors de leur onglet : le panneau qui les consomme
+      // n'est rendu que la, sous la meme condition activeTab.
+      needPlays ? listPlays(id) : Promise.resolve([]),
+      needLinkable
+        ? isExtension
+          ? listGamesLinkableAsParent(id)
+          : listGamesLinkableAsExtension(id)
+        : Promise.resolve([]),
       getPlayerAid(id),
     ]);
 

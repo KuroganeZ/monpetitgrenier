@@ -42,13 +42,19 @@ export default async function WishlistGameDetailPage({
   if (!game.wishlist) redirect(`/library/${id}`);
 
   const isExtension = game.parentGameId !== null;
+
+  // Chargements conditionnels — meme logique que /library/[id].
+  const needPlays = activeTab === "parties";
+  const needLinkable = activeTab === "jeu";
   const [playStats, playHistory, plays, linkableGames] = await Promise.all([
     getGamePlayStats(id),
-    getGamePlayHistory(id),
-    listPlays(id),
-    isExtension
-      ? listGamesLinkableAsParent(id)
-      : listGamesLinkableAsExtension(id),
+    getGamePlayHistory(id, needPlays ? 10 : 1),
+    needPlays ? listPlays(id) : Promise.resolve([]),
+    needLinkable
+      ? isExtension
+        ? listGamesLinkableAsParent(id)
+        : listGamesLinkableAsExtension(id)
+      : Promise.resolve([]),
   ]);
 
   return (

@@ -1,15 +1,19 @@
-// Page de référence read-only : liste tous les jeux d'une soirée avec leur
-// fiche (infos + description + règles) et un lien vers l'aide de jeu (mode
-// table). Publique — comme /aide, sans compte : les invités consultent les
-// jeux et leurs aides sans devoir rejoindre ni passer par les cards de vote.
+// Liste des jeux d'une soirée, pour les invités. Publique — comme /aide,
+// sans compte.
+//
+// Cartes COMPACTES : chaque jeu tient en quelques lignes et ouvre sa
+// propre fiche. Auparavant cette page empilait N fiches complètes (image,
+// quatre cartes de stats, description entière, règles dépliables, bouton
+// d'aide), ce qui la rendait interminable dès trois jeux — la vraie
+// douleur des invités n'était pas la fiche, c'était cette liste.
 
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
-  Baby,
   BookOpen,
+  ChevronRight,
   Clock,
   Dices,
   Gamepad2,
@@ -17,15 +21,11 @@ import {
   Puzzle,
   Users,
 } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
-import { ComplexityDots } from "@/components/game/complexity-dots";
-import { StatCard } from "@/components/game/stat-card";
 import { TagBadge } from "@/components/game/tag-badge";
-import { MarkdownContent } from "@/components/shared/markdown-content";
 import { EmptyState } from "@/components/shared/empty-state";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getNightForGuest, type NightWithDetails } from "@/server/nights";
-import { formatDuration, formatPlayersLong } from "@/lib/format-game";
+import { formatDuration, formatPlayers } from "@/lib/format-game";
 
 export const dynamic = "force-dynamic";
 
@@ -63,8 +63,8 @@ export default async function NightGamesPage({ params }: Props) {
           Jeux de la soirée
         </h1>
         <p className="text-sm text-muted-foreground">
-          {night.title} · {count} jeu{count > 1 ? "x" : ""}. Consulte les fiches
-          et les aides de jeu.
+          {night.title} · {count} jeu{count > 1 ? "x" : ""}. Touche un jeu pour
+          voir sa fiche et son aide.
         </p>
       </header>
 
@@ -75,10 +75,10 @@ export default async function NightGamesPage({ params }: Props) {
           description="L'organisateur n'a pas encore proposé de jeu pour cette soirée."
         />
       ) : (
-        <ul className="flex flex-col gap-4">
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
           {night.nightGames.map((ng) => (
             <li key={ng.id}>
-              <GameFiche game={ng.game} />
+              <GameRow game={ng.game} shareCode={shareCode} />
             </li>
           ))}
         </ul>
@@ -89,133 +89,92 @@ export default async function NightGamesPage({ params }: Props) {
 
 type FicheGame = NightWithDetails["nightGames"][number]["game"];
 
-function GameFiche({ game }: { game: FicheGame }) {
+/** Une ligne de la liste : l'essentiel pour choisir, rien de plus. */
+function GameRow({
+  game,
+  shareCode,
+}: {
+  game: FicheGame;
+  shareCode: string;
+}) {
   const duration = formatDuration(game.durationMin, game.durationMax);
-  const aideCode = game.playerAid?.shareCode ?? null;
+  const hasAid = game.playerAid?.shareCode != null;
+  const ownedExtensions = (game.extensions ?? []).filter((e) => !e.wishlist);
 
   return (
-    <article className="overflow-hidden rounded-xl border bg-card">
-      <div className="flex gap-4 p-4">
-        {game.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={game.imageUrl}
-            alt=""
-            loading="lazy"
-            className="size-20 shrink-0 rounded-lg object-cover"
-          />
-        ) : (
-          <div className="flex size-20 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-amber-50 to-amber-100 text-amber-700 dark:from-amber-950 dark:to-amber-900 dark:text-amber-300">
-            <Dices className="size-8 opacity-60" />
-          </div>
-        )}
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <h2 className="text-lg font-semibold leading-tight">
-            {game.parentGame ? (
-              <Puzzle
-                className="mr-1 inline-block size-4 -translate-y-px text-muted-foreground"
-                aria-label={`Extension de ${game.parentGame.name}`}
-              />
-            ) : null}
-            {game.name}
-          </h2>
-          {game.parentGame ? (
-            <p className="text-xs text-muted-foreground">
-              Extension de {game.parentGame.name}
-            </p>
-          ) : null}
-          {(() => {
-            const owned = (game.extensions ?? []).filter((e) => !e.wishlist);
-            return owned.length > 0 ? (
-              <p className="text-xs text-muted-foreground">
-                Extension{owned.length > 1 ? "s" : ""} dispo :{" "}
-                {owned.map((e) => e.name).join(", ")}
-              </p>
-            ) : null;
-          })()}
-          {game.types.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {game.types.map((t) => (
-                <TagBadge key={t.id} tag={t} size="sm" />
-              ))}
-            </div>
-          ) : null}
+    <Link
+      href={`/n/${shareCode}/jeux/${game.id}`}
+      // min-h-16 : cible tactile confortable, on consulte debout.
+      className="flex min-h-16 items-center gap-3 p-3 transition active:bg-muted/50 sm:gap-4 sm:p-4"
+    >
+      {game.imageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={game.thumbnailUrl ?? game.imageUrl}
+          alt=""
+          loading="lazy"
+          className="size-14 shrink-0 rounded-lg object-cover sm:size-16"
+        />
+      ) : (
+        <div className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-amber-50 to-amber-100 text-amber-700 dark:from-amber-950 dark:to-amber-900 dark:text-amber-300 sm:size-16">
+          <Dices className="size-6 opacity-60" />
         </div>
-      </div>
+      )}
 
-      {/* Stats : même grille que le Dialog owner/invité */}
-      <div className="grid grid-cols-2 gap-3 px-4 sm:grid-cols-4">
-        <StatCard
-          icon={Users}
-          label="Joueurs"
-          value={formatPlayersLong(game.minPlayers, game.maxPlayers)}
-          accent="bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
-        />
-        <StatCard
-          icon={Clock}
-          label="Durée"
-          value={duration ?? "—"}
-          accent="bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300"
-        />
-        <StatCard
-          icon={PenLine}
-          label="Complexité"
-          value={
-            game.complexity != null ? (
-              <span className="inline-flex items-center gap-1.5">
-                <ComplexityDots value={game.complexity} />
-                <span className="text-xs text-muted-foreground">
-                  {game.complexity.toFixed(1)}
-                </span>
-              </span>
-            ) : (
-              "—"
-            )
-          }
-          accent="bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
-        />
-        <StatCard
-          icon={Baby}
-          label="Âge"
-          value={game.minAge != null ? `${game.minAge}+` : "—"}
-          accent="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-        />
-      </div>
-
-      {game.description ? (
-        <p className="whitespace-pre-line px-4 pt-4 text-sm leading-relaxed text-foreground">
-          {game.description}
+      <div className="min-w-0 flex-1 space-y-1">
+        <p className="flex items-center gap-1.5 font-semibold leading-tight">
+          {game.parentGame ? (
+            <Puzzle
+              className="size-3.5 shrink-0 text-muted-foreground"
+              aria-label={`Extension de ${game.parentGame.name}`}
+            />
+          ) : null}
+          <span className="truncate">{game.name}</span>
         </p>
-      ) : null}
 
-      <div className="flex flex-col gap-3 p-4">
-        {game.rules ? (
-          <details className="rounded-lg border bg-muted/30 p-3">
-            <summary className="cursor-pointer text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Règles
-            </summary>
-            <div className="pt-2">
-              <MarkdownContent value={game.rules} />
-            </div>
-          </details>
+        {/* Stats de décision sur une seule ligne : c'est ce qui permet de
+            choisir sans ouvrir la fiche. */}
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1">
+            <Users className="size-3" />
+            {formatPlayers(game.minPlayers, game.maxPlayers)}
+          </span>
+          {duration ? (
+            <span className="inline-flex items-center gap-1">
+              <Clock className="size-3" />
+              {duration}
+            </span>
+          ) : null}
+          {game.complexity != null ? (
+            <span className="inline-flex items-center gap-1">
+              <PenLine className="size-3" />
+              {game.complexity.toFixed(1)}
+            </span>
+          ) : null}
+          {hasAid ? (
+            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
+              <BookOpen className="size-3" />
+              Aide dispo
+            </span>
+          ) : null}
+        </p>
+
+        {ownedExtensions.length > 0 ? (
+          <p className="truncate text-xs text-muted-foreground">
+            Avec {ownedExtensions.map((e) => e.name).join(", ")}
+          </p>
         ) : null}
 
-        {aideCode ? (
-          <a
-            href={`/aide/${aideCode}`}
-            target="_blank"
-            rel="noreferrer"
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            <BookOpen className="size-4" />
-            Aide de jeu (règles rapides)
-          </a>
-        ) : (
-          <p className="text-xs italic text-muted-foreground">
-            Pas d&apos;aide de jeu pour ce jeu.
-          </p>
-        )}
+        {game.types.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            {game.types.slice(0, 3).map((t) => (
+              <TagBadge key={t.id} tag={t} size="sm" />
+            ))}
+          </div>
+        ) : null}
       </div>
-    </article>
+
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+    </Link>
   );
 }

@@ -17,6 +17,14 @@ export type GameTabKey = (typeof GAME_TAB_KEYS)[number];
 
 export const DEFAULT_GAME_TAB: GameTabKey = "jeu";
 
+/**
+ * Onglets exposés aux INVITÉS. « parties » en est exclu : le journal
+ * contient les gagnants, les scores et le coût par partie. L'exclusion
+ * est appliquée par parseGameTab, donc forcer ?onglet=parties dans l'URL
+ * ne suffit pas à l'atteindre.
+ */
+export const GUEST_TAB_KEYS = ["jeu", "regles"] as const satisfies readonly GameTabKey[];
+
 /** Libellés affichés. Le ton est celui d'une soirée, pas d'un logiciel. */
 export const GAME_TAB_LABELS: Record<GameTabKey, string> = {
   jeu: "Le jeu",

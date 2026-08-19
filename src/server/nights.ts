@@ -5,6 +5,7 @@ import { randomBytes } from "crypto";
 import type { Prisma } from "@prisma/client";
 import { PlayContext } from "@prisma/client";
 import { db } from "@/lib/db";
+import { isNightOver } from "@/lib/night-window";
 import {
   normalizeNightForDb,
   type NightFormValues,
@@ -30,7 +31,21 @@ export type NightWithDetails = Prisma.NightGetPayload<{
     nightGames: {
       include: {
         game: {
-          include: {
+          select: {
+            id: true;
+            name: true;
+            imageUrl: true;
+            thumbnailUrl: true;
+            minPlayers: true;
+            maxPlayers: true;
+            durationMin: true;
+            durationMax: true;
+            complexity: true;
+            minAge: true;
+            description: true;
+            rules: true;
+            designer: true;
+            publisher: true;
             types: true;
             parentGame: { select: { id: true; name: true; wishlist: true } };
             playerAid: { select: { shareCode: true } };
@@ -56,10 +71,35 @@ const DETAILS_INCLUDE = {
   participants: { orderBy: { joinedAt: "asc" } },
   nightGames: {
     include: {
+      // `select` et PAS `include` : ces cards sont des Client Components
+      // (ProposedGameCard côté invité), et les props d'un Client Component
+      // partent sérialisées dans le payload RSC envoyé au navigateur. Un
+      // `include` embarquait donc TOUS les scalaires de Game — dont
+      // storageLocation, l'endroit où la boîte est rangée dans la maison,
+      // lisible par n'importe quel invité qui ouvre le source.
+      //
+      // La liste blanche est ici, dans la requête : ce qui n'est pas
+      // demandé ne peut pas fuir. Ajouter un champ à Game ne le remonte
+      // plus automatiquement — il faut l'écrire ici, en le voulant.
+      //
       // Inclut parentGame pour pouvoir afficher "Extension de X" sur les
       // cards de jeux proposés (côté owner et côté invité).
       game: {
-        include: {
+        select: {
+          id: true,
+          name: true,
+          imageUrl: true,
+          thumbnailUrl: true,
+          minPlayers: true,
+          maxPlayers: true,
+          durationMin: true,
+          durationMax: true,
+          complexity: true,
+          minAge: true,
+          description: true,
+          rules: true,
+          designer: true,
+          publisher: true,
           types: true,
           parentGame: { select: { id: true, name: true, wishlist: true } },
           // shareCode de l'aide de jeu (si elle existe) : permet aux cards
@@ -90,6 +130,16 @@ const DETAILS_INCLUDE = {
     orderBy: { createdAt: "asc" },
   },
 } satisfies Prisma.NightInclude;
+
+/**
+ * Un jeu tel qu'il apparaît sur une card de soirée.
+ *
+ * Dérivé de la requête, jamais réécrit à la main : c'est ce qui garantit
+ * que le type d'une prop de Client Component ne peut pas être plus large
+ * que ce qu'on a réellement demandé en base. Un composant qui déclarerait
+ * `Game` complet redeviendrait une passoire sans que rien ne le signale.
+ */
+export type NightGameCard = NightWithDetails["nightGames"][number]["game"];
 
 /** Vue détaillée d'une soirée pour un invité : participants + jeux proposés. */
 export async function getNightForGuest(
@@ -200,12 +250,36 @@ export async function listGamesNotInNight(nightId: string) {
       parentGameId: null,
     },
     orderBy: { name: "asc" },
-    include: {
+    // `select`, pour la même raison que DETAILS_INCLUDE : cette liste part
+    // en prop d'un Client Component (GuestProposeGameDialog). Elle porte
+    // TOUTE la bibliothèque, donc l'`include` d'avant envoyait à chaque
+    // invité le lieu de rangement de chaque boîte de la maison — plus la
+    // description et les règles complètes de chaque jeu, rechargées à
+    // chaque tick du poller.
+    //
+    // Ni `description` ni `rules` ici : le dialogue de proposition ne les
+    // affiche pas. C'est de très loin le plus gros du payload.
+    select: {
+      id: true,
+      name: true,
+      imageUrl: true,
+      thumbnailUrl: true,
+      minPlayers: true,
+      maxPlayers: true,
+      durationMin: true,
+      durationMax: true,
+      designer: true,
+      publisher: true,
       types: true,
       parentGame: { select: { id: true, name: true, wishlist: true } },
     },
   });
 }
+
+/** Un jeu proposable — même règle que NightGameCard : dérivé, pas réécrit. */
+export type AvailableGame = Awaited<
+  ReturnType<typeof listGamesNotInNight>
+>[number];
 
 /**
  * Propose un jeu pour une soirée. Throw si le jeu est déjà proposé.
@@ -297,6 +371,26 @@ export async function removeGuestProposedGame(
   if (ng.proposedByParticipantId !== participantId) {
     throw new Error("Tu ne peux retirer que les jeux que tu as proposés.");
   }
+
+  // Vote.nightGame est en onDelete: Cascade — supprimer le NightGame efface
+  // les votes de TOUT LE MONDE, définitivement et sans un mot. Or l'app
+  // force ce chemin : pour proposer un autre jeu, il faut d'abord retirer
+  // le sien. Quatre personnes pouvaient perdre leur vote parce qu'un
+  // cinquième a changé d'avis.
+  //
+  // On ne compte pas le vote du proposant lui-même : il a le droit de
+  // retirer son jeu tant qu'il est seul dessus.
+  const othersVotes = await db.vote.count({
+    where: { nightGameId, participantId: { not: participantId } },
+  });
+  if (othersVotes > 0) {
+    throw new Error(
+      othersVotes === 1
+        ? "Impossible de retirer : quelqu'un a déjà voté pour ce jeu. Demande à l'organisateur."
+        : `Impossible de retirer : ${othersVotes} personnes ont déjà voté pour ce jeu. Demande à l'organisateur.`,
+    );
+  }
+
   await db.nightGame.delete({ where: { id: nightGameId } });
 }
 
@@ -571,19 +665,22 @@ export async function listNights(): Promise<NightSummary[]> {
 }
 
 /**
- * Sépare les soirées en deux groupes : à venir (date >= maintenant) et passées,
- * avec les passées triées plus récent → plus ancien.
+ * Sépare les soirées en deux groupes : en cours ou à venir, et terminées,
+ * avec les terminées triées plus récent → plus ancien.
+ *
+ * La bascule se fait à la FIN de la soirée (cf. night-window), pas à son
+ * début : sinon la soirée du soir même part dans « Passées » à 20h01,
+ * alors que c'est précisément celle qu'on veut ouvrir.
  */
-export function splitNightsByStatus(nights: NightSummary[]) {
-  const now = Date.now();
+export function splitNightsByStatus(nights: NightSummary[], now = new Date()) {
   const upcoming: NightSummary[] = [];
   const past: NightSummary[] = [];
 
   for (const night of nights) {
-    if (night.date.getTime() >= now) {
-      upcoming.push(night);
-    } else {
+    if (isNightOver(night.date, now)) {
       past.push(night);
+    } else {
+      upcoming.push(night);
     }
   }
 

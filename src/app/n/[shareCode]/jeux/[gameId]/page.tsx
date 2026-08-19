@@ -34,6 +34,7 @@ import { MarkdownContent } from "@/components/shared/markdown-content";
 import { GUEST_TAB_KEYS, parseGameTab } from "@/lib/game-detail-tabs";
 import { formatDuration, formatPlayersLong } from "@/lib/format-game";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { RateLimited } from "@/components/shared/rate-limited";
 import { getGameForGuest } from "@/server/games";
 import { getNightForGuest } from "@/server/nights";
 
@@ -59,12 +60,22 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
   const { shareCode, gameId } = await params;
   const sp = await searchParams;
 
-  // Anti-hammering par shareCode + jeu, sans IP (RGPD).
+  // Anti-hammering par shareCode + jeu, sans IP (RGPD) — donc quota
+  // partagé par toute la tablée. Un dépassement n'est pas une absence :
+  // on le dit au lieu de renvoyer « introuvable ».
   const rl = checkRateLimit(`jeu:${shareCode}:${gameId}`, {
-    limit: 60,
+    limit: 300,
     windowMs: 60_000,
   });
-  if (!rl.allowed) notFound();
+  if (!rl.allowed) {
+    return (
+      <RateLimited
+        retryAfterMs={rl.retryAfterMs}
+        backHref={`/n/${shareCode}/jeux`}
+        backLabel="Tous les jeux de la soirée"
+      />
+    );
+  }
 
   const [night, game] = await Promise.all([
     getNightForGuest(shareCode),

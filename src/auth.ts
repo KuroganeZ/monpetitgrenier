@@ -55,9 +55,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const user = await db.user.findUnique({ where: { email } });
         if (!user) {
-          // On compte aussi les emails inexistants : sinon un attaquant
-          // pourrait sonder sans limite tant qu'il se trompe d'email.
-          recordLoginFailure(email);
+          // On ne compte PAS les emails inexistants, contrairement à avant.
+          //
+          // Les indexer donnait à l'attaquant un dictionnaire de clés
+          // gratuites dans la table de verrouillage : de quoi la saturer,
+          // et donc chasser (ou empêcher) le verrou du seul compte qui
+          // compte vraiment. Le remède était pire que le mal.
+          //
+          // Et il n'y avait rien à protéger ici : aucun mot de passe ne
+          // peut réussir sur un compte qui n'existe pas. Le bruteforce du
+          // vrai compte reste couvert par isLoginLocked ci-dessus, et
+          // c'est lui qui garde le hachage bcrypt hors d'atteinte. Le
+          // débit brut relève de Caddy, pas de ce module.
           return null;
         }
 

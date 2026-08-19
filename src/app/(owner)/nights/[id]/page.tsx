@@ -34,6 +34,7 @@ import { RecommendationCard } from "@/components/night/recommendation-card";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
 import { ShareLink } from "@/components/night/share-link";
 import { formatNightDate, formatRelativeTime } from "@/lib/format-date";
+import { hasNightStarted, isNightOver } from "@/lib/night-window";
 import { computeRecommendation } from "@/lib/recommendation";
 import { getNightForOwner, listGamesNotInNight } from "@/server/nights";
 import { getRecommendationContext } from "@/server/recommendation-context";
@@ -92,9 +93,15 @@ export default async function OwnerNightDetailPage({ params }: Props) {
     notFound();
   }
   // Server Component : rendu ponctuel par requête, pas de re-render
-  // réactif comme côté client. Date.now() est sémantiquement correct ici.
-  // eslint-disable-next-line react-hooks/purity
-  const isPast = night.date.getTime() < Date.now();
+  // réactif comme côté client. Lire l'heure ici est donc correct.
+  // Deux notions distinctes, cf. src/lib/night-window.ts :
+  //   hasStarted → débloque la saisie de ce qui s'est passé (« Marquer
+  //                joué », « Noter la partie »), bascule à l'heure pile.
+  //   isOver     → coupe le polling live, 8 h plus tard. Tant que la
+  //                soirée dure, les votes des invités doivent arriver.
+  const now = new Date();
+  const hasStarted = hasNightStarted(night.date, now);
+  const isOver = isNightOver(night.date, now);
   const yesCount = night.participants.filter((p) => p.rsvp === "YES").length;
   const maybeCount = night.participants.filter(
     (p) => p.rsvp === "MAYBE",
@@ -121,7 +128,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
   // vie de la soirée (à venir = parcours d'organisation, passée = souvenir).
   const shareSection = (
     <section key="share" className="space-y-2">
-      <PhaseTitle step={isPast ? null : 1} label="Inviter" />
+      <PhaseTitle step={hasStarted ? null : 1} label="Inviter" />
       <ShareLink
         shareCode={night.shareCode}
         title={night.title}
@@ -130,7 +137,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
       />
       {/* Relance assistée : récap (présents / sans réponse / lien) prêt à
           coller dans le groupe WhatsApp — seule "notification" de l'app. */}
-      {!isPast && night.participants.length > 0 ? (
+      {!hasStarted && night.participants.length > 0 ? (
         <CopyRecapButton
           title={night.title}
           dateText={formatNightDate(night.date)}
@@ -154,11 +161,11 @@ export default async function OwnerNightDetailPage({ params }: Props) {
   const participantsSection = (
     <section key="participants" className="space-y-3">
       <PhaseTitle
-        step={isPast ? null : 2}
+        step={hasStarted ? null : 2}
         label={
           <span className="inline-flex items-center gap-2">
             <Users className="size-4" />
-            {isPast ? "Participants" : "Suivre les réponses"} (
+            {hasStarted ? "Participants" : "Suivre les réponses"} (
             {night.participants.length})
           </span>
         }
@@ -232,7 +239,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
 
   const prepareSection = (
     <section key="prepare" className="space-y-3">
-      {!isPast ? (
+      {!hasStarted ? (
         <>
           <PhaseTitle step={3} label="Préparer — quel jeu sortir ?" />
           {/* Shortlist calculée sur les réponses réelles (oui / peut-être) :
@@ -246,7 +253,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
         nightId={night.id}
         nightGames={night.nightGames}
         availableGames={availableGames}
-        isPast={isPast}
+        hasStarted={hasStarted}
         eligibleWinners={night.participants
           .filter((p) => p.rsvp === "YES" || p.rsvp === "MAYBE")
           .map((p) => ({ id: p.id, name: p.name }))}
@@ -258,7 +265,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
     </section>
   );
 
-  const recapSection = isPast ? (
+  const recapSection = hasStarted ? (
     <section key="recap" className="space-y-3">
       <PhaseTitle step={null} label="Notes de soirée" />
       <NightRecapEditor
@@ -272,8 +279,9 @@ export default async function OwnerNightDetailPage({ params }: Props) {
   return (
     <div className="flex flex-col gap-8 py-4 lg:py-6">
       {/* Polling live des RSVP / votes / participants — pause quand l'onglet
-          est en arrière-plan, et inactif sur une soirée passée. */}
-      {!isPast ? <LivePoller shareCode={night.shareCode} /> : null}
+          est en arrière-plan, et inactif une fois la soirée terminée. On
+          poll PENDANT la soirée : c'est là que les votes tombent. */}
+      {!isOver ? <LivePoller shareCode={night.shareCode} /> : null}
 
       <Link
         href="/nights"
@@ -290,7 +298,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
             <h1 className="text-3xl font-semibold tracking-tight">
               {night.title}
             </h1>
-            {isPast ? (
+            {hasStarted ? (
               <Badge variant="outline" className="font-normal">
                 Passée
               </Badge>
@@ -341,7 +349,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
         ) : null}
       </header>
 
-      {isPast
+      {hasStarted
         ? [recapSection, prepareSection, participantsSection, shareSection]
         : [shareSection, participantsSection, prepareSection]}
     </div>

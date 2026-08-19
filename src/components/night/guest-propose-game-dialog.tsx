@@ -33,7 +33,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
-import type { Game, GameType } from "@prisma/client";
+import type { AvailableGame } from "@/server/nights";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -51,11 +51,6 @@ import { formatDuration, formatPlayers } from "@/lib/format-game";
 import { cn } from "@/lib/utils";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
-
-type AvailableGame = Game & {
-  types: GameType[];
-  parentGame: { id: string; name: string; wishlist: boolean } | null;
-};
 
 type Props = {
   shareCode: string;

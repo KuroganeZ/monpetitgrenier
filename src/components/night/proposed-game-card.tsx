@@ -33,7 +33,7 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
-import type { Game, GameType } from "@prisma/client";
+import type { NightGameCard } from "@/server/nights";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -62,13 +62,9 @@ type ToggleResult =
   | { ok: false; error: string };
 
 type Props = {
-  game: Game & {
-    types: GameType[];
-    parentGame: { id: string; name: string; wishlist: boolean } | null;
-    playerAid?: { shareCode: string | null } | null;
-    /** Extensions du jeu — signalées (les possédées) car non proposables. */
-    extensions?: { id: string; name: string; wishlist: boolean }[];
-  };
+  // Forme dérivée de la requête serveur, pas le modèle Game complet :
+  // ce composant est client, ses props partent au navigateur.
+  game: NightGameCard;
   nightGameId: string;
   shareCode: string;
   voteCount: number;

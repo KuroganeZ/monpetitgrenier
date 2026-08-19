@@ -2,7 +2,7 @@
 //
 // - 3 boutons exclusifs : Oui / Peut-être / Non
 // - Si non ou peut-être : un champ "date alternative" optionnel apparaît
-// - Si la soirée est passée : tout est désactivé
+// - Si la soirée est terminée : tout est désactivé
 
 "use client";
 
@@ -22,7 +22,7 @@ type ActionResult = { ok: true } | { ok: false; error: string };
 
 type Props = {
   shareCode: string;
-  isPast: boolean;
+  isOver: boolean;
   initialRsvp: Rsvp | null;
   initialAlternativeDate: Date | null;
   setRsvpAction: (shareCode: string, rsvp: Rsvp) => Promise<ActionResult>;
@@ -62,7 +62,7 @@ const RSVP_BUTTONS: Array<{
 
 export function RsvpControl({
   shareCode,
-  isPast,
+  isOver,
   initialRsvp,
   initialAlternativeDate,
   setRsvpAction,
@@ -145,7 +145,7 @@ export function RsvpControl({
               type="button"
               variant={isSelected ? "default" : "outline"}
               size="lg"
-              disabled={isPast || isPending}
+              disabled={isOver || isPending}
               onClick={() => handleSelect(value)}
               className={cn(isSelected && selectedClass)}
             >
@@ -160,7 +160,7 @@ export function RsvpControl({
         })}
       </div>
 
-      {isPast ? null : showAltDate ? (
+      {isOver ? null : showAltDate ? (
         <div className="space-y-2 rounded-lg border border-dashed bg-muted/40 p-4">
           <Label htmlFor="alternativeDate" className="text-sm">
             Propose une date qui te conviendrait mieux (optionnel)

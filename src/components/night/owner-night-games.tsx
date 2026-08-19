@@ -6,7 +6,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import type { Game, GameType, NightGame } from "@prisma/client";
+import type { NightGame } from "@prisma/client";
+import type { AvailableGame, NightGameCard } from "@/server/nights";
 import Link from "next/link";
 import {
   BookOpen,
@@ -50,17 +51,11 @@ import { Gamepad2 } from "lucide-react";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
-type GameWithType = Game & {
-  types: GameType[];
-  parentGame: { id: string; name: string; wishlist: boolean } | null;
-  // Aide de jeu éventuelle : permet le lien "Aide" vers le mode table.
-  playerAid?: { shareCode: string | null } | null;
-  // Extensions du jeu — signalées (les possédées) car non proposables.
-  extensions?: { id: string; name: string; wishlist: boolean }[];
-};
-
+// Formes dérivées de la requête serveur (liste blanche de champs), et non
+// du modèle Prisma complet. Redéclarer `Game` ici rouvrirait la fuite :
+// ce composant est client, donc ses props partent au navigateur.
 type NightGameWithVotes = NightGame & {
-  game: GameWithType;
+  game: NightGameCard;
   votes: Array<{ participantId: string }>;
   // Si non-null, le jeu a été proposé par un invité (pas l'owner). Sert
   // à afficher "Proposé par X" sur la card côté owner. Reflète le champ
@@ -96,9 +91,9 @@ type ScoreInput = {
 type Props = {
   nightId: string;
   nightGames: NightGameWithVotes[];
-  availableGames: GameWithType[];
+  availableGames: AvailableGame[];
   /** Soirée passée : on affiche en plus le bouton "marquer comme joué". */
-  isPast: boolean;
+  hasStarted: boolean;
   /** Participants éligibles comme gagnant (pour le dialog "Noter la partie"). */
   eligibleWinners: EligibleParticipant[];
   proposeAction: (nightId: string, gameId: string) => Promise<ActionResult>;
@@ -170,7 +165,7 @@ export function OwnerNightGames({
   nightId,
   nightGames,
   availableGames,
-  isPast,
+  hasStarted,
   eligibleWinners,
   proposeAction,
   unproposeAction,
@@ -408,7 +403,7 @@ export function OwnerNightGames({
                     ) : null}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {isPast ? (
+                    {hasStarted ? (
                       <Button
                         type="button"
                         variant={ng.wasPlayed ? "secondary" : "outline"}
@@ -437,7 +432,7 @@ export function OwnerNightGames({
                       size="sm"
                       onClick={() => handleRemove(ng.id, ng.game.name)}
                       disabled={pendingId === ng.id}
-                      className={isPast ? "flex-1" : "w-full"}
+                      className={hasStarted ? "flex-1" : "w-full"}
                     >
                       {pendingId === ng.id ? (
                         <Loader2 className="animate-spin" />

@@ -17,6 +17,8 @@
 // Rien n'est repris d'une application existante : les formes sont décrites
 // ici en primitives, et le vocabulaire (coupes, accessoires) est le nôtre.
 
+import { normalizePlayerName } from "@/lib/player-name";
+
 /** Hachage FNV-1a 32 bits — stable, court, sans dépendance. */
 function hash(seed: string): number {
   let h = 0x811c9dc5;
@@ -125,29 +127,12 @@ export type AvatarTraits = {
   initial: string;
 };
 
-/** Vrai si le caractère est un diacritique combinant (U+0300 à U+036F). */
-function isCombiningMark(char: string): boolean {
-  const code = char.charCodeAt(0);
-  return code >= 0x0300 && code <= 0x036f;
-}
-
 /**
- * Normalise le prénom pour que « Alex », « alex » et « ALEX » donnent le
- * même bonhomme — et « Chloé » le même que « Chloe ».
- *
- * On décompose en NFD puis on retire les diacritiques un par un plutôt
- * qu'avec une expression régulière : la classe de caractères combinants
- * s'écrit avec des codes qui se copient mal d'un fichier à l'autre, et un
- * `charCodeAt` se relit sans deviner.
+ * Graine d'un bonhomme : le prénom normalisé (cf. normalizePlayerName).
+ * Même prénom, même visage — « Chloé » et « Chloe » compris.
  */
 export function avatarSeed(name: string): string {
-  return name
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .split("")
-    .filter((char) => !isCombiningMark(char))
-    .join("");
+  return normalizePlayerName(name);
 }
 
 /**

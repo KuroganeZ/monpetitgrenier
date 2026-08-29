@@ -47,6 +47,16 @@ enum PlayContext {
   EXTERIEUR
 }
 
+/// Sens de victoire d'un jeu — porte sur le JEU, pas sur la partie.
+/// C'est une regle du jeu, pas une decision du soir : Wingspan se gagne
+/// au plus haut score et un golf au plus bas, tous les soirs de l'annee.
+/// Permet de deduire le gagnant des scores au lieu de le redemander.
+enum ScoreDirection {
+  HIGHEST
+  LOWEST
+  COOP
+}
+
 // ──────────────────────────────────────────────────────────────────────────
 //   Modèles
 // ──────────────────────────────────────────────────────────────────────────
@@ -84,29 +94,33 @@ model Game {
 
   // Temps « logistiques » (V2 fiche-outil) : installation et explication,
   // en minutes. La durée de partie reste durationMin/Max. Null = non saisi.
-  setupMinutes   Int?
-  explainMinutes Int?
+  setupMinutes    Int?
+  explainMinutes  Int?
   // Où est rangée la boîte (« étagère salon », « placard couloir »…).
   storageLocation String?
 
-  description String?
+  description  String?
   // Règles / explication libre du jeu, rédigées par le propriétaire en
   // Markdown léger (gras, italique, listes, liens). Pas importé depuis
   // BGG (BGG n'expose pas de règles structurées).
-  rules       String?
-  imageUrl    String?
+  rules        String?
+  imageUrl     String?
   // Version réduite de l'image (BGG <thumbnail>). Affichée dans les vues
   // listes/grilles/tables pour éviter de télécharger l'image pleine
   // résolution pour une vignette. Null pour les jeux créés manuellement
   // ou importés avant ce champ → les composants retombent sur imageUrl.
   thumbnailUrl String?
-  publisher   String?
-  designer    String?
+  publisher    String?
+  designer     String?
 
   // Wishlist : ce jeu n'est pas (encore) dans la collection — l'utilisateur
   // l'a noté pour le rajouter / l'acheter plus tard. Par défaut false
   // (en collection).
   wishlist Boolean @default(false)
+
+  /// Comment on gagne à ce jeu. Réglé une fois sur le jeu, servi à chaque
+  /// partie — c'est une règle du jeu, pas une décision du soir.
+  scoreDirection ScoreDirection @default(HIGHEST)
 
   // Types/tags du jeu (Famille, Stratégie, Coopératif...) — défini par
   // l'utilisateur dans la page paramètres. Relation many-to-many : un jeu
@@ -151,11 +165,62 @@ model Play {
   nightId      String?
   createdAt    DateTime    @default(now())
 
-  game  Game   @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  night Night? @relation(fields: [nightId], references: [id], onDelete: SetNull)
+  game   Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  night  Night?      @relation(fields: [nightId], references: [id], onDelete: SetNull)
+  scores PlayScore[]
 
   @@index([gameId, playedAt])
   @@index([nightId])
+}
+
+/// Carnet d'amis du proprietaire : les gens avec qui il joue.
+///
+/// Ce ne sont PAS des comptes. Aucun mot de passe, aucune connexion, aucun
+/// code ami : juste des prenoms que le proprietaire tient lui-meme, pour
+/// pouvoir dire « les quatre de la derniere fois » et calculer un face-a-face.
+///
+/// Les invites continuent d'arriver par le lien avec leur prenom (Participant).
+/// Le proprietaire les rattache ensuite a un Player en un geste — le
+/// rattachement est optionnel, et une soiree fonctionne tres bien sans.
+model Player {
+  id      String @id @default(cuid())
+  /// Prenom tel qu'affiche, avec sa casse et ses accents.
+  name    String
+  /// Meme prenom normalise (minuscules, sans accent) : c'est LUI qui porte
+  /// l'unicite. Sans ca, « Marc » et « marc » creent deux amis distincts,
+  /// exactement le probleme que le classement contourne aujourd'hui a la main.
+  nameKey String @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  participants Participant[]
+  scores       PlayScore[]
+}
+
+/// Score d'un joueur sur une partie du journal.
+///
+/// Pourquoi ici et pas sur NightGamePlayerScore ? Parce que ce dernier est
+/// accroche a une soiree : une partie du mardi soir a la maison n'avait
+/// nulle part ou ranger ses scores. Play est la source de verite des
+/// parties, les scores lui appartiennent.
+model PlayScore {
+  id       String @id @default(cuid())
+  playId   String
+  playerId String
+
+  /// null = a participe sans score chiffre (cooperatif, ou score non saisi).
+  score Int?
+  /// Vainqueur. Deduit du sens de victoire du jeu au moment de la saisie,
+  /// mais STOCKE : une egalite, un cooperatif gagne, ou un jeu dont la
+  /// regle change ne doivent pas reecrire l'histoire des parties passees.
+  won   Boolean @default(false)
+
+  play   Play   @relation(fields: [playId], references: [id], onDelete: Cascade)
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([playId, playerId])
+  @@index([playerId])
 }
 
 /// Aide de jeu (player aid) attachée à un Game. Le contenu structuré
@@ -200,14 +265,14 @@ model PersonalGameNote {
   userId String
   gameId String @unique
 
-  owned     Boolean @default(true)
-  rating    Int? // 1..5 — CHECK "PersonalGameNote_rating_range" (SQL)
-  comment   String?
+  owned      Boolean @default(true)
+  rating     Int? // 1..5 — CHECK "PersonalGameNote_rating_range" (SQL)
+  comment    String?
   // Prix d'achat en CENTIMES (entier : pas de flottant sur de l'argent).
   // Sert au coût par partie affiché sur la fiche. Null = non renseigné.
   // Donnée perso → ici plutôt que sur Game, pour survivre à un réimport BGG.
   priceCents Int?
-  overrides Json? // champs édités manuellement après import BGG
+  overrides  Json? // champs édités manuellement après import BGG
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -218,23 +283,23 @@ model PersonalGameNote {
 
 /// Soirée jeu organisée par un User.
 model Night {
-  id          String   @id @default(cuid())
-  ownerId     String
-  shareCode   String   @unique
-  title       String
-  date        DateTime
-  location    String?
-  description String?
+  id              String   @id @default(cuid())
+  ownerId         String
+  shareCode       String   @unique
+  title           String
+  date            DateTime
+  location        String?
+  description     String?
   // Notes ajoutées a posteriori par l'organisateur (debrief de la soirée).
-  recap       String?
+  recap           String?
   // Compteur incrémenté à chaque GET de la page /n/[shareCode] (vue
   // invité). Métrique d'engagement basique pour aider l'owner à
   // comprendre si ses invités cliquent vraiment sur le lien.
   // Pas d'identification ni de tracking individuel — juste un compteur
   // agrégé. Inclut les visites du owner lui-même.
-  linkOpenedCount Int @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  linkOpenedCount Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   owner        User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   participants Participant[]
@@ -244,12 +309,12 @@ model Night {
 
 /// Personne participant à une soirée. Pas de compte : identification par cookie + prénom.
 model Participant {
-  id              String    @id @default(cuid())
-  nightId         String
-  cookieId        String
-  name            String
-  rsvp            Rsvp?
-  alternativeDate DateTime? // proposée quand RSVP = NO ou MAYBE
+  id                String    @id @default(cuid())
+  nightId           String
+  cookieId          String
+  name              String
+  rsvp              Rsvp?
+  alternativeDate   DateTime? // proposée quand RSVP = NO ou MAYBE
   /// @deprecated Ancien champ texte libre « j'apporte tel jeu », remplacé
   /// par GuestProposeGameDialog (qui crée un vrai NightGame votable depuis
   /// la bibliothèque de l'owner). Plus aucune lecture ni écriture par
@@ -261,36 +326,44 @@ model Participant {
   // utilisées par ContributionsForm.
   foodContribution  String?
   drinkContribution String?
-  joinedAt          DateTime @default(now())
+  joinedAt          DateTime  @default(now())
   // Dernière action serveur faite par cet invité (RSVP, vote,
   // contribution…). Permet à l'owner de voir qui est actif récemment
   // sans tracker quoi que ce soit d'identifiant supplémentaire.
   lastSeenAt        DateTime?
-  updatedAt         DateTime @updatedAt
+  updatedAt         DateTime  @updatedAt
 
-  night Night  @relation(fields: [nightId], references: [id], onDelete: Cascade)
-  votes Vote[]
+  night              Night                  @relation(fields: [nightId], references: [id], onDelete: Cascade)
+  votes              Vote[]
   // Jeux que cet invité a lui-même proposés à la soirée (max 1 par
   // participant, enforcé côté serveur). Voir NightGame.proposedByParticipant.
-  proposedNightGames NightGame[] @relation("ProposedNightGames")
+  proposedNightGames NightGame[]            @relation("ProposedNightGames")
   // Parties qu'il a gagnées dans cette soirée (NightGame.winnerParticipantId).
   // Permet plus tard d'agréger un win rate par invité dans le leaderboard.
-  wonNightGames NightGame[] @relation("WonNightGames")
+  wonNightGames      NightGame[]            @relation("WonNightGames")
   // Scores chiffrés que ce participant a obtenus dans les parties de
   // cette soirée (NightGamePlayerScore).
-  playerScores NightGamePlayerScore[]
+  playerScores       NightGamePlayerScore[]
+
+  /// Rattachement optionnel au carnet d'amis. null = invite pas encore
+  /// reconnu (cas normal tant que le proprietaire ne l'a pas rattache).
+  /// SetNull : supprimer quelqu'un du carnet ne doit pas effacer sa
+  /// presence a une soiree passee.
+  playerId String?
+  player   Player? @relation(fields: [playerId], references: [id], onDelete: SetNull)
 
   @@unique([nightId, cookieId])
+  @@index([playerId])
 }
 
 /// Jeu proposé pour une soirée (table de liaison Night ↔ Game).
 model NightGame {
-  id        String   @id @default(cuid())
-  nightId   String
-  gameId    String
+  id                      String  @id @default(cuid())
+  nightId                 String
+  gameId                  String
   // Marqué a posteriori par l'organisateur : ce jeu a effectivement été joué
   // pendant la soirée. Sert à construire l'historique des parties.
-  wasPlayed Boolean  @default(false)
+  wasPlayed               Boolean @default(false)
   // Si non-null, ce jeu a été proposé par un INVITÉ (pas par l'owner).
   // L'owner ne renseigne jamais ce champ (ses propositions restent
   // anonymes côté NightGame). SetNull à la suppression du participant
@@ -317,21 +390,21 @@ model NightGame {
   // Distinct de la note perso sur le jeu (PersonalGameNote.rating) qui
   // évalue le jeu lui-même. CHECK "NightGame_rating_range" (SQL, migration
   // 20260608130000) : 1..5 ou NULL.
-  rating Int?
+  rating              Int?
   // Commentaire libre court sur la partie (anecdote, contexte…).
-  playNote String?
+  playNote            String?
 
   createdAt DateTime @default(now())
 
-  night Night @relation(fields: [nightId], references: [id], onDelete: Cascade)
+  night                 Night                  @relation(fields: [nightId], references: [id], onDelete: Cascade)
   // Restrict : on ne peut pas supprimer un Game tant qu'il est référencé par une soirée.
-  game  Game  @relation(fields: [gameId], references: [id], onDelete: Restrict)
-  votes Vote[]
-  proposedByParticipant Participant? @relation("ProposedNightGames", fields: [proposedByParticipantId], references: [id], onDelete: SetNull)
-  winnerParticipant     Participant? @relation("WonNightGames", fields: [winnerParticipantId], references: [id], onDelete: SetNull)
+  game                  Game                   @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  votes                 Vote[]
+  proposedByParticipant Participant?           @relation("ProposedNightGames", fields: [proposedByParticipantId], references: [id], onDelete: SetNull)
+  winnerParticipant     Participant?           @relation("WonNightGames", fields: [winnerParticipantId], references: [id], onDelete: SetNull)
   // Scores chiffrés par participant (1 ligne par joueur ayant un score).
   // Cascade : si le NightGame disparaît, les scores aussi.
-  playerScores NightGamePlayerScore[]
+  playerScores          NightGamePlayerScore[]
 
   @@unique([nightId, gameId])
   @@index([proposedByParticipantId])

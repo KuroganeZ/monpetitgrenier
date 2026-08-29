@@ -31,6 +31,16 @@ function w(name: string | null): WinnerRow {
 // ─── aggregatePresentGuests ──────────────────────────────────────────────────
 
 describe("aggregatePresentGuests", () => {
+  // La normalisation partagee (normalizePlayerName) retire aussi les
+  // accents. Avant, `trim().toLowerCase()` seul laissait « Chloe » et
+  // « Chloé » compter comme deux personnes distinctes au classement.
+  it("regroupe les graphies d'un meme prenom, accents compris", () => {
+    const rows = [p("Chloé", "n1"), p("Chloe", "n2"), p("CHLOÉ", "n3")];
+    const out = aggregatePresentGuests(rows);
+    expect(out).toHaveLength(1);
+    expect(out[0]!.nightCount).toBe(3);
+  });
+
   it("compte les soirées distinctes par invité", () => {
     const rows = [
       p("Léo", "n1"),

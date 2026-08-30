@@ -28,6 +28,7 @@ import {
 import { ContributionsForm } from "@/components/night/contributions-form";
 import { GuestProposeGameDialog } from "@/components/night/guest-propose-game-dialog";
 import { LivePoller } from "@/components/night/live-poller";
+import { NightResults } from "@/components/night/night-results";
 import { ProposedGameCard } from "@/components/night/proposed-game-card";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
 import { RsvpControl } from "@/components/night/rsvp-control";
@@ -212,6 +213,30 @@ export default async function GuestNightPage({ params }: Props) {
           </CardContent>
         </Card>
       </section>
+
+      {/* Le bilan, sur une soirée terminée. Placé AVANT les notes de
+          soirée : c'est le résultat qu'on vient chercher en rouvrant le
+          lien le lendemain, pas le commentaire de l'organisateur.
+          Aucune requête de plus — winnerParticipant et playerScores sont
+          dans DETAILS_INCLUDE depuis toujours, et n'étaient rendus nulle
+          part côté invité. */}
+      {isOver ? (
+        <NightResults
+          results={night.nightGames.map((ng) => ({
+            gameName: ng.game.name,
+            wasPlayed: ng.wasPlayed,
+            winnerName: ng.winnerParticipant?.name ?? null,
+            scores: ng.playerScores.map((s) => ({
+              name: s.participant.name,
+              score: s.score,
+            })),
+            // Note et commentaire restent au propriétaire : ce sont ses
+            // notes à lui. Le gagnant et les scores sont à la table.
+            rating: null,
+            playNote: null,
+          }))}
+        />
+      ) : null}
 
       {/* Notes de soirée (read-only, uniquement si soirée terminée et notes présentes) */}
       {isOver && night.recap ? (

@@ -1,0 +1,71 @@
+// « Compter pendant qu'on joue » — la porte 1.
+//
+// Même socle serveur que /parties/nouvelle (mêmes suggestions de joueurs,
+// même record, même action d'enregistrement) : seule la façon de saisir
+// change. Le téléphone est posé sur la table au lieu d'être dans la main
+// à 1h du matin.
+
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { LivePlayForm } from "@/components/play/live-play-form";
+import { getGameById } from "@/server/games";
+import { getGameRecord, suggestPlayersForGame } from "@/server/players";
+import { logFinishedPlayAction } from "../nouvelle/actions";
+
+export const metadata = {
+  title: "Partie en cours — Mon Petit Grenier",
+};
+
+type Props = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default async function LivePlayPage({ searchParams }: Props) {
+  const sp = await searchParams;
+  const raw = sp.jeu;
+  const gameId = Array.isArray(raw) ? raw[0] : raw;
+
+  // Sans jeu choisi, on renvoie au sélecteur plutôt que d'afficher une
+  // page vide : c'est le même point d'entrée pour les deux portes.
+  if (!gameId) redirect("/parties/nouvelle");
+
+  const game = await getGameById(gameId);
+  if (!game || game.wishlist) notFound();
+
+  const [suggested, record] = await Promise.all([
+    suggestPlayersForGame(gameId),
+    getGameRecord(gameId, game.scoreDirection),
+  ]);
+
+  return (
+    <div className="flex flex-col gap-6 py-2">
+      <Link
+        href="/parties/nouvelle"
+        className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" />
+        Changer de jeu
+      </Link>
+
+      <header className="space-y-1">
+        <h1 className="text-3xl font-semibold tracking-tight">{game.name}</h1>
+        <p className="text-sm text-muted-foreground">
+          Les points s&apos;additionnent au fil de la partie. Rien n&apos;est
+          enregistré tant que tu n&apos;as pas terminé.
+        </p>
+      </header>
+
+      <LivePlayForm
+        gameId={game.id}
+        gameName={game.name}
+        initialDirection={game.scoreDirection}
+        suggestedNames={suggested.map((p) => p.name)}
+        record={
+          record ? { playerName: record.playerName, score: record.score } : null
+        }
+        action={logFinishedPlayAction}
+      />
+    </div>
+  );
+}

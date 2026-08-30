@@ -11,7 +11,7 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Dices, Search } from "lucide-react";
+import { ArrowLeft, Dices, Search, Timer } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -110,7 +110,8 @@ export default async function NewPlayPage({ searchParams }: Props) {
       <header className="space-y-1">
         <h1 className="text-3xl font-semibold tracking-tight">Une partie</h1>
         <p className="text-sm text-muted-foreground">
-          À quoi avez-vous joué&nbsp;?
+          À quoi avez-vous joué&nbsp;? Touche un jeu pour saisir une partie
+          terminée, ou compte les points en direct.
         </p>
       </header>
 
@@ -148,10 +149,13 @@ export default async function NewPlayPage({ searchParams }: Props) {
       ) : (
         <ul className="divide-y overflow-hidden rounded-xl border bg-card">
           {shown.map((game) => (
-            <li key={game.id}>
+            <li key={game.id} className="flex items-center">
+              {/* Deux chemins sur une seule ligne, plutot qu'une feuille a
+                  deux portes qui ajouterait un ecran au cas le plus
+                  frequent. Toucher la ligne = « c'est deja fini ». */}
               <Link
                 href={`/parties/nouvelle?jeu=${game.id}`}
-                className="flex min-h-16 items-center gap-3 p-3 transition active:bg-muted/50"
+                className="flex min-h-16 flex-1 items-center gap-3 p-3 transition active:bg-muted/50"
               >
                 {game.thumbnailUrl ?? game.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -172,6 +176,13 @@ export default async function NewPlayPage({ searchParams }: Props) {
                     {formatPlayers(game.minPlayers, game.maxPlayers)}
                   </span>
                 </span>
+              </Link>
+              <Link
+                href={`/parties/en-cours?jeu=${game.id}`}
+                aria-label={`Compter les points en direct pour ${game.name}`}
+                className="mr-2 flex size-11 shrink-0 items-center justify-center rounded-lg border text-muted-foreground transition active:bg-muted"
+              >
+                <Timer className="size-5" />
               </Link>
             </li>
           ))}

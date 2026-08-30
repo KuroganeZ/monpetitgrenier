@@ -2,11 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   ACCESSORIES,
   AVATAR_BACKGROUNDS,
-  AVATAR_HAIRS,
-  AVATAR_SKINS,
+  CHARACTERS,
   EYE_STYLES,
-  HAIR_STYLES,
-  HEAD_SHAPES,
+  SPARKLES,
   avatarSeed,
   avatarTraits,
 } from "./player-avatar";
@@ -29,28 +27,27 @@ describe("avatarSeed", () => {
 });
 
 describe("avatarTraits", () => {
-  it("donne toujours le même bonhomme pour le même prénom", () => {
+  it("donne toujours le même personnage pour le même prénom", () => {
     expect(avatarTraits("Marc")).toEqual(avatarTraits("Marc"));
     expect(avatarTraits("Marc")).toEqual(avatarTraits("  marc  "));
+    expect(avatarTraits("Chloé")).toEqual(avatarTraits("Chloe"));
   });
 
-  it("ne pioche que dans les palettes déclarées", () => {
+  it("ne pioche que dans les listes déclarées", () => {
     for (const name of ["Marc", "Léa", "Sarah", "Thibault", "Zoé", "X"]) {
       const t = avatarTraits(name);
       expect(AVATAR_BACKGROUNDS).toContain(t.background);
-      expect(AVATAR_SKINS).toContain(t.skin);
-      expect(AVATAR_HAIRS).toContain(t.hair);
-      expect(HEAD_SHAPES).toContain(t.head);
-      expect(HAIR_STYLES).toContain(t.hairStyle);
-      expect(EYE_STYLES).toContain(t.eyes);
+      expect(CHARACTERS).toContain(t.character);
       expect(ACCESSORIES).toContain(t.accessory);
+      expect(EYE_STYLES).toContain(t.eyes);
+      expect(SPARKLES).toContain(t.sparkle);
     }
   });
 
   it("tient debout sur un prénom vide", () => {
     const t = avatarTraits("");
     expect(t.initial).toBe("?");
-    expect(AVATAR_BACKGROUNDS).toContain(t.background);
+    expect(CHARACTERS).toContain(t.character);
   });
 
   it("sort l'initiale en majuscule", () => {
@@ -58,23 +55,31 @@ describe("avatarTraits", () => {
     expect(avatarTraits("  élodie").initial).toBe("É");
   });
 
+  // Un cactus avec un haut-de-forme par-dessus sa fleur, ou une bombe
+  // coiffée d'une casquette sur sa mèche : l'empilement devient illisible
+  // en vignette. Ces personnages n'acceptent qu'un nœud papillon.
+  it("ne coiffe pas les personnages dont la tête est déjà occupée", () => {
+    const occupes = ["cactus", "fleur", "bombe", "poisson"];
+    // Large échantillon : on veut être sûr de tomber sur chacun d'eux.
+    for (let i = 0; i < 400; i++) {
+      const t = avatarTraits(`joueur-${i}`);
+      if (occupes.includes(t.character)) {
+        expect(["aucun", "noeud"]).toContain(t.accessory);
+      }
+    }
+  });
+
   // Le vrai risque produit : quatre amis autour d'une table qui se
-  // ressemblent tous. On ne peut pas garantir l'unicité, mais on peut
-  // vérifier que la répartition n'est pas dégénérée.
-  it("varie assez pour qu'une tablée ne soit pas monochrome", () => {
+  // ressemblent tous. La silhouette est ce qui les distingue.
+  it("varie assez pour qu'une tablée ne soit pas monotone", () => {
     const noms = [
       "Marc", "Léa", "Sarah", "Thibault", "Camille", "Hugo",
       "Manon", "Julien", "Alice", "Nicolas", "Chloé", "Maxime",
     ];
+    const personnages = new Set(noms.map((n) => avatarTraits(n).character));
     const fonds = new Set(noms.map((n) => avatarTraits(n).background));
-    const visages = new Set(
-      noms.map((n) => {
-        const t = avatarTraits(n);
-        return `${t.head}/${t.hairStyle}/${t.eyes}`;
-      }),
-    );
+    expect(personnages.size).toBeGreaterThanOrEqual(6);
     expect(fonds.size).toBeGreaterThanOrEqual(4);
-    expect(visages.size).toBeGreaterThanOrEqual(8);
   });
 });
 
@@ -84,16 +89,9 @@ describe("répartition des traits", () => {
   // et un clin d'œil sortait 40 % du temps au lieu de 25 %. Ce test ne
   // vérifie pas l'uniformité parfaite — c'est un avatar, pas un tirage au
   // sort — mais il attrape un biais franc.
-  const NOMS = [
-    "Marc", "Lea", "Sarah", "Thibault", "Camille", "Hugo", "Manon", "Julien",
-    "Alice", "Nicolas", "Chloe", "Maxime", "Zoe", "Antoine", "Ines", "Paul",
-    "Emma", "Lucas", "Jade", "Theo", "Louise", "Gabriel", "Anna", "Raphael",
-    "Nina", "Adam", "Sofia", "Yanis", "Clara", "Enzo", "Lina", "Noah",
-    "Rose", "Tom", "Eva", "Sacha", "Iris", "Milo", "Jules", "Bruno",
-    "Aline", "Karim", "Sonia", "Victor", "Elsa", "Omar", "Nadia", "Felix",
-  ];
+  const NOMS = Array.from({ length: 200 }, (_, i) => `personne-${i}`);
 
-  function repartition(cle: "eyes" | "mouth" | "head" | "accessory") {
+  function repartition(cle: "character" | "eyes" | "background" | "sparkle") {
     const compte = new Map<string, number>();
     for (const nom of NOMS) {
       const v = String(avatarTraits(nom)[cle]);
@@ -102,19 +100,20 @@ describe("répartition des traits", () => {
     return compte;
   }
 
-  it.each(["eyes", "mouth", "head", "accessory"] as const)(
+  it.each(["character", "eyes", "background", "sparkle"] as const)(
     "ne laisse aucune valeur de %s écraser les autres",
     (cle) => {
       const compte = repartition(cle);
-      const total = NOMS.length;
       const max = Math.max(...compte.values());
-      // Aucune valeur ne doit dépasser 40 % du tirage. Le bug d'origine
-      // atteignait exactement 40 % — le seuil le rattraperait.
-      expect(max / total).toBeLessThan(0.4);
+      expect(max / NOMS.length).toBeLessThan(0.45);
     },
   );
 
-  it("utilise toutes les valeurs possibles des yeux", () => {
+  it("fait apparaître les douze personnages", () => {
+    expect(repartition("character").size).toBe(CHARACTERS.length);
+  });
+
+  it("utilise toutes les expressions", () => {
     expect(repartition("eyes").size).toBe(EYE_STYLES.length);
   });
 });

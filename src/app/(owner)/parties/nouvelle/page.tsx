@@ -147,7 +147,7 @@ export default async function NewPlayPage({ searchParams }: Props) {
           }
         />
       ) : (
-        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+        <ul className="divide-y overflow-hidden rounded-xl bg-card shadow-xs">
           {shown.map((game) => (
             <li key={game.id} className="flex items-center">
               {/* Deux chemins sur une seule ligne, plutot qu'une feuille a

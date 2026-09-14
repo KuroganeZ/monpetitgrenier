@@ -38,7 +38,7 @@ export default function MorePage() {
     <div className="flex flex-col gap-6 py-4 lg:py-6">
       <h1 className="text-3xl font-semibold tracking-tight">Plus</h1>
 
-      <ul className="divide-y rounded-xl border bg-card">
+      <ul className="divide-y rounded-xl bg-card shadow-xs">
         {LINKS.map(({ href, label, icon: Icon }) => (
           <li key={href}>
             <Link

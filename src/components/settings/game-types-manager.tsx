@@ -210,7 +210,7 @@ export function GameTypesManager({
       </div>
 
       {/* Formulaire d'ajout */}
-      <div className="space-y-2 rounded-lg border bg-card p-3">
+      <div className="space-y-2 rounded-lg bg-card shadow-xs p-3">
         <p className="text-sm font-medium">Ajouter un tag</p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_5rem_auto]">
           <Input
@@ -286,7 +286,7 @@ export function GameTypesManager({
                     {tagsInCat.length > 1 ? "s" : ""}
                   </span>
                 </h3>
-                <ul className="divide-y rounded-lg border bg-card">
+                <ul className="divide-y rounded-lg bg-card shadow-xs">
                   {tagsInCat.map((t) => (
                     <li
                       key={t.id}

@@ -15,7 +15,7 @@ export function SetupSection({
   return (
     <ol className="flex flex-col gap-2">
       {steps.map((step, i) => (
-        <li key={i} className="flex gap-3 rounded-lg border bg-card p-3">
+        <li key={i} className="flex gap-3 rounded-lg bg-card shadow-xs p-3">
           <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold">
             {i + 1}
           </span>

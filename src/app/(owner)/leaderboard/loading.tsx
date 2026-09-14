@@ -19,7 +19,7 @@ export default function LeaderboardLoading() {
         {Array.from({ length: 2 }).map((_, col) => (
           <div key={col} className="space-y-3">
             <Skeleton className="h-4 w-40" />
-            <div className="divide-y rounded-xl border bg-card">
+            <div className="divide-y rounded-xl bg-card shadow-xs">
               {Array.from({ length: 5 }).map((_, i) => (
                 <div
                   key={i}

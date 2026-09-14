@@ -53,7 +53,7 @@ export default async function HistoryPage() {
                 <Trophy className="size-4" />
                 Top jeux joués
               </h2>
-              <ol className="divide-y rounded-lg border bg-card">
+              <ol className="divide-y rounded-lg bg-card shadow-xs">
                 {topGames.map((g, i) => (
                   <li
                     key={g.gameId}

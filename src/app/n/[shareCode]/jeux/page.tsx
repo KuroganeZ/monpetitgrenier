@@ -90,7 +90,7 @@ export default async function NightGamesPage({ params }: Props) {
           description="L'organisateur n'a pas encore proposé de jeu pour cette soirée."
         />
       ) : (
-        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+        <ul className="divide-y overflow-hidden rounded-xl bg-card shadow-xs">
           {night.nightGames.map((ng) => (
             <li key={ng.id}>
               <GameRow game={ng.game} shareCode={shareCode} />

@@ -306,7 +306,7 @@ export function LibraryFilters({
           un filtre avancé est actif, pour donner du contexte au refresh. */}
       <details
         open={advancedFilterCount > 0}
-        className="group rounded-lg border bg-card"
+        className="group rounded-lg bg-card shadow-xs"
       >
         <summary className="flex cursor-pointer select-none items-center justify-between gap-2 px-4 py-2.5 text-sm font-medium hover:bg-muted/30">
           <span className="inline-flex items-center gap-2">

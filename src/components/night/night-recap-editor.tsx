@@ -89,7 +89,7 @@ export function NightRecapEditor({ nightId, initial, action }: Props) {
   return (
     <div className="space-y-2">
       {initial ? (
-        <p className="whitespace-pre-line rounded-lg border bg-card p-4 text-sm leading-relaxed">
+        <p className="whitespace-pre-line rounded-lg bg-card shadow-xs p-4 text-sm leading-relaxed">
           {initial}
         </p>
       ) : (

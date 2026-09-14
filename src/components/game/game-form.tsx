@@ -327,7 +327,7 @@ export function GameForm({
                             return (
                               <details
                                 key={cat}
-                                className="group rounded-md border bg-card"
+                                className="group rounded-md bg-card shadow-xs"
                               >
                                 <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm font-medium hover:bg-muted/40">
                                   <ChevronDown className="size-4 shrink-0 text-muted-foreground transition group-open:rotate-180" />

@@ -38,7 +38,7 @@ export function LibraryTable({ games }: Props) {
     // contrôle précis des proportions et évite que la dernière colonne
     // (Actions) se fasse pousser hors du wrapper par des cellules de Jeu
     // ou Tags trop larges.
-    <div className="overflow-hidden rounded-lg border bg-card">
+    <div className="overflow-hidden rounded-lg bg-card shadow-xs">
       <table className="w-full table-fixed text-sm">
         <thead className="border-b bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground">
           <tr>

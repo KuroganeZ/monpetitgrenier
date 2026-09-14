@@ -227,7 +227,7 @@ export function PlayerAidEditor({
     });
   }
 
-  const rowCls = "rounded-lg border bg-card p-3 space-y-2";
+  const rowCls = "rounded-lg bg-card shadow-xs p-3 space-y-2";
   const sectionCls = "space-y-3";
   const headCls =
     "text-sm font-medium uppercase tracking-wide text-muted-foreground";
@@ -378,7 +378,7 @@ export function PlayerAidEditor({
       {/* Scoring */}
       <div className={sectionCls}>
         <h2 className={headCls}>Score / fin de partie</h2>
-        <div className="space-y-2 rounded-lg border bg-card p-3">
+        <div className="space-y-2 rounded-lg bg-card shadow-xs p-3">
           <div className="space-y-1.5">
             <Label htmlFor="scoringEnd">Conditions de fin (une par ligne)</Label>
             <Textarea id="scoringEnd" rows={2} {...register("scoringEnd")} />

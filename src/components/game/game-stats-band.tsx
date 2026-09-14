@@ -37,7 +37,7 @@ export function GameStatsBand({
   const duration = formatDuration(game.durationMin, game.durationMax);
 
   return (
-    <section className="animate-fade-up flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border bg-card px-5 py-4 [animation-delay:120ms]">
+    <section className="animate-fade-up flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl bg-card shadow-xs px-5 py-4 [animation-delay:120ms]">
       <StatItem
         icon={<Users className="size-4 text-amber-600" />}
         label="Joueurs"

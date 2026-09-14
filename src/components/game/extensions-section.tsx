@@ -190,7 +190,7 @@ export function ExtensionsSection({
 
       {isExtension && parentGame ? (
         // Cas "ce jeu est une extension" — bandeau parent + actions.
-        <div className="rounded-xl border bg-card p-4">
+        <div className="rounded-xl bg-card shadow-xs p-4">
           <div className="flex flex-wrap items-center gap-3">
             <LinkIcon className="size-4 shrink-0 text-muted-foreground" />
             <p className="flex-1 text-sm">
@@ -250,7 +250,7 @@ export function ExtensionsSection({
                         ? `/wishlist/${ext.id}`
                         : `/library/${ext.id}`
                     }
-                    className="block h-full overflow-hidden rounded-xl border bg-card transition hover:-translate-y-0.5 hover:shadow-md active:translate-y-0"
+                    className="block h-full overflow-hidden rounded-xl bg-card shadow-xs transition hover:-translate-y-0.5 hover:shadow-md active:translate-y-0"
                   >
                     {ext.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element

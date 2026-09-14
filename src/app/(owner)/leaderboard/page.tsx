@@ -254,7 +254,7 @@ export default async function LeaderboardPage({ searchParams }: Props) {
               }
             />
           ) : (
-            <ul className="divide-y rounded-xl border bg-card">
+            <ul className="divide-y rounded-xl bg-card shadow-xs">
               {topGames.map((entry, i) => (
                 <GameRow key={entry.gameId} entry={entry} rank={i + 1} />
               ))}
@@ -279,7 +279,7 @@ export default async function LeaderboardPage({ searchParams }: Props) {
               }
             />
           ) : (
-            <ul className="divide-y rounded-xl border bg-card">
+            <ul className="divide-y rounded-xl bg-card shadow-xs">
               {topGuests.map((entry, i) => (
                 <GuestRow key={entry.name} entry={entry} rank={i + 1} />
               ))}
@@ -306,7 +306,7 @@ export default async function LeaderboardPage({ searchParams }: Props) {
             }
           />
         ) : (
-          <ul className="divide-y rounded-xl border bg-card">
+          <ul className="divide-y rounded-xl bg-card shadow-xs">
             {topWinners.map((entry, i) => (
               <WinnerRow key={entry.name} entry={entry} rank={i + 1} />
             ))}

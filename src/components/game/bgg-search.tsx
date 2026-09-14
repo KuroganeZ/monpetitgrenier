@@ -210,7 +210,7 @@ export function BggSearch({
       ) : null}
 
       {results.length > 0 ? (
-        <ul className="divide-y rounded-lg border bg-card">
+        <ul className="divide-y rounded-lg bg-card shadow-xs">
           {results.map((r) => (
             <li
               key={r.bggId}

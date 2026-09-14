@@ -147,7 +147,7 @@ export default async function TonightPage({ searchParams }: Props) {
       {/* Critères — form GET natif, chips radio stylées. */}
       <form
         method="GET"
-        className="flex flex-col gap-5 rounded-xl border bg-card p-4 sm:p-5"
+        className="flex flex-col gap-5 rounded-xl bg-card shadow-xs p-4 sm:p-5"
       >
         <div className="space-y-2">
           <label htmlFor="players" className="text-sm font-medium">
@@ -259,7 +259,7 @@ export default async function TonightPage({ searchParams }: Props) {
                 <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
                   Aussi jouables
                 </h2>
-                <ul className="divide-y rounded-xl border bg-card">
+                <ul className="divide-y rounded-xl bg-card shadow-xs">
                   {rest.map((g) => (
                     <li key={g.id}>
                       <Link
@@ -342,7 +342,7 @@ function TonightCard({
     <Link
       href={`/library/${game.id}`}
       className={cn(
-        "group overflow-hidden rounded-xl border bg-card transition",
+        "group overflow-hidden rounded-xl bg-card shadow-xs transition",
         "hover:-translate-y-0.5 hover:shadow-md active:translate-y-0",
         rank === 1 && "ring-2 ring-amber-400",
       )}

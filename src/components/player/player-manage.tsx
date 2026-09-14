@@ -132,7 +132,7 @@ export function PlayerManage({
         Corriger la fiche
       </h2>
 
-      <div className="space-y-5 rounded-xl border bg-card p-4">
+      <div className="space-y-5 rounded-xl bg-card shadow-xs p-4">
         {/* ─── Renommer ─────────────────────────────────────────────── */}
         <form onSubmit={handleRename} className="space-y-2">
           <Label htmlFor="player-name">Prénom</Label>

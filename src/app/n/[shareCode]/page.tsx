@@ -244,7 +244,7 @@ export default async function GuestNightPage({ params }: Props) {
           <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
             Notes de soirée
           </h2>
-          <p className="whitespace-pre-line rounded-lg border bg-card p-4 text-sm leading-relaxed">
+          <p className="whitespace-pre-line rounded-lg bg-card shadow-xs p-4 text-sm leading-relaxed">
             {night.recap}
           </p>
         </section>
@@ -270,7 +270,7 @@ export default async function GuestNightPage({ params }: Props) {
               <Users className="size-4" />
               Invités ({night.participants.length})
             </h2>
-            <ul className="divide-y rounded-lg border bg-card">
+            <ul className="divide-y rounded-lg bg-card shadow-xs">
               {night.participants.map((p) => {
                 const isMe = p.id === me.id;
                 const hasContrib = p.foodContribution || p.drinkContribution;
@@ -425,7 +425,7 @@ export default async function GuestNightPage({ params }: Props) {
             <section>
               <details
                 open={myContrib}
-                className="group rounded-lg border bg-card"
+                className="group rounded-lg bg-card shadow-xs"
               >
                 <summary className="flex cursor-pointer select-none items-center gap-2 px-5 py-4 text-sm font-medium">
                   <UtensilsCrossed className="size-4 text-muted-foreground" />

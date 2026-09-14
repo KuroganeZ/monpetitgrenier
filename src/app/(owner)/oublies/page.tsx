@@ -56,7 +56,7 @@ export default async function ForgottenPage() {
                 <CalendarOff className="size-4" />
                 Jamais sortis
               </h2>
-              <ul className="divide-y rounded-xl border bg-card">
+              <ul className="divide-y rounded-xl bg-card shadow-xs">
                 {never.map((g) => (
                   <DormantRow key={g.id} game={g} />
                 ))}
@@ -70,7 +70,7 @@ export default async function ForgottenPage() {
                 <Moon className="size-4" />
                 Pas revus depuis le plus longtemps
               </h2>
-              <ul className="divide-y rounded-xl border bg-card">
+              <ul className="divide-y rounded-xl bg-card shadow-xs">
                 {dormant.map((g) => (
                   <DormantRow key={g.id} game={g} />
                 ))}

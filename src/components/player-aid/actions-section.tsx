@@ -33,7 +33,7 @@ export function ActionsSection({
       {byCategory.map(({ cat, items }) => (
         <div key={cat} className="flex flex-col gap-2">
           {items.map((a, i) => (
-            <div key={i} className="rounded-lg border bg-card p-3">
+            <div key={i} className="rounded-lg bg-card shadow-xs p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-medium">{a.name}</span>
                 <CategoryBadge category={cat} />

@@ -49,7 +49,7 @@ export function NightResults({ results }: { results: NightPlayResult[] }) {
           return (
             <li
               key={r.gameName}
-              className="overflow-hidden rounded-xl border bg-card"
+              className="overflow-hidden rounded-xl bg-card shadow-xs"
             >
               <div className="flex items-center gap-2 border-b px-4 py-3">
                 <Trophy className="size-4 shrink-0 text-amber-600" aria-hidden />

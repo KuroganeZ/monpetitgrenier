@@ -6,6 +6,7 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-ground: var(--ground);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
@@ -50,6 +51,12 @@
 
 :root {
   --background: oklch(1 0 0);
+  /* Le sol des pages. Un gris chaud à peine teinté plutôt qu'un blanc :
+     les cartes blanches s'en détachent sans avoir besoin d'un contour, et
+     l'écran respire au lieu d'être quadrillé de filets. Teinte 85 = celle
+     de l'ambre de la marque, très diluée — un gris neutre paraissait froid
+     à côté des vignettes colorées. */
+  --ground: oklch(0.965 0.005 85);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
@@ -85,6 +92,9 @@
 
 .dark {
   --background: oklch(0.145 0 0);
+  /* En sombre, le sol reste le noir de fond : ce sont les cartes, plus
+     claires (--card), qui portent le relief. */
+  --ground: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
   --card-foreground: oklch(0.985 0 0);

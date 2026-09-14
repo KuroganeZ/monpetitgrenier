@@ -75,7 +75,7 @@ export function GameDetailHero({
 
       <div className="relative flex flex-col items-center gap-5 p-5 pt-12 sm:flex-row sm:items-end sm:gap-8 sm:p-8 sm:pt-14">
         {/* Couverture nette, zoom léger au hover. */}
-        <div className="group w-44 shrink-0 overflow-hidden rounded-xl border bg-card shadow-lg sm:w-56">
+        <div className="group w-44 shrink-0 overflow-hidden rounded-xl bg-card shadow-lg sm:w-56">
           {game.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img

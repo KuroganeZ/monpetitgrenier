@@ -185,7 +185,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           </CardContent>
         </Card>
       ) : (
-        <ul className="divide-y rounded-lg border bg-card">
+        <ul className="divide-y rounded-lg bg-card shadow-xs">
           {night.participants.map((p) => {
             const hasContrib = p.foodContribution || p.drinkContribution;
             return (

@@ -79,7 +79,7 @@ export default async function FriendPage({ params }: Props) {
             description="Ses scores ont été retirés, ou fusionnés dans une autre fiche."
           />
         ) : (
-          <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+          <ul className="divide-y overflow-hidden rounded-xl bg-card shadow-xs">
             {player.recentPlays.map((p) => (
               <li key={p.playId}>
                 <Link

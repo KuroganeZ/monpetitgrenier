@@ -298,7 +298,7 @@ export function LivePlayForm({
           </p>
         </fieldset>
 
-        <div className="overflow-hidden rounded-xl border bg-card">
+        <div className="overflow-hidden rounded-xl bg-card shadow-xs">
           {lines.map((line) => (
             <div key={line.key} className="flex items-center gap-3 border-b p-2 last:border-b-0">
               {line.name.trim() ? (
@@ -371,7 +371,7 @@ export function LivePlayForm({
             <div
               key={line.key}
               className={cn(
-                "rounded-xl border bg-card p-3",
+                "rounded-xl border border-transparent bg-card p-3 shadow-xs",
                 isLeader && "border-amber-400 bg-amber-50 dark:bg-amber-900/20",
               )}
             >

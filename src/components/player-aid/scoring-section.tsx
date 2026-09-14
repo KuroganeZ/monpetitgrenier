@@ -10,7 +10,7 @@ export function ScoringSection({ scoring }: { scoring: ScoringBlock }) {
   if (!hasScoringContent(scoring)) return null;
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border bg-card p-3 text-sm">
+    <div className="flex flex-col gap-3 rounded-lg bg-card shadow-xs p-3 text-sm">
       {scoring.endConditions.length > 0 ? (
         <div>
           <p className="font-medium">Fin de partie</p>

@@ -219,7 +219,7 @@ export function FinishedPlayForm({
       </fieldset>
 
       {/* Les joueurs. Cible tactile 44 px partout : on saisit debout. */}
-      <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="overflow-hidden rounded-xl bg-card shadow-xs">
         {entries.map((entry) => {
           const line = lines.find((l) => l.key === entry.playerId)!;
           const isWinner = winners.has(entry.playerId);
@@ -354,7 +354,7 @@ export function FinishedPlayForm({
 
       {/* Quand et où. Replié : neuf fois sur dix c'est aujourd'hui, à la
           maison, et ouvrir un dépliant coûte moins qu'un champ de plus. */}
-      <details className="rounded-lg border bg-card">
+      <details className="rounded-lg bg-card shadow-xs">
         <summary className="min-h-11 cursor-pointer list-none px-4 py-3 text-sm text-muted-foreground">
           Quand et où — aujourd&apos;hui, {CONTEXT_LABELS[context].toLowerCase()}
         </summary>

@@ -37,7 +37,7 @@ export default async function FriendsPage() {
           description="Il se remplit tout seul : enregistre une partie avec des prénoms, et chaque joueur y apparaîtra."
         />
       ) : (
-        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+        <ul className="divide-y overflow-hidden rounded-xl bg-card shadow-xs">
           {players.map((p) => {
             const vu = formatRelativeTime(p.lastPlayedAt);
             return (

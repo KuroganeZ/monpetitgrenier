@@ -113,7 +113,7 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
         <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-background/70 to-background" />
 
         <div className="relative flex flex-col items-center gap-5 p-5 sm:flex-row sm:items-end sm:gap-8 sm:p-8">
-          <div className="w-44 shrink-0 overflow-hidden rounded-xl border bg-card shadow-lg sm:w-56">
+          <div className="w-44 shrink-0 overflow-hidden rounded-xl bg-card shadow-lg sm:w-56">
             {game.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -169,7 +169,7 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
 
       {/* Stats de décision — hors onglets, comme côté propriétaire :
           « on est 5, ça rentre ? » se pose pendant qu'on lit les règles. */}
-      <section className="animate-fade-up flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border bg-card px-5 py-4">
+      <section className="animate-fade-up flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl bg-card shadow-xs px-5 py-4">
         <StatItem
           icon={<Users className="size-4 text-amber-600" />}
           label="Joueurs"
@@ -223,7 +223,7 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
               <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
                 À propos
               </h2>
-              <div className="rounded-xl border bg-card p-5 text-sm leading-relaxed">
+              <div className="rounded-xl bg-card shadow-xs p-5 text-sm leading-relaxed">
                 {game.description ? (
                   <ExpandableText
                     text={game.description}
@@ -247,7 +247,7 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
                   {game.extensions.map((e) => (
                     <li
                       key={e.id}
-                      className="rounded-full border bg-card px-3 py-1 text-sm"
+                      className="rounded-full bg-card shadow-xs px-3 py-1 text-sm"
                     >
                       {e.name}
                     </li>
@@ -266,7 +266,7 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
                   <BookOpen className="size-4" />
                   Règles
                 </h2>
-                <div className="rounded-xl border bg-card p-5">
+                <div className="rounded-xl bg-card shadow-xs p-5">
                   <MarkdownContent value={game.rules} />
                 </div>
               </section>

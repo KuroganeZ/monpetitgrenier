@@ -30,7 +30,7 @@ export default function WishlistLoading() {
         {Array.from({ length: 6 }).map((_, i) => (
           <div
             key={i}
-            className="overflow-hidden rounded-xl border bg-card"
+            className="overflow-hidden rounded-xl bg-card shadow-xs"
           >
             <Skeleton className="h-32 w-full rounded-none" />
             <div className="space-y-3 p-5">

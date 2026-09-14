@@ -90,7 +90,7 @@ export function GamePlayHistory({
 
       {/* Bandeau stats — affiché dès qu'il y a au moins une partie. */}
       {stats.totalPlayed > 0 ? (
-        <div className="grid grid-cols-3 gap-3 rounded-xl border bg-card p-4">
+        <div className="grid grid-cols-3 gap-3 rounded-xl bg-card shadow-xs p-4">
           <div className="text-center">
             <p className="text-2xl font-semibold">{stats.totalPlayed}</p>
             <p className="text-xs text-muted-foreground">
@@ -136,7 +136,7 @@ export function GamePlayHistory({
       ) : null}
 
       {plays.length > 0 ? (
-        <ul className="divide-y rounded-xl border bg-card">
+        <ul className="divide-y rounded-xl bg-card shadow-xs">
           {plays.map((p) => {
             const session = p.nightId ? sessionByNight.get(p.nightId) : null;
             const meta = CONTEXT_META[p.context];

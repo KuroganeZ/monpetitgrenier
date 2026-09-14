@@ -17,7 +17,7 @@ export default function NightsLoading() {
         <Skeleton className="h-4 w-20" />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="rounded-xl border bg-card p-5">
+            <div key={i} className="rounded-xl bg-card shadow-xs p-5">
               <Skeleton className="h-5 w-3/4" />
               <div className="mt-3 space-y-2">
                 <Skeleton className="h-4 w-1/2" />

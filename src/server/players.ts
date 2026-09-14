@@ -83,14 +83,181 @@ export async function findOrCreatePlayer(name: string): Promise<{ id: string }> 
   }
 }
 
+/**
+ * Le prénom demandé appartient déjà à un autre ami.
+ *
+ * Erreur typée plutôt qu'un message : l'action en fait une invitation à
+ * FUSIONNER. Renommer « Chloe » en « Chloé » alors que « Chloé » existe,
+ * c'est presque toujours découvrir un doublon.
+ */
+export class PlayerNameTakenError extends Error {
+  constructor(
+    readonly other: { id: string; name: string },
+  ) {
+    super(`Le prénom « ${other.name} » est déjà dans le carnet.`);
+  }
+}
+
 /** Renomme un ami. La clé de comparaison suit le nouveau prénom. */
 export async function renamePlayer(id: string, name: string): Promise<void> {
   const trimmed = name.trim();
   if (trimmed === "") throw new Error("Un prénom est nécessaire.");
-  await db.player.update({
-    where: { id },
-    data: { name: trimmed, nameKey: normalizePlayerName(trimmed) },
+  const nameKey = normalizePlayerName(trimmed);
+
+  // « chloe » → « Chloé » garde la même clé : c'est une correction
+  // d'écriture, pas un conflit. On ne cherche que chez les AUTRES.
+  const other = await db.player.findFirst({
+    where: { nameKey, id: { not: id } },
+    select: { id: true, name: true },
   });
+  if (other) throw new PlayerNameTakenError(other);
+
+  try {
+    await db.player.update({
+      where: { id },
+      data: { name: trimmed, nameKey },
+    });
+  } catch (err) {
+    // Course perdue entre la lecture et l'écriture : c'est la contrainte
+    // qui tranche, comme dans findOrCreatePlayer.
+    if (
+      err instanceof Prisma.PrismaClientKnownRequestError &&
+      err.code === "P2002"
+    ) {
+      const taken = await db.player.findUnique({
+        where: { nameKey },
+        select: { id: true, name: true },
+      });
+      if (taken) throw new PlayerNameTakenError(taken);
+    }
+    throw err;
+  }
+}
+
+/** La fusion est impossible : les deux fiches se sont croisées à table. */
+export class PlayerMergeConflictError extends Error {
+  constructor(readonly sharedPlays: number) {
+    super("Ces deux amis ont joué ensemble.");
+  }
+}
+
+/**
+ * Fusionne un doublon (`sourceId`) dans la fiche qui reste (`targetId`).
+ *
+ * Tout ce qui pointait vers le doublon est déplacé : ses scores, et sa
+ * présence aux soirées. Les victoires STOCKÉES suivent telles quelles —
+ * elles ont été gagnées, on ne les recalcule pas.
+ *
+ * Transaction : une fusion à moitié faite laisserait des scores répartis
+ * sur deux fiches, sans rien pour dire lesquelles allaient ensemble.
+ */
+export async function mergePlayers(
+  sourceId: string,
+  targetId: string,
+): Promise<void> {
+  await db.$transaction(async (tx) => {
+    // Lue DANS la transaction : une partie saisie entre la vérification et
+    // le déplacement ferait sinon échouer l'updateMany sur la contrainte.
+    const sharedPlays = await tx.playScore.count({
+      where: {
+        playerId: sourceId,
+        play: { scores: { some: { playerId: targetId } } },
+      },
+    });
+    if (sharedPlays > 0) throw new PlayerMergeConflictError(sharedPlays);
+
+    await tx.playScore.updateMany({
+      where: { playerId: sourceId },
+      data: { playerId: targetId },
+    });
+    await tx.participant.updateMany({
+      where: { playerId: sourceId },
+      data: { playerId: targetId },
+    });
+    await tx.player.delete({ where: { id: sourceId } });
+  });
+}
+
+export type PlayerDetail = {
+  id: string;
+  name: string;
+  playCount: number;
+  winCount: number;
+  lastPlayedAt: Date | null;
+  /** Le jeu qu'il a le plus sorti, s'il en a un net. */
+  favoriteGame: { id: string; name: string; count: number } | null;
+  recentPlays: {
+    playId: string;
+    playedAt: Date;
+    score: number | null;
+    won: boolean;
+    game: { id: string; name: string; thumbnailUrl: string | null };
+  }[];
+};
+
+/** Nombre de parties affichées sur la fiche d'un ami. */
+const RECENT_PLAYS = 15;
+
+/**
+ * La fiche d'un ami.
+ *
+ * Un seul aller en base : un ami d'une soirée jeux cumule au plus quelques
+ * centaines de parties. Charger ses scores et compter en mémoire est plus
+ * lisible qu'un groupBy, et ce n'est pas là que l'app ralentira.
+ */
+export async function getPlayerDetail(id: string): Promise<PlayerDetail | null> {
+  const player = await db.player.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      name: true,
+      scores: {
+        orderBy: { play: { playedAt: "desc" } },
+        select: {
+          score: true,
+          won: true,
+          play: {
+            select: {
+              id: true,
+              playedAt: true,
+              game: { select: { id: true, name: true, thumbnailUrl: true } },
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!player) return null;
+
+  const byGame = new Map<string, { id: string; name: string; count: number }>();
+  for (const s of player.scores) {
+    const g = s.play.game;
+    const entry = byGame.get(g.id) ?? { id: g.id, name: g.name, count: 0 };
+    entry.count += 1;
+    byGame.set(g.id, entry);
+  }
+  const ranked = [...byGame.values()].sort((a, b) => b.count - a.count);
+  // « Jeu préféré » après une seule partie, ou à égalité avec un autre,
+  // serait une affirmation que rien ne soutient.
+  const top = ranked[0];
+  const favoriteGame =
+    top && top.count >= 2 && (ranked[1]?.count ?? 0) < top.count ? top : null;
+
+  return {
+    id: player.id,
+    name: player.name,
+    playCount: player.scores.length,
+    winCount: player.scores.filter((s) => s.won).length,
+    lastPlayedAt: player.scores[0]?.play.playedAt ?? null,
+    favoriteGame,
+    recentPlays: player.scores.slice(0, RECENT_PLAYS).map((s) => ({
+      playId: s.play.id,
+      playedAt: s.play.playedAt,
+      score: s.score,
+      won: s.won,
+      game: s.play.game,
+    })),
+  };
 }
 
 /**

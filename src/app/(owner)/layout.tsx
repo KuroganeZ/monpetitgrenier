@@ -18,6 +18,7 @@ import {
   Settings,
   Sparkles,
   Trophy,
+  Users,
 } from "lucide-react";
 import { auth, signOut } from "@/auth";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -92,6 +93,14 @@ export default async function OwnerLayout({
 
           {/* Outils + compte — desktop uniquement (mobile : page /more). */}
           <div className="hidden items-center gap-1 text-sm md:flex">
+            <Link
+              href="/amis"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
+              aria-label="Mes amis"
+            >
+              <Users />
+              <span className="hidden lg:inline">Amis</span>
+            </Link>
             <Link
               href="/history"
               className={buttonVariants({ variant: "ghost", size: "sm" })}

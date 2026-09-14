@@ -59,6 +59,7 @@ const ITEMS: Item[] = [
       "/bilan",
       "/oublies",
       "/tonight",
+      "/amis",
     ],
   },
 ];

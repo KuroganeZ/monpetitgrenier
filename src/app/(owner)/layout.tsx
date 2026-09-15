@@ -3,8 +3,17 @@
 //
 // Navigation :
 //   - Mobile (< md) : header réduit au logo, navigation par la BottomNav
-//     pouce-first (Accueil / Jeux / Ce soir ? / Soirées / Plus).
+//     pouce-first (Accueil / Jeux / Une partie / Soirées / Plus).
 //   - Desktop (md+) : header complet (sections + outils + déconnexion).
+//
+// Le header débordait de 768 à 1439 px : logo (167) + sections (546) +
+// outils avec libellés (455) = 1 209 px dans un conteneur de 1 024, d'où
+// une barre de défilement horizontale sur toute la page et « Se
+// déconnecter » coupé à 1280. Deux replis le font tenir :
+//   - les outils restent en icônes à toutes les tailles (leur libellé
+//     passe en `title`, visible au survol, et reste l'aria-label) ;
+//   - entre md et lg, le logo perd son texte et le lien Wishlist se
+//     cache (la wishlist reste un onglet de la bibliothèque).
 
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -23,6 +32,7 @@ import {
 import { auth, signOut } from "@/auth";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { BottomNav } from "@/components/nav/bottom-nav";
+import { cn } from "@/lib/utils";
 
 export default async function OwnerLayout({
   children,
@@ -40,15 +50,17 @@ export default async function OwnerLayout({
   }
 
   return (
-    <div className="min-h-screen bg-ground">
+    <div className="min-h-dvh bg-ground">
       <header className="border-b bg-background">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
           <Link
             href="/"
+            aria-label="Mon Petit Grenier — accueil"
             className="inline-flex shrink-0 items-center gap-2 font-semibold tracking-tight"
           >
             <Dices className="size-5 text-amber-600" />
-            Mon Petit Grenier
+            {/* Texte masqué seulement entre md et lg (voir en-tête). */}
+            <span className="md:max-lg:sr-only">Mon Petit Grenier</span>
           </Link>
 
           {/* Nav principale (sections) — desktop uniquement, la BottomNav
@@ -70,7 +82,10 @@ export default async function OwnerLayout({
             </Link>
             <Link
               href="/library?status=wishlist"
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "sm" }),
+                "md:max-lg:hidden",
+              )}
             >
               <Bookmark />
               Wishlist
@@ -91,41 +106,42 @@ export default async function OwnerLayout({
             </Link>
           </nav>
 
-          {/* Outils + compte — desktop uniquement (mobile : page /more). */}
+          {/* Outils + compte — desktop uniquement (mobile : page /more).
+              Icônes seules : `title` donne le libellé au survol. */}
           <div className="hidden items-center gap-1 text-sm md:flex">
             <Link
               href="/amis"
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
+              className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
               aria-label="Mes amis"
+              title="Mes amis"
             >
               <Users />
-              <span className="hidden lg:inline">Amis</span>
             </Link>
             <Link
               href="/history"
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
+              className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
               aria-label="Historique"
+              title="Historique"
             >
               <History />
-              <span className="hidden lg:inline">Historique</span>
             </Link>
             <Link
               href="/settings"
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
+              className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
               aria-label="Paramètres"
+              title="Paramètres"
             >
               <Settings />
-              <span className="hidden lg:inline">Paramètres</span>
             </Link>
             <form action={logoutAction}>
               <Button
                 type="submit"
                 variant="outline"
-                size="sm"
+                size="icon-sm"
                 aria-label="Se déconnecter"
+                title="Se déconnecter"
               >
                 <LogOut />
-                <span className="hidden lg:inline">Se déconnecter</span>
               </Button>
             </form>
           </div>

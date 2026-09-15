@@ -89,14 +89,18 @@ export function BottomNav() {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className="flex flex-col items-center gap-0.5 pb-1.5 pt-1 text-[11px] font-medium"
+                className="group/nav-accent flex flex-col items-center gap-0.5 pb-1.5 pt-1 text-[11px] font-medium"
               >
+                {/* Le geste le plus fréquent de l'app : il se tasse sous
+                    le pouce puis rebondit en le relâchant (ease-spring
+                    s'applique au retour, l'enfoncement reste net). */}
                 <span
                   className={cn(
-                    "-mt-4 flex size-11 items-center justify-center rounded-full border-4 border-background shadow-md transition",
+                    "-mt-4 flex size-11 items-center justify-center rounded-full border-4 border-background shadow-md transition-transform duration-300 ease-spring",
+                    "motion-safe:group-active/nav-accent:scale-90 motion-safe:group-active/nav-accent:duration-75 motion-safe:group-active/nav-accent:ease-out",
                     active
                       ? "bg-amber-700 text-white"
-                      : "bg-amber-600 text-white active:bg-amber-700",
+                      : "bg-amber-600 text-white group-active/nav-accent:bg-amber-700",
                   )}
                 >
                   <Icon className="size-5" />

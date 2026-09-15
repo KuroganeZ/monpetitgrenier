@@ -193,20 +193,75 @@
   }
 }
 
-/* Entrée en scène des sections : léger fade + translation. Décalages via
-   [animation-delay:*ms] pour un effet cascade. Respecte prefers-reduced-
-   motion (accessibilité : jamais d'animation imposée). */
-@keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
+/* ─── Échelle de mouvement ────────────────────────────────────────────
+   Trois courbes, pas une de plus. Déclarées dans @theme, Tailwind en
+   fait des classes : `ease-glide`, `ease-spring`, `animate-pop`…
+
+   Avant, chaque animation portait sa courbe en dur (cubic-bezier copiés
+   ici et là) et aucune ne rebondissait : les actions qui méritent un
+   retour franc (marquer un point, voter) étaient aussi plates qu'un
+   survol.
+
+   Quand utiliser quoi :
+   - transition par défaut de Tailwind (150 ms) : survol, couleurs, états
+     pressés — le quotidien, qui doit rester instantané ;
+   - ease-glide : entrées en scène (sections qui apparaissent) ;
+   - ease-spring : un retour tactile qui « rebondit » — seulement pour
+     une action de l'utilisateur, jamais en boucle ni au chargement.
+
+   Les trois animations ci-dessous sont coupées par
+   prefers-reduced-motion (bloc en fin de fichier) ; les transformations
+   au toucher passent par la variante `motion-safe:`. */
+@theme {
+  /* Décélération longue (« glide » sur kinetics.colorion.co). */
+  --ease-glide: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Ressort d'Open Props (--ease-spring-3) : dépasse la cible d'environ
+     16 % puis se pose. linear() dessine la courbe point par point : c'est
+     ce qui permet un vrai rebond en CSS pur, sans bibliothèque JS. */
+  --ease-spring: linear(
+    0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077,
+    1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%,
+    1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%,
+    0.997 69.8%, 1.003 76.9%, 1
+  );
+
+  /* Entrée de section : fade + légère montée. Décalages en cascade via
+     [animation-delay:60ms], etc. */
+  --animate-fade-up: fade-up 500ms var(--ease-glide) both;
+  /* Apparition qui claque : l'élément naît petit et rebondit à sa taille
+     (cœur du vote, trophée du meneur). Le pic du rebond arrive vers
+     100 ms : le retour est perçu immédiatement, le reste est l'atterrissage. */
+  --animate-pop: pop 320ms var(--ease-spring);
+  /* Petit « toc » sur une valeur qui change souvent (score) : part
+     légèrement plus gros et se pose. Plus doux que pop, car on tape vite
+     et souvent sur +/− ; un retour trop marqué fatiguerait. */
+  --animate-bump: bump 260ms var(--ease-spring);
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  @keyframes pop {
+    from {
+      transform: scale(0.6);
+    }
+  }
+  @keyframes bump {
+    from {
+      transform: scale(1.18);
+    }
   }
 }
-.animate-fade-up {
-  animation: fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-up {
+  /* Pas d'animation imposée : les éléments s'affichent directement dans
+     leur état final. On vise nos trois animations, pas `*` : les
+     spinners (animate-spin) doivent continuer à dire « ça charge ». */
+  .animate-fade-up,
+  .animate-pop,
+  .animate-bump {
     animation: none;
   }
   html {

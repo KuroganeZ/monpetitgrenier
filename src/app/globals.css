@@ -67,13 +67,22 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  /* 0.556 (valeur shadcn) donnait 4,3:1 sur le sol gris chaud : sous le
+     seuil WCAG AA de 4,5:1 pour du petit texte — or c'est la couleur de
+     tous les sous-titres de page et labels de section, posés sur ce sol.
+     0.53 passe à 4,8:1 sur le sol et 5,3:1 sur les cartes, sans que l'œil
+     voie la différence de hiérarchie. */
+  --muted-foreground: oklch(0.53 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  /* Anneau de focus clavier = l'ambre de la marque (amber-700 Tailwind).
+     Le gris 0.708 à 50 % d'opacité faisait ~1,5:1 sur blanc : un focus
+     quasi invisible. L'ambre foncé fait 5:1 sur blanc, 4,6:1 sur le sol
+     (WCAG 2.2 demande 3:1 pour un indicateur de focus). */
+  --ring: oklch(0.555 0.163 48.998);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -111,7 +120,8 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  /* En sombre, un ambre plus clair (amber-500) : 8:1 sur les cartes. */
+  --ring: oklch(0.769 0.188 70.08);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -129,13 +139,48 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   body {
     @apply bg-background text-foreground;
   }
   html {
     @apply font-sans;
+    /* Les contrôles natifs (barres de défilement, sélecteur de date,
+       liste d'un <select>) suivent le thème au lieu de rester clairs. */
+    color-scheme: light;
+    /* Le flash bleu/gris d'Android et iOS au toucher recouvrait tout
+       l'élément, coins arrondis compris. Les éléments tactiles portent
+       leur propre état pressé (active:), plus discret et à la marque. */
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dark {
+    color-scheme: dark;
+  }
+
+  /* Focus clavier : un contour ambre net, commun à tout ce qui n'a pas
+     son propre anneau (les composants shadcn gardent le leur, qui lit
+     aussi --ring). Contour et non ombre portée : il suit les coins
+     arrondis et n'est pas rogné par les ombres voisines. Seulement au
+     clavier (:focus-visible), jamais au doigt ni à la souris. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* Les lignes de liste (Plus, Mes amis, Une partie…) remplissent toute
+     la largeur d'une carte souvent en overflow-hidden : un contour
+     extérieur y serait rogné sur les côtés. On le rentre dans la ligne. */
+  li > a:focus-visible,
+  li > button:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* Sélection de texte à la marque plutôt que le bleu système. */
+  ::selection {
+    @apply bg-amber-200 text-amber-950;
+  }
+  .dark ::selection {
+    @apply bg-amber-800 text-amber-50;
   }
   /* Titres de page en Fraunces (display serif). Les labels de section
      (h2 uppercase) restent en sans — le contraste fait la hiérarchie. */

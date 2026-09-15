@@ -107,7 +107,8 @@ export default async function DashboardPage() {
         </section>
       ) : (
         <section className="animate-fade-up">
-          <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed bg-card p-5">
+          {/* Carte sans contour comme les autres (plus de pointillés). */}
+          <div className="flex flex-col items-start gap-3 rounded-xl bg-card p-5 shadow-xs">
             <p className="font-medium">Aucune soirée à venir.</p>
             <p className="-mt-2 text-sm text-muted-foreground">
               C&apos;est le moment d&apos;en lancer une et d&apos;envoyer le

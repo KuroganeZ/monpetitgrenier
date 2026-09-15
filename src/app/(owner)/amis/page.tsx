@@ -6,7 +6,8 @@
 // réunir deux fiches d'une même personne, en retirer une.
 
 import Link from "next/link";
-import { ChevronRight, Users } from "lucide-react";
+import { ChevronRight, Plus, Users } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PlayerAvatar } from "@/components/player/player-avatar";
 import { listPlayers } from "@/server/players";
@@ -35,6 +36,12 @@ export default async function FriendsPage() {
           icon={Users}
           title="Ton carnet est vide"
           description="Il se remplit tout seul : enregistre une partie avec des prénoms, et chaque joueur y apparaîtra."
+          action={
+            <Link href="/parties/nouvelle" className={buttonVariants()}>
+              <Plus />
+              Enregistrer une partie
+            </Link>
+          }
         />
       ) : (
         <ul className="divide-y overflow-hidden rounded-xl bg-card shadow-xs">

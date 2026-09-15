@@ -11,7 +11,7 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Dices, Search, Timer } from "lucide-react";
+import { ArrowLeft, Dices, Plus, Search, Timer } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -144,6 +144,16 @@ export default async function NewPlayPage({ searchParams }: Props) {
             q
               ? "Essaie avec moins de lettres."
               : "Ajoute un jeu à ta collection pour pouvoir enregistrer une partie."
+          }
+          action={
+            // Pas de bouton quand c'est la recherche qui ne trouve rien :
+            // le geste utile est de corriger le texte, juste au-dessus.
+            q ? undefined : (
+              <Link href="/library/new" className={buttonVariants()}>
+                <Plus />
+                Ajouter un jeu
+              </Link>
+            )
           }
         />
       ) : (

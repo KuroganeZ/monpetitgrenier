@@ -10,8 +10,9 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarOff, Ghost, Moon, PartyPopper } from "lucide-react";
+import { CalendarOff, Ghost, Moon, PartyPopper, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { formatRelativeTime } from "@/lib/format-date";
@@ -47,6 +48,12 @@ export default async function ForgottenPage() {
           icon={Ghost}
           title="Rien à réveiller"
           description="Ajoute des jeux à ta collection pour voir lesquels dorment."
+          action={
+            <Link href="/library/new" className={buttonVariants()}>
+              <Plus />
+              Ajouter un jeu
+            </Link>
+          }
         />
       ) : (
         <>

@@ -1,5 +1,17 @@
 // État vide générique : icône + titre + description optionnelle + CTA optionnel.
 // Utilisé partout où on a une liste vide (bibliothèque, soirées, jeux proposés...).
+//
+// Une carte blanche sans contour, comme toutes les autres cartes posées
+// sur le sol gris chaud. L'ancienne version (bordure pointillée grise,
+// fond gris, icône grise) était la seule surface « maquette fil de fer »
+// de l'app : sur /leaderboard, trois blocs pointillés empilés donnaient
+// l'impression d'un écran pas fini plutôt que d'un carnet qui attend sa
+// première page.
+//
+// L'icône prend l'ambre de la marque et le titre la Fraunces des titres :
+// un état vide est un moment d'accueil, pas une erreur. Passer `action`
+// dès qu'il existe un geste évident pour remplir la liste — un état vide
+// sans issue laisse l'utilisateur deviner où aller.
 
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -13,17 +25,17 @@ type Props = {
 
 export function EmptyState({ icon: Icon, title, description, action }: Props) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed bg-muted/30 px-6 py-12 text-center">
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-muted">
-        <Icon className="size-6 text-muted-foreground" />
+    <div className="flex flex-col items-center justify-center rounded-xl bg-card px-6 py-10 text-center shadow-xs">
+      <div className="mb-4 flex size-14 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+        <Icon className="size-7" aria-hidden />
       </div>
-      <p className="font-medium">{title}</p>
+      <p className="font-heading text-lg font-semibold text-balance">{title}</p>
       {description ? (
-        <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+        <p className="mt-1.5 max-w-sm text-sm text-pretty text-muted-foreground">
           {description}
         </p>
       ) : null}
-      {action ? <div className="mt-4">{action}</div> : null}
+      {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );
 }

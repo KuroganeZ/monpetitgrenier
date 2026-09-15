@@ -146,6 +146,9 @@ export function RsvpControl({
               variant={isSelected ? "default" : "outline"}
               size="lg"
               disabled={isOver || isPending}
+              // Bouton bascule : un lecteur d'écran annonce lequel est
+              // choisi, ce que la seule couleur ne dit pas.
+              aria-pressed={isSelected}
               onClick={() => handleSelect(value)}
               className={cn(isSelected && selectedClass)}
             >

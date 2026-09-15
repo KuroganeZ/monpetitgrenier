@@ -30,7 +30,7 @@ export default async function DashboardPage() {
   return (
     <div className="flex flex-col gap-8 py-4 lg:py-8">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">
+        <h1 className="text-title font-semibold tracking-tight">
           Bonjour {name} !
         </h1>
       </div>

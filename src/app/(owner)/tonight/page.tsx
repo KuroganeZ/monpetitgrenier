@@ -135,7 +135,7 @@ export default async function TonightPage({ searchParams }: Props) {
   return (
     <div className="flex flex-col gap-8 py-4 lg:py-6">
       <div>
-        <h1 className="flex items-center gap-2 text-3xl font-semibold tracking-tight">
+        <h1 className="flex items-center gap-2 text-title font-semibold tracking-tight">
           <Sparkles className="size-7 text-amber-600" />
           Ce soir ?
         </h1>

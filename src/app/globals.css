@@ -186,6 +186,9 @@
      (h2 uppercase) restent en sans — le contraste fait la hiérarchie. */
   h1 {
     @apply font-heading;
+    /* Un titre sur deux lignes se coupe en deux moitiés équilibrées
+       plutôt qu'en une ligne pleine + un mot orphelin. */
+    text-wrap: balance;
   }
   /* Ancres (#aide, #historique) : défilement doux. */
   html {
@@ -213,6 +216,16 @@
    prefers-reduced-motion (bloc en fin de fichier) ; les transformations
    au toucher passent par la variante `motion-safe:`. */
 @theme {
+  /* ─── Titre de page fluide ───
+     Classe `text-title`. Méthode utopia.fyi : 30 px à 360 px de large
+     (identique à l'ancien text-3xl sur téléphone) jusqu'à 40 px à 1240 px,
+     en glissant entre les deux au lieu de sauter à un point de rupture.
+     Avant, le titre gardait ses 30 px sur un écran de 1280 : la Fraunces
+     paraissait timide au-dessus de cartes de 1 000 px de large.
+     rem + vw (et pas vw seul) : le zoom du navigateur continue d'agir. */
+  --text-title: clamp(1.875rem, 1.6193rem + 1.1364vw, 2.5rem);
+  --text-title--line-height: 1.15;
+
   /* Décélération longue (« glide » sur kinetics.colorion.co). */
   --ease-glide: cubic-bezier(0.16, 1, 0.3, 1);
   /* Ressort d'Open Props (--ease-spring-3) : dépasse la cible d'environ

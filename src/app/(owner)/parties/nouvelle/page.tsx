@@ -77,7 +77,7 @@ export default async function NewPlayPage({ searchParams }: Props) {
         </Link>
 
         <header className="space-y-1">
-          <h1 className="text-3xl font-semibold tracking-tight">{game.name}</h1>
+          <h1 className="text-title font-semibold tracking-tight">{game.name}</h1>
           <p className="text-sm text-muted-foreground">
             C&apos;est déjà fini — dis-moi juste qui a joué et combien.
           </p>
@@ -108,7 +108,7 @@ export default async function NewPlayPage({ searchParams }: Props) {
   return (
     <div className="flex flex-col gap-6 py-2">
       <header className="space-y-1">
-        <h1 className="text-3xl font-semibold tracking-tight">Une partie</h1>
+        <h1 className="text-title font-semibold tracking-tight">Une partie</h1>
         <p className="text-sm text-muted-foreground">
           À quoi avez-vous joué&nbsp;? Touche un jeu pour saisir une partie
           terminée, ou compte les points en direct.

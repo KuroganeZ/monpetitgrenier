@@ -30,7 +30,7 @@ export default async function NewGameManualPage({ searchParams }: Props) {
       </Link>
 
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">
+        <h1 className="text-title font-semibold tracking-tight">
           {wishlist
             ? "Ajouter à la wishlist manuellement"
             : "Ajouter un jeu manuellement"}

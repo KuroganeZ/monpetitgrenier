@@ -24,7 +24,7 @@ export default async function FriendsPage() {
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
       <header className="space-y-1">
-        <h1 className="text-3xl font-semibold tracking-tight">Mes amis</h1>
+        <h1 className="text-title font-semibold tracking-tight">Mes amis</h1>
         <p className="text-sm text-muted-foreground">
           Tous ceux avec qui tu as compté des points. Touche un ami pour
           corriger son prénom ou réunir deux fiches.

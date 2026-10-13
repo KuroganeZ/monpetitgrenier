@@ -20,6 +20,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { PlayerAvatar } from "@/components/player/player-avatar";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -182,20 +190,31 @@ export function PlayerManage({
               C&apos;est la même personne que…
             </Label>
             <div className="flex gap-2">
-              <select
-                id="merge-target"
+              {/* Select maison (Base UI) plutôt que le <select> natif : la
+                  liste s'affiche à l'identique sur iOS, Android et bureau,
+                  en thème sombre comme en clair, et chaque ligne porte le
+                  personnage de l'ami — ce qu'un <option> ne sait pas faire. */}
+              <Select
                 value={targetId}
-                onChange={(e) => setTargetId(e.target.value)}
+                onValueChange={(value) => setTargetId(value as string)}
                 disabled={isPending}
-                className="h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-8"
+                // Sans `items`, le bouton afficherait la VALEUR (ici un
+                // identifiant) : Base UI ne peut pas deviner le libellé
+                // quand l'option contient autre chose que du texte.
+                items={others.map((o) => ({ value: o.id, label: o.name }))}
               >
-                <option value="">Choisir un ami</option>
-                {others.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="merge-target" className="min-w-0 flex-1">
+                  <SelectValue placeholder="Choisir un ami" />
+                </SelectTrigger>
+                <SelectContent>
+                  {others.map((o) => (
+                    <SelectItem key={o.id} value={o.id}>
+                      <PlayerAvatar name={o.name} size={20} />
+                      {o.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <Button
                 type="button"
                 variant="outline"

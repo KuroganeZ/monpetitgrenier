@@ -24,6 +24,13 @@ import type { GameTypeCategory } from "@prisma/client";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { TagBadge } from "@/components/game/tag-badge";
 import {
   CATEGORY_EMOJIS,
@@ -33,6 +40,12 @@ import {
 import type { GameTypeWithCount } from "@/server/game-types";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
+
+/** Libellés des catégories pour le bouton de la liste déroulante. */
+const CATEGORY_ITEMS = CATEGORY_ORDER.map((cat) => ({
+  value: cat,
+  label: `${CATEGORY_EMOJIS[cat]} ${CATEGORY_LABELS[cat]}`,
+}));
 
 type TagInput = {
   name: string;
@@ -227,20 +240,23 @@ export function GameTypesManager({
             maxLength={50}
             disabled={isPending}
           />
-          <select
+          <Select
             value={newCategory}
-            onChange={(e) =>
-              setNewCategory(e.target.value as GameTypeCategory)
-            }
+            onValueChange={(v) => setNewCategory(v as GameTypeCategory)}
             disabled={isPending}
-            className="rounded-md border border-input bg-background px-2 py-1.5 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            items={CATEGORY_ITEMS}
           >
-            {CATEGORY_ORDER.map((cat) => (
-              <option key={cat} value={cat}>
-                {CATEGORY_EMOJIS[cat]} {CATEGORY_LABELS[cat]}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger aria-label="Catégorie du tag">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CATEGORY_ORDER.map((cat) => (
+                <SelectItem key={cat} value={cat}>
+                  {CATEGORY_EMOJIS[cat]} {CATEGORY_LABELS[cat]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Input
             type="text"
             placeholder="🎲"
@@ -311,22 +327,25 @@ export function GameTypesManager({
                             disabled={isPending}
                             className="flex-1"
                           />
-                          <select
+                          <Select
                             value={editingCategory}
-                            onChange={(e) =>
-                              setEditingCategory(
-                                e.target.value as GameTypeCategory,
-                              )
+                            onValueChange={(v) =>
+                              setEditingCategory(v as GameTypeCategory)
                             }
                             disabled={isPending}
-                            className="rounded-md border border-input bg-background px-2 py-1.5 text-sm shadow-xs"
+                            items={CATEGORY_ITEMS}
                           >
-                            {CATEGORY_ORDER.map((cat) => (
-                              <option key={cat} value={cat}>
-                                {CATEGORY_EMOJIS[cat]} {CATEGORY_LABELS[cat]}
-                              </option>
-                            ))}
-                          </select>
+                            <SelectTrigger aria-label="Catégorie du tag">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {CATEGORY_ORDER.map((cat) => (
+                                <SelectItem key={cat} value={cat}>
+                                  {CATEGORY_EMOJIS[cat]} {CATEGORY_LABELS[cat]}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                           <Input
                             type="text"
                             value={editingEmoji}

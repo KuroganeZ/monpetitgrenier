@@ -36,6 +36,7 @@ import {
   resultSentence,
 } from "@/lib/score";
 import { cn } from "@/lib/utils";
+import { ChoiceGroup } from "@/components/shared/choice-group";
 
 type ActionResult =
   | { ok: true; playId: string }
@@ -59,6 +60,14 @@ type Props = {
 
 /** Incréments proposés. Couvre la majorité des jeux à points. */
 const STEPS = [1, 5, 10] as const;
+
+const DIRECTION_OPTIONS = [
+  { value: "HIGHEST", label: "Le plus" },
+  { value: "LOWEST", label: "Le moins" },
+  { value: "COOP", label: "Coopératif" },
+] as const satisfies readonly { value: ScoreDirection; label: string }[];
+
+const STEP_OPTIONS = STEPS.map((s) => ({ value: String(s), label: `+${s}` }));
 
 let keyCounter = 0;
 const nextKey = () => `p${keyCounter++}`;
@@ -271,28 +280,12 @@ export function LivePlayForm({
           <legend className="pb-1 text-sm font-medium text-muted-foreground">
             Comment on gagne à {gameName} ?
           </legend>
-          <div className="grid grid-cols-3 gap-2">
-            {(["HIGHEST", "LOWEST", "COOP"] as const).map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setDirection(d)}
-                aria-pressed={direction === d}
-                className={cn(
-                  "min-h-11 rounded-lg border px-2 text-sm transition motion-safe:active:scale-97",
-                  direction === d
-                    ? "border-amber-500 bg-amber-100 font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-100"
-                    : "bg-card hover:bg-muted",
-                )}
-              >
-                {d === "HIGHEST"
-                  ? "Le plus"
-                  : d === "LOWEST"
-                    ? "Le moins"
-                    : "Coopératif"}
-              </button>
-            ))}
-          </div>
+          <ChoiceGroup
+            label={`Comment on gagne à ${gameName} ?`}
+            value={direction}
+            options={DIRECTION_OPTIONS}
+            onChange={setDirection}
+          />
           <p className="text-xs text-muted-foreground">
             {SCORE_DIRECTION_LABELS[direction]}
           </p>
@@ -445,24 +438,12 @@ export function LivePlayForm({
           <legend className="pb-1 text-sm text-muted-foreground">
             Combien de points à la fois&nbsp;?
           </legend>
-          <div className="grid grid-cols-3 gap-2">
-            {STEPS.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setStep(s)}
-                aria-pressed={step === s}
-                className={cn(
-                  "min-h-11 rounded-lg border text-sm transition motion-safe:active:scale-97",
-                  step === s
-                    ? "border-amber-500 bg-amber-100 font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-100"
-                    : "bg-card hover:bg-muted",
-                )}
-              >
-                +{s}
-              </button>
-            ))}
-          </div>
+          <ChoiceGroup
+            label="Combien de points à la fois ?"
+            value={String(step)}
+            options={STEP_OPTIONS}
+            onChange={(v) => setStep(Number(v) as (typeof STEPS)[number])}
+          />
         </fieldset>
       ) : (
         <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">

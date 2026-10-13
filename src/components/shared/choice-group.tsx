@@ -1,0 +1,75 @@
+// Choix unique parmi deux à quatre options, en boutons côte à côte.
+//
+// Le motif existait en quatre exemplaires recopiés (sens de victoire et
+// contexte, dans les deux formulaires de partie) : même grille, même ambre
+// sur l'option retenue, mêmes 44 px — et quatre endroits à corriger pour
+// chaque détail. La règle du projet autorise à factoriser à partir de la
+// troisième occurrence.
+//
+// Construit sur ToggleGroup (Base UI) plutôt que sur des <button> à la
+// main : on hérite du clavier (flèches entre les options, Home/Fin) et du
+// rôle ARIA de groupe, qui manquaient.
+
+"use client";
+
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
+
+type Option<T extends string> = {
+  value: T;
+  label: string;
+};
+
+type Props<T extends string> = {
+  /** Annoncé aux lecteurs d'écran comme nom du groupe. */
+  label: string;
+  value: T;
+  options: readonly Option<T>[];
+  onChange: (value: T) => void;
+  disabled?: boolean;
+  className?: string;
+};
+
+export function ChoiceGroup<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  disabled,
+  className,
+}: Props<T>) {
+  return (
+    <ToggleGroup
+      aria-label={label}
+      // Base UI raisonne en liste de valeurs pressées ; ici il n'y en a
+      // qu'une. Un clic sur l'option déjà choisie renvoie une liste vide :
+      // on garde alors la valeur courante plutôt que de laisser le groupe
+      // sans réponse, car ces choix n'ont pas d'état « rien ».
+      value={[value]}
+      onValueChange={(next) => {
+        const chosen = (next as T[])[0];
+        if (chosen) onChange(chosen);
+      }}
+      disabled={disabled}
+      className={cn("grid w-full grid-cols-3 gap-2", className)}
+    >
+      {options.map((option) => (
+        <ToggleGroupItem
+          key={option.value}
+          value={option.value}
+          variant="outline"
+          className={cn(
+            "w-full bg-card",
+            // L'ambre de la marque sur l'option retenue : la couleur seule
+            // ne suffit pas, aria-pressed (posé par ToggleGroup) porte
+            // l'information pour les lecteurs d'écran.
+            "aria-pressed:border-amber-500 aria-pressed:bg-amber-100 aria-pressed:font-medium aria-pressed:text-amber-900",
+            "dark:aria-pressed:bg-amber-900/40 dark:aria-pressed:text-amber-100",
+          )}
+        >
+          {option.label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}

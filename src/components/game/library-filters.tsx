@@ -31,6 +31,13 @@ import {
 } from "lucide-react";
 import type { GameTypeCategory } from "@prisma/client";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { TagBadge } from "@/components/game/tag-badge";
 import {
@@ -218,19 +225,25 @@ export function LibraryFilters({
         <label className="inline-flex items-center gap-2 text-sm">
           <ArrowDownWideNarrow className="size-4 shrink-0 text-muted-foreground" />
           <span className="sr-only">Trier par</span>
-          <select
+          <Select
             value={initial.sort}
-            onChange={(e) =>
-              pushParams({ sort: e.target.value as LibrarySort })
-            }
-            className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+            onValueChange={(v) => pushParams({ sort: v as LibrarySort })}
+            items={(Object.keys(SORT_LABELS) as LibrarySort[]).map((s) => ({
+              value: s,
+              label: SORT_LABELS[s],
+            }))}
           >
-            {(Object.keys(SORT_LABELS) as LibrarySort[]).map((s) => (
-              <option key={s} value={s}>
-                {SORT_LABELS[s]}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger aria-label="Trier les jeux">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(SORT_LABELS) as LibrarySort[]).map((s) => (
+                <SelectItem key={s} value={s}>
+                  {SORT_LABELS[s]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </label>
 
         {/* Toggle vue grid/table. Boutons icon, plus compact qu'un select. */}
@@ -376,7 +389,10 @@ export function LibraryFilters({
             <legend className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Compatibilité
             </legend>
-            <div className="flex flex-wrap items-center gap-2">
+            {/* Grille plutôt qu'un flex qui s'enroule : à 375 px, les
+                quatre filtres se plaçaient en escalier, avec des largeurs
+                inégales et des libellés coupés sur deux lignes. */}
+            <div className="grid grid-cols-2 gap-x-3 gap-y-2">
               <FilterSelect
                 label="Pour"
                 value={initial.players}
@@ -503,22 +519,36 @@ function FilterSelect<T extends number>({
   onChange,
 }: FilterSelectProps<T>) {
   return (
-    <label className="inline-flex items-center gap-2 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <select
-        value={value ?? ""}
-        onChange={(e) =>
-          onChange(e.target.value === "" ? null : (Number(e.target.value) as T))
+    <label className="flex min-w-0 flex-col gap-1 text-sm">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      {/* « Aucun filtre » se représente par null, pas par une chaîne vide :
+          Base UI n'affiche le libellé d'une option que si sa valeur
+          correspond, et "" n'en est pas une — le bouton restait muet. */}
+      <Select
+        value={value == null ? null : String(value)}
+        onValueChange={(v) =>
+          onChange(v == null || v === "" ? null : (Number(v) as T))
         }
-        className="rounded-md border border-input bg-background px-2 py-1.5 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        items={[
+          { value: null, label: "Tous" },
+          ...options.map((opt) => ({
+            value: String(opt),
+            label: formatOption(opt),
+          })),
+        ]}
       >
-        <option value="">Tous</option>
-        {options.map((opt) => (
-          <option key={opt} value={opt}>
-            {formatOption(opt)}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger className="w-full">
+          <SelectValue placeholder="Tous" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={null}>Tous</SelectItem>
+          {options.map((opt) => (
+            <SelectItem key={opt} value={String(opt)}>
+              {formatOption(opt)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </label>
   );
 }

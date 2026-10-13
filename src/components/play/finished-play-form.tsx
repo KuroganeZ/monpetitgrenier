@@ -29,7 +29,7 @@ import {
   resultSentence,
 } from "@/lib/score";
 import { PLAY_CONTEXTS } from "@/lib/validation/play";
-import { cn } from "@/lib/utils";
+import { ChoiceGroup } from "@/components/shared/choice-group";
 
 type ActionResult =
   | { ok: true; playId: string }
@@ -47,6 +47,12 @@ type Props = {
   action: (gameId: string, input: unknown) => Promise<ActionResult>;
 };
 
+const DIRECTION_OPTIONS = [
+  { value: "HIGHEST", label: "Le plus" },
+  { value: "LOWEST", label: "Le moins" },
+  { value: "COOP", label: "Coopératif" },
+] as const satisfies readonly { value: ScoreDirection; label: string }[];
+
 const CONTEXT_LABELS: Record<(typeof PLAY_CONTEXTS)[number], string> = {
   SOLO: "Tout seul",
   MAISON: "À la maison",
@@ -55,6 +61,11 @@ const CONTEXT_LABELS: Record<(typeof PLAY_CONTEXTS)[number], string> = {
 
 let keyCounter = 0;
 const nextKey = () => `l${keyCounter++}`;
+
+const CONTEXT_OPTIONS = PLAY_CONTEXTS.map((c) => ({
+  value: c,
+  label: CONTEXT_LABELS[c],
+}));
 
 export function FinishedPlayForm({
   gameId,
@@ -190,28 +201,12 @@ export function FinishedPlayForm({
         <legend className="pb-1 text-sm font-medium text-muted-foreground">
           Comment on gagne à {gameName} ?
         </legend>
-        <div className="grid grid-cols-3 gap-2">
-          {(["HIGHEST", "LOWEST", "COOP"] as const).map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => setDirection(d)}
-              aria-pressed={direction === d}
-              className={cn(
-                "min-h-11 rounded-lg border px-2 text-sm transition motion-safe:active:scale-97",
-                direction === d
-                  ? "border-amber-500 bg-amber-100 font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-100"
-                  : "bg-card hover:bg-muted",
-              )}
-            >
-              {d === "HIGHEST"
-                ? "Le plus"
-                : d === "LOWEST"
-                  ? "Le moins"
-                  : "Coopératif"}
-            </button>
-          ))}
-        </div>
+        <ChoiceGroup
+          label={`Comment on gagne à ${gameName} ?`}
+          value={direction}
+          options={DIRECTION_OPTIONS}
+          onChange={setDirection}
+        />
         <p className="text-xs text-muted-foreground">
           {SCORE_DIRECTION_LABELS[direction]}. Enregistré sur le jeu — tu ne
           le rediras plus.
@@ -373,24 +368,12 @@ export function FinishedPlayForm({
           </div>
           <div className="space-y-1.5">
             <span className="text-sm font-medium">Contexte</span>
-            <div className="grid grid-cols-3 gap-2">
-              {PLAY_CONTEXTS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setContext(c)}
-                  aria-pressed={context === c}
-                  className={cn(
-                    "min-h-11 rounded-lg border px-2 text-sm transition motion-safe:active:scale-97",
-                    context === c
-                      ? "border-amber-500 bg-amber-100 font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-100"
-                      : "bg-card hover:bg-muted",
-                  )}
-                >
-                  {CONTEXT_LABELS[c]}
-                </button>
-              ))}
-            </div>
+            <ChoiceGroup
+              label="Contexte de la partie"
+              value={context}
+              options={CONTEXT_OPTIONS}
+              onChange={setContext}
+            />
           </div>
         </div>
       </details>

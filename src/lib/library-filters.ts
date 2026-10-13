@@ -50,9 +50,8 @@ export type LibraryFilterValues = {
   /** Ordre d'affichage. "nom" par défaut. */
   sort: LibrarySort;
   /**
-   * "all" (defaut), "owned" (en collection), "wishlist" (souhaite).
-   * Pas exposé dans l'UI sur /library ni /wishlist (statut implicite),
-   * mais conservé pour compatibilité.
+   * "all" (défaut), "owned" (en collection), "wishlist" (souhaité).
+   * Piloté par le segment Tout / Collection / Wishlist de /library.
    */
   status: "all" | "owned" | "wishlist";
 };
@@ -88,6 +87,12 @@ function readSortParam(v: string | string[] | undefined): LibrarySort {
     : "nom";
 }
 
+function readStatusParam(
+  v: string | string[] | undefined,
+): "all" | "owned" | "wishlist" {
+  return v === "owned" || v === "wishlist" ? v : "all";
+}
+
 function readViewParam(
   v: string | string[] | undefined,
 ): "grid" | "table" {
@@ -114,10 +119,7 @@ export function parseLibraryFilters(
     hideExtensions: readBoolParam(sp.hideExt),
     view: readViewParam(sp.view),
     sort: readSortParam(sp.sort),
-    // Pas de UI : on force "owned" côté /library et la page /wishlist
-    // n'utilise pas ce champ (forcément wishlist). Default "all" pour
-    // garder le type cohérent.
-    status: "all",
+    status: readStatusParam(sp.status),
   };
 }
 
@@ -133,6 +135,12 @@ export function applyLibraryFilters(
   f: LibraryFilterValues,
 ): GameWithNote[] {
   return games.filter((g) => {
+    // Collection ou wishlist. Le segment écrivait bien ?status= dans
+    // l'URL, mais personne ne le lisait : les trois onglets donnaient la
+    // même liste, et « Ma wishlist » depuis le menu affichait tout.
+    if (f.status === "owned" && g.wishlist) return false;
+    if (f.status === "wishlist" && !g.wishlist) return false;
+
     // Recherche texte sur les champs textuels concaténés. Sensible aux
     // accents (toLowerCase suffit, on ne normalise pas — coût marginal
     // pour gain marginal sur une biblio FR de jeux étiquetés "à la main").

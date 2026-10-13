@@ -295,7 +295,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
       <header className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-2">
-            <h1 className="text-3xl font-semibold tracking-tight">
+            <h1 className="text-title font-semibold tracking-tight">
               {night.title}
             </h1>
             {hasStarted ? (

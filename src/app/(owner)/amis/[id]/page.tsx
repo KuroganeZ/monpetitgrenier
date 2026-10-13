@@ -46,7 +46,7 @@ export default async function FriendPage({ params }: Props) {
       <header className="flex items-center gap-4">
         <PlayerAvatar name={player.name} size={88} decorative={false} />
         <div className="min-w-0 space-y-1">
-          <h1 className="truncate text-3xl font-semibold tracking-tight">
+          <h1 className="truncate text-title font-semibold tracking-tight">
             {player.name}
           </h1>
           <p className="text-sm text-muted-foreground">

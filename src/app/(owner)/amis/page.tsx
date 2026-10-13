@@ -6,7 +6,8 @@
 // réunir deux fiches d'une même personne, en retirer une.
 
 import Link from "next/link";
-import { ChevronRight, Users } from "lucide-react";
+import { ChevronRight, Plus, Users } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PlayerAvatar } from "@/components/player/player-avatar";
 import { listPlayers } from "@/server/players";
@@ -23,7 +24,7 @@ export default async function FriendsPage() {
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
       <header className="space-y-1">
-        <h1 className="text-3xl font-semibold tracking-tight">Mes amis</h1>
+        <h1 className="text-title font-semibold tracking-tight">Mes amis</h1>
         <p className="text-sm text-muted-foreground">
           Tous ceux avec qui tu as compté des points. Touche un ami pour
           corriger son prénom ou réunir deux fiches.
@@ -35,6 +36,12 @@ export default async function FriendsPage() {
           icon={Users}
           title="Ton carnet est vide"
           description="Il se remplit tout seul : enregistre une partie avec des prénoms, et chaque joueur y apparaîtra."
+          action={
+            <Link href="/parties/nouvelle" className={buttonVariants()}>
+              <Plus />
+              Enregistrer une partie
+            </Link>
+          }
         />
       ) : (
         <ul className="divide-y overflow-hidden rounded-xl bg-card shadow-xs">

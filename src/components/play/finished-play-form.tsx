@@ -198,7 +198,7 @@ export function FinishedPlayForm({
               onClick={() => setDirection(d)}
               aria-pressed={direction === d}
               className={cn(
-                "min-h-11 rounded-lg border px-2 text-sm transition",
+                "min-h-11 rounded-lg border px-2 text-sm transition motion-safe:active:scale-97",
                 direction === d
                   ? "border-amber-500 bg-amber-100 font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-100"
                   : "bg-card hover:bg-muted",
@@ -258,8 +258,10 @@ export function FinishedPlayForm({
               </div>
 
               {isWinner ? (
+                // Monté seulement pour le meneur : pop rejoue à chaque
+                // prise de tête, comme dans le compteur en direct.
                 <Trophy
-                  className="size-4 shrink-0 text-amber-600"
+                  className="size-4 shrink-0 animate-pop text-amber-600"
                   aria-label="En tête"
                 />
               ) : null}
@@ -379,7 +381,7 @@ export function FinishedPlayForm({
                   onClick={() => setContext(c)}
                   aria-pressed={context === c}
                   className={cn(
-                    "min-h-11 rounded-lg border px-2 text-sm transition",
+                    "min-h-11 rounded-lg border px-2 text-sm transition motion-safe:active:scale-97",
                     context === c
                       ? "border-amber-500 bg-amber-100 font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-100"
                       : "bg-card hover:bg-muted",
@@ -402,7 +404,9 @@ export function FinishedPlayForm({
           en faisant défiler vaut mieux qu'un bouton qui cache le travail. */}
       <div className="space-y-2">
         {hasResult ? (
-          <p className="rounded-lg bg-amber-100 px-4 py-3 text-center font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
+          // fade-up à l'apparition (premier score saisi) : l'annonce
+          // arrive au lieu de pousser brutalement le bouton vers le bas.
+          <p className="animate-fade-up rounded-lg bg-amber-100 px-4 py-3 text-center font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
             {sentence}
           </p>
         ) : null}

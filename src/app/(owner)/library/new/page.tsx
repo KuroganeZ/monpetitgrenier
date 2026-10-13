@@ -41,7 +41,7 @@ export default async function NewGamePage({ searchParams }: Props) {
       </Link>
 
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">
+        <h1 className="text-title font-semibold tracking-tight">
           {wishlist ? "Ajouter à la wishlist" : "Ajouter un jeu"}
         </h1>
         <p className="mt-1 text-muted-foreground">

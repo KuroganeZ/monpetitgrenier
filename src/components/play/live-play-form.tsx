@@ -279,7 +279,7 @@ export function LivePlayForm({
                 onClick={() => setDirection(d)}
                 aria-pressed={direction === d}
                 className={cn(
-                  "min-h-11 rounded-lg border px-2 text-sm transition",
+                  "min-h-11 rounded-lg border px-2 text-sm transition motion-safe:active:scale-97",
                   direction === d
                     ? "border-amber-500 bg-amber-100 font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-100"
                     : "bg-card hover:bg-muted",
@@ -371,7 +371,9 @@ export function LivePlayForm({
             <div
               key={line.key}
               className={cn(
-                "rounded-xl border border-transparent bg-card p-3 shadow-xs",
+                // transition-colors : la carte du meneur se teinte en
+                // douceur au lieu de clignoter quand la tête change.
+                "rounded-xl border border-transparent bg-card p-3 shadow-xs transition-colors",
                 isLeader && "border-amber-400 bg-amber-50 dark:bg-amber-900/20",
               )}
             >
@@ -381,8 +383,10 @@ export function LivePlayForm({
                   <p className="flex items-center gap-1.5 truncate font-medium">
                     {line.name}
                     {isLeader ? (
+                      // Le trophée n'est monté que pour le meneur : pop
+                      // joue à chaque prise de tête, pas à chaque point.
                       <Trophy
-                        className="size-4 shrink-0 text-amber-600"
+                        className="size-4 shrink-0 animate-pop text-amber-600"
                         aria-label="En tête"
                       />
                     ) : null}
@@ -394,7 +398,14 @@ export function LivePlayForm({
                     </p>
                   ) : null}
                 </div>
-                <span className="text-3xl font-semibold tabular-nums">
+                {/* key = le score : chaque changement remonte le <span>,
+                    ce qui rejoue « bump ». Le téléphone est posé au milieu
+                    de la table ; ce petit toc confirme de loin que le
+                    point est bien compté, sans relire le chiffre. */}
+                <span
+                  key={line.score}
+                  className="animate-bump text-3xl font-semibold tabular-nums"
+                >
                   {line.score}
                 </span>
               </div>
@@ -442,7 +453,7 @@ export function LivePlayForm({
                 onClick={() => setStep(s)}
                 aria-pressed={step === s}
                 className={cn(
-                  "min-h-11 rounded-lg border text-sm transition",
+                  "min-h-11 rounded-lg border text-sm transition motion-safe:active:scale-97",
                   step === s
                     ? "border-amber-500 bg-amber-100 font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-100"
                     : "bg-card hover:bg-muted",

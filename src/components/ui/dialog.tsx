@@ -43,9 +43,16 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  sheet = false,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
+  /**
+   * Panneau qui monte du bas de l'écran sur téléphone (sous le pouce),
+   * fenêtre centrée dès sm. Sans marge intérieure : le contenu pose ses
+   * propres bandes (en-tête, zone qui défile, pied).
+   */
+  sheet?: boolean
 }) {
   return (
     <DialogPortal>
@@ -54,6 +61,12 @@ function DialogContent({
         data-slot="dialog-content"
         className={cn(
           "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          sheet && [
+            "flex max-h-[85dvh] flex-col gap-0 p-0",
+            "top-auto bottom-0 left-0 max-w-full translate-x-0 translate-y-0 rounded-b-none pb-[env(safe-area-inset-bottom)]",
+            "data-open:slide-in-from-bottom-8",
+            "sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:pb-0",
+          ],
           className
         )}
         {...props}

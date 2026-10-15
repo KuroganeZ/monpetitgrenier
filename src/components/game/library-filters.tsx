@@ -401,14 +401,7 @@ export function LibraryFilters({
       <Dialog open={panelOpen} onOpenChange={setPanelOpen}>
         {/* Sur téléphone, le panneau monte du bas de l'écran, sous le
             pouce ; dès sm, il redevient une fenêtre centrée. */}
-        <DialogContent
-          className={cn(
-            "flex max-h-[85dvh] flex-col gap-0 p-0",
-            "top-auto bottom-0 left-0 max-w-full translate-x-0 translate-y-0 rounded-b-none pb-[env(safe-area-inset-bottom)]",
-            "data-open:slide-in-from-bottom-8",
-            "sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:pb-0",
-          )}
-        >
+        <DialogContent sheet>
           <DialogHeader className="border-b px-4 py-3">
             <DialogTitle>Filtres</DialogTitle>
           </DialogHeader>

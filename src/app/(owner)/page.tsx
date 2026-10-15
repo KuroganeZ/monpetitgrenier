@@ -30,6 +30,10 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LibraryFilters } from "@/components/game/library-filters";
 import { LibraryTable } from "@/components/game/library-table";
+import {
+  CoverQuickActions,
+  type QuickGame,
+} from "@/components/library/cover-quick-actions";
 import { GameCover } from "@/components/library/game-cover";
 import { NextNightTicket } from "@/components/library/next-night-ticket";
 import { TonightResults } from "@/components/library/tonight-results";
@@ -45,9 +49,12 @@ import { findOrphanExtensions } from "@/lib/extensions";
 import { computeInsights } from "@/lib/insights";
 import { parseTonightParams, pickTonight } from "@/lib/tonight";
 import { formatSinceShort } from "@/lib/format-date";
+import { formatDuration, formatPlayersLong } from "@/lib/format-game";
 import { listGames } from "@/server/games";
 import { listGameTypes } from "@/server/game-types";
 import { getNextNightSummary } from "@/server/home";
+import { listAidSummaries } from "@/server/player-aid";
+import { proposeGameAction } from "@/app/(owner)/nights/[id]/actions";
 import {
   getPlayAggregates,
   getTypicalPlayersCount,
@@ -80,6 +87,7 @@ export default async function LudothequePage({ searchParams }: Props) {
     nextNight,
     typicalPlayers,
     playDates,
+    aids,
   ] = await Promise.all([
     listGames(),
     listGameTypes(),
@@ -88,6 +96,7 @@ export default async function LudothequePage({ searchParams }: Props) {
     getNextNightSummary(),
     getTypicalPlayersCount(),
     listPlayDates(),
+    listAidSummaries(),
   ]);
 
   const filtered = applyLibraryFilters(allGames, filters);
@@ -135,6 +144,28 @@ export default async function LudothequePage({ searchParams }: Props) {
 
   const neverPlayed = (id: string) => !playContext.playedAtLeastOnceIds.has(id);
   const playCount = (id: string) => playStats.get(id)?.playCount ?? 0;
+
+  // Ce que le panneau d'actions rapides doit savoir de chaque boîte
+  // affichée (appui long). Construit côté serveur : le composant client ne
+  // reçoit que ces quelques champs, pas les fiches entières.
+  const quickGames: Record<string, QuickGame> = {};
+  for (const g of [...displayGames, ...revive]) {
+    const duration = formatDuration(g.durationMin, g.durationMax);
+    quickGames[g.id] = {
+      id: g.id,
+      name: g.name,
+      src: g.thumbnailUrl ?? g.imageUrl,
+      meta: [formatPlayersLong(g.minPlayers, g.maxPlayers), duration]
+        .filter(Boolean)
+        .join(" · "),
+      href: g.wishlist ? `/wishlist/${g.id}` : `/library/${g.id}`,
+      wishlist: g.wishlist,
+      hasAid: aids.has(g.id),
+    };
+  }
+  const quickNight = nextNight
+    ? { id: nextNight.id, title: nextNight.title, gameIds: nextNight.gameIds }
+    : null;
 
   // « Ce soir ? » : le moteur de l'ancienne page, appliqué aux jeux de
   // base possédés (une extension seule ne se sort pas).
@@ -305,7 +336,12 @@ export default async function LudothequePage({ searchParams }: Props) {
               </div>
               {/* Étagère horizontale, bord à bord : on fait défiler du pouce
               comme on parcourt une rangée de boîtes. */}
-              <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <CoverQuickActions
+                games={quickGames}
+                nextNight={quickNight}
+                proposeAction={proposeGameAction}
+                className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
                 {revive.map((g) => {
                   const last = playStats.get(g.id)?.lastPlayedAt ?? null;
                   return (
@@ -319,7 +355,7 @@ export default async function LudothequePage({ searchParams }: Props) {
                     />
                   );
                 })}
-              </div>
+              </CoverQuickActions>
             </section>
           ) : null}
 
@@ -344,9 +380,21 @@ export default async function LudothequePage({ searchParams }: Props) {
           ) : (
             <section className="space-y-3" aria-labelledby="collection">
               {discovery ? (
-                <h2 id="collection" className="font-heading text-lg font-bold">
-                  Toute la collection
-                </h2>
+                <div className="space-y-0.5">
+                  <h2
+                    id="collection"
+                    className="font-heading text-lg font-bold"
+                  >
+                    Toute la collection
+                  </h2>
+                  {/* Le geste ne se devine pas : on le dit une fois, ici. */}
+                  <p className="text-xs text-muted-foreground md:hidden">
+                    Garde le doigt sur une boîte pour ses actions rapides.
+                  </p>
+                  <p className="hidden text-xs text-muted-foreground md:block">
+                    Clic droit sur une boîte pour ses actions rapides.
+                  </p>
+                </div>
               ) : (
                 <h2 id="collection" className="sr-only">
                   Résultats
@@ -355,7 +403,12 @@ export default async function LudothequePage({ searchParams }: Props) {
               {filters.view === "table" ? (
                 <LibraryTable games={displayGames} />
               ) : (
-                <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+                <CoverQuickActions
+                  games={quickGames}
+                  nextNight={quickNight}
+                  proposeAction={proposeGameAction}
+                  className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6"
+                >
                   {displayGames.map((g) => (
                     <GameCover
                       key={g.id}
@@ -364,7 +417,7 @@ export default async function LudothequePage({ searchParams }: Props) {
                       neverPlayed={!g.wishlist && neverPlayed(g.id)}
                     />
                   ))}
-                </div>
+                </CoverQuickActions>
               )}
             </section>
           )}

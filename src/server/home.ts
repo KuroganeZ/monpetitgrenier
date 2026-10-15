@@ -16,6 +16,8 @@ export type NextNightSummary = {
   yesCount: number;
   maybeCount: number;
   gameCount: number;
+  /** Jeux déjà proposés : on ne les repropose pas depuis la ludothèque. */
+  gameIds: string[];
   /** Jeu en tête des votes (null si aucun vote). */
   topGame: { name: string; voteCount: number } | null;
 };
@@ -32,6 +34,7 @@ export async function getNextNightSummary(): Promise<NextNightSummary | null> {
       participants: { select: { rsvp: true } },
       nightGames: {
         select: {
+          gameId: true,
           game: { select: { name: true } },
           _count: { select: { votes: true } },
         },
@@ -51,6 +54,7 @@ export async function getNextNightSummary(): Promise<NextNightSummary | null> {
     yesCount: next.participants.filter((p) => p.rsvp === "YES").length,
     maybeCount: next.participants.filter((p) => p.rsvp === "MAYBE").length,
     gameCount: next.nightGames.length,
+    gameIds: next.nightGames.map((ng) => ng.gameId),
     topGame:
       top && top._count.votes > 0
         ? { name: top.game.name, voteCount: top._count.votes }

@@ -65,8 +65,13 @@ export function GameCover({
   return (
     <Link
       href={href}
+      // Repère pour l'appui long (cf. CoverQuickActions), qui écoute la
+      // grille entière plutôt que chaque boîte.
+      data-cover-id={game.id}
       className={cn(
-        "group flex min-w-0 flex-col gap-1.5 rounded-lg outline-offset-4",
+        // Pas de menu « aperçu du lien » d'iOS ni de sélection de texte
+        // sous le doigt : l'appui long ouvre nos actions rapides.
+        "group flex min-w-0 select-none flex-col gap-1.5 rounded-lg outline-offset-4 [-webkit-touch-callout:none]",
         "transition-transform duration-150 motion-safe:active:scale-97",
         className,
       )}

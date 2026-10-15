@@ -29,7 +29,6 @@ import {
   type Mood,
   type TonightQuery,
 } from "@/lib/tonight";
-import { cn } from "@/lib/utils";
 
 const PLAYER_OPTIONS = ["1", "2", "3", "4", "5", "6", "7", "8"].map((v) => ({
   value: v,
@@ -112,14 +111,7 @@ export function TonightSheet({
       )}
 
       <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent
-          className={cn(
-            "flex max-h-[90dvh] flex-col gap-0 p-0",
-            "top-auto bottom-0 left-0 max-w-full translate-x-0 translate-y-0 rounded-b-none pb-[env(safe-area-inset-bottom)]",
-            "data-open:slide-in-from-bottom-8",
-            "sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:pb-0",
-          )}
-        >
+        <DialogContent sheet className="max-h-[90dvh]">
           <DialogHeader className="border-b px-4 py-3">
             <DialogTitle>Ce soir ?</DialogTitle>
           </DialogHeader>

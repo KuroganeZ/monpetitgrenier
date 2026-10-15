@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { BggAuthError, searchGames } from "@/lib/bgg";
+import { parseBggIdInput } from "@/lib/bgg-search-rank";
 import { logger } from "@/lib/logger";
 
 export async function GET(request: Request) {
@@ -16,7 +17,9 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const q = url.searchParams.get("q")?.trim() ?? "";
-  if (q.length < 2) {
+  // Deux lettres minimum pour un nom, mais un numéro BGG peut n'avoir
+  // qu'un chiffre.
+  if (q.length < 2 && !parseBggIdInput(q)) {
     return NextResponse.json({ results: [] });
   }
 

@@ -23,13 +23,37 @@ export class BggInvalidUsernameError extends Error {
 
 export type BggSearchResult = {
   bggId: number;
+  /**
+   * Le nom qui correspond à la recherche. Souvent un nom ALTERNATIF :
+   * chercher « Les Aventuriers du Rail » renvoie ce nom-là, pas le nom
+   * principal anglais « Ticket to Ride ».
+   */
   name: string;
   yearPublished: number | null;
+  /** BGG classe les extensions à part (type boardgameexpansion). */
+  isExpansion: boolean;
+  // Champs d'enrichissement, remplis par un second appel /thing groupé
+  // (cf. searchGames). Absents si BGG n'a pas répondu à temps : la
+  // recherche reste utilisable avec le seul nom.
+  /** Nom principal BGG, quand il diffère du nom trouvé. */
+  primaryName?: string | null;
+  thumbnailUrl?: string | null;
+  minPlayers?: number;
+  maxPlayers?: number;
+  minPlayTime?: number | null;
+  maxPlayTime?: number | null;
+  /** Nombre de notes BGG : notre mesure de popularité pour trier. */
+  usersRated?: number | null;
 };
 
 export type BggGameDetails = {
   bggId: number;
   name: string;
+  /** Autres noms connus de BGG (éditions étrangères, titres français…). */
+  alternateNames: string[];
+  yearPublished: number | null;
+  isExpansion: boolean;
+  usersRated: number | null;
   description: string | null;
   imageUrl: string | null;
   thumbnailUrl: string | null;
@@ -60,19 +84,101 @@ const parser = new XMLParser({
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
+// Entités nommées rencontrées dans les textes BGG. Les références
+// numériques (&#233;, &#x2013;) sont, elles, décodées génériquement.
+const NAMED_ENTITIES: Record<string, string> = {
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  ndash: "–",
+  mdash: "—",
+  hellip: "…",
+  lsquo: "‘",
+  rsquo: "’",
+  ldquo: "“",
+  rdquo: "”",
+  laquo: "«",
+  raquo: "»",
+  bull: "•",
+  middot: "·",
+  times: "×",
+  deg: "°",
+  copy: "©",
+  reg: "®",
+  trade: "™",
+  eacute: "é",
+  egrave: "è",
+  ecirc: "ê",
+  agrave: "à",
+  acirc: "â",
+  ccedil: "ç",
+  icirc: "î",
+  ocirc: "ô",
+  ucirc: "û",
+  auml: "ä",
+  ouml: "ö",
+  uuml: "ü",
+  szlig: "ß",
+};
+
+function fromCodePointSafe(code: number, original: string): string {
+  return Number.isInteger(code) && code > 0 && code <= 0x10ffff
+    ? String.fromCodePoint(code)
+    : original;
+}
+
+/**
+ * Répare un texte UTF-8 qui a été lu comme du Latin-1 : « Ã© » au lieu
+ * de « é ». Certaines fiches BGG sont stockées ainsi (double encodage).
+ *
+ * Prudent par construction : on ne touche au texte que s'il contient le
+ * motif typique ET que la réinterprétation en UTF-8 est valide. Un vrai
+ * nom en Latin-1 donnerait une séquence invalide, et resterait intact.
+ */
+function repairMojibake(s: string): string {
+  if (!/[\u00C2-\u00F4][\u0080-\u00BF]/.test(s)) return s;
+  // Un caractère au-delà de Latin-1 prouve que le texte n'est pas une
+  // simple suite d'octets mal lue.
+  for (const c of s) if (c.charCodeAt(0) > 0xff) return s;
+  try {
+    const bytes = Uint8Array.from(s, (c) => c.charCodeAt(0));
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return s;
+  }
+}
+
+/**
+ * Décode les entités HTML d'un texte BGG et répare son encodage.
+ *
+ * Le lecteur XML ne décode que les cinq entités XML (&amp;, &lt;…). Or
+ * BGG emploie partout des références numériques — « Pok&#233;mon »,
+ * « &#8211; » — que l'app affichait telles quelles. Les descriptions sont
+ * même échappées deux fois (&amp;#233;), d'où ce second passage.
+ *
+ * &amp; est décodé EN DERNIER : « &amp;#233; » doit donner « &#233; »
+ * (un texte qui parle d'entités), pas « é ».
+ */
 export function decodeHtmlEntities(s: string | null | undefined): string | null {
   if (!s) return null;
-  return String(s)
-    .replace(/&#10;/g, "\n")
-    .replace(/&#13;/g, "\r")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#039;/g, "'")
-    .replace(/&apos;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .trim();
+  const decoded = String(s)
+    .replace(/&#(\d+);/g, (m, d: string) => fromCodePointSafe(Number(d), m))
+    .replace(/&#x([0-9a-f]+);/gi, (m, h: string) =>
+      fromCodePointSafe(parseInt(h, 16), m),
+    )
+    .replace(/&([a-z]+);/gi, (m, name: string) =>
+      name.toLowerCase() === "amp" ? m : (NAMED_ENTITIES[name] ?? m),
+    )
+    .replace(/&amp;/g, "&");
+  const out = repairMojibake(decoded).trim();
+  return out.length > 0 ? out : null;
+}
+
+/** decodeHtmlEntities pour un nom : jamais null, chaîne vide au pire. */
+function decodeName(v: unknown): string {
+  return decodeHtmlEntities(attrText(v)) ?? "";
 }
 
 function toArray<T>(v: T | T[] | undefined): T[] {
@@ -127,14 +233,16 @@ export function parseSearchXml(xml: string): BggSearchResult[] {
     return {
       bggId: id ?? 0,
       // attrText : les noms purement numériques ("1830") arrivent en number.
-      name: attrText(name),
+      name: decodeName(name),
       yearPublished: toNumberOrNull(year),
+      isExpansion:
+        (item as Record<string, unknown>)["@_type"] === "boardgameexpansion",
     };
   });
 
-  return results
-    .filter((r) => r.bggId > 0 && r.name.length > 0)
-    .slice(0, 15);
+  // Pas de plafond ici : le choix des meilleurs résultats se fait après,
+  // une fois connue la popularité de chacun (cf. lib/bgg-search-rank.ts).
+  return results.filter((r) => r.bggId > 0 && r.name.length > 0);
 }
 
 /**
@@ -156,16 +264,22 @@ function mapDetailsItem(
   const primary = names.find((n) => n["@_type"] === "primary") ?? names[0];
 
   const links = toArray<LinkNode>(item.link as LinkNode | LinkNode[] | undefined);
-  const designer = attrText(
+  const designer = decodeName(
     links.find((l) => l["@_type"] === "boardgamedesigner")?.["@_value"],
   );
-  const publisher = attrText(
+  const publisher = decodeName(
     links.find((l) => l["@_type"] === "boardgamepublisher")?.["@_value"],
   );
+  const primaryName = decodeName(primary?.["@_value"]);
+  const alternateNames = names
+    .filter((n) => n !== primary)
+    .map((n) => decodeName(n["@_value"]))
+    .filter((n) => n.length > 0 && n !== primaryName);
 
   const stats = item.statistics as
-    | { ratings?: { averageweight?: ValueAttr } }
+    | { ratings?: { averageweight?: ValueAttr; usersrated?: ValueAttr } }
     | undefined;
+  const usersRated = toNumberOrNull(stats?.ratings?.usersrated?.["@_value"]);
   const weightRaw = stats?.ratings?.averageweight?.["@_value"];
   const weight = toNumberOrNull(weightRaw);
   const complexity = weight && weight > 0 ? weight : null;
@@ -187,8 +301,14 @@ function mapDetailsItem(
 
   return {
     bggId,
-    // attrText : noms purement numériques ("1830", "504") arrivent en number.
-    name: attrText(primary?.["@_value"]),
+    // decodeName → attrText : noms purement numériques ("1830") gardés.
+    name: primaryName,
+    alternateNames,
+    yearPublished: toNumberOrNull(
+      (item.yearpublished as ValueAttr | undefined)?.["@_value"],
+    ),
+    isExpansion: item["@_type"] === "boardgameexpansion",
+    usersRated,
     description: decodeHtmlEntities(item.description as string | undefined),
     imageUrl: typeof item.image === "string" ? (item.image as string) : null,
     thumbnailUrl:
@@ -265,7 +385,7 @@ export function parseCollectionXml(xml: string): BggCollectionItem[] {
   const byId = new Map<number, BggCollectionItem>();
   for (const item of toArray(parsed?.items?.item)) {
     const bggId = toNumberOrNull(item["@_objectid"]) ?? 0;
-    const name = nodeText(item.name);
+    const name = decodeHtmlEntities(nodeText(item.name)) ?? "";
     if (bggId <= 0 || name.length === 0) continue;
 
     const status = (item.status ?? {}) as Record<string, unknown>;

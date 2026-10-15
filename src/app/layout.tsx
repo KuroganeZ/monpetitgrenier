@@ -26,7 +26,7 @@ const fraunces = Fraunces({
 export const metadata: Metadata = {
   title: "Mon Petit Grenier",
   description:
-    "Organise tes soirées jeux et gère ta bibliothèque de jeux de société.",
+    "Organise tes soirées jeux et gère ta ludothèque de jeux de société.",
   // Le manifeste est défini dans app/manifest.ts et servi sur /manifest.webmanifest.
   // Next attache automatiquement le <link rel="manifest"> ici.
   manifest: "/manifest.webmanifest",

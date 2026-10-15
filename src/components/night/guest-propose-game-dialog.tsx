@@ -198,7 +198,7 @@ export function GuestProposeGameDialog({
           !canPropose
             ? cannotProposeReason
             : availableGames.length === 0
-              ? "Plus aucun jeu disponible dans la bibliothèque"
+              ? "Plus aucun jeu disponible dans la ludothèque"
               : undefined
         }
         className="w-full sm:w-auto"
@@ -216,7 +216,7 @@ export function GuestProposeGameDialog({
       >
         <DialogContent className="max-h-[85vh] gap-4 overflow-hidden sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Propose un jeu de la bibliothèque</DialogTitle>
+            <DialogTitle>Propose un jeu de la ludothèque</DialogTitle>
             <DialogDescription>
               Choisis un jeu, il rejoindra la liste des jeux proposés et les
               autres pourront voter pour. Tu pourras le retirer ensuite si tu

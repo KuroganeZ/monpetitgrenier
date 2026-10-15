@@ -166,8 +166,8 @@ export function LibraryFilters({
     if ("hideExt" in next) apply("hideExt", next.hideExt);
     // nom = défaut → param omis, comme pour la vue.
     if ("sort" in next) apply("sort", next.sort === "nom" ? null : next.sort);
-    // table = défaut → on omet le param ; grid = explicite → on le persiste
-    if ("view" in next) apply("view", next.view === "table" ? null : next.view);
+    // grille = défaut → on omet le param ; la liste est explicite.
+    if ("view" in next) apply("view", next.view === "grid" ? null : next.view);
     if ("status" in next)
       apply("status", next.status === "all" ? null : next.status);
     const qs = sp.toString();
@@ -263,7 +263,7 @@ export function LibraryFilters({
     // repart à « Nom » : il figure dans les pastilles, l'effacer avec le
     // reste est ce qu'on attend.
     const sp = new URLSearchParams();
-    if (initial.view === "grid") sp.set("view", "grid");
+    if (initial.view === "table") sp.set("view", "table");
     if (!hideStatusToggle && initial.status !== "all") {
       sp.set("status", initial.status);
     }
@@ -311,7 +311,7 @@ export function LibraryFilters({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Chercher un jeu"
-            aria-label="Chercher dans ta bibliothèque"
+            aria-label="Chercher dans ta ludothèque"
             className="pl-9"
           />
         </div>

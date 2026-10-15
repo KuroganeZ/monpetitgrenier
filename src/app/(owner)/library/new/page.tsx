@@ -25,10 +25,10 @@ type Props = {
 export default async function NewGamePage({ searchParams }: Props) {
   const sp = await searchParams;
   const wishlist = sp.wishlist === "1";
-  const backHref = wishlist ? "/wishlist" : "/library";
+  const backHref = wishlist ? "/?status=wishlist" : "/";
   const backLabel = wishlist
     ? "Retour à la wishlist"
-    : "Retour à la bibliothèque";
+    : "Retour à la ludothèque";
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">

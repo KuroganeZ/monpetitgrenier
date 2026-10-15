@@ -124,7 +124,7 @@ export async function deleteGameAction(
   try {
     const result = await deleteGame(id);
     if (result.ok) {
-      revalidatePath("/library");
+      revalidatePath("/");
       revalidatePath("/wishlist");
     }
     return result;
@@ -160,7 +160,7 @@ export async function linkExtensionAction(
     revalidatePath(`/library/${extensionId}`);
     revalidatePath(`/wishlist/${parentId}`);
     revalidatePath(`/wishlist/${extensionId}`);
-    revalidatePath("/library");
+    revalidatePath("/");
     revalidatePath("/wishlist");
     return { ok: true };
   } catch (err) {
@@ -182,7 +182,7 @@ export async function unlinkExtensionAction(
     await unlinkExtensionFromGame(extensionId);
     revalidatePath(`/library/${extensionId}`);
     revalidatePath(`/wishlist/${extensionId}`);
-    revalidatePath("/library");
+    revalidatePath("/");
     revalidatePath("/wishlist");
     return { ok: true };
   } catch (err) {
@@ -213,7 +213,7 @@ export async function toggleWishlistAction(
     const { wishlist } = await toggleGameWishlist(id);
     // Le statut a basculé : les deux listes et les deux URLs canoniques
     // sont impactées.
-    revalidatePath("/library");
+    revalidatePath("/");
     revalidatePath("/wishlist");
     revalidatePath(`/library/${id}`);
     revalidatePath(`/wishlist/${id}`);

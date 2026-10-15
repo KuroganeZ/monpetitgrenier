@@ -612,7 +612,7 @@ export function ShelfView({
             <h1 style={{ margin: 0, font: `400 27px ${FONT_SERIF}`, color: "#f2e2c2" }}>
               La Bibliothèque
             </h1>
-            <Link href="/library" className="transition hover:opacity-80" style={{ display: "inline-flex", alignItems: "center", gap: 5, font: `700 11.5px ${FONT_SANS}`, color: "#a98d68" }}>
+            <Link href="/" className="transition hover:opacity-80" style={{ display: "inline-flex", alignItems: "center", gap: 5, font: `700 11.5px ${FONT_SANS}`, color: "#a98d68" }}>
               <ArrowLeft size={13} />
               Vue classique
             </Link>

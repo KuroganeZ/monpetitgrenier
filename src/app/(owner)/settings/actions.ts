@@ -66,7 +66,7 @@ export async function createGameTypeAction(
       emoji: parsed.data.emoji || null,
     });
     revalidatePath("/settings");
-    revalidatePath("/library");
+    revalidatePath("/");
     revalidatePath("/wishlist");
     return { ok: true };
   } catch (err) {
@@ -109,7 +109,7 @@ export async function updateGameTypeAction(
       emoji: parsed.data.emoji || null,
     });
     revalidatePath("/settings");
-    revalidatePath("/library");
+    revalidatePath("/");
     revalidatePath("/wishlist");
     return { ok: true };
   } catch (err) {
@@ -127,7 +127,7 @@ export async function deleteGameTypeAction(
   try {
     await deleteGameType(id);
     revalidatePath("/settings");
-    revalidatePath("/library");
+    revalidatePath("/");
     revalidatePath("/wishlist");
     return { ok: true };
   } catch (err) {
@@ -150,7 +150,7 @@ export async function seedDefaultGameTypesAction(): Promise<
   try {
     const { count } = await seedDefaultGameTypes();
     revalidatePath("/settings");
-    revalidatePath("/library");
+    revalidatePath("/");
     revalidatePath("/wishlist");
     return { ok: true, count };
   } catch (err) {
@@ -189,7 +189,7 @@ export async function backfillThumbnailsAction(): Promise<
       updated++;
     }
 
-    revalidatePath("/library");
+    revalidatePath("/");
     revalidatePath("/wishlist");
     return { ok: true, updated, missing: games.length - updated };
   } catch (err) {

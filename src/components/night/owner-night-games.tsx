@@ -283,7 +283,7 @@ export function OwnerNightGames({
         <EmptyState
           icon={Gamepad2}
           title="Aucun jeu proposé"
-          description="Propose des jeux depuis ta bibliothèque pour que les invités puissent voter."
+          description="Propose des jeux depuis ta ludothèque pour que les invités puissent voter."
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -496,7 +496,7 @@ export function OwnerNightGames({
             <DialogDescription>
               {availableGames.length} jeu
               {availableGames.length > 1 ? "x" : ""} disponible
-              {availableGames.length > 1 ? "s" : ""} dans ta bibliothèque.
+              {availableGames.length > 1 ? "s" : ""} dans ta ludothèque.
             </DialogDescription>
           </DialogHeader>
 

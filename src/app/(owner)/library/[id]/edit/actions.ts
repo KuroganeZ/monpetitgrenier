@@ -29,7 +29,7 @@ export async function makeUpdateGameAction(gameId: string) {
       const { id } = await updateGame(gameId, parsed.data, session.user.id);
       // On invalide les deux listes et les deux URLs canoniques car le
       // statut wishlist a pu basculer dans cette update.
-      revalidatePath("/library");
+      revalidatePath("/");
       revalidatePath("/wishlist");
       revalidatePath(`/library/${id}`);
       revalidatePath(`/wishlist/${id}`);

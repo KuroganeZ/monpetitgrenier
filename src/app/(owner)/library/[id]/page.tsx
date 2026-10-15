@@ -92,10 +92,10 @@ export default async function LibraryGameDetailPage({
         plays={plays}
         logPlayAction={logPlayAction}
         deletePlayAction={deletePlayAction}
-        backHref="/library"
-        backLabel="Retour à la bibliothèque"
+        backHref="/"
+        backLabel="Retour à la ludothèque"
         deleteAction={deleteGameAction}
-        redirectAfterDelete="/library"
+        redirectAfterDelete="/"
         toggleWishlistAction={toggleWishlistAction}
         linkableGames={linkableGames}
         linkExtensionAction={linkExtensionAction}

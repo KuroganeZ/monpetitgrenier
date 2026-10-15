@@ -79,7 +79,7 @@ describe("parseLibraryFilters", () => {
       minRating: null,
       typeIds: [],
       hideExtensions: false,
-      view: "table",
+      view: "grid",
       sort: "nom",
       status: "all",
     });
@@ -120,7 +120,7 @@ describe("parseLibraryFilters", () => {
   it("ne reconnaît que 'grid' pour la vue, sinon 'table'", () => {
     expect(parseLibraryFilters({ view: "grid" }).view).toBe("grid");
     expect(parseLibraryFilters({ view: "table" }).view).toBe("table");
-    expect(parseLibraryFilters({ view: "autre" }).view).toBe("table");
+    expect(parseLibraryFilters({ view: "autre" }).view).toBe("grid");
   });
 
   it("ignore les paramètres fournis sous forme de tableau", () => {
@@ -264,7 +264,7 @@ describe("hasActiveFilters", () => {
   });
 
   it("ignore la vue, le tri et le statut (pas des filtres)", () => {
-    expect(hasActiveFilters({ ...defaults(), view: "grid" })).toBe(false);
+    expect(hasActiveFilters({ ...defaults(), view: "table" })).toBe(false);
     expect(hasActiveFilters({ ...defaults(), sort: "dormance" })).toBe(false);
   });
 });

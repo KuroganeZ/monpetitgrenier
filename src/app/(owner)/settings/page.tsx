@@ -46,7 +46,7 @@ export default async function SettingsPage() {
           <p className="text-sm text-muted-foreground">
             Classe tes jeux par <em>Type de jeu</em>, <em>Mécaniques</em>,{" "}
             <em>Ambiance</em> et <em>Univers</em>. Affichés en badge sur
-            chaque jeu et utilisables comme filtre dans la bibliothèque.
+            chaque jeu et utilisables comme filtre dans la ludothèque.
           </p>
         </div>
         <GameTypesManager

@@ -18,14 +18,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
-  Bookmark,
   Dices,
   History,
   Library,
   LogOut,
   PartyPopper,
   Settings,
-  Sparkles,
   Trophy,
   Users,
 } from "lucide-react";
@@ -67,28 +65,11 @@ export default async function OwnerLayout({
               prend le relais sur mobile. */}
           <nav className="hidden items-center gap-1 text-sm md:flex">
             <Link
-              href="/tonight"
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
-            >
-              <Sparkles className="text-mustard-600" />
-              Ce soir ?
-            </Link>
-            <Link
-              href="/library"
+              href="/"
               className={buttonVariants({ variant: "ghost", size: "sm" })}
             >
               <Library />
-              Bibliothèque
-            </Link>
-            <Link
-              href="/library?status=wishlist"
-              className={cn(
-                buttonVariants({ variant: "ghost", size: "sm" }),
-                "md:max-lg:hidden",
-              )}
-            >
-              <Bookmark />
-              Wishlist
+              Ludothèque
             </Link>
             <Link
               href="/nights"
@@ -98,8 +79,18 @@ export default async function OwnerLayout({
               Soirées
             </Link>
             <Link
-              href="/leaderboard"
+              href="/amis"
               className={buttonVariants({ variant: "ghost", size: "sm" })}
+            >
+              <Users />
+              Amis
+            </Link>
+            <Link
+              href="/leaderboard"
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "sm" }),
+                "md:max-lg:hidden",
+              )}
             >
               <Trophy />
               Classements
@@ -110,12 +101,15 @@ export default async function OwnerLayout({
               Icônes seules : `title` donne le libellé au survol. */}
           <div className="hidden items-center gap-1 text-sm md:flex">
             <Link
-              href="/amis"
-              className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-              aria-label="Mes amis"
-              title="Mes amis"
+              href="/leaderboard"
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "icon-sm" }),
+                "lg:hidden",
+              )}
+              aria-label="Classements"
+              title="Classements"
             >
-              <Users />
+              <Trophy />
             </Link>
             <Link
               href="/history"

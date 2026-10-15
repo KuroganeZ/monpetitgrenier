@@ -1,8 +1,13 @@
 // Recherche dans BoardGameGeek + import en un clic.
 //
 // - Input avec debounce (400ms)
-// - Appelle /api/bgg/search?q=...
-// - Liste les résultats avec un bouton "Importer"
+// - Appelle /api/bgg/search?q=... — par nom, par lien de page BGG, ou
+//   par numéro (cf. parseBggIdInput)
+// - Chaque résultat montre de quoi reconnaître le bon jeu : vignette,
+//   année, joueurs, durée, « Extension ». La première version n'affichait
+//   qu'un nom et une année : impossible de distinguer le jeu de base de
+//   ses vingt variantes.
+// - Liste les résultats avec un bouton "Ajouter"
 // - Sur clic : appelle importAction(bggId)
 //   - Si déjà importé : toast + bouton pour aller voir le jeu existant
 //   - Sinon : toast succès + redirect vers la fiche du nouveau jeu
@@ -11,19 +16,16 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, Search } from "lucide-react";
+import { Clock, Dices, Link2, Loader2, Plus, Puzzle, Search, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { BggSearchResult } from "@/lib/bgg-parse";
+import { parseBggIdInput } from "@/lib/bgg-search-rank";
+import { formatDuration, formatPlayers } from "@/lib/format-game";
 
 const BGG_REGISTER_URL = "https://boardgamegeek.com/using_the_xml_api";
-
-type BggSearchResult = {
-  bggId: number;
-  name: string;
-  yearPublished: number | null;
-};
 
 type ImportResult =
   | { ok: true; id: string; wishlist: boolean }
@@ -32,7 +34,7 @@ type ImportResult =
 type Props = {
   importAction: (
     bggId: number,
-    options?: { wishlist?: boolean },
+    options?: { wishlist?: boolean; name?: string },
   ) => Promise<ImportResult>;
   /**
    * Si true, le jeu importé sera classé en wishlist et la redirection
@@ -58,7 +60,7 @@ export function BggSearch({
 
   useEffect(() => {
     const trimmed = query.trim();
-    if (trimmed.length < 2) {
+    if (trimmed.length < 2 && !parseBggIdInput(trimmed)) {
       // Reset différé via setTimeout(0) : on évite tout setState synchrone
       // dans le corps de l'effet (règle react-hooks/set-state-in-effect,
       // qui prévient les cascades de renders).
@@ -116,10 +118,15 @@ export function BggSearch({
     return () => clearTimeout(handle);
   }, [query]);
 
-  function handleImport(bggId: number) {
-    setImportingId(bggId);
+  function handleImport(r: BggSearchResult) {
+    setImportingId(r.bggId);
     startTransition(async () => {
-      const result = await importAction(bggId, { wishlist: addToWishlist });
+      // On transmet le nom AFFICHÉ : souvent le titre français trouvé par
+      // la recherche. Le serveur ne le garde que s'il est connu de BGG.
+      const result = await importAction(r.bggId, {
+        wishlist: addToWishlist,
+        name: r.name,
+      });
       setImportingId(null);
 
       if (!result.ok) {
@@ -161,18 +168,35 @@ export function BggSearch({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Catan, Codenames, Wingspan..."
-          className="pl-9"
+          placeholder="Nom du jeu, ou lien de sa page BGG"
+          aria-label="Chercher un jeu sur BoardGameGeek"
+          className="pl-9 pr-9"
           autoFocus
+          // Un lien collé ne doit pas être « corrigé » par le clavier.
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
         />
         {searching ? (
           <Loader2 className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
         ) : null}
       </div>
 
-      {query.trim().length > 0 && query.trim().length < 2 ? (
+      {query.trim().length > 0 &&
+      query.trim().length < 2 &&
+      !parseBggIdInput(query) ? (
         <p className="text-xs text-muted-foreground">
           Tape au moins 2 caractères.
+        </p>
+      ) : parseBggIdInput(query)?.kind === "url" ? (
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Link2 className="size-3.5" />
+          Lien BGG reconnu — jeu n° {parseBggIdInput(query)?.id}
+        </p>
+      ) : query.trim().length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          Astuce : tu peux coller le lien d&apos;une page BGG
+          (boardgamegeek.com/boardgame/13/…) ou son numéro.
         </p>
       ) : null}
 
@@ -210,40 +234,113 @@ export function BggSearch({
       ) : null}
 
       {results.length > 0 ? (
-        <ul className="divide-y rounded-lg border bg-card">
+        <ul className="divide-y overflow-hidden rounded-xl bg-card shadow-xs">
           {results.map((r) => (
-            <li
+            <BggResultRow
               key={r.bggId}
-              className="flex items-center justify-between gap-3 px-4 py-3"
-            >
-              <div className="min-w-0">
-                <p className="truncate font-medium">{r.name}</p>
-                <p className="text-xs text-muted-foreground">
-                  {r.yearPublished ? `Publié en ${r.yearPublished}` : "Année inconnue"}
-                  {" · "}BGG #{r.bggId}
-                </p>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => handleImport(r.bggId)}
-                disabled={importingId !== null}
-              >
-                {importingId === r.bggId ? (
-                  <Loader2 className="animate-spin" />
-                ) : (
-                  <Plus />
-                )}
-                {importingId === r.bggId ? "Import..." : "Importer"}
-              </Button>
-            </li>
+              result={r}
+              importing={importingId === r.bggId}
+              disabled={importingId !== null}
+              onImport={() => handleImport(r)}
+            />
           ))}
         </ul>
-      ) : query.trim().length >= 2 && !searching && !searchError ? (
+      ) : (query.trim().length >= 2 || parseBggIdInput(query)) &&
+        !searching &&
+        !searchError ? (
         <p className="py-6 text-center text-sm italic text-muted-foreground">
-          Aucun résultat sur BGG pour « {query.trim()} ».
+          {parseBggIdInput(query)?.kind === "url"
+            ? "Aucun jeu à ce lien sur BGG."
+            : `Aucun résultat sur BGG pour « ${query.trim()} ».`}
         </p>
       ) : null}
     </div>
+  );
+}
+
+type BggResultRowProps = {
+  result: BggSearchResult;
+  importing: boolean;
+  disabled: boolean;
+  onImport: () => void;
+};
+
+/**
+ * Une ligne de résultat : de quoi reconnaître LE bon jeu parmi ses
+ * homonymes — vignette, année, joueurs, durée, extension ou non, et le
+ * nom principal quand on a trouvé le jeu par un autre nom.
+ */
+function BggResultRow({ result: r, importing, disabled, onImport }: BggResultRowProps) {
+  const players =
+    r.minPlayers != null && r.maxPlayers != null
+      ? formatPlayers(r.minPlayers, r.maxPlayers)
+      : null;
+  const duration = formatDuration(r.minPlayTime ?? null, r.maxPlayTime ?? null);
+
+  return (
+    <li className="flex items-center gap-3 px-3 py-3">
+      {r.thumbnailUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={r.thumbnailUrl}
+          alt=""
+          loading="lazy"
+          className="size-14 shrink-0 rounded-lg bg-muted object-cover"
+        />
+      ) : (
+        <span className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-muted">
+          <Dices className="size-5 text-muted-foreground" />
+        </span>
+      )}
+
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <p className="line-clamp-2 font-medium leading-snug">
+          {r.name}
+          {r.yearPublished ? (
+            <span className="font-normal text-muted-foreground">
+              {" "}({r.yearPublished})
+            </span>
+          ) : null}
+        </p>
+        {r.primaryName ? (
+          <p className="truncate text-xs text-muted-foreground">
+            {r.primaryName}
+          </p>
+        ) : null}
+        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
+          {r.isExpansion ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-1.5 py-px font-medium text-violet-800 dark:bg-violet-950 dark:text-violet-200">
+              <Puzzle className="size-3" />
+              Extension
+            </span>
+          ) : null}
+          {players ? (
+            <span className="inline-flex items-center gap-1">
+              <Users className="size-3" />
+              {players}
+            </span>
+          ) : null}
+          {duration ? (
+            <span className="inline-flex items-center gap-1">
+              <Clock className="size-3" />
+              {duration}
+            </span>
+          ) : null}
+        </p>
+      </div>
+
+      <Button
+        type="button"
+        onClick={onImport}
+        disabled={disabled}
+        aria-label={`Ajouter ${r.name}`}
+        className="shrink-0"
+      >
+        {importing ? <Loader2 className="animate-spin" /> : <Plus />}
+        <span className="hidden sm:inline">
+          {importing ? "Ajout…" : "Ajouter"}
+        </span>
+      </Button>
+    </li>
   );
 }

@@ -28,11 +28,13 @@ import {
 import { ContributionsForm } from "@/components/night/contributions-form";
 import { GuestProposeGameDialog } from "@/components/night/guest-propose-game-dialog";
 import { LivePoller } from "@/components/night/live-poller";
+import { NightResults } from "@/components/night/night-results";
 import { ProposedGameCard } from "@/components/night/proposed-game-card";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
 import { RsvpControl } from "@/components/night/rsvp-control";
 import { EmptyState } from "@/components/shared/empty-state";
 import { formatNightDate } from "@/lib/format-date";
+import { isNightOver } from "@/lib/night-window";
 import {
   estimateTotalDuration,
   formatMinutesAsDuration,
@@ -103,15 +105,17 @@ export default async function GuestNightPage({ params }: Props) {
   // (une seule requête indexée).
   const availableGames = await listGamesNotInNight(night.id);
 
+  // Terminée = début + 8 h, PAS `date < now`. Sinon toute la page bascule
+  // en lecture seule à l'heure pile du début, c'est-à-dire au moment où
+  // les invités arrivent. Cf. src/lib/night-window.ts.
   // Server Component : rendu ponctuel par requête, pas de re-render
-  // réactif comme côté client. Date.now() est sémantiquement correct ici.
-  // eslint-disable-next-line react-hooks/purity
-  const isPast = night.date.getTime() < Date.now();
+  // réactif comme côté client. new Date() est sémantiquement correct ici.
+  const isOver = isNightOver(night.date, new Date());
 
   if (!me) {
-    // Soirée passée + jamais inscrit : inutile d'afficher le JoinForm,
-    // joinNightAction refuserait de toute façon (« déjà passée »).
-    if (isPast) {
+    // Soirée terminée + jamais inscrit : inutile d'afficher le JoinForm,
+    // joinNightAction refuserait de toute façon (« terminée »).
+    if (isOver) {
       return (
         <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
           <Calendar className="size-12 text-muted-foreground" aria-hidden />
@@ -120,7 +124,7 @@ export default async function GuestNightPage({ params }: Props) {
               {night.title}
             </h1>
             <p className="mt-2 text-muted-foreground">
-              Cette soirée est déjà passée — il n&apos;est plus possible de la
+              Cette soirée est terminée — il n&apos;est plus possible de la
               rejoindre.
             </p>
           </div>
@@ -140,17 +144,17 @@ export default async function GuestNightPage({ params }: Props) {
 
   // Tant que l'invité n'a pas répondu « Tu viens ? » (soirée à venir), on
   // ne montre que la carte de présence : on demande la réponse avant tout
-  // le reste (invités, jeux, contributions). Sur une soirée passée (read-
+  // le reste (invités, jeux, contributions). Sur une soirée terminée (read-
   // only), on affiche tout.
   const hasAnswered = me.rsvp != null;
-  const showRest = isPast || hasAnswered;
+  const showRest = isOver || hasAnswered;
   const myContrib = Boolean(me.foodContribution || me.drinkContribution);
 
   return (
     <div className="flex flex-col gap-8 py-2">
       {/* Polling live des changements (RSVP, votes, nouveaux jeux) — pause
           quand l'onglet est en arrière-plan. */}
-      {!isPast ? <LivePoller shareCode={shareCode} /> : null}
+      {!isOver ? <LivePoller shareCode={shareCode} /> : null}
 
       {/* Header soirée */}
       <header className="space-y-2">
@@ -170,7 +174,7 @@ export default async function GuestNightPage({ params }: Props) {
         {night.description ? (
           <p className="pt-1 text-sm text-foreground">{night.description}</p>
         ) : null}
-        {!isPast ? (
+        {!isOver ? (
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <a
               href={`/n/${shareCode}/calendar`}
@@ -182,7 +186,7 @@ export default async function GuestNightPage({ params }: Props) {
           </div>
         ) : (
           <p className="pt-2 text-xs italic text-muted-foreground">
-            Cette soirée est passée — tu ne peux plus modifier ta réponse.
+            Cette soirée est terminée — tu ne peux plus modifier ta réponse.
           </p>
         )}
       </header>
@@ -200,7 +204,7 @@ export default async function GuestNightPage({ params }: Props) {
           <CardContent className="px-5">
             <RsvpControl
               shareCode={shareCode}
-              isPast={isPast}
+              isOver={isOver}
               initialRsvp={me.rsvp}
               initialAlternativeDate={me.alternativeDate}
               setRsvpAction={setRsvpAction}
@@ -210,13 +214,37 @@ export default async function GuestNightPage({ params }: Props) {
         </Card>
       </section>
 
-      {/* Notes de soirée (read-only, uniquement si soirée passée et notes présentes) */}
-      {isPast && night.recap ? (
+      {/* Le bilan, sur une soirée terminée. Placé AVANT les notes de
+          soirée : c'est le résultat qu'on vient chercher en rouvrant le
+          lien le lendemain, pas le commentaire de l'organisateur.
+          Aucune requête de plus — winnerParticipant et playerScores sont
+          dans DETAILS_INCLUDE depuis toujours, et n'étaient rendus nulle
+          part côté invité. */}
+      {isOver ? (
+        <NightResults
+          results={night.nightGames.map((ng) => ({
+            gameName: ng.game.name,
+            wasPlayed: ng.wasPlayed,
+            winnerName: ng.winnerParticipant?.name ?? null,
+            scores: ng.playerScores.map((s) => ({
+              name: s.participant.name,
+              score: s.score,
+            })),
+            // Note et commentaire restent au propriétaire : ce sont ses
+            // notes à lui. Le gagnant et les scores sont à la table.
+            rating: null,
+            playNote: null,
+          }))}
+        />
+      ) : null}
+
+      {/* Notes de soirée (read-only, uniquement si soirée terminée et notes présentes) */}
+      {isOver && night.recap ? (
         <section className="space-y-3">
           <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
             Notes de soirée
           </h2>
-          <p className="whitespace-pre-line rounded-lg border bg-card p-4 text-sm leading-relaxed">
+          <p className="whitespace-pre-line rounded-lg bg-card shadow-xs p-4 text-sm leading-relaxed">
             {night.recap}
           </p>
         </section>
@@ -242,7 +270,7 @@ export default async function GuestNightPage({ params }: Props) {
               <Users className="size-4" />
               Invités ({night.participants.length})
             </h2>
-            <ul className="divide-y rounded-lg border bg-card">
+            <ul className="divide-y rounded-lg bg-card shadow-xs">
               {night.participants.map((p) => {
                 const isMe = p.id === me.id;
                 const hasContrib = p.foodContribution || p.drinkContribution;
@@ -311,9 +339,9 @@ export default async function GuestNightPage({ params }: Props) {
             </a>
 
             {/* CTA "Propose un jeu de la biblio" — visible si l'invité peut
-                (RSVP YES/MAYBE + soirée non passée). Une fois proposé, le
+                (RSVP YES/MAYBE + soirée non terminée). Une fois proposé, le
                 CTA est remplacé par un bandeau "Tu as proposé X — Retirer". */}
-            {!isPast ? (() => {
+            {!isOver ? (() => {
               const myProposedNightGame = night.nightGames.find(
                 (ng) => ng.proposedByParticipant?.id === me.id,
               );
@@ -340,7 +368,7 @@ export default async function GuestNightPage({ params }: Props) {
             })() : null}
 
             {night.nightGames.length > 0 &&
-            !isPast &&
+            !isOver &&
             me.rsvp !== "YES" &&
             me.rsvp !== "MAYBE" ? (
               <div className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200">
@@ -365,9 +393,9 @@ export default async function GuestNightPage({ params }: Props) {
                     (v) => v.participantId === me.id,
                   );
                   const canVote =
-                    !isPast && (me.rsvp === "YES" || me.rsvp === "MAYBE");
-                  const cannotVoteReason = isPast
-                    ? "Cette soirée est passée."
+                    !isOver && (me.rsvp === "YES" || me.rsvp === "MAYBE");
+                  const cannotVoteReason = isOver
+                    ? "Cette soirée est terminée."
                     : "Réponds oui ou peut-être pour voter.";
                   const isMyProposal =
                     ng.proposedByParticipant?.id === me.id;
@@ -393,11 +421,11 @@ export default async function GuestNightPage({ params }: Props) {
 
           {/* 4. Ce que tu apportes — facultatif, replié par défaut (ouvert
               si déjà renseigné). Dépliant natif : zéro JS. */}
-          {!isPast ? (
+          {!isOver ? (
             <section>
               <details
                 open={myContrib}
-                className="group rounded-lg border bg-card"
+                className="group rounded-lg bg-card shadow-xs"
               >
                 <summary className="flex cursor-pointer select-none items-center gap-2 px-5 py-4 text-sm font-medium">
                   <UtensilsCrossed className="size-4 text-muted-foreground" />

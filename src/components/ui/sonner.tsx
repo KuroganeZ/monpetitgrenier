@@ -30,6 +30,10 @@ const Toaster = ({ theme = "light", ...props }: ToasterProps) => {
         } as React.CSSProperties
       }
       toastOptions={{ classNames: { toast: "cn-toast" } }}
+      // Sur mobile, les notifications s'empilaient sur la barre du bas et
+      // masquaient le bouton « + » pendant quelques secondes. On les
+      // pose juste au-dessus, indicateur d'accueil compris.
+      mobileOffset={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}
       {...props}
     />
   );

@@ -234,7 +234,7 @@ export function GameDetailView({
                   <BookOpen className="size-4" />
                   Règles
                 </h2>
-                <div className="rounded-xl border bg-card p-5">
+                <div className="rounded-xl bg-card shadow-xs p-5">
                   <MarkdownContent value={game.rules} />
                 </div>
               </section>
@@ -268,7 +268,7 @@ export function GameDetailView({
                 varier. Bénéfice de bord : elle ne peut pas fuiter dans la
                 vue invité, qui n'a pas cet onglet. */}
             {costPerPlay.kind !== "none" ? (
-              <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border bg-card px-5 py-4">
+              <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl bg-card shadow-xs px-5 py-4">
                 <StatItem
                   icon={<Coins className="size-4 text-amber-600" />}
                   label="Coût par partie"

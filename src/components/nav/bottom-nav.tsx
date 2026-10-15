@@ -1,8 +1,16 @@
 // Barre de navigation basse — mobile uniquement (masquée dès md).
 //
-// 5 entrées pouce-first : Accueil, Jeux, « Ce soir ? » (action centrale mise
-// en avant), Soirées, Plus. Client component : l'état actif dépend de
-// l'URL (usePathname).
+// 5 entrées pouce-first : Accueil, Jeux, « Une partie » (action centrale
+// mise en avant), Soirées, Plus. Client component : l'état actif dépend
+// de l'URL (usePathname).
+//
+// Le centre porte une ÉCRITURE, pas une lecture. Il pointait avant vers
+// « Ce soir ? », qui recommande — donc la place la plus atteignable de
+// l'app était occupée par un septième écran de consultation, alors que
+// six surfaces lisent le journal des parties et qu'une seule l'écrivait,
+// enterrée dans le troisième onglet d'une fiche jeu.
+//
+// « Ce soir ? » n'a rien perdu : il reste en évidence sur l'accueil.
 
 "use client";
 
@@ -13,7 +21,7 @@ import {
   Library,
   Menu,
   PartyPopper,
-  Sparkles,
+  Plus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -30,13 +38,29 @@ type Item = {
 const ITEMS: Item[] = [
   { href: "/", label: "Accueil", icon: Home },
   { href: "/library", label: "Jeux", icon: Library, match: ["/wishlist"] },
-  { href: "/tonight", label: "Ce soir ?", icon: Sparkles, accent: true },
+  {
+    href: "/parties/nouvelle",
+    label: "Une partie",
+    icon: Plus,
+    match: ["/parties"],
+    accent: true,
+  },
   { href: "/nights", label: "Soirées", icon: PartyPopper },
   {
     href: "/more",
     label: "Plus",
     icon: Menu,
-    match: ["/leaderboard", "/history", "/settings"],
+    // /bilan et /oublies n'allumaient aucun onglet : on ne savait plus où
+    // on était. /tonight rejoint la liste depuis qu'il a quitté le centre.
+    match: [
+      "/leaderboard",
+      "/history",
+      "/settings",
+      "/bilan",
+      "/oublies",
+      "/tonight",
+      "/amis",
+    ],
   },
 ];
 
@@ -65,14 +89,18 @@ export function BottomNav() {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className="flex flex-col items-center gap-0.5 pb-1.5 pt-1 text-[11px] font-medium"
+                className="group/nav-accent flex flex-col items-center gap-0.5 pb-1.5 pt-1 text-[11px] font-medium"
               >
+                {/* Le geste le plus fréquent de l'app : il se tasse sous
+                    le pouce puis rebondit en le relâchant (ease-spring
+                    s'applique au retour, l'enfoncement reste net). */}
                 <span
                   className={cn(
-                    "-mt-4 flex size-11 items-center justify-center rounded-full border-4 border-background shadow-md transition",
+                    "-mt-4 flex size-11 items-center justify-center rounded-full border-4 border-background shadow-md transition-transform duration-300 ease-spring",
+                    "motion-safe:group-active/nav-accent:scale-90 motion-safe:group-active/nav-accent:duration-75 motion-safe:group-active/nav-accent:ease-out",
                     active
                       ? "bg-amber-700 text-white"
-                      : "bg-amber-600 text-white active:bg-amber-700",
+                      : "bg-amber-600 text-white group-active/nav-accent:bg-amber-700",
                   )}
                 >
                   <Icon className="size-5" />

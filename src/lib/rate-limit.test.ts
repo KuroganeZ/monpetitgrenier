@@ -9,6 +9,8 @@ import {
   checkRateLimit,
   clearLoginFailures,
   isLoginLocked,
+  loginFailuresSize,
+  rateLimitSize,
   recordLoginFailure,
 } from "./rate-limit";
 
@@ -89,5 +91,42 @@ describe("verrouillage du login", () => {
     const email = "  Fff@X.FR ";
     for (let i = 0; i < 5; i++) recordLoginFailure(email);
     expect(isLoginLocked("fff@x.fr").locked).toBe(true);
+  });
+});
+
+// ─── Bornes mémoire ─────────────────────────────────────────────────────────
+//
+// Placés en fin de fichier : ils saturent volontairement les stockages et
+// évincent les clés des tests précédents.
+
+describe("bornes mémoire", () => {
+  // Le scénario qui motivait tout : saturer la table de verrouillage pour
+  // en chasser le verrou du seul compte réel, et reprendre le bruteforce.
+  it("ne perd pas un verrou existant sous un flot d'emails inventés", () => {
+    const vrai = "proprietaire@grenier.fr";
+    clearLoginFailures(vrai);
+    for (let i = 0; i < 5; i++) recordLoginFailure(vrai);
+    expect(isLoginLocked(vrai).locked).toBe(true);
+
+    for (let i = 0; i < 5_000; i++) {
+      recordLoginFailure(`bruteforce-${i}@exemple.fr`);
+    }
+
+    expect(isLoginLocked(vrai).locked).toBe(true);
+  });
+
+  it("borne le nombre de comptes suivis au login", () => {
+    for (let i = 0; i < 3_000; i++) {
+      recordLoginFailure(`inconnu-${i}@exemple.fr`);
+    }
+    expect(loginFailuresSize()).toBeLessThanOrEqual(500);
+  });
+
+  it("borne le nombre de compteurs génériques suivis", () => {
+    for (let i = 0; i < 20_000; i++) {
+      checkRateLimit(`flood:${i}`, { limit: 5, windowMs: 60_000 });
+    }
+    // Sans borne, on aurait 20 000 entrées vivantes jusqu'au redémarrage.
+    expect(rateLimitSize()).toBeLessThanOrEqual(5_000);
   });
 });

@@ -26,6 +26,7 @@ import {
 import { toggleVote } from "@/server/votes";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { isNightOver } from "@/lib/night-window";
 
 type ActionResult =
   | { ok: true }
@@ -44,8 +45,10 @@ async function requireGuestContext(shareCode: string): Promise<GuestContext> {
   if (!night) {
     return { ok: false, error: "Soirée introuvable." };
   }
-  if (night.date.getTime() < Date.now()) {
-    return { ok: false, error: "Cette soirée est déjà passée." };
+  // Fenêtre de soirée, pas heure de début : un invité qui arrive à 21h30
+  // pour une soirée de 20h doit encore pouvoir voter et répondre.
+  if (isNightOver(night.date, new Date())) {
+    return { ok: false, error: "Cette soirée est terminée." };
   }
   const me = await getCurrentParticipant(shareCode);
   if (!me) {
@@ -87,8 +90,9 @@ export async function joinNightAction(
     return { ok: false, error: "Soirée introuvable." };
   }
 
-  if (night.date.getTime() < Date.now()) {
-    return { ok: false, error: "Cette soirée est déjà passée." };
+  // Idem : le retardataire doit pouvoir rejoindre pendant la soirée.
+  if (isNightOver(night.date, new Date())) {
+    return { ok: false, error: "Cette soirée est terminée." };
   }
 
   try {
@@ -243,6 +247,7 @@ export async function guestUnproposeGameAction(
       const knownPrefixes = [
         "Jeu introuvable",
         "Tu ne peux retirer",
+        "Impossible de retirer",
       ];
       if (knownPrefixes.some((p) => err.message.startsWith(p))) {
         return { ok: false, error: err.message };

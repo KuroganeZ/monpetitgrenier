@@ -38,7 +38,7 @@ export function LibraryTable({ games }: Props) {
     // contrôle précis des proportions et évite que la dernière colonne
     // (Actions) se fasse pousser hors du wrapper par des cellules de Jeu
     // ou Tags trop larges.
-    <div className="overflow-hidden rounded-lg border bg-card">
+    <div className="overflow-hidden rounded-lg bg-card shadow-xs">
       <table className="w-full table-fixed text-sm">
         <thead className="border-b bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
@@ -78,7 +78,7 @@ export function LibraryTable({ games }: Props) {
             </th>
             <th
               scope="col"
-              className="w-24 whitespace-nowrap px-3 py-2 text-right font-medium"
+              className="hidden w-24 whitespace-nowrap px-3 py-2 text-right font-medium sm:table-cell"
             >
               Actions
             </th>
@@ -109,8 +109,12 @@ function LibraryTableRow({ game }: { game: GameWithNote }) {
       {/* Cellule Jeu : image + nom (Link) + extension. Le nom est cliquable
           comme l'icône Voir dans la colonne action — double affordance pour
           que l'utilisateur trouve naturellement comment ouvrir la fiche. */}
-      <td className="px-3 py-2">
-        <div className="flex items-center gap-3">
+      {/* Sur téléphone, la colonne Actions disparaît (ses deux icônes de
+          32 px mangeaient la place du nom) : c'est toute la cellule qui
+          ouvre la fiche, via le ::after du lien étiré sur la cellule.
+          Éditer reste accessible depuis la fiche. */}
+      <td className="relative px-3 py-2">
+        <div className="flex min-h-11 items-center gap-3">
           {game.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -127,7 +131,7 @@ function LibraryTableRow({ game }: { game: GameWithNote }) {
           <div className="min-w-0 flex-1">
             <Link
               href={detailHref}
-              className="flex min-w-0 items-center gap-1.5 font-medium hover:text-amber-700 hover:underline dark:hover:text-amber-400"
+              className="flex min-w-0 items-center gap-1.5 font-medium after:absolute after:inset-0 hover:text-amber-700 hover:underline dark:hover:text-amber-400"
             >
               {game.parentGame ? (
                 <Puzzle
@@ -149,7 +153,7 @@ function LibraryTableRow({ game }: { game: GameWithNote }) {
                 extensions du jeu sont rangées ici plutôt qu'en lignes
                 indépendantes, cf. foldExtensionsUnderParents). */}
             {game.extensions.length > 0 ? (
-              <details className="mt-0.5">
+              <details className="relative z-10 mt-0.5">
                 <summary className="inline-flex cursor-pointer select-none items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
                   <Puzzle className="size-3" />
                   {game.extensions.length} extension
@@ -222,7 +226,7 @@ function LibraryTableRow({ game }: { game: GameWithNote }) {
       {/* Actions : 2 boutons icon, taille compacte. Le td a px-3 (et pas
           px-2) pour aligner avec les autres cellules et garantir une marge
           intérieure à droite — sinon les boutons collent au bord du wrapper. */}
-      <td className="whitespace-nowrap px-3 py-2 text-right">
+      <td className="hidden whitespace-nowrap px-3 py-2 text-right sm:table-cell">
         <div className="inline-flex items-center gap-1">
           <Link
             href={detailHref}

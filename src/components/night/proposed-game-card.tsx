@@ -33,7 +33,7 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
-import type { Game, GameType } from "@prisma/client";
+import type { NightGameCard } from "@/server/nights";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -62,13 +62,9 @@ type ToggleResult =
   | { ok: false; error: string };
 
 type Props = {
-  game: Game & {
-    types: GameType[];
-    parentGame: { id: string; name: string; wishlist: boolean } | null;
-    playerAid?: { shareCode: string | null } | null;
-    /** Extensions du jeu — signalées (les possédées) car non proposables. */
-    extensions?: { id: string; name: string; wishlist: boolean }[];
-  };
+  // Forme dérivée de la requête serveur, pas le modèle Game complet :
+  // ce composant est client, ses props partent au navigateur.
+  game: NightGameCard;
   nightGameId: string;
   shareCode: string;
   voteCount: number;
@@ -119,6 +115,12 @@ export function ProposedGameCard({
     }),
   );
 
+  // Nombre de votes donnés depuis l'ouverture de la page. Sert de clé au
+  // cœur : changer la clé remonte l'icône et rejoue « pop ». Un compteur
+  // local plutôt que iVoted, pour que le cœur ne rebondisse pas au
+  // chargement (votes déjà enregistrés) ni quand on retire son vote.
+  const [heartBeats, setHeartBeats] = useState(0);
+
   const duration = formatDuration(game.durationMin, game.durationMax);
   // Seules les extensions possédées sont signalées (pas la wishlist).
   const ownedExtensions = (game.extensions ?? []).filter((e) => !e.wishlist);
@@ -128,6 +130,9 @@ export function ProposedGameCard({
       if (cannotVoteReason) toast.message(cannotVoteReason);
       return;
     }
+    // Hors de la transition : une mise à jour faite dedans n'apparaîtrait
+    // qu'au retour du serveur, le rebond arriverait en retard.
+    if (!optimistic.iVoted) setHeartBeats((n) => n + 1);
     startTransition(async () => {
       applyOptimistic(!optimistic.iVoted);
       const result = await toggleVoteAction(shareCode, nightGameId);
@@ -161,8 +166,10 @@ export function ProposedGameCard({
       )}
     >
       <Heart
+        key={heartBeats}
         className={cn(
           "size-4 transition",
+          heartBeats > 0 && "animate-pop",
           optimistic.iVoted && "fill-current",
         )}
       />

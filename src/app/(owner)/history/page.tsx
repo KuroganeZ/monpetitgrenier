@@ -2,8 +2,9 @@
 // Source : le journal Play (soirées + parties du quotidien).
 
 import Link from "next/link";
-import { Calendar, History, Trophy } from "lucide-react";
+import { Calendar, History, Plus, Trophy } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { formatNightDate, formatPlayDate } from "@/lib/format-date";
@@ -30,7 +31,7 @@ export default async function HistoryPage() {
   return (
     <div className="flex flex-col gap-8 py-4 lg:py-6">
       <header className="space-y-1">
-        <h1 className="flex items-center gap-2 text-3xl font-semibold tracking-tight">
+        <h1 className="flex items-center gap-2 text-title font-semibold tracking-tight">
           <History className="size-7 text-muted-foreground" />
           Historique
         </h1>
@@ -43,7 +44,15 @@ export default async function HistoryPage() {
         <EmptyState
           icon={History}
           title="Aucune partie enregistrée"
-          description="Quand tu marques un jeu comme joué après une soirée, il apparaîtra ici."
+          // L'historique lit tout le journal (soirées ET parties du
+          // quotidien) : l'ancien texte ne parlait que des soirées.
+          description="Chaque partie enregistrée — en soirée ou un mardi soir — apparaîtra ici."
+          action={
+            <Link href="/parties/nouvelle" className={buttonVariants()}>
+              <Plus />
+              Enregistrer une partie
+            </Link>
+          }
         />
       ) : (
         <>
@@ -53,7 +62,7 @@ export default async function HistoryPage() {
                 <Trophy className="size-4" />
                 Top jeux joués
               </h2>
-              <ol className="divide-y rounded-lg border bg-card">
+              <ol className="divide-y rounded-lg bg-card shadow-xs">
                 {topGames.map((g, i) => (
                   <li
                     key={g.gameId}

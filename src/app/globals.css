@@ -6,6 +6,7 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-ground: var(--ground);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
@@ -50,6 +51,12 @@
 
 :root {
   --background: oklch(1 0 0);
+  /* Le sol des pages. Un gris chaud à peine teinté plutôt qu'un blanc :
+     les cartes blanches s'en détachent sans avoir besoin d'un contour, et
+     l'écran respire au lieu d'être quadrillé de filets. Teinte 85 = celle
+     de l'ambre de la marque, très diluée — un gris neutre paraissait froid
+     à côté des vignettes colorées. */
+  --ground: oklch(0.965 0.005 85);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
@@ -60,13 +67,22 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  /* 0.556 (valeur shadcn) donnait 4,3:1 sur le sol gris chaud : sous le
+     seuil WCAG AA de 4,5:1 pour du petit texte — or c'est la couleur de
+     tous les sous-titres de page et labels de section, posés sur ce sol.
+     0.53 passe à 4,8:1 sur le sol et 5,3:1 sur les cartes, sans que l'œil
+     voie la différence de hiérarchie. */
+  --muted-foreground: oklch(0.53 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  /* Anneau de focus clavier = l'ambre de la marque (amber-700 Tailwind).
+     Le gris 0.708 à 50 % d'opacité faisait ~1,5:1 sur blanc : un focus
+     quasi invisible. L'ambre foncé fait 5:1 sur blanc, 4,6:1 sur le sol
+     (WCAG 2.2 demande 3:1 pour un indicateur de focus). */
+  --ring: oklch(0.555 0.163 48.998);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -85,6 +101,9 @@
 
 .dark {
   --background: oklch(0.145 0 0);
+  /* En sombre, le sol reste le noir de fond : ce sont les cartes, plus
+     claires (--card), qui portent le relief. */
+  --ground: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
   --card-foreground: oklch(0.985 0 0);
@@ -101,7 +120,8 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  /* En sombre, un ambre plus clair (amber-500) : 8:1 sur les cartes. */
+  --ring: oklch(0.769 0.188 70.08);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -119,18 +139,56 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   body {
     @apply bg-background text-foreground;
   }
   html {
     @apply font-sans;
+    /* Les contrôles natifs (barres de défilement, sélecteur de date,
+       liste d'un <select>) suivent le thème au lieu de rester clairs. */
+    color-scheme: light;
+    /* Le flash bleu/gris d'Android et iOS au toucher recouvrait tout
+       l'élément, coins arrondis compris. Les éléments tactiles portent
+       leur propre état pressé (active:), plus discret et à la marque. */
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dark {
+    color-scheme: dark;
+  }
+
+  /* Focus clavier : un contour ambre net, commun à tout ce qui n'a pas
+     son propre anneau (les composants shadcn gardent le leur, qui lit
+     aussi --ring). Contour et non ombre portée : il suit les coins
+     arrondis et n'est pas rogné par les ombres voisines. Seulement au
+     clavier (:focus-visible), jamais au doigt ni à la souris. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* Les lignes de liste (Plus, Mes amis, Une partie…) remplissent toute
+     la largeur d'une carte souvent en overflow-hidden : un contour
+     extérieur y serait rogné sur les côtés. On le rentre dans la ligne. */
+  li > a:focus-visible,
+  li > button:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* Sélection de texte à la marque plutôt que le bleu système. */
+  ::selection {
+    @apply bg-amber-200 text-amber-950;
+  }
+  .dark ::selection {
+    @apply bg-amber-800 text-amber-50;
   }
   /* Titres de page en Fraunces (display serif). Les labels de section
      (h2 uppercase) restent en sans — le contraste fait la hiérarchie. */
   h1 {
     @apply font-heading;
+    /* Un titre sur deux lignes se coupe en deux moitiés équilibrées
+       plutôt qu'en une ligne pleine + un mot orphelin. */
+    text-wrap: balance;
   }
   /* Ancres (#aide, #historique) : défilement doux. */
   html {
@@ -138,20 +196,85 @@
   }
 }
 
-/* Entrée en scène des sections : léger fade + translation. Décalages via
-   [animation-delay:*ms] pour un effet cascade. Respecte prefers-reduced-
-   motion (accessibilité : jamais d'animation imposée). */
-@keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
+/* ─── Échelle de mouvement ────────────────────────────────────────────
+   Trois courbes, pas une de plus. Déclarées dans @theme, Tailwind en
+   fait des classes : `ease-glide`, `ease-spring`, `animate-pop`…
+
+   Avant, chaque animation portait sa courbe en dur (cubic-bezier copiés
+   ici et là) et aucune ne rebondissait : les actions qui méritent un
+   retour franc (marquer un point, voter) étaient aussi plates qu'un
+   survol.
+
+   Quand utiliser quoi :
+   - transition par défaut de Tailwind (150 ms) : survol, couleurs, états
+     pressés — le quotidien, qui doit rester instantané ;
+   - ease-glide : entrées en scène (sections qui apparaissent) ;
+   - ease-spring : un retour tactile qui « rebondit » — seulement pour
+     une action de l'utilisateur, jamais en boucle ni au chargement.
+
+   Les trois animations ci-dessous sont coupées par
+   prefers-reduced-motion (bloc en fin de fichier) ; les transformations
+   au toucher passent par la variante `motion-safe:`. */
+@theme {
+  /* ─── Titre de page fluide ───
+     Classe `text-title`. Méthode utopia.fyi : 30 px à 360 px de large
+     (identique à l'ancien text-3xl sur téléphone) jusqu'à 40 px à 1240 px,
+     en glissant entre les deux au lieu de sauter à un point de rupture.
+     Avant, le titre gardait ses 30 px sur un écran de 1280 : la Fraunces
+     paraissait timide au-dessus de cartes de 1 000 px de large.
+     rem + vw (et pas vw seul) : le zoom du navigateur continue d'agir. */
+  --text-title: clamp(1.875rem, 1.6193rem + 1.1364vw, 2.5rem);
+  --text-title--line-height: 1.15;
+
+  /* Décélération longue (« glide » sur kinetics.colorion.co). */
+  --ease-glide: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Ressort d'Open Props (--ease-spring-3) : dépasse la cible d'environ
+     16 % puis se pose. linear() dessine la courbe point par point : c'est
+     ce qui permet un vrai rebond en CSS pur, sans bibliothèque JS. */
+  --ease-spring: linear(
+    0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077,
+    1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%,
+    1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%,
+    0.997 69.8%, 1.003 76.9%, 1
+  );
+
+  /* Entrée de section : fade + légère montée. Décalages en cascade via
+     [animation-delay:60ms], etc. */
+  --animate-fade-up: fade-up 500ms var(--ease-glide) both;
+  /* Apparition qui claque : l'élément naît petit et rebondit à sa taille
+     (cœur du vote, trophée du meneur). Le pic du rebond arrive vers
+     100 ms : le retour est perçu immédiatement, le reste est l'atterrissage. */
+  --animate-pop: pop 320ms var(--ease-spring);
+  /* Petit « toc » sur une valeur qui change souvent (score) : part
+     légèrement plus gros et se pose. Plus doux que pop, car on tape vite
+     et souvent sur +/− ; un retour trop marqué fatiguerait. */
+  --animate-bump: bump 260ms var(--ease-spring);
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  @keyframes pop {
+    from {
+      transform: scale(0.6);
+    }
+  }
+  @keyframes bump {
+    from {
+      transform: scale(1.18);
+    }
   }
 }
-.animate-fade-up {
-  animation: fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-up {
+  /* Pas d'animation imposée : les éléments s'affichent directement dans
+     leur état final. On vise nos trois animations, pas `*` : les
+     spinners (animate-spin) doivent continuer à dire « ça charge ». */
+  .animate-fade-up,
+  .animate-pop,
+  .animate-bump {
     animation: none;
   }
   html {

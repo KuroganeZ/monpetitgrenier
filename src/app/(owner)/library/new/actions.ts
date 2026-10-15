@@ -60,7 +60,7 @@ export async function createGameAction(
 
 export async function importFromBggAction(
   bggId: number,
-  options: { wishlist?: boolean } = {},
+  options: { wishlist?: boolean; name?: string } = {},
 ):
   Promise<
     | { ok: true; id: string; wishlist: boolean }
@@ -91,7 +91,16 @@ export async function importFromBggAction(
       return { ok: false, error: "Jeu introuvable sur BGG." };
     }
     const wishlist = options.wishlist === true;
-    const { id } = await createGameFromBgg(details, { wishlist });
+    // Le nom qu'on a choisi dans la recherche est souvent un nom
+    // alternatif — « Les Aventuriers du Rail » plutôt que « Ticket to
+    // Ride ». On le garde, mais seulement s'il fait partie des noms que
+    // BGG connaît pour ce jeu : rien d'arbitraire n'entre en base.
+    const knownNames = [details.name, ...details.alternateNames];
+    const name =
+      typeof options.name === "string" && knownNames.includes(options.name)
+        ? options.name
+        : details.name;
+    const { id } = await createGameFromBgg({ ...details, name }, { wishlist });
     revalidatePath("/library");
     revalidatePath("/wishlist");
     return { ok: true, id, wishlist };

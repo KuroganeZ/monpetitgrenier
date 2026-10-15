@@ -30,7 +30,7 @@ export default async function DashboardPage() {
   return (
     <div className="flex flex-col gap-8 py-4 lg:py-8">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">
+        <h1 className="text-title font-semibold tracking-tight">
           Bonjour {name} !
         </h1>
       </div>
@@ -41,7 +41,7 @@ export default async function DashboardPage() {
           <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
             Prochaine soirée
           </h2>
-          <div className="overflow-hidden rounded-xl border bg-card">
+          <div className="overflow-hidden rounded-xl bg-card shadow-xs">
             <div className="space-y-3 p-5">
               <div>
                 <p className="text-xl font-semibold tracking-tight">
@@ -107,7 +107,8 @@ export default async function DashboardPage() {
         </section>
       ) : (
         <section className="animate-fade-up">
-          <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed bg-card p-5">
+          {/* Carte sans contour comme les autres (plus de pointillés). */}
+          <div className="flex flex-col items-start gap-3 rounded-xl bg-card p-5 shadow-xs">
             <p className="font-medium">Aucune soirée à venir.</p>
             <p className="-mt-2 text-sm text-muted-foreground">
               C&apos;est le moment d&apos;en lancer une et d&apos;envoyer le
@@ -153,7 +154,7 @@ export default async function DashboardPage() {
               <Link
                 key={g.id}
                 href={`/library/${g.id}`}
-                className="group overflow-hidden rounded-xl border bg-card transition hover:-translate-y-0.5 hover:shadow-md active:translate-y-0"
+                className="group overflow-hidden rounded-xl bg-card shadow-xs transition hover:-translate-y-0.5 hover:shadow-md active:translate-y-0"
               >
                 <div className="h-20 bg-muted sm:h-28">
                   {g.imageUrl ? (
@@ -187,7 +188,7 @@ export default async function DashboardPage() {
         {lastNight ? (
           <Link
             href={`/nights/${lastNight.id}`}
-            className="flex items-center gap-3 rounded-xl border bg-card p-4 transition active:bg-muted/50"
+            className="flex items-center gap-3 rounded-xl bg-card shadow-xs p-4 transition active:bg-muted/50"
           >
             <Calendar className="size-5 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1">

@@ -101,7 +101,7 @@ export function ShareLink({ shareCode, title, date, location }: Props) {
 
   return (
     <>
-      <div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
+      <div className="flex items-center gap-2 rounded-lg bg-card shadow-xs px-3 py-2 text-sm">
         <span className="truncate font-mono text-xs text-muted-foreground">
           /n/{shareCode}
         </span>

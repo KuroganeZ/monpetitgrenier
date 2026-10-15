@@ -13,7 +13,7 @@ export default async function SetupPage() {
   if (await hasOwner()) redirect("/login");
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
+    <main className="flex min-h-dvh items-center justify-center bg-ground p-4">
       <SetupForm />
     </main>
   );

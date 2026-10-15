@@ -6,13 +6,20 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useFieldArray, useForm } from "react-hook-form";
+import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { Plus, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   hasScoringContent,
   playerAidSchema,
@@ -227,7 +234,7 @@ export function PlayerAidEditor({
     });
   }
 
-  const rowCls = "rounded-lg border bg-card p-3 space-y-2";
+  const rowCls = "rounded-lg bg-card shadow-xs p-3 space-y-2";
   const sectionCls = "space-y-3";
   const headCls =
     "text-sm font-medium uppercase tracking-wide text-muted-foreground";
@@ -321,16 +328,36 @@ export function PlayerAidEditor({
         {acts.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
             <Input placeholder="Nom de l'action" required {...register(`actions.${i}.name`)} />
-            <select
-              className="h-9 w-full rounded-md border bg-transparent px-3 text-sm"
-              {...register(`actions.${i}.category`)}
-            >
-              {CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
+            {/* Controller : le Select de Base UI n'émet pas d'évènement
+                change natif, register() ne peut donc pas s'y brancher. */}
+            <Controller
+              control={control}
+              name={`actions.${i}.category`}
+              render={({ field }) => (
+                <Select
+                  value={field.value}
+                  onValueChange={(v) => field.onChange(v)}
+                  items={CATEGORIES.map((c) => ({
+                    value: c.value,
+                    label: c.label,
+                  }))}
+                >
+                  <SelectTrigger
+                    className="w-full"
+                    aria-label="Catégorie de l'action"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CATEGORIES.map((c) => (
+                      <SelectItem key={c.value} value={c.value}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
             <Textarea placeholder="Effet" required {...register(`actions.${i}.effect`)} />
             <div className="grid gap-2 sm:grid-cols-3">
               <Input placeholder="Coût (optionnel)" {...register(`actions.${i}.cost`)} />
@@ -378,7 +405,7 @@ export function PlayerAidEditor({
       {/* Scoring */}
       <div className={sectionCls}>
         <h2 className={headCls}>Score / fin de partie</h2>
-        <div className="space-y-2 rounded-lg border bg-card p-3">
+        <div className="space-y-2 rounded-lg bg-card shadow-xs p-3">
           <div className="space-y-1.5">
             <Label htmlFor="scoringEnd">Conditions de fin (une par ligne)</Label>
             <Textarea id="scoringEnd" rows={2} {...register("scoringEnd")} />

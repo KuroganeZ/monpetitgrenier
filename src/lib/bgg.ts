@@ -28,6 +28,13 @@ import {
   type BggSearchResult,
 } from "./bgg-parse";
 import { TtlLruCache } from "./lru-cache";
+import {
+  enrichResult,
+  parseBggIdInput,
+  pickSearchCandidates,
+  rankSearchResults,
+  resultFromDetails,
+} from "./bgg-search-rank";
 
 // Le parsing XML pur est dans bgg-parse.ts (testable, sans réseau). Ce
 // module gère le réseau, le cache et l'authentification.
@@ -118,19 +125,70 @@ async function fetchBgg(
 
 // ─── Public API ───────────────────────────────────────────────────────────
 
+/** Résultats affichés à l'utilisateur. */
+const SEARCH_RESULTS_MAX = 10;
+/** Résultats enrichis par un seul /thing groupé (la limite d'un lot). */
+const SEARCH_CANDIDATES_MAX = 20;
+
+/**
+ * Recherche un jeu sur BGG, par nom, par lien de page ou par numéro.
+ *
+ * Deux appels au lieu d'un : /search ne donne que des noms, et dans un
+ * ordre sans rapport avec la pertinence. Un /thing groupé sur les vingt
+ * meilleurs candidats apporte vignette, joueurs, durée et popularité,
+ * de quoi reconnaître le bon jeu et trier (cf. bgg-search-rank.ts).
+ * Les deux réponses sont en cache 24 h.
+ *
+ * Si l'enrichissement échoue (BGG met parfois les /thing en file
+ * d'attente), on rend quand même les noms : mieux vaut une liste nue
+ * qu'une erreur.
+ */
 export async function searchGames(query: string): Promise<BggSearchResult[]> {
   const trimmed = query.trim();
-  if (trimmed.length < 2) return [];
+  const idInput = parseBggIdInput(trimmed);
+  if (trimmed.length < 2 && !idInput) return [];
 
   const cached = searchCache.get(trimmed);
   if (cached) return cached;
 
+  const results: BggSearchResult[] = [];
+
+  // Un lien ou un numéro : le jeu correspondant d'abord.
+  if (idInput) {
+    const d = await getGameDetails(idInput.id);
+    if (d && d.name) results.push(resultFromDetails(d));
+    // Un lien désigne un jeu précis : pas de recherche par nom en plus.
+    if (idInput.kind === "url") {
+      searchCache.set(trimmed, results);
+      return results;
+    }
+  }
+
   const url = `${BGG_BASE}/search?type=boardgame&query=${encodeURIComponent(trimmed)}`;
   const xml = await fetchBgg(url);
-  const results = parseSearchXml(xml);
+  const candidates = pickSearchCandidates(
+    parseSearchXml(xml),
+    trimmed,
+    SEARCH_CANDIDATES_MAX,
+  ).filter((c) => !results.some((r) => r.bggId === c.bggId));
 
-  searchCache.set(trimmed, results);
-  return results;
+  let details: BggGameDetails[] = [];
+  try {
+    details = await getGameDetailsBatch(candidates.map((c) => c.bggId));
+  } catch (err) {
+    if (err instanceof BggAuthError) throw err;
+    // Enrichissement impossible : on garde les noms seuls.
+  }
+  const byId = new Map(details.map((d) => [d.bggId, d]));
+  const ranked = rankSearchResults(
+    candidates.map((c) => enrichResult(c, byId.get(c.bggId))),
+    trimmed,
+  );
+
+  results.push(...ranked);
+  const out = results.slice(0, SEARCH_RESULTS_MAX);
+  searchCache.set(trimmed, out);
+  return out;
 }
 
 export async function getGameDetails(
@@ -184,8 +242,19 @@ export async function getBggCollection(
 export async function getGameDetailsBatch(
   bggIds: number[],
 ): Promise<BggGameDetails[]> {
-  const ids = bggIds.filter((id) => Number.isInteger(id) && id > 0);
   const out: BggGameDetails[] = [];
+  // Les jeux déjà en cache ne repartent pas chez BGG : une recherche
+  // relancée, ou un jeu déjà vu dans une autre recherche, ne coûte rien.
+  const ids: number[] = [];
+  for (const id of bggIds) {
+    if (!Number.isInteger(id) || id <= 0) continue;
+    if (detailsCache.has(id)) {
+      const hit = detailsCache.get(id);
+      if (hit) out.push(hit);
+    } else {
+      ids.push(id);
+    }
+  }
 
   for (let i = 0; i < ids.length; i += BATCH_SIZE) {
     const chunk = ids.slice(i, i + BATCH_SIZE);

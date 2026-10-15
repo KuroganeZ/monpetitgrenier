@@ -40,12 +40,20 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // Sans viewport-fit=cover, iOS renvoie 0 pour env(safe-area-inset-*) :
+  // la barre du bas réservait bien la place de l'indicateur d'accueil,
+  // mais d'une valeur nulle. Installée sur l'écran d'accueil d'un iPhone
+  // à encoche ou à Dynamic Island, l'app passait alors sous la zone de
+  // l'indicateur, et les libellés de la barre étaient rognés.
+  viewportFit: "cover",
   themeColor: [
     // La barre d'adresse du navigateur prend cette couleur. Adaptative
     // light / dark selon la préférence système (la classe sur <html>
     // pilote le rendu interne mais ne change pas la color-scheme du browser).
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f172a" },
+    // #0a0a0a = --background sombre (oklch 0.145). L'ancien #0f172a
+    // (slate-900, bleuté) tranchait avec le header noir neutre de l'app.
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
   ],
 };
 

@@ -47,3 +47,8 @@ next-env.d.ts
 
 # claude code (personal settings)
 .claude/settings.local.json
+
+# playwright (rapports et traces E2E)
+/playwright-report/
+/test-results/
+/blob-report/

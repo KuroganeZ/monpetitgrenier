@@ -24,7 +24,7 @@ export function GameTabOverview({ game, showPersonalNote = true }: Props) {
         <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
           À propos
         </h2>
-        <div className="rounded-xl border bg-card p-5 text-sm leading-relaxed">
+        <div className="rounded-xl bg-card shadow-xs p-5 text-sm leading-relaxed">
           {game.description ? (
             <ExpandableText text={game.description} className="text-foreground" />
           ) : (
@@ -41,7 +41,7 @@ export function GameTabOverview({ game, showPersonalNote = true }: Props) {
           <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
             Mes notes
           </h2>
-          <div className="space-y-3 rounded-xl border bg-card p-5">
+          <div className="space-y-3 rounded-xl bg-card shadow-xs p-5">
             {note?.rating ? (
               <div
                 className="inline-flex items-center gap-1 text-amber-600"

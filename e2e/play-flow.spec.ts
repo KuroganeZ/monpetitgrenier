@@ -1,0 +1,58 @@
+// Parcours partie : « c'est déjà fini » → deux joueurs, deux scores →
+// enregistrée → les deux apparaissent dans le carnet d'amis.
+//
+// C'est la chaîne la plus longue de l'app (formulaire client → action →
+// rattachement au carnet → transaction partie + scores → deux écrans de
+// lecture), et celle que le bouton central de la barre du bas met sous le
+// pouce. Si elle casse, l'app perd sa raison d'être ouverte à table.
+
+import { expect, test } from "@playwright/test";
+import { E2E_OWNER } from "./global-setup";
+
+test("l'owner saisit une partie et retrouve les joueurs dans le carnet", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(E2E_OWNER.email);
+  await page.getByLabel("Mot de passe").fill(E2E_OWNER.password);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+
+  // Prénoms uniques par run : la base E2E locale peut être réutilisée, et
+  // le carnet fusionne les prénoms identiques.
+  const run = Date.now().toString(36).slice(-5);
+  const winner = `Ana${run}`;
+  const loser = `Bob${run}`;
+
+  await page.goto("/parties/nouvelle");
+  await page.getByRole("link", { name: /E2E Catan/ }).first().click();
+  await expect(page.getByRole("heading", { name: "E2E Catan" })).toBeVisible();
+
+  // Sur une base déjà utilisée, les joueurs de la dernière fois sont
+  // pré-remplis : on écrase la première ligne et on en ajoute une.
+  const names = page.getByLabel("Prénom du joueur");
+  await names.first().fill(winner);
+  await page.getByLabel(`Score de ${winner}`).fill("12");
+
+  await page.getByRole("button", { name: "Ajouter un joueur" }).click();
+  await names.last().fill(loser);
+  await page.getByLabel(`Score de ${loser}`).fill("8");
+
+  await page.getByRole("button", { name: "Enregistrer la partie" }).click();
+
+  // L'enregistrement renvoie vers les parties du jeu.
+  await page.waitForURL(/\/library\/.+onglet=parties/, { timeout: 15_000 });
+
+  // Les deux joueurs sont dans le carnet, le gagnant avec sa victoire.
+  await page.goto("/amis");
+  const winnerRow = page.getByRole("link", { name: new RegExp(winner) });
+  await expect(winnerRow).toContainText("1 partie · 1 victoire");
+  await expect(page.getByRole("link", { name: new RegExp(loser) })).toContainText(
+    "1 partie",
+  );
+
+  // Et sa fiche montre la partie gagnée.
+  await winnerRow.click();
+  await expect(page.getByRole("heading", { name: winner })).toBeVisible();
+  await expect(page.getByLabel("Victoire")).toBeVisible();
+});

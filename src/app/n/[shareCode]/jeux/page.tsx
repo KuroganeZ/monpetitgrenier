@@ -24,6 +24,7 @@ import {
 import { TagBadge } from "@/components/game/tag-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { RateLimited } from "@/components/shared/rate-limited";
 import { getNightForGuest, type NightWithDetails } from "@/server/nights";
 import { formatDuration, formatPlayers } from "@/lib/format-game";
 
@@ -38,10 +39,24 @@ type Props = { params: Promise<{ shareCode: string }> };
 export default async function NightGamesPage({ params }: Props) {
   const { shareCode } = await params;
 
-  // Anti-hammering (par shareCode, sans IP — RGPD). Route publique qui
-  // touche la DB : 60 lectures/min par lien, largement assez pour une table.
-  const rl = checkRateLimit(`jeux:${shareCode}`, { limit: 60, windowMs: 60_000 });
-  if (!rl.allowed) notFound();
+  // Anti-hammering (par shareCode, sans IP — RGPD). Le quota est donc
+  // PARTAGÉ par toute la tablée. C'est exactement cette page qu'on ouvre
+  // et referme en boucle pour se décider : 60/min renvoyait « page
+  // introuvable » au pire moment, et l'invité concluait que le lien était
+  // cassé.
+  const rl = checkRateLimit(`jeux:${shareCode}`, {
+    limit: 300,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return (
+      <RateLimited
+        retryAfterMs={rl.retryAfterMs}
+        backHref={`/n/${shareCode}`}
+        backLabel="Retour à la soirée"
+      />
+    );
+  }
 
   const night = await getNightForGuest(shareCode);
   if (!night) notFound();
@@ -75,7 +90,7 @@ export default async function NightGamesPage({ params }: Props) {
           description="L'organisateur n'a pas encore proposé de jeu pour cette soirée."
         />
       ) : (
-        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+        <ul className="divide-y overflow-hidden rounded-xl bg-card shadow-xs">
           {night.nightGames.map((ng) => (
             <li key={ng.id}>
               <GameRow game={ng.game} shareCode={shareCode} />

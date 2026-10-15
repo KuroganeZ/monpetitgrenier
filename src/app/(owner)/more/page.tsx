@@ -13,6 +13,7 @@ import {
   Moon,
   Settings,
   Trophy,
+  Users,
 } from "lucide-react";
 import { signOut } from "@/auth";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,7 @@ const LINKS = [
   { href: "/library?status=wishlist", label: "Ma wishlist", icon: Bookmark },
   { href: "/bilan", label: "Bilan", icon: Lightbulb },
   { href: "/oublies", label: "Les oubliés", icon: Moon },
+  { href: "/amis", label: "Mes amis", icon: Users },
   { href: "/leaderboard", label: "Classements", icon: Trophy },
   { href: "/history", label: "Historique des parties", icon: History },
   { href: "/settings", label: "Paramètres", icon: Settings },
@@ -34,9 +36,9 @@ export default function MorePage() {
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
-      <h1 className="text-3xl font-semibold tracking-tight">Plus</h1>
+      <h1 className="text-title font-semibold tracking-tight">Plus</h1>
 
-      <ul className="divide-y rounded-xl border bg-card">
+      <ul className="divide-y rounded-xl bg-card shadow-xs">
         {LINKS.map(({ href, label, icon: Icon }) => (
           <li key={href}>
             <Link

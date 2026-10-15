@@ -85,6 +85,16 @@ describe("parseLibraryFilters", () => {
     });
   });
 
+  // Le segment Tout / Collection / Wishlist écrivait ?status= dans l'URL
+  // sans que personne ne le lise : les trois onglets donnaient la même
+  // liste. Ces deux tests figent la lecture ET l'application du filtre.
+  it("lit le statut depuis l'URL", () => {
+    expect(parseLibraryFilters({ status: "wishlist" }).status).toBe("wishlist");
+    expect(parseLibraryFilters({ status: "owned" }).status).toBe("owned");
+    expect(parseLibraryFilters({ status: "nimporte" }).status).toBe("all");
+    expect(parseLibraryFilters({}).status).toBe("all");
+  });
+
   it("lit les nombres valides et ignore les invalides", () => {
     expect(parseLibraryFilters({ players: "4" }).players).toBe(4);
     expect(parseLibraryFilters({ players: "abc" }).players).toBeNull();
@@ -125,6 +135,19 @@ describe("applyLibraryFilters", () => {
   it("sans filtre actif, retourne tous les jeux", () => {
     const games = [makeGame(), makeGame()];
     expect(applyLibraryFilters(games, defaults())).toHaveLength(2);
+  });
+
+  it("sépare la collection de la wishlist", () => {
+    const games = [
+      makeGame({ name: "Azul", wishlist: false }),
+      makeGame({ name: "Everdell", wishlist: true }),
+    ];
+    const noms = (status: "all" | "owned" | "wishlist") =>
+      applyLibraryFilters(games, { ...defaults(), status }).map((g) => g.name);
+
+    expect(noms("all")).toEqual(["Azul", "Everdell"]);
+    expect(noms("owned")).toEqual(["Azul"]);
+    expect(noms("wishlist")).toEqual(["Everdell"]);
   });
 
   it("recherche texte insensible à la casse sur plusieurs champs", () => {

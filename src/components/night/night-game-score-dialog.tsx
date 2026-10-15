@@ -38,6 +38,14 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { PlayerAvatar } from "@/components/player/player-avatar";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
@@ -161,25 +169,35 @@ export function NightGameScoreDialog({
               <Label htmlFor="winner" className="text-sm">
                 Gagnant
               </Label>
-              <select
-                id="winner"
-                value={values.winnerParticipantId}
-                onChange={(e) =>
-                  setValues((v) => ({
-                    ...v,
-                    winnerParticipantId: e.target.value,
+              {/* « Pas de gagnant » vaut null côté Select (cf. les filtres
+                  de la bibliothèque) et "" côté formulaire. */}
+              <Select
+                value={values.winnerParticipantId || null}
+                onValueChange={(v) =>
+                  setValues((prev) => ({
+                    ...prev,
+                    winnerParticipantId: (v as string | null) ?? "",
                   }))
                 }
                 disabled={isPending}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                items={[
+                  { value: null, label: "Coop / pas de gagnant" },
+                  ...participants.map((p) => ({ value: p.id, label: p.name })),
+                ]}
               >
-                <option value="">Coop / pas de gagnant</option>
-                {participants.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="winner" className="w-full">
+                  <SelectValue placeholder="Coop / pas de gagnant" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={null}>Coop / pas de gagnant</SelectItem>
+                  {participants.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      <PlayerAvatar name={p.name} size={20} />
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             {/* Scores par joueur (tous optionnels). Affiché uniquement

@@ -12,6 +12,8 @@
 // Ne JAMAIS importer `server-only` ici : ce module doit rester importable
 // depuis les tests (environnement node).
 
+import { normalizePlayerName } from "@/lib/player-name";
+
 export type GuestLeaderboardEntry = {
   /** Nom affiché (graphie la plus récente vue pour ce groupe). */
   name: string;
@@ -63,7 +65,7 @@ export function aggregatePresentGuests(
   >();
 
   for (const p of rows) {
-    const key = p.name.trim().toLowerCase();
+    const key = normalizePlayerName(p.name);
     if (key === "") continue;
     const existing = groups.get(key);
     if (!existing) {
@@ -114,7 +116,7 @@ export function aggregateWinningGuests(
   const wins = new Map<string, { name: string; count: number }>();
   for (const ng of winners) {
     if (!ng.winnerParticipant) continue;
-    const key = ng.winnerParticipant.name.trim().toLowerCase();
+    const key = normalizePlayerName(ng.winnerParticipant.name);
     if (key === "") continue;
     const existing = wins.get(key);
     if (!existing) {
@@ -136,7 +138,7 @@ export function aggregateWinningGuests(
     { name: string; latestAt: Date; totalPlays: number }
   >();
   for (const p of participants) {
-    const key = p.name.trim().toLowerCase();
+    const key = normalizePlayerName(p.name);
     if (key === "") continue;
     const playsInThisNight = totalPlayedByNightId.get(p.nightId) ?? 0;
     const existing = playsByName.get(key);

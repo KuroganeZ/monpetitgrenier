@@ -75,9 +75,11 @@ export default async function LibraryPage({ searchParams }: Props) {
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Mes jeux</h1>
+      {/* Sur téléphone, les deux actions tenaient chacune une demi-ligne
+          sous le titre. Elles passent à côté, en version courte. */}
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-title font-semibold tracking-tight">Mes jeux</h1>
           <p className="mt-1 text-muted-foreground">
             {hasAnyFilter
               ? `${filtered.length} sur ${allGames.length} jeu${
@@ -87,17 +89,18 @@ export default async function LibraryPage({ searchParams }: Props) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <Link
             href="/shelf"
-            className={buttonVariants({ variant: "outline", size: "lg" })}
+            aria-label="Vue étagère"
+            className={buttonVariants({ variant: "outline" })}
           >
             <LibraryBig />
-            Vue étagère
+            <span className="hidden md:inline">Vue étagère</span>
           </Link>
-          <Link href="/library/new" className={buttonVariants({ size: "lg" })}>
+          <Link href="/library/new" className={buttonVariants()}>
             <Plus />
-            Ajouter un jeu
+            Ajouter<span className="hidden md:inline">&nbsp;un jeu</span>
           </Link>
         </div>
       </div>
@@ -129,7 +132,11 @@ export default async function LibraryPage({ searchParams }: Props) {
       ) : null}
 
       {allGames.length > 0 ? (
-        <LibraryFilters initial={filters} availableTypes={allTypes} />
+        <LibraryFilters
+          initial={filters}
+          availableTypes={allTypes}
+          resultCount={filtered.length}
+        />
       ) : null}
 
       {allGames.length === 0 ? (

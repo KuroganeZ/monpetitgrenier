@@ -34,7 +34,7 @@ export default async function EditNightPage({ params }: Props) {
       </Link>
 
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">
+        <h1 className="text-title font-semibold tracking-tight">
           Éditer la soirée
         </h1>
         <p className="mt-1 text-muted-foreground">

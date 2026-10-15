@@ -35,8 +35,13 @@ describe("parseSearchXml", () => {
       </items>`;
     const res = parseSearchXml(xml);
     expect(res).toEqual([
-      { bggId: 13, name: "Catan", yearPublished: 1995 },
-      { bggId: 822, name: "Carcassonne", yearPublished: 2000 },
+      { bggId: 13, name: "Catan", yearPublished: 1995, isExpansion: false },
+      {
+        bggId: 822,
+        name: "Carcassonne",
+        yearPublished: 2000,
+        isExpansion: false,
+      },
     ]);
   });
 
@@ -70,7 +75,9 @@ describe("parseSearchXml", () => {
       <item type="boardgame" id="7"><name type="primary" value="Valide" /></item>
     </items>`;
     const res = parseSearchXml(xml);
-    expect(res).toEqual([{ bggId: 7, name: "Valide", yearPublished: null }]);
+    expect(res).toEqual([
+      { bggId: 7, name: "Valide", yearPublished: null, isExpansion: false },
+    ]);
   });
 
   it("garde les jeux au nom purement numérique (parseAttributeValue)", () => {
@@ -82,12 +89,34 @@ describe("parseSearchXml", () => {
     expect(res[0].name).toBe("1830");
   });
 
-  it("limite à 15 résultats", () => {
+  // Le plafond a quitté le parsing : on ne peut choisir les meilleurs
+  // résultats qu'après avoir appris leur popularité (bgg-search-rank.ts).
+  it("garde tous les résultats", () => {
     const items = Array.from({ length: 20 }, (_, i) => {
       const id = i + 1;
       return `<item type="boardgame" id="${id}"><name type="primary" value="Jeu ${id}" /></item>`;
     }).join("");
-    expect(parseSearchXml(`<items>${items}</items>`)).toHaveLength(15);
+    expect(parseSearchXml(`<items>${items}</items>`)).toHaveLength(20);
+  });
+
+  it("repère les extensions", () => {
+    const xml = `<items>
+      <item type="boardgameexpansion" id="325"><name type="primary" value="Catan: Seafarers" /></item>
+    </items>`;
+    expect(parseSearchXml(xml)[0].isExpansion).toBe(true);
+  });
+
+  // Le bug visible : « Pok&#233;mon » s'affichait tel quel, parce que le
+  // lecteur XML ne décode que &amp;, &lt;… et pas les références numériques.
+  it("décode les références numériques dans les noms", () => {
+    const xml = `<items>
+      <item type="boardgame" id="1"><name type="alternate" value="Les Aventuriers du Rail &#8211; Europe" /></item>
+      <item type="boardgame" id="2"><name type="primary" value="Pok&#233;mon &amp; Co" /></item>
+    </items>`;
+    expect(parseSearchXml(xml).map((r) => r.name)).toEqual([
+      "Les Aventuriers du Rail – Europe",
+      "Pokémon & Co",
+    ]);
   });
 });
 
@@ -110,8 +139,10 @@ function detailsXml(): string {
         <link type="boardgamedesigner" id="11" value="Klaus Teuber" />
         <link type="boardgamepublisher" id="93" value="KOSMOS" />
         <link type="boardgamecategory" id="1" value="Negotiation" />
+        <yearpublished value="1995" />
         <statistics>
           <ratings>
+            <usersrated value="120000" />
             <averageweight value="2.31" />
           </ratings>
         </statistics>
@@ -126,6 +157,10 @@ describe("parseDetailsXml", () => {
     expect(d).toEqual({
       bggId: 13,
       name: "Catan",
+      alternateNames: ["Die Siedler von Catan"],
+      yearPublished: 1995,
+      isExpansion: false,
+      usersRated: 120000,
       description: "Build settlements & roads.\nTrade resources.",
       imageUrl: "https://example.com/catan.jpg",
       thumbnailUrl: "https://example.com/catan-thumb.jpg",
@@ -227,6 +262,40 @@ describe("decodeHtmlEntities", () => {
 
   it("convertit &#10; en saut de ligne", () => {
     expect(decodeHtmlEntities("ligne1&#10;ligne2")).toBe("ligne1\nligne2");
+  });
+
+  it("décode les références numériques décimales et hexadécimales", () => {
+    expect(decodeHtmlEntities("Pok&#233;mon &#x2013; &#X00E9;t&#233;")).toBe(
+      "Pokémon – été",
+    );
+  });
+
+  it("décode les entités nommées courantes", () => {
+    expect(decodeHtmlEntities("&laquo;&nbsp;Oui&nbsp;&raquo; &mdash; caf&eacute;")).toBe(
+      "« Oui » — café",
+    );
+  });
+
+  // Les descriptions BGG sont échappées deux fois : le XML donne
+  // « &#233; », que l'on décode ici. Mais &amp; passe en dernier, pour
+  // qu'un texte qui PARLE d'entités ne soit pas décodé deux fois.
+  it("décode &amp; en dernier", () => {
+    expect(decodeHtmlEntities("&amp;#233;")).toBe("&#233;");
+  });
+
+  it("répare un nom UTF-8 lu comme du Latin-1", () => {
+    expect(decodeHtmlEntities("Les Aventuriers du Rail &#195;&#169;dition")).toBe(
+      "Les Aventuriers du Rail édition",
+    );
+    expect(decodeHtmlEntities("CafÃ© Express")).toBe("Café Express");
+  });
+
+  it("laisse intact un texte Latin-1 qui ne se relit pas en UTF-8", () => {
+    expect(decodeHtmlEntities("Ãrmand")).toBe("Ãrmand");
+  });
+
+  it("ignore une référence numérique hors limites", () => {
+    expect(decodeHtmlEntities("x &#99999999; y")).toBe("x &#99999999; y");
   });
 
   it("retourne null pour une entrée vide ou nulle", () => {

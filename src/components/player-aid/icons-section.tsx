@@ -19,7 +19,7 @@ export function IconsSection({
         <details
           key={i}
           open={!expert}
-          className="rounded-lg border bg-card p-2"
+          className="rounded-lg bg-card shadow-xs p-2"
         >
           <summary className="flex cursor-pointer items-center gap-2">
             <span className="text-xl leading-none" aria-hidden>

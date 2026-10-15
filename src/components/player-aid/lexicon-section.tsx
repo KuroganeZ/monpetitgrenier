@@ -46,11 +46,11 @@ export function LexiconSection({
       ) : null}
 
       {filtered.length === 0 ? (
-        <p className="rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground">
+        <p className="rounded-lg bg-card shadow-xs px-3 py-2 text-sm text-muted-foreground">
           Aucun terme ne correspond.
         </p>
       ) : (
-        <dl className="flex flex-col divide-y rounded-lg border bg-card">
+        <dl className="flex flex-col divide-y rounded-lg bg-card shadow-xs">
           {filtered.map((e, i) => (
             <div key={i} className="px-3 py-2">
               <dt className="font-medium">{e.term}</dt>

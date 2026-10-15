@@ -46,7 +46,7 @@ export function GameDetailActionsMenu({
       >
         <MoreHorizontal className="size-4" />
       </summary>
-      <div className="animate-fade-up absolute right-0 mt-2 flex w-56 flex-col items-stretch gap-1.5 rounded-xl border bg-card p-2 shadow-lg">
+      <div className="animate-fade-up absolute right-0 mt-2 flex w-56 flex-col items-stretch gap-1.5 rounded-xl bg-card p-2 shadow-lg">
         <ToggleWishlistButton
           gameId={gameId}
           isWishlist={isWishlist}

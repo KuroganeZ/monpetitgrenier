@@ -16,7 +16,7 @@ export function FaqSection({
         <details
           key={i}
           open={!expert}
-          className="rounded-lg border bg-card p-3 text-sm"
+          className="rounded-lg bg-card shadow-xs p-3 text-sm"
         >
           <summary className="cursor-pointer font-medium">{e.q}</summary>
           <p className="mt-1.5 leading-relaxed text-muted-foreground">{e.a}</p>

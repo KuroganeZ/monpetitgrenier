@@ -8,6 +8,7 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { GameSource } from "@prisma/client";
+import type { ScoreDirection } from "@prisma/client";
 import type { GameTypeCategory } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { BggGameDetails } from "@/lib/bgg";
@@ -601,6 +602,22 @@ export async function listGamesLinkableAsParent(
     orderBy: { name: "asc" },
   });
 }
+
+/**
+ * Règle le sens de victoire d'un jeu (le plus gagne / le moins gagne /
+ * coopératif). Porte sur le JEU parce que c'est une règle du jeu : on le
+ * choisit une fois, il sert à toutes les parties suivantes.
+ */
+export async function setGameScoreDirection(
+  id: string,
+  direction: ScoreDirection,
+): Promise<void> {
+  await db.game.update({
+    where: { id },
+    data: { scoreDirection: direction },
+  });
+}
+
 
 /**
  * Bascule le statut wishlist d'un jeu (inverse le flag actuel).

@@ -1,19 +1,20 @@
 // Filtres + recherche pour la bibliothèque (et /wishlist par réutilisation).
 //
-// Mise en page :
-//   - Ligne principale : recherche + (status toggle) + toggle vue grid/table
-//   - Chips des tags sélectionnés (cliquer pour retirer)
-//   - Panel <details> "Filtres avancés" repliable : multi-tags, joueurs,
-//     durée, complexité, masquer extensions, reset
+// Mise en page (pensée d'abord pour le téléphone) :
+//   - Ligne 1 : recherche + bouton « Filtres » (avec le nombre d'actifs)
+//   - Ligne 2 : Tout / Collection / Wishlist + vue grille / liste
+//   - Pastilles des filtres actifs, retirables d'un geste
+//   - Panneau « Filtres » : tri (téléphone), tags, joueurs, durée,
+//     complexité, note, extensions — monte du bas de l'écran sur mobile
 //
 // State : tout dans l'URL via router.replace (no scroll). Re-render
 // Server Component à chaque change → applyLibraryFilters côté serveur.
 //
 // Choix design :
-//   - <details> natif (pas de dep externe, déjà utilisé dans game-form)
-//   - tags multi : checkboxes par catégorie en grille — explicite et
-//     accessible. Pas de Popover (pas installé) — on garde tout dans
-//     le panel pliable, l'utilisateur l'ouvre quand il veut affiner.
+//   - Panneau en Dialog (Base UI) : piège le focus, se ferme à Échap et
+//     au toucher du fond — ce qu'un <details> ne faisait pas.
+//   - Les filtres s'appliquent en direct ; « Voir N jeux » ne fait que
+//     refermer le panneau, en annonçant le résultat.
 //   - Logique AND sur les tags : un jeu doit avoir TOUS les tags cochés
 //     (cf. lib/library-filters.ts).
 
@@ -31,8 +32,21 @@ import {
 } from "lucide-react";
 import type { GameTypeCategory } from "@prisma/client";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { TagBadge } from "@/components/game/tag-badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ChoiceGroup } from "@/components/shared/choice-group";
 import {
   CATEGORY_EMOJIS,
   CATEGORY_LABELS,
@@ -48,6 +62,12 @@ const PLAYER_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12];
 const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
 const COMPLEXITY_OPTIONS = [1.5, 2, 2.5, 3, 3.5, 4, 5];
 const RATING_OPTIONS = [5, 4, 3, 2, 1];
+
+const STATUS_OPTIONS = [
+  { value: "all", label: "Tout" },
+  { value: "owned", label: "Collection" },
+  { value: "wishlist", label: "Wishlist" },
+] as const;
 
 const SORT_LABELS: Record<LibrarySort, string> = {
   nom: "Nom (A→Z)",
@@ -71,12 +91,15 @@ type Props = {
    * statut est implicite (par exemple /wishlist : forcément wishlist).
    */
   hideStatusToggle?: boolean;
+  /** Nombre de jeux affichés avec les filtres courants (bouton du panneau). */
+  resultCount?: number;
 };
 
 export function LibraryFilters({
   initial,
   availableTypes,
   hideStatusToggle = false,
+  resultCount,
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
@@ -94,6 +117,7 @@ export function LibraryFilters({
     setQ(initial.q);
   }
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
 
   /**
    * Pousse de nouveaux query params dans l'URL. Les clés non incluses dans
@@ -178,63 +202,159 @@ export function LibraryFilters({
     initial.typeIds.includes(t.id),
   );
 
-  const hasAnyFilter =
-    q !== "" ||
-    initial.players != null ||
-    initial.maxDuration != null ||
-    initial.maxComplexity != null ||
-    initial.minRating != null ||
-    initial.typeIds.length > 0 ||
-    initial.hideExtensions ||
-    (!hideStatusToggle && initial.status !== "all");
 
-  // Compteur affiché dans le label du panel pliable (uniquement filtres
-  // avancés, pas la recherche qui est déjà visible).
-  const advancedFilterCount =
-    (initial.players != null ? 1 : 0) +
-    (initial.maxDuration != null ? 1 : 0) +
-    (initial.maxComplexity != null ? 1 : 0) +
-    (initial.minRating != null ? 1 : 0) +
-    (initial.typeIds.length > 0 ? 1 : 0) +
-    (initial.hideExtensions ? 1 : 0);
+  // Pastilles des filtres actifs : on voit d'un coup d'œil ce qui réduit
+  // la liste, et on retire un filtre sans rouvrir le panneau.
+  const chips: { key: string; label: string; onRemove: () => void }[] = [];
+  if (initial.sort !== "nom") {
+    chips.push({
+      key: "sort",
+      label: SORT_LABELS[initial.sort],
+      onRemove: () => pushParams({ sort: "nom" }),
+    });
+  }
+  if (initial.players != null) {
+    chips.push({
+      key: "players",
+      label: `${initial.players} joueur${initial.players > 1 ? "s" : ""}`,
+      onRemove: () => pushParams({ players: null }),
+    });
+  }
+  if (initial.maxDuration != null) {
+    chips.push({
+      key: "maxDuration",
+      label: `≤ ${initial.maxDuration} min`,
+      onRemove: () => pushParams({ maxDuration: null }),
+    });
+  }
+  if (initial.maxComplexity != null) {
+    chips.push({
+      key: "maxComplexity",
+      label: `Complexité ≤ ${initial.maxComplexity}`,
+      onRemove: () => pushParams({ maxComplexity: null }),
+    });
+  }
+  if (initial.minRating != null) {
+    chips.push({
+      key: "minRating",
+      label: `${"★".repeat(initial.minRating)} et +`,
+      onRemove: () => pushParams({ minRating: null }),
+    });
+  }
+  for (const t of selectedTags) {
+    chips.push({
+      key: `tag-${t.id}`,
+      label: `${t.emoji ? `${t.emoji} ` : ""}${t.name}`,
+      onRemove: () => removeTag(t.id),
+    });
+  }
+  if (initial.hideExtensions) {
+    chips.push({
+      key: "hideExt",
+      label: "Sans extensions",
+      onRemove: () => pushParams({ hideExt: false }),
+    });
+  }
+
+  function resetAll() {
+    setQ("");
+    // On préserve la vue et le statut : ce sont des choix d'affichage
+    // visibles en permanence, pas des filtres cachés. Le tri, lui,
+    // repart à « Nom » : il figure dans les pastilles, l'effacer avec le
+    // reste est ce qu'on attend.
+    const sp = new URLSearchParams();
+    if (initial.view === "grid") sp.set("view", "grid");
+    if (!hideStatusToggle && initial.status !== "all") {
+      sp.set("status", initial.status);
+    }
+    const qs = sp.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }
+
+  const sortSelect = (
+    <Select
+      value={initial.sort}
+      onValueChange={(v) => pushParams({ sort: v as LibrarySort })}
+      items={(Object.keys(SORT_LABELS) as LibrarySort[]).map((s) => ({
+        value: s,
+        label: SORT_LABELS[s],
+      }))}
+    >
+      <SelectTrigger aria-label="Trier les jeux" className="w-full md:w-auto">
+        <ArrowDownWideNarrow className="text-muted-foreground" />
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {(Object.keys(SORT_LABELS) as LibrarySort[]).map((s) => (
+          <SelectItem key={s} value={s}>
+            {SORT_LABELS[s]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+
+  const filterCount = chips.length;
 
   return (
     <div className="space-y-3">
-      {/* Ligne 1 : recherche + toggle vue */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[200px] flex-1">
+      {/* Ligne 1 : recherche + filtres. Sur téléphone, l'ancienne barre
+          empilait recherche, tri, vue, statut et un volet replié avant le
+          premier jeu : sur un iPhone, deux jeux visibles sans défiler.
+          Tout ce qui sert moins souvent que chercher passe dans le
+          panneau « Filtres ». */}
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Rechercher dans ta bibliothèque..."
+            placeholder="Chercher un jeu"
+            aria-label="Chercher dans ta bibliothèque"
             className="pl-9"
           />
         </div>
 
-        {/* Tri : dans la ligne principale (pas dans le panel avancé) — on
-            change d'ordre bien plus souvent qu'on n'affine un filtre. */}
-        <label className="inline-flex items-center gap-2 text-sm">
-          <ArrowDownWideNarrow className="size-4 shrink-0 text-muted-foreground" />
-          <span className="sr-only">Trier par</span>
-          <select
-            value={initial.sort}
-            onChange={(e) =>
-              pushParams({ sort: e.target.value as LibrarySort })
-            }
-            className="h-9 rounded-md border border-input bg-background px-2 text-sm"
-          >
-            {(Object.keys(SORT_LABELS) as LibrarySort[]).map((s) => (
-              <option key={s} value={s}>
-                {SORT_LABELS[s]}
-              </option>
-            ))}
-          </select>
-        </label>
+        {/* Dès la tablette, le tri reste à portée de clic : on change
+            d'ordre plus souvent qu'on n'affine un filtre. */}
+        <div className="hidden md:block">{sortSelect}</div>
 
-        {/* Toggle vue grid/table. Boutons icon, plus compact qu'un select. */}
-        <div className="inline-flex items-center gap-0.5 rounded-lg border bg-muted/30 p-0.5">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setPanelOpen(true)}
+          className="shrink-0"
+          aria-label={
+            filterCount > 0
+              ? `Filtres, ${filterCount} actif${filterCount > 1 ? "s" : ""}`
+              : "Filtres"
+          }
+        >
+          <SlidersHorizontal />
+          <span>Filtres</span>
+          {filterCount > 0 ? (
+            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-amber-600 px-1.5 text-xs font-semibold text-white">
+              {filterCount}
+            </span>
+          ) : null}
+        </Button>
+      </div>
+
+      {/* Ligne 2 : quoi afficher, et comment. */}
+      <div className="flex items-center gap-2">
+        {hideStatusToggle ? (
+          <div className="flex-1" />
+        ) : (
+          <ChoiceGroup
+            label="Afficher"
+            value={initial.status}
+            options={STATUS_OPTIONS}
+            onChange={(status) => pushParams({ status })}
+            className="flex-1"
+          />
+        )}
+        <div className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border bg-card p-0.5">
           <ViewButton
             active={initial.view === "grid"}
             label="Vue grille"
@@ -244,7 +364,7 @@ export function LibraryFilters({
           </ViewButton>
           <ViewButton
             active={initial.view === "table"}
-            label="Vue tableau"
+            label="Vue liste"
             onClick={() => pushParams({ view: "table" })}
           >
             <Rows3 className="size-4" />
@@ -252,81 +372,55 @@ export function LibraryFilters({
         </div>
       </div>
 
-      {/* Toggle status (uniquement quand pas caché) */}
-      {hideStatusToggle ? null : (
-        <div className="flex flex-wrap items-center gap-1 rounded-lg border bg-muted/30 p-1">
-          {(["all", "owned", "wishlist"] as const).map((s) => {
-            const labels = {
-              all: "Tout",
-              owned: "Collection",
-              wishlist: "Wishlist",
-            };
-            const isActive = initial.status === s;
-            return (
-              <button
-                key={s}
-                type="button"
-                onClick={() => pushParams({ status: s })}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-sm font-medium transition",
-                  isActive
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {labels[s]}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Chips des tags sélectionnés (cliquer = retire). Toujours visible
-          quand au moins un tag est coché, même quand le panel est replié,
-          pour montrer le filtre actif. */}
-      {selectedTags.length > 0 ? (
+      {chips.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">Tags :</span>
-          {selectedTags.map((t) => (
+          {chips.map((chip) => (
             <button
-              key={t.id}
+              key={chip.key}
               type="button"
-              onClick={() => removeTag(t.id)}
-              aria-label={`Retirer le tag ${t.name}`}
-              className="group inline-flex items-center gap-1 rounded-md"
+              onClick={chip.onRemove}
+              aria-label={`Retirer le filtre ${chip.label}`}
+              className="inline-flex min-h-9 items-center gap-1 rounded-full border bg-card px-3 text-sm shadow-xs transition motion-safe:active:scale-97"
             >
-              <TagBadge tag={t} size="sm" />
-              <X className="size-3 text-muted-foreground group-hover:text-foreground" />
+              {chip.label}
+              <X className="size-3.5 text-muted-foreground" />
             </button>
           ))}
+          {chips.length > 1 ? (
+            <button
+              type="button"
+              onClick={resetAll}
+              className="min-h-9 px-2 text-sm text-muted-foreground underline-offset-4 hover:underline"
+            >
+              Tout effacer
+            </button>
+          ) : null}
         </div>
       ) : null}
 
-      {/* Panel "Filtres avancés" pliable. Open par défaut quand au moins
-          un filtre avancé est actif, pour donner du contexte au refresh. */}
-      <details
-        open={advancedFilterCount > 0}
-        className="group rounded-lg border bg-card"
-      >
-        <summary className="flex cursor-pointer select-none items-center justify-between gap-2 px-4 py-2.5 text-sm font-medium hover:bg-muted/30">
-          <span className="inline-flex items-center gap-2">
-            <SlidersHorizontal className="size-4" />
-            Filtres avancés
-            {advancedFilterCount > 0 ? (
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground">
-                {advancedFilterCount}
-              </span>
-            ) : null}
-          </span>
-          <span className="text-xs text-muted-foreground group-open:hidden">
-            Afficher
-          </span>
-          <span className="hidden text-xs text-muted-foreground group-open:inline">
-            Masquer
-          </span>
-        </summary>
+      <Dialog open={panelOpen} onOpenChange={setPanelOpen}>
+        {/* Sur téléphone, le panneau monte du bas de l'écran, sous le
+            pouce ; dès sm, il redevient une fenêtre centrée. */}
+        <DialogContent
+          className={cn(
+            "flex max-h-[85dvh] flex-col gap-0 p-0",
+            "top-auto bottom-0 left-0 max-w-full translate-x-0 translate-y-0 rounded-b-none pb-[env(safe-area-inset-bottom)]",
+            "data-open:slide-in-from-bottom-8",
+            "sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:pb-0",
+          )}
+        >
+          <DialogHeader className="border-b px-4 py-3">
+            <DialogTitle>Filtres</DialogTitle>
+          </DialogHeader>
 
-        <div className="space-y-5 border-t px-4 py-4">
+          <div className="space-y-5 overflow-y-auto px-4 py-4">
+            <fieldset className="space-y-2 md:hidden">
+              <legend className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Trier par
+              </legend>
+              {sortSelect}
+            </fieldset>
+
           {/* Section Tags : checkboxes groupées par catégorie */}
           {availableTypes.length > 0 ? (
             <fieldset className="space-y-3">
@@ -353,7 +447,7 @@ export function LibraryFilters({
                             onClick={() => toggleTag(t.id)}
                             aria-pressed={isChecked}
                             className={cn(
-                              "rounded-md border px-2 py-1 text-xs transition",
+                              "min-h-9 rounded-md border px-3 text-sm transition",
                               isChecked
                                 ? "border-foreground/30 bg-foreground/5"
                                 : "border-input bg-background hover:bg-muted",
@@ -376,7 +470,10 @@ export function LibraryFilters({
             <legend className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Compatibilité
             </legend>
-            <div className="flex flex-wrap items-center gap-2">
+            {/* Grille plutôt qu'un flex qui s'enroule : à 375 px, les
+                quatre filtres se plaçaient en escalier, avec des largeurs
+                inégales et des libellés coupés sur deux lignes. */}
+            <div className="grid grid-cols-2 gap-x-3 gap-y-2">
               <FilterSelect
                 label="Pour"
                 value={initial.players}
@@ -414,7 +511,7 @@ export function LibraryFilters({
             <legend className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Type
             </legend>
-            <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 checked={initial.hideExtensions}
@@ -427,35 +524,28 @@ export function LibraryFilters({
             </label>
           </fieldset>
 
-          {hasAnyFilter ? (
-            <div className="border-t pt-3">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setQ("");
-                  // On préserve la vue ET le tri — ce sont des préférences
-                  // d'affichage, pas des filtres à reset. Les valeurs par
-                  // défaut (table / nom) n'ont pas besoin d'être persistées.
-                  const sp = new URLSearchParams();
-                  if (initial.view === "grid") sp.set("view", "grid");
-                  if (initial.sort !== "nom") sp.set("sort", initial.sort);
-                  const qs = sp.toString();
-                  router.replace(
-                    qs ? `${pathname}?${qs}` : pathname,
-                    { scroll: false },
-                  );
-                }}
-                className="text-muted-foreground"
-              >
-                <X />
-                Réinitialiser tous les filtres
-              </Button>
-            </div>
-          ) : null}
-        </div>
-      </details>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 border-t px-4 py-3">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={resetAll}
+              disabled={filterCount === 0}
+              className="text-muted-foreground"
+            >
+              Tout effacer
+            </Button>
+            <Button type="button" onClick={() => setPanelOpen(false)}>
+              {resultCount == null
+                ? "Voir les jeux"
+                : resultCount === 0
+                  ? "Aucun jeu"
+                  : `Voir ${resultCount} jeu${resultCount > 1 ? "x" : ""}`}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -476,7 +566,7 @@ function ViewButton({ active, label, onClick, children }: ViewButtonProps) {
       aria-pressed={active}
       title={label}
       className={cn(
-        "inline-flex size-8 items-center justify-center rounded-md transition",
+        "inline-flex size-10 items-center justify-center rounded-md transition md:size-8",
         active
           ? "bg-background text-foreground shadow-sm"
           : "text-muted-foreground hover:text-foreground",
@@ -503,22 +593,36 @@ function FilterSelect<T extends number>({
   onChange,
 }: FilterSelectProps<T>) {
   return (
-    <label className="inline-flex items-center gap-2 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <select
-        value={value ?? ""}
-        onChange={(e) =>
-          onChange(e.target.value === "" ? null : (Number(e.target.value) as T))
+    <label className="flex min-w-0 flex-col gap-1 text-sm">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      {/* « Aucun filtre » se représente par null, pas par une chaîne vide :
+          Base UI n'affiche le libellé d'une option que si sa valeur
+          correspond, et "" n'en est pas une — le bouton restait muet. */}
+      <Select
+        value={value == null ? null : String(value)}
+        onValueChange={(v) =>
+          onChange(v == null || v === "" ? null : (Number(v) as T))
         }
-        className="rounded-md border border-input bg-background px-2 py-1.5 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        items={[
+          { value: null, label: "Tous" },
+          ...options.map((opt) => ({
+            value: String(opt),
+            label: formatOption(opt),
+          })),
+        ]}
       >
-        <option value="">Tous</option>
-        {options.map((opt) => (
-          <option key={opt} value={opt}>
-            {formatOption(opt)}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger className="w-full">
+          <SelectValue placeholder="Tous" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={null}>Tous</SelectItem>
+          {options.map((opt) => (
+            <SelectItem key={opt} value={String(opt)}>
+              {formatOption(opt)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </label>
   );
 }

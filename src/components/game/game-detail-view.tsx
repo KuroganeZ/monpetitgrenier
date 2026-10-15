@@ -270,7 +270,7 @@ export function GameDetailView({
             {costPerPlay.kind !== "none" ? (
               <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl bg-card shadow-xs px-5 py-4">
                 <StatItem
-                  icon={<Coins className="size-4 text-amber-600" />}
+                  icon={<Coins className="size-4 text-mustard-600" />}
                   label="Coût par partie"
                   value={
                     costPerPlay.kind === "value" ? (

@@ -34,7 +34,7 @@ export function StarRating({ value, onChange, disabled }: Props) {
               className={cn(
                 "size-6 transition",
                 filled
-                  ? "fill-amber-500 text-amber-500"
+                  ? "fill-mustard-500 text-mustard-500"
                   : "text-muted-foreground/30",
               )}
             />

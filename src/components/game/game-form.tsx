@@ -215,7 +215,7 @@ export function GameForm({
                     checked={field.value}
                     onChange={(e) => field.onChange(e.target.checked)}
                     disabled={isPending}
-                    className="size-4 rounded border-input accent-amber-600"
+                    className="size-4 rounded border-input accent-mustard-600"
                   />
                 </FormControl>
                 <div className="space-y-0.5 leading-tight">

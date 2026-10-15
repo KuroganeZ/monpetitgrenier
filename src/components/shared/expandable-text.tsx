@@ -37,7 +37,7 @@ export function ExpandableText({ text, threshold = 400, className }: Props) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="mt-2 text-sm font-medium text-amber-700 underline-offset-4 transition hover:underline dark:text-amber-400"
+        className="mt-2 text-sm font-medium text-mustard-700 underline-offset-4 transition hover:underline dark:text-mustard-400"
       >
         {open ? "Réduire" : "Lire la suite"}
       </button>

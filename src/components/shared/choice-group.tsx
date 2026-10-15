@@ -63,8 +63,8 @@ export function ChoiceGroup<T extends string>({
             // L'ambre de la marque sur l'option retenue : la couleur seule
             // ne suffit pas, aria-pressed (posé par ToggleGroup) porte
             // l'information pour les lecteurs d'écran.
-            "aria-pressed:border-amber-500 aria-pressed:bg-amber-100 aria-pressed:font-medium aria-pressed:text-amber-900",
-            "dark:aria-pressed:bg-amber-900/40 dark:aria-pressed:text-amber-100",
+            "aria-pressed:border-mustard-500 aria-pressed:bg-mustard-100 aria-pressed:font-medium aria-pressed:text-mustard-900",
+            "dark:aria-pressed:bg-mustard-900/40 dark:aria-pressed:text-mustard-100",
           )}
         >
           {option.label}

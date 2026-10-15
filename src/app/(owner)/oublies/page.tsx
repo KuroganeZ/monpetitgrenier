@@ -87,7 +87,7 @@ export default async function ForgottenPage() {
 
           {never.length === 0 ? (
             <p className="flex items-center justify-center gap-2 rounded-xl border border-dashed bg-muted/30 p-4 text-sm italic text-muted-foreground">
-              <PartyPopper className="size-4 shrink-0 text-amber-600" />
+              <PartyPopper className="size-4 shrink-0 text-mustard-600" />
               Aucun jeu jamais sorti — toute la collection a servi.
             </p>
           ) : null}

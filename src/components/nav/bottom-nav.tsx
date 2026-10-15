@@ -76,7 +76,9 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Navigation principale"
-      className="fixed inset-x-0 bottom-0 z-50 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+      // Barre d'encre : le seul aplat sombre de l'écran, comme le cadre
+      // d'une affiche. L'onglet actif passe en moutarde, le « + » en tomate.
+      className="fixed inset-x-0 bottom-0 z-50 bg-ink text-ink-foreground pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <div className="grid grid-cols-5">
         {ITEMS.map((item) => {
@@ -96,16 +98,14 @@ export function BottomNav() {
                     s'applique au retour, l'enfoncement reste net). */}
                 <span
                   className={cn(
-                    "-mt-4 flex size-11 items-center justify-center rounded-full border-4 border-background shadow-md transition-transform duration-300 ease-spring",
+                    "-mt-4 flex size-12 items-center justify-center rounded-full border-4 border-ink shadow-md transition-transform duration-300 ease-spring",
                     "motion-safe:group-active/nav-accent:scale-90 motion-safe:group-active/nav-accent:duration-75 motion-safe:group-active/nav-accent:ease-out",
-                    active
-                      ? "bg-amber-700 text-white"
-                      : "bg-amber-600 text-white group-active/nav-accent:bg-amber-700",
+                    "bg-tomato text-white",
                   )}
                 >
                   <Icon className="size-5" />
                 </span>
-                <span className={cn(active ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
+                <span className={cn(active ? "text-mustard-400" : "text-ink-foreground/75")}>
                   {item.label}
                 </span>
               </Link>
@@ -120,8 +120,8 @@ export function BottomNav() {
               className={cn(
                 "flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition",
                 active
-                  ? "text-amber-700 dark:text-amber-400"
-                  : "text-muted-foreground active:text-foreground",
+                  ? "text-mustard-400"
+                  : "text-ink-foreground/75 active:text-ink-foreground",
               )}
             >
               <Icon className="size-5" />

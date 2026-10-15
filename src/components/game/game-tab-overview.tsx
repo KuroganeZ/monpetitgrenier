@@ -44,7 +44,7 @@ export function GameTabOverview({ game, showPersonalNote = true }: Props) {
           <div className="space-y-3 rounded-xl bg-card shadow-xs p-5">
             {note?.rating ? (
               <div
-                className="inline-flex items-center gap-1 text-amber-600"
+                className="inline-flex items-center gap-1 text-mustard-600"
                 aria-label={`Note perso ${note.rating} sur 5`}
               >
                 {Array.from({ length: 5 }).map((_, i) => (
@@ -53,7 +53,7 @@ export function GameTabOverview({ game, showPersonalNote = true }: Props) {
                     className={
                       "size-5 " +
                       (i < note.rating!
-                        ? "fill-amber-500 text-amber-500"
+                        ? "fill-mustard-500 text-mustard-500"
                         : "text-muted-foreground/30")
                     }
                   />

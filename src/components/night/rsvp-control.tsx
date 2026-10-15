@@ -50,7 +50,7 @@ const RSVP_BUTTONS: Array<{
     label: "Peut-être",
     icon: HelpCircle,
     selectedClass:
-      "bg-amber-500 hover:bg-amber-600 text-white border-amber-500",
+      "bg-mustard-500 hover:bg-mustard-600 text-white border-mustard-500",
   },
   {
     value: "NO",

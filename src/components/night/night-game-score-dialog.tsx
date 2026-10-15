@@ -154,7 +154,7 @@ export function NightGameScoreDialog({
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Sparkles className="size-4 text-amber-600" />
+              <Sparkles className="size-4 text-mustard-600" />
               {hasExistingScore ? "Modifier la partie" : "Noter la partie"}
             </DialogTitle>
             <DialogDescription>
@@ -227,7 +227,7 @@ export function NightGameScoreDialog({
                         >
                           {isWinner ? (
                             <Trophy
-                              className="size-3.5 shrink-0 text-amber-600"
+                              className="size-3.5 shrink-0 text-mustard-600"
                               aria-label="Gagnant"
                             />
                           ) : null}
@@ -286,7 +286,7 @@ export function NightGameScoreDialog({
                       className={cn(
                         "size-6 transition",
                         n <= currentRating
-                          ? "fill-amber-500 text-amber-500"
+                          ? "fill-mustard-500 text-mustard-500"
                           : "text-muted-foreground/40",
                       )}
                     />

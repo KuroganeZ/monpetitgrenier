@@ -26,7 +26,7 @@ type Props = {
 export function EmptyState({ icon: Icon, title, description, action }: Props) {
   return (
     <div className="flex flex-col items-center justify-center rounded-xl bg-card px-6 py-10 text-center shadow-xs">
-      <div className="mb-4 flex size-14 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+      <div className="mb-4 flex size-14 items-center justify-center rounded-xl bg-mustard-50 text-mustard-700 dark:bg-mustard-950 dark:text-mustard-300">
         <Icon className="size-7" aria-hidden />
       </div>
       <p className="font-heading text-lg font-semibold text-balance">{title}</p>

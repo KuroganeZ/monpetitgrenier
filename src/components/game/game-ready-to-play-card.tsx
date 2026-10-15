@@ -28,8 +28,8 @@ export function GameReadyToPlayCard({
 }: Props) {
   if (tableModeHref) {
     return (
-      <section className="animate-fade-up flex flex-wrap items-center gap-4 rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-amber-100/50 p-5 [animation-delay:60ms] dark:border-amber-900 dark:from-amber-950 dark:to-amber-950/40">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white shadow-sm">
+      <section className="animate-fade-up flex flex-wrap items-center gap-4 rounded-xl border border-mustard-200 bg-gradient-to-br from-mustard-50 to-mustard-100/50 p-5 [animation-delay:60ms] dark:border-mustard-900 dark:from-mustard-950 dark:to-mustard-950/40">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-mustard-600 text-white shadow-sm">
           <BookOpen className="size-5" />
         </span>
         <div className="min-w-40 flex-1">
@@ -66,9 +66,9 @@ export function GameReadyToPlayCard({
     return (
       <Link
         href={editAidHref}
-        className="animate-fade-up group flex items-center gap-4 rounded-xl border border-dashed border-amber-300 bg-amber-50/50 p-5 transition [animation-delay:60ms] hover:border-amber-500 hover:bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30 dark:hover:bg-amber-950/60"
+        className="animate-fade-up group flex items-center gap-4 rounded-xl border border-dashed border-mustard-300 bg-mustard-50/50 p-5 transition [animation-delay:60ms] hover:border-mustard-500 hover:bg-mustard-50 dark:border-mustard-900 dark:bg-mustard-950/30 dark:hover:bg-mustard-950/60"
       >
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-600/90 text-white shadow-sm transition group-hover:scale-105">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-mustard-600/90 text-white shadow-sm transition group-hover:scale-105">
           <Sparkles className="size-5" />
         </span>
         <span className="min-w-0 flex-1">

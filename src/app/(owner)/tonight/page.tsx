@@ -63,7 +63,7 @@ const ENVIES: { value: Envie; label: string }[] = [
 const REASON_STYLES: Record<PickReason["kind"], string> = {
   decouverte:
     "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200",
-  amortir: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+  amortir: "bg-mustard-100 text-mustard-900 dark:bg-mustard-950 dark:text-mustard-200",
   dormant: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
   recent: "bg-muted text-muted-foreground",
   "valeur-sure":
@@ -136,7 +136,7 @@ export default async function TonightPage({ searchParams }: Props) {
     <div className="flex flex-col gap-8 py-4 lg:py-6">
       <div>
         <h1 className="flex items-center gap-2 text-title font-semibold tracking-tight">
-          <Sparkles className="size-7 text-amber-600" />
+          <Sparkles className="size-7 text-mustard-600" />
           Ce soir ?
         </h1>
         <p className="mt-1 text-muted-foreground">
@@ -317,7 +317,7 @@ function ChipRadio({
       <span
         className={cn(
           "inline-flex min-h-9 items-center rounded-full border px-3.5 text-sm transition",
-          "peer-checked:border-amber-600 peer-checked:bg-amber-600 peer-checked:font-medium peer-checked:text-white",
+          "peer-checked:border-mustard-600 peer-checked:bg-mustard-600 peer-checked:font-medium peer-checked:text-white",
           "peer-focus-visible:ring-2 peer-focus-visible:ring-ring",
         )}
       >
@@ -344,7 +344,7 @@ function TonightCard({
       className={cn(
         "group overflow-hidden rounded-xl bg-card shadow-xs transition",
         "hover:-translate-y-0.5 hover:shadow-md active:translate-y-0",
-        rank === 1 && "ring-2 ring-amber-400",
+        rank === 1 && "ring-2 ring-mustard-400",
       )}
     >
       <div className="relative h-28 bg-muted">
@@ -360,7 +360,7 @@ function TonightCard({
           <GamePlaceholder name={game.name} className="size-full" />
         )}
         {rank === 1 ? (
-          <span className="absolute left-2 top-2 rounded-full bg-amber-600 px-2 py-0.5 text-xs font-semibold text-white shadow">
+          <span className="absolute left-2 top-2 rounded-full bg-mustard-600 px-2 py-0.5 text-xs font-semibold text-white shadow">
             Mon choix
           </span>
         ) : null}

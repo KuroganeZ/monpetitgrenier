@@ -7,6 +7,30 @@
 @theme inline {
   --color-background: var(--background);
   --color-ground: var(--ground);
+  /* Palette « Affiche » : les aplats des personnages de joueurs, passés à
+     toute l'app. Les tons servent d'accents, jamais de fond de page.
+     `tomato` est la couleur de marque (= --primary) ; `ink` l'encre des
+     contours et de la barre du bas. */
+  --color-tomato: var(--tomato);
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-teal: var(--teal);
+  /* Gamme « moutarde » : remplace l'ambre de Tailwind, écrit à la main
+     dans une cinquantaine de fichiers. Elle sert aux surlignages, aux
+     avertissements doux, aux étoiles et aux tags « Type de jeu ». La
+     retoucher ici change toute l'app : plus besoin de passer fichier par
+     fichier. 400 ≈ la moutarde des personnages (#F2B32E). */
+  --color-mustard-50: oklch(97.8% 0.025 88);
+  --color-mustard-100: oklch(95% 0.055 87);
+  --color-mustard-200: oklch(90.5% 0.1 85);
+  --color-mustard-300: oklch(85.5% 0.135 82);
+  --color-mustard-400: oklch(80.5% 0.155 78);
+  --color-mustard-500: oklch(73% 0.15 72);
+  --color-mustard-600: oklch(60% 0.135 64);
+  --color-mustard-700: oklch(51% 0.12 58);
+  --color-mustard-800: oklch(44% 0.1 55);
+  --color-mustard-900: oklch(38% 0.085 54);
+  --color-mustard-950: oklch(26% 0.06 52);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
@@ -50,91 +74,101 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  /* Le sol des pages. Un gris chaud à peine teinté plutôt qu'un blanc :
-     les cartes blanches s'en détachent sans avoir besoin d'un contour, et
-     l'écran respire au lieu d'être quadrillé de filets. Teinte 85 = celle
-     de l'ambre de la marque, très diluée — un gris neutre paraissait froid
-     à côté des vignettes colorées. */
-  --ground: oklch(0.965 0.005 85);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  /* 0.556 (valeur shadcn) donnait 4,3:1 sur le sol gris chaud : sous le
-     seuil WCAG AA de 4,5:1 pour du petit texte — or c'est la couleur de
-     tous les sous-titres de page et labels de section, posés sur ce sol.
-     0.53 passe à 4,8:1 sur le sol et 5,3:1 sur les cartes, sans que l'œil
-     voie la différence de hiérarchie. */
-  --muted-foreground: oklch(0.53 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  /* ── Palette « Affiche » ────────────────────────────────────────────
+     Papier crème, encre, aplats francs : l'univers des personnages de
+     joueurs (dessin animé des années 30-50), étendu à toute l'app. Le
+     blanc pur et le noir pur ont disparu — c'est ce qui rendait l'app
+     « triste » : le thème neutre de shadcn n'avait jamais été personnalisé,
+     et le bouton principal était presque noir.
+
+     Contrastes vérifiés (WCAG) : encre/papier 14,6:1, texte secondaire
+     /papier 5,3:1, crème/tomate 5,3:1, tomate/papier 4,7:1. */
+  --background: #fffcf6;
+  /* Le sol des pages : le papier. Les cartes, plus claires, s'en
+     détachent sans contour. */
+  --ground: #f5eedf;
+  --foreground: #221c18;
+  --card: #fffcf6;
+  --card-foreground: #221c18;
+  --popover: #fffcf6;
+  --popover-foreground: #221c18;
+  /* Tomate : la couleur de marque, sur les actions principales. Un cran
+     plus foncé que le rouge des personnages (#E8544A) pour que le texte
+     crème posé dessus reste lisible. */
+  --primary: #bf3a30;
+  --primary-foreground: #fffcf6;
+  --tomato: #e8544a;
+  --ink: #221c18;
+  --ink-foreground: #f5eedf;
+  --teal: #267a75;
+  --secondary: #efe6d5;
+  --secondary-foreground: #221c18;
+  --muted: #efe6d5;
+  --muted-foreground: #6b6058;
+  --accent: #f3e8d2;
+  --accent-foreground: #221c18;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  /* Anneau de focus clavier = l'ambre de la marque (amber-700 Tailwind).
-     Le gris 0.708 à 50 % d'opacité faisait ~1,5:1 sur blanc : un focus
-     quasi invisible. L'ambre foncé fait 5:1 sur blanc, 4,6:1 sur le sol
-     (WCAG 2.2 demande 3:1 pour un indicateur de focus). */
-  --ring: oklch(0.555 0.163 48.998);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --border: #e4d9c6;
+  --input: #d8cbb5;
+  /* Focus clavier = tomate : 4,7:1 sur le papier (WCAG demande 3:1). */
+  --ring: #bf3a30;
+  --chart-1: #e8544a;
+  --chart-2: #f2b32e;
+  --chart-3: #2f8c86;
+  --chart-4: #7b4fa8;
+  --chart-5: #4a7bc8;
+  --radius: 0.75rem;
+  --sidebar: #f5eedf;
+  --sidebar-foreground: #221c18;
+  --sidebar-primary: #bf3a30;
+  --sidebar-primary-foreground: #fffcf6;
+  --sidebar-accent: #efe6d5;
+  --sidebar-accent-foreground: #221c18;
+  --sidebar-border: #e4d9c6;
+  --sidebar-ring: #bf3a30;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  /* En sombre, le sol reste le noir de fond : ce sont les cartes, plus
-     claires (--card), qui portent le relief. */
-  --ground: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  /* L'affiche la nuit : un brun d'encre chaud plutôt qu'un noir neutre,
+     la même tomate éclaircie. Contrastes : texte/sol 15,3:1, texte
+     secondaire/carte 6,9:1, encre/tomate 6:1. */
+  --background: #181412;
+  --ground: #181412;
+  --foreground: #f3eadb;
+  --card: #241e1a;
+  --card-foreground: #f3eadb;
+  --popover: #241e1a;
+  --popover-foreground: #f3eadb;
+  --primary: #f0695e;
+  --primary-foreground: #1a1411;
+  --tomato: #f0695e;
+  --ink: #0f0c0a;
+  --ink-foreground: #f3eadb;
+  --teal: #4fb3ac;
+  --secondary: #2e2621;
+  --secondary-foreground: #f3eadb;
+  --muted: #2e2621;
+  --muted-foreground: #b3a595;
+  --accent: #352c26;
+  --accent-foreground: #f3eadb;
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  /* En sombre, un ambre plus clair (amber-500) : 8:1 sur les cartes. */
-  --ring: oklch(0.769 0.188 70.08);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --border: #3a312a;
+  --input: #4a3f36;
+  /* Focus en moutarde : 9,8:1 sur les cartes. */
+  --ring: #f5c04a;
+  --chart-1: #f0695e;
+  --chart-2: #f5c04a;
+  --chart-3: #4fb3ac;
+  --chart-4: #a77ad1;
+  --chart-5: #7aa3e0;
+  --sidebar: #181412;
+  --sidebar-foreground: #f3eadb;
+  --sidebar-primary: #f0695e;
+  --sidebar-primary-foreground: #1a1411;
+  --sidebar-accent: #2e2621;
+  --sidebar-accent-foreground: #f3eadb;
+  --sidebar-border: #3a312a;
+  --sidebar-ring: #f5c04a;
 }
 
 @layer base {
@@ -177,10 +211,10 @@
 
   /* Sélection de texte à la marque plutôt que le bleu système. */
   ::selection {
-    @apply bg-amber-200 text-amber-950;
+    @apply bg-mustard-200 text-mustard-950;
   }
   .dark ::selection {
-    @apply bg-amber-800 text-amber-50;
+    @apply bg-mustard-800 text-mustard-50;
   }
   /* Titres de page en Fraunces (display serif). Les labels de section
      (h2 uppercase) restent en sans — le contraste fait la hiérarchie. */

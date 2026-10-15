@@ -69,7 +69,7 @@ export function MarkdownContent({ value }: Props) {
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-amber-700 underline underline-offset-2 hover:text-amber-600 dark:text-amber-400"
+              className="text-mustard-700 underline underline-offset-2 hover:text-mustard-600 dark:text-mustard-400"
             >
               {children}
             </a>

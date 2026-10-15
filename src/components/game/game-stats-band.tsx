@@ -39,17 +39,17 @@ export function GameStatsBand({
   return (
     <section className="animate-fade-up flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl bg-card shadow-xs px-5 py-4 [animation-delay:120ms]">
       <StatItem
-        icon={<Users className="size-4 text-amber-600" />}
+        icon={<Users className="size-4 text-mustard-600" />}
         label="Joueurs"
         value={formatPlayersLong(game.minPlayers, game.maxPlayers)}
       />
       <StatItem
-        icon={<Clock className="size-4 text-amber-600" />}
+        icon={<Clock className="size-4 text-mustard-600" />}
         label="Durée"
         value={duration ?? "—"}
       />
       <StatItem
-        icon={<PenLine className="size-4 text-amber-600" />}
+        icon={<PenLine className="size-4 text-mustard-600" />}
         label="Complexité"
         value={
           game.complexity != null ? (
@@ -63,27 +63,27 @@ export function GameStatsBand({
         }
       />
       <StatItem
-        icon={<Baby className="size-4 text-amber-600" />}
+        icon={<Baby className="size-4 text-mustard-600" />}
         label="Âge"
         value={game.minAge != null ? `${game.minAge}+` : "—"}
       />
       {game.setupMinutes != null ? (
         <StatItem
-          icon={<Clock className="size-4 text-amber-600" />}
+          icon={<Clock className="size-4 text-mustard-600" />}
           label="Installation"
           value={`~${game.setupMinutes} min`}
         />
       ) : null}
       {game.explainMinutes != null ? (
         <StatItem
-          icon={<BookOpen className="size-4 text-amber-600" />}
+          icon={<BookOpen className="size-4 text-mustard-600" />}
           label="Explication"
           value={`~${game.explainMinutes} min`}
         />
       ) : null}
       {showStorage && game.storageLocation ? (
         <StatItem
-          icon={<Archive className="size-4 text-amber-600" />}
+          icon={<Archive className="size-4 text-mustard-600" />}
           label="Rangement"
           value={game.storageLocation}
         />

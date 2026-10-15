@@ -30,12 +30,12 @@ export function TableModeView({ aid }: { aid: PlayerAid }) {
     <div className="flex flex-col gap-5">
       {/* Rappels à ne pas oublier — en tête, bien visible */}
       {notes.length > 0 ? (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950">
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-900 dark:text-amber-200">
+        <div className="rounded-lg border border-mustard-300 bg-mustard-50 p-3 dark:border-mustard-800 dark:bg-mustard-950">
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-mustard-900 dark:text-mustard-200">
             <AlertTriangle className="size-4 shrink-0" aria-hidden />À ne pas
             oublier
           </p>
-          <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-amber-900 dark:text-amber-100">
+          <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-mustard-900 dark:text-mustard-100">
             {notes.map((n, i) => (
               <li key={i}>{n}</li>
             ))}

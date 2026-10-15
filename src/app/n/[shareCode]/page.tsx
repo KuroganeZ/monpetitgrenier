@@ -280,7 +280,7 @@ export default async function GuestNightPage({ params }: Props) {
                       <span className="flex items-center gap-2 font-medium">
                         {p.name}
                         {isMe ? (
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                          <span className="rounded-full bg-mustard-100 px-2 py-0.5 text-xs font-medium text-mustard-800 dark:bg-mustard-950 dark:text-mustard-200">
                             toi
                           </span>
                         ) : null}

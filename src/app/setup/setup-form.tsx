@@ -31,7 +31,7 @@ export function SetupForm() {
       <Card className="w-full max-w-sm py-6">
         <CardHeader className="px-6">
           <CardTitle className="inline-flex items-center gap-2 text-lg">
-            <Dices className="size-5 text-amber-600" />
+            <Dices className="size-5 text-mustard-600" />
             Compte créé !
           </CardTitle>
           <CardDescription>
@@ -54,7 +54,7 @@ export function SetupForm() {
     <Card className="w-full max-w-sm py-6">
       <CardHeader className="px-6">
         <CardTitle className="inline-flex items-center gap-2 text-lg">
-          <Dices className="size-5 text-amber-600" />
+          <Dices className="size-5 text-mustard-600" />
           Premier lancement
         </CardTitle>
         <CardDescription>

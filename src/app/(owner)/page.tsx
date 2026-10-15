@@ -126,12 +126,12 @@ export default async function DashboardPage() {
       <Link
         href="/tonight"
         className={cn(
-          "animate-fade-up [animation-delay:60ms] group flex items-center gap-4 rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-amber-100/60 p-5 transition",
+          "animate-fade-up [animation-delay:60ms] group flex items-center gap-4 rounded-xl border border-mustard-200 bg-gradient-to-br from-mustard-50 to-mustard-100/60 p-5 transition",
           "hover:-translate-y-0.5 hover:shadow-md active:translate-y-0",
-          "dark:border-amber-900 dark:from-amber-950 dark:to-amber-950/40",
+          "dark:border-mustard-900 dark:from-mustard-950 dark:to-mustard-950/40",
         )}
       >
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white shadow-sm">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-mustard-600 text-white shadow-sm">
           <Sparkles className="size-6" />
         </span>
         <span className="min-w-0 flex-1">
@@ -140,7 +140,7 @@ export default async function DashboardPage() {
             Joueurs, temps, humeur — je te propose le bon jeu.
           </span>
         </span>
-        <ArrowRight className="size-5 shrink-0 text-amber-700 transition group-hover:translate-x-1 dark:text-amber-400" />
+        <ArrowRight className="size-5 shrink-0 text-mustard-700 transition group-hover:translate-x-1 dark:text-mustard-400" />
       </Link>
 
       {/* 3. À (re)sortir */}

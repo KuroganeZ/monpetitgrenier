@@ -549,7 +549,7 @@ export function ShelfView({
         onMouseEnter={() => preload(g)}
         onFocus={() => preload(g)}
         aria-label={`Sortir ${g.name}${g.isExtension ? " (extension)" : ""} de l'étagère`}
-        className="shelf-box focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        className="shelf-box focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mustard-400"
         style={{ padding: 0, border: "none", background: "none", opacity: hidden ? 0 : ok ? 1 : 0.15, filter: ok ? "none" : "grayscale(.7) brightness(.6)", cursor: "pointer", transition: "opacity .3s, filter .3s", animation: "rise .55s cubic-bezier(.2,.8,.3,1) both" }}
       >
         <span
@@ -786,7 +786,7 @@ export function ShelfView({
                 onMouseEnter={() => preload(featured)}
                 onFocus={() => preload(featured)}
                 aria-label={`Sortir ${featured.name} de la vitrine`}
-                className="shelf-box focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                className="shelf-box focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mustard-400"
                 style={{ padding: 0, border: "none", background: "none", cursor: "pointer", opacity: sel === featured.id && phase !== "idle" ? 0 : 1, transition: "opacity .3s", animation: "rise .55s cubic-bezier(.2,.8,.3,1) both" }}
               >
                 <span style={{ width: 118, height: 112, position: "relative", display: "block", borderRadius: 3, background: visualOf(featured).art, boxShadow: "inset 2px 0 5px rgba(255,255,255,.12), inset -3px 0 7px rgba(0,0,0,.35), 5px 8px 18px rgba(0,0,0,.6)", overflow: "hidden" }}>

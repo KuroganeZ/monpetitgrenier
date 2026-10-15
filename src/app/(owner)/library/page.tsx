@@ -106,9 +106,9 @@ export default async function LibraryPage({ searchParams }: Props) {
       </div>
 
       {orphans.length > 0 ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/50">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          <div className="text-amber-900 dark:text-amber-200">
+        <div className="flex items-start gap-2.5 rounded-xl border border-mustard-300 bg-mustard-50 p-3 text-sm dark:border-mustard-800 dark:bg-mustard-950/50">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-mustard-600 dark:text-mustard-400" />
+          <div className="text-mustard-900 dark:text-mustard-200">
             <p className="font-medium">
               {orphans.length} extension{orphans.length > 1 ? "s" : ""} sans
               son jeu de base

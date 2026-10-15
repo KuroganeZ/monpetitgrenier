@@ -26,7 +26,7 @@ const CONFIG = {
     label: "Peut-être",
     icon: HelpCircle,
     className:
-      "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-200 dark:border-amber-900",
+      "bg-mustard-50 text-mustard-700 border-mustard-200 dark:bg-mustard-950 dark:text-mustard-200 dark:border-mustard-900",
   },
 } as const;
 

@@ -139,10 +139,10 @@ export function GameCard({ game, neverPlayed = false }: Props) {
               </div>
               {rating ? (
                 <span
-                  className="inline-flex shrink-0 items-center gap-0.5 text-xs font-medium text-amber-600"
+                  className="inline-flex shrink-0 items-center gap-0.5 text-xs font-medium text-mustard-600"
                   aria-label={`Note perso ${rating} sur 5`}
                 >
-                  <Star className="size-3.5 fill-amber-500 text-amber-500" />
+                  <Star className="size-3.5 fill-mustard-500 text-mustard-500" />
                   {rating}
                 </span>
               ) : null}
@@ -269,7 +269,7 @@ export function GameCard({ game, neverPlayed = false }: Props) {
               />
             </div>
           ) : (
-            <div className="-mx-6 -mt-6 mb-1 flex h-56 w-[calc(100%+3rem)] items-center justify-center rounded-t-xl bg-gradient-to-br from-amber-50 to-amber-100 text-amber-700 dark:from-amber-950 dark:to-amber-900 dark:text-amber-300">
+            <div className="-mx-6 -mt-6 mb-1 flex h-56 w-[calc(100%+3rem)] items-center justify-center rounded-t-xl bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-950 dark:to-mustard-900 dark:text-mustard-300">
               <Dices className="size-16 opacity-60" />
             </div>
           )}
@@ -288,7 +288,7 @@ export function GameCard({ game, neverPlayed = false }: Props) {
                       ? `/wishlist/${game.parentGame.id}`
                       : `/library/${game.parentGame.id}`
                   }
-                  className="font-medium text-foreground underline underline-offset-2 hover:text-amber-700 dark:hover:text-amber-400"
+                  className="font-medium text-foreground underline underline-offset-2 hover:text-mustard-700 dark:hover:text-mustard-400"
                 >
                   {game.parentGame.name}
                 </Link>
@@ -340,7 +340,7 @@ export function GameCard({ game, neverPlayed = false }: Props) {
               icon={Users}
               label="Joueurs"
               value={formatPlayers(game.minPlayers, game.maxPlayers)}
-              accent="bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+              accent="bg-mustard-100 text-mustard-700 dark:bg-mustard-950 dark:text-mustard-300"
             />
             <StatCard
               icon={Clock}
@@ -405,7 +405,7 @@ export function GameCard({ game, neverPlayed = false }: Props) {
               </p>
               {note.rating ? (
                 <div
-                  className="inline-flex items-center gap-1 text-amber-600"
+                  className="inline-flex items-center gap-1 text-mustard-600"
                   aria-label={`Note perso ${note.rating} sur 5`}
                 >
                   {Array.from({ length: 5 }).map((_, i) => (
@@ -414,7 +414,7 @@ export function GameCard({ game, neverPlayed = false }: Props) {
                       className={
                         "size-4 " +
                         (i < note.rating!
-                          ? "fill-amber-500 text-amber-500"
+                          ? "fill-mustard-500 text-mustard-500"
                           : "text-muted-foreground/30")
                       }
                     />

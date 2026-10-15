@@ -58,7 +58,7 @@ export default async function OwnerLayout({
             aria-label="Mon Petit Grenier — accueil"
             className="inline-flex shrink-0 items-center gap-2 font-semibold tracking-tight"
           >
-            <Dices className="size-5 text-amber-600" />
+            <Dices className="size-5 text-primary" />
             {/* Texte masqué seulement entre md et lg (voir en-tête). */}
             <span className="md:max-lg:sr-only">Mon Petit Grenier</span>
           </Link>
@@ -70,7 +70,7 @@ export default async function OwnerLayout({
               href="/tonight"
               className={buttonVariants({ variant: "ghost", size: "sm" })}
             >
-              <Sparkles className="text-amber-600" />
+              <Sparkles className="text-mustard-600" />
               Ce soir ?
             </Link>
             <Link

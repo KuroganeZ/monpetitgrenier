@@ -1,324 +1,311 @@
-﻿# Déploie Mon Petit Grenier sur le NAS, depuis ce PC.
-#
-# Utilisation (dans un terminal, à la racine du projet) :
-#
-#   .\deploy.cmd             déploie la version actuelle de main
-#   .\deploy.cmd -Pr 2       fusionne la PR n° 2 (si sa CI est verte),
-#                            attend la CI de main, puis déploie
-#   .\deploy.cmd -DryRun     montre ce qui serait déployé, sans rien faire
-#   .\deploy.cmd -SkipBackup sans sauvegarde de la base avant (déconseillé)
-#   .\deploy.cmd -Yes        sans demander de confirmation
-#
-# Ce que fait le script, dans l'ordre :
-#   1. (avec -Pr) vérifie que la CI de la PR est verte, puis la fusionne
-#   2. vérifie que la CI de la dernière version de main est verte
-#      (et l'attend si elle tourne encore)
-#   3. lit la version en service sur le NAS, et liste ce qui va changer,
-#      migrations de base comprises
-#   4. demande confirmation
-#   5. sur le NAS : sauvegarde la base, récupère main, reconstruit
-#      l'image, redémarre l'app, et attend qu'elle se déclare en bonne
-#      santé (/api/health) — sinon, affiche ses derniers journaux
-#
-# Rien n'est déployé si une étape échoue avant le point 5.
-#
-# ── Mise en place (une seule fois) ──────────────────────────────────────
-#
-#   1. Copier .env.deploy.example en .env.deploy, et le remplir.
-#      .env.deploy n'est jamais commité (.gitignore).
-#   2. Recommandé : une clé SSH, pour ne pas taper le mot de passe du NAS
-#      à chaque déploiement :
-#        ssh-keygen -t ed25519
-#        type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh UTILISATEUR@NAS "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
-#      (les chmod comptent : SSH ignore une clé dont le dossier est trop ouvert)
-#   3. GitHub CLI connecté (gh auth status) : le script lit la CI avec.
-#
-# Compatible Windows PowerShell 5.1 (celui livré avec Windows) et
-# PowerShell 7. Enregistré en UTF-8 avec BOM : sans lui, PowerShell 5.1
-# lit mal les accents.
+﻿<#
+.SYNOPSIS
+  Déploie Mon Petit Grenier sur le NAS, en une commande, depuis ce PC.
 
+.DESCRIPTION
+  Même méthode que BiblioPresto : archive -> transfert (scp -O) ->
+  extraction (sudo tar) -> vérification du marqueur de version -> build
+  distant -> contrôle de santé. Le NAS n'a ni git ni accès au dépôt
+  GitHub (privé) : c'est ce PC qui lui envoie le code.
+
+  Ce qui s'ajoute ici :
+    - avec -Pr N : vérifie que la CI de la PR est verte, puis la fusionne ;
+    - n'envoie que la version de main validée par la CI (on attend son
+      verdict s'il tarde) : l'archive est fabriquée par git à partir de
+      ce commit précis, jamais depuis le dossier de travail ;
+    - liste ce qui change depuis la version en service, migrations de
+      base comprises, et demande confirmation ;
+    - sauvegarde la base avant de toucher à quoi que ce soit ;
+    - supprime sur le NAS les fichiers retirés du dépôt (sinon une page
+      supprimée serait encore construite) ;
+    - attend que le conteneur se déclare en bonne santé (/api/health,
+      migrations comprises), sinon affiche ses journaux.
+
+  Le marqueur : l'archive contient un fichier .deploy-pending qui porte le
+  commit attendu. Le NAS le vérifie avant de reconstruire (le piège du
+  « tout CACHED » qu'évite déjà BiblioPresto), puis le renomme en
+  .deployed-commit une fois l'app en bonne santé. Ce fichier dit, au
+  déploiement suivant, quelle version est en service.
+
+  Aucun secret stocké : ssh / scp / sudo demandent ce qu'il faut de façon
+  interactive (rien si une clé SSH est installée, sauf le mot de passe
+  sudo, demandé une fois).
+
+.EXAMPLE
+  .\deploy.cmd -Pr 2
+  Fusionne la PR n° 2 si sa CI est verte, puis déploie main.
+
+.EXAMPLE
+  .\deploy.cmd
+  Déploie la dernière version de main.
+
+.EXAMPLE
+  .\deploy.cmd -DryRun
+  Montre ce qui serait déployé, sans rien fusionner, envoyer ni redémarrer.
+#>
 [CmdletBinding()]
 param(
-    [int]$Pr = 0,
-    [switch]$DryRun,
-    [switch]$SkipBackup,
-    [switch]$Yes
+  [string]$NasHost   = 'Thibault@192.168.1.92',
+  [int]   $Port      = 22,
+  [string]$RemoteDir = '/volume1/docker/monpetitgrenier',
+  # « sudo docker » comme pour BiblioPresto ; « docker » suffit si
+  # l'utilisateur SSH est dans le groupe docker.
+  [string]$Docker    = 'sudo docker',
+  # Adresse publique, pour vérifier depuis ce PC après coup (facultatif).
+  [string]$AppUrl    = '',
+  [int]   $Pr        = 0,
+  [switch]$DryRun,
+  [switch]$SkipBackup,
+  [switch]$Yes
 )
 
 # « Continue » et non « Stop » : sous Windows PowerShell 5.1, « Stop »
 # transforme le moindre message d'un programme externe sur sa sortie
 # d'erreur (la progression de git, un avertissement de ssh) en arrêt du
-# script. Chaque appel à git, gh et ssh vérifie $LASTEXITCODE à la place.
-$ErrorActionPreference = "Continue"
+# script. Chaque appel à git, gh, scp et ssh vérifie $LASTEXITCODE.
+$ErrorActionPreference = 'Continue'
 Set-Location -LiteralPath $PSScriptRoot
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
 
-$Container = "monpetitgrenier"
+$Container   = 'monpetitgrenier'
+$ArchiveName = 'monpetitgrenier.tar.gz'
 
-# ── Affichage ────────────────────────────────────────────────────────────
-
-function Step([string]$text) { Write-Host ""; Write-Host "▶ $text" -ForegroundColor Cyan }
-function Info([string]$text) { Write-Host "  $text" }
-function Ok([string]$text) { Write-Host "  ✓ $text" -ForegroundColor Green }
-function Warn([string]$text) { Write-Host "  ! $text" -ForegroundColor Yellow }
-function Fail([string]$text) {
-    Write-Host ""
-    Write-Host "✗ $text" -ForegroundColor Red
-    Write-Host "  Rien n'a été déployé." -ForegroundColor Red
-    exit 1
+function Step($msg) { Write-Host "`n=== $msg ===" -ForegroundColor Cyan }
+function Info($msg) { Write-Host "  $msg" }
+function Ok($msg)   { Write-Host "  OK  $msg" -ForegroundColor Green }
+function Warn($msg) { Write-Host "  !   $msg" -ForegroundColor Yellow }
+function Die($msg)  {
+  Write-Host "`nECHEC : $msg" -ForegroundColor Red
+  Write-Host "Rien n'a été redémarré avec du nouveau code." -ForegroundColor Red
+  exit 1
 }
 
-function Confirm-Step([string]$question) {
-    if ($Yes) { return }
-    $answer = Read-Host "  $question (o/N)"
-    if ($answer -notmatch '^(o|oui|y|yes)$') {
-        Write-Host "  Annulé." -ForegroundColor Yellow
-        exit 0
-    }
+function Confirm-Step($question) {
+  if ($Yes) { return }
+  $answer = Read-Host "  $question (o/N)"
+  if ($answer -notmatch '^(o|oui|y|yes)$') { Write-Host "  Annulé." -ForegroundColor Yellow; exit 0 }
 }
 
-# ── Configuration ────────────────────────────────────────────────────────
+# Texte entre apostrophes pour bash : ' devient '\''.
+function Quote-Sh([string]$s) { return "'" + ($s -replace "'", "'\''") + "'" }
 
-function Read-DeployConfig {
-    $path = Join-Path $PSScriptRoot ".env.deploy"
-    if (-not (Test-Path -LiteralPath $path)) {
-        Fail "Fichier .env.deploy introuvable. Copie .env.deploy.example en .env.deploy et remplis-le."
-    }
-    $config = @{}
-    foreach ($line in Get-Content -LiteralPath $path -Encoding UTF8) {
-        $trimmed = $line.Trim()
-        if ($trimmed -eq "" -or $trimmed.StartsWith("#")) { continue }
-        $eq = $trimmed.IndexOf("=")
-        if ($eq -lt 1) { continue }
-        $key = $trimmed.Substring(0, $eq).Trim()
-        $value = $trimmed.Substring($eq + 1).Trim().Trim('"').Trim("'")
-        $config[$key] = $value
-    }
-    foreach ($required in @("NAS_HOST", "NAS_USER", "NAS_PATH")) {
-        if (-not $config[$required]) { Fail "$required manque dans .env.deploy." }
-    }
-    if (-not $config["NAS_PORT"]) { $config["NAS_PORT"] = "22" }
-    if (-not $config["NAS_DOCKER"]) { $config["NAS_DOCKER"] = "docker" }
-    return $config
+# Exécute un script bash sur le NAS. Transport en base64 (comme
+# BiblioPresto) : aucun guillemet ne se fait massacrer entre PowerShell,
+# ssh.exe et bash. -Tty : un vrai terminal, pour le mot de passe sudo.
+function Invoke-Nas([string]$script, [switch]$Tty) {
+  $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($script -replace "`r", "")))
+  if ($Tty) {
+    ssh -t -p $Port $NasHost "echo $b64 | base64 -d | bash"
+    return @{ Code = $LASTEXITCODE; Output = '' }
+  }
+  $out = ssh -p $Port -o ConnectTimeout=10 $NasHost "echo $b64 | base64 -d | bash" 2>&1
+  return @{ Code = $LASTEXITCODE; Output = ($out -join "`n") }
 }
 
-function Assert-Tool([string]$name, [string]$hint) {
-    if (-not (Get-Command $name -ErrorAction SilentlyContinue)) { Fail "$name introuvable. $hint" }
-}
-
-# ── GitHub ───────────────────────────────────────────────────────────────
-
-# Verdict des vérifications d'une PR : "success", "pending" ou "failure".
+# Verdict des vérifications d'une PR : success, pending ou failure.
 function Get-PrChecksState([int]$number) {
-    $json = gh pr view $number --json statusCheckRollup 2>$null
-    if ($LASTEXITCODE -ne 0) { Fail "PR n° $number introuvable sur GitHub." }
-    $checks = ($json | ConvertFrom-Json).statusCheckRollup
-    if (-not $checks -or $checks.Count -eq 0) { return "pending" }
-    foreach ($c in $checks) {
-        $state = if ($c.conclusion) { $c.conclusion } else { $c.state }
-        if ($c.status -and $c.status -ne "COMPLETED") { return "pending" }
-        if ($state -in @("FAILURE", "CANCELLED", "TIMED_OUT", "ERROR", "ACTION_REQUIRED")) { return "failure" }
-    }
-    return "success"
+  $checks = (gh pr view $number --json statusCheckRollup | ConvertFrom-Json).statusCheckRollup
+  if (-not $checks -or $checks.Count -eq 0) { return 'pending' }
+  foreach ($c in $checks) {
+    if ($c.status -and $c.status -ne 'COMPLETED') { return 'pending' }
+    $state = if ($c.conclusion) { $c.conclusion } else { $c.state }
+    if ($state -in @('FAILURE', 'CANCELLED', 'TIMED_OUT', 'ERROR', 'ACTION_REQUIRED')) { return 'failure' }
+  }
+  return 'success'
 }
 
-# Attend puis vérifie la CI déclenchée par la version $sha de main.
+# Attend puis vérifie la CI déclenchée par le commit $sha de main.
 function Wait-MainCi([string]$sha) {
-    $short = $sha.Substring(0, 7)
-    for ($i = 0; $i -lt 24; $i++) {
-        $runs = gh run list --branch main --limit 10 --json databaseId,headSha,status,conclusion | ConvertFrom-Json
-        $run = $runs | Where-Object { $_.headSha -eq $sha } | Select-Object -First 1
-        if ($run) {
-            if ($run.status -ne "completed") {
-                Info "La CI de $short tourne, j'attends son verdict (2 à 4 minutes)…"
-                gh run watch $run.databaseId --exit-status --interval 15 | Out-Null
-                $run = gh run view $run.databaseId --json conclusion | ConvertFrom-Json
-            }
-            if ($run.conclusion -eq "success") { Ok "CI verte sur $short"; return }
-            Fail "La CI de $short a échoué ($($run.conclusion)). Corrige-la avant de déployer : gh run view $($run.databaseId)"
-        }
-        # La CI démarre quelques secondes après la fusion.
-        Start-Sleep -Seconds 5
+  $short = $sha.Substring(0, 7)
+  for ($i = 0; $i -lt 24; $i++) {
+    $run = gh run list --branch main --limit 10 --json databaseId,headSha,status,conclusion |
+      ConvertFrom-Json | Where-Object { $_.headSha -eq $sha } | Select-Object -First 1
+    if ($run) {
+      if ($run.status -ne 'completed') {
+        Info "La CI de $short tourne, j'attends son verdict (2 à 4 minutes)..."
+        gh run watch $run.databaseId --exit-status --interval 15 | Out-Null
+        $run = gh run view $run.databaseId --json conclusion | ConvertFrom-Json
+      }
+      if ($run.conclusion -eq 'success') { Ok "CI verte sur $short"; return }
+      Die "la CI de $short a échoué ($($run.conclusion)). Détail : gh run view $($run.databaseId)"
     }
-    Fail "Aucune CI trouvée pour $short au bout de 2 minutes."
+    Start-Sleep -Seconds 5   # la CI démarre quelques secondes après la fusion
+  }
+  Die "aucune CI trouvée pour $short au bout de 2 minutes."
 }
 
-# ── NAS ──────────────────────────────────────────────────────────────────
+# ═══════════════════════════════════════════════════════════════════════
 
-function Get-SshTarget($config) { return "$($config['NAS_USER'])@$($config['NAS_HOST'])" }
-
-# Commande courte, sortie récupérée (pas de terminal interactif).
-function Invoke-Nas($config, [string]$command) {
-    $output = ssh -p $config["NAS_PORT"] -o ConnectTimeout=10 (Get-SshTarget $config) $command 2>&1
-    return @{ Code = $LASTEXITCODE; Output = ($output -join "`n") }
+Write-Host "Mon Petit Grenier · déploiement vers $NasHost" -ForegroundColor White
+if ($DryRun) { Warn "Mode essai : rien ne sera fusionné, envoyé ni redémarré." }
+foreach ($tool in 'git', 'gh', 'ssh', 'scp', 'tar') {
+  if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { Die "$tool introuvable." }
 }
 
-# Script complet exécuté sur le NAS, avec un vrai terminal (-t) : un
-# éventuel « sudo » peut demander son mot de passe. Le script voyage
-# encodé en base64 pour échapper aux guillemets de PowerShell et de sh.
-function Invoke-NasScript($config, [string]$script) {
-    $unix = $script -replace "`r", ""
-    $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($unix))
-    ssh -t -p $config["NAS_PORT"] -o ConnectTimeout=10 (Get-SshTarget $config) "echo $b64 | base64 -d | sh"
-    return $LASTEXITCODE
-}
-
-# ═════════════════════════════════════════════════════════════════════════
-
-Write-Host "Mon Petit Grenier · déploiement" -ForegroundColor White
-if ($DryRun) { Warn "Mode essai : rien ne sera fusionné ni déployé." }
-
-$config = Read-DeployConfig
-Assert-Tool "git" "Installe Git for Windows."
-Assert-Tool "gh" "Installe GitHub CLI (winget install GitHub.cli) puis : gh auth login"
-Assert-Tool "ssh" "Active le client OpenSSH de Windows (Paramètres › Fonctionnalités facultatives)."
-
-# ── 1. Fusion de la PR ───────────────────────────────────────────────────
-
+# --- 1) Fusion de la PR ----------------------------------------------------
 if ($Pr -gt 0) {
-    Step "PR n° $Pr"
-    # $prInfo et pas $pr : PowerShell ignore la casse, $pr serait le
-    # paramètre -Pr (un entier).
-    $prInfo = gh pr view $Pr --json title,state,mergeable,baseRefName | ConvertFrom-Json
-    if ($LASTEXITCODE -ne 0) { Fail "PR n° $Pr introuvable." }
-    Info "« $($prInfo.title) »"
-    if ($prInfo.state -eq "MERGED") {
-        Ok "Déjà fusionnée."
-    } else {
-        if ($prInfo.state -ne "OPEN") { Fail "La PR n° $Pr est fermée sans avoir été fusionnée." }
-        if ($prInfo.baseRefName -ne "main") { Fail "La PR n° $Pr ne vise pas main ($($prInfo.baseRefName))." }
-        if ($prInfo.mergeable -eq "CONFLICTING") { Fail "La PR n° $Pr a des conflits avec main." }
-
-        $state = Get-PrChecksState $Pr
-        if ($state -eq "pending") {
-            Info "Sa CI tourne encore, j'attends…"
-            gh pr checks $Pr --watch --interval 15 | Out-Null
-            $state = Get-PrChecksState $Pr
-        }
-        if ($state -ne "success") { Fail "La CI de la PR n° $Pr n'est pas verte. Détail : gh pr checks $Pr" }
-        Ok "CI de la PR verte"
-
-        if ($DryRun) {
-            Warn "Essai : la PR n'est pas fusionnée, la suite montre l'état actuel de main."
-        } else {
-            Confirm-Step "Fusionner la PR n° $Pr dans main ?"
-            gh pr merge $Pr --merge
-            if ($LASTEXITCODE -ne 0) { Fail "La fusion a échoué." }
-            Ok "PR fusionnée"
-        }
+  Step "PR n° $Pr"
+  # $prInfo et pas $pr : PowerShell ignore la casse, $pr serait le
+  # paramètre -Pr (un entier).
+  $prInfo = gh pr view $Pr --json title,state,mergeable,baseRefName | ConvertFrom-Json
+  if (-not $prInfo) { Die "PR n° $Pr introuvable." }
+  Info "« $($prInfo.title) »"
+  if ($prInfo.state -eq 'MERGED') {
+    Ok "déjà fusionnée"
+  } else {
+    if ($prInfo.state -ne 'OPEN') { Die "la PR n° $Pr est fermée sans avoir été fusionnée." }
+    if ($prInfo.baseRefName -ne 'main') { Die "la PR n° $Pr ne vise pas main ($($prInfo.baseRefName))." }
+    if ($prInfo.mergeable -eq 'CONFLICTING') { Die "la PR n° $Pr a des conflits avec main." }
+    $state = Get-PrChecksState $Pr
+    if ($state -eq 'pending') {
+      Info "Sa CI tourne encore, j'attends..."
+      gh pr checks $Pr --watch --interval 15 | Out-Null
+      $state = Get-PrChecksState $Pr
     }
+    if ($state -ne 'success') { Die "la CI de la PR n° $Pr n'est pas verte. Détail : gh pr checks $Pr" }
+    Ok "CI de la PR verte"
+    if ($DryRun) {
+      Warn "essai : la PR n'est pas fusionnée, la suite montre l'état actuel de main"
+    } else {
+      Confirm-Step "Fusionner la PR n° $Pr dans main ?"
+      gh pr merge $Pr --merge
+      if ($LASTEXITCODE) { Die "la fusion a échoué." }
+      Ok "PR fusionnée"
+    }
+  }
 }
 
-# ── 2. CI de main ────────────────────────────────────────────────────────
-
+# --- 2) Version à déployer : main, validée par la CI -----------------------
 Step "Version à déployer"
 git fetch --quiet origin main
-if ($LASTEXITCODE -ne 0) { Fail "Impossible de joindre GitHub (git fetch)." }
+if ($LASTEXITCODE) { Die "impossible de joindre GitHub (git fetch)." }
 $target = (git rev-parse origin/main).Trim()
-Info "main = $(git log -1 --format='%h %s' origin/main)"
+$short  = $target.Substring(0, 7)
+Info "main = $(git log -1 --format='%h %s' $target)"
 Wait-MainCi $target
 
-# ── 3. Ce qui va changer ─────────────────────────────────────────────────
-
+# --- 3) Version en service sur le NAS, et ce qui change --------------------
 Step "Version en service sur le NAS"
-$deployed = Invoke-Nas $config "cd '$($config['NAS_PATH'])' && git rev-parse HEAD"
-if ($deployed.Code -ne 0) {
-    if ($deployed.Output -match "banner|Bad Request|HTTP/") {
-        Fail "Le port $($config['NAS_PORT']) du NAS répond en HTTP, pas en SSH : c'est sans doute l'interface web. Le port SSH est en général 22 (NAS_PORT dans .env.deploy)."
-    }
-    if ($deployed.Output -match "Permission denied") {
-        Fail "Le NAS refuse la connexion SSH (utilisateur ou mot de passe, ou clé non installée) :`n  $($deployed.Output)"
-    }
-    Fail "Connexion au NAS ou dépôt introuvable ($($config['NAS_PATH'])) :`n  $($deployed.Output)"
+# .deployed-commit (posé par ce script) ; à défaut, la branche du .git
+# présent dans le dossier (les déploiements faits avant ce script).
+$probe = Invoke-Nas @"
+cd $(Quote-Sh $RemoteDir) || exit 4
+if [ -f .deployed-commit ]; then cat .deployed-commit; exit 0; fi
+r=`$(sed -n 's/^ref: //p' .git/HEAD 2>/dev/null)
+[ -n "`$r" ] && { cat ".git/`$r" 2>/dev/null || grep " `$r`$" .git/packed-refs | cut -d' ' -f1; }
+"@
+if ($probe.Code -eq 4) { Die "dossier $RemoteDir introuvable sur le NAS." }
+if ($probe.Code) {
+  if ($probe.Output -match 'banner|Bad Request|HTTP/') { Die "le port $Port du NAS répond en HTTP, pas en SSH (interface web ?). Le port SSH est en général 22." }
+  Die "connexion au NAS impossible :`n  $($probe.Output)"
 }
-$deployedSha = ($deployed.Output -split "`n" | Where-Object { $_ -match '^[0-9a-f]{40}$' } | Select-Object -Last 1)
-if (-not $deployedSha) { Fail "Version du NAS illisible :`n  $($deployed.Output)" }
+$deployed = ($probe.Output -split "`n" | Where-Object { $_ -match '^[0-9a-f]{40}$' } | Select-Object -Last 1)
 
-if ($deployedSha -eq $target) {
-    Ok "Le NAS est déjà à jour ($($target.Substring(0, 7)))."
-    exit 0
+if ($deployed -eq $target) { Ok "le NAS est déjà à jour ($short)."; exit 0 }
+
+$deleted = @()
+$known = $false
+if ($deployed) {
+  git cat-file -e "$deployed^{commit}" 2>$null
+  $known = ($LASTEXITCODE -eq 0)
 }
-
-git cat-file -e "$deployedSha^{commit}" 2>$null
-if ($LASTEXITCODE -eq 0) {
-    Info "En service : $(git log -1 --format='%h %s' $deployedSha)"
-    $commits = @(git log --oneline "$deployedSha..$target")
-    Info "$($commits.Count) commit(s) à déployer :"
-    $commits | Select-Object -First 15 | ForEach-Object { Info "  $_" }
-    if ($commits.Count -gt 15) { Info "  … et $($commits.Count - 15) autres" }
-    $migrations = @(git diff --name-only "$deployedSha" "$target" -- prisma/migrations | Where-Object { $_ -like "*migration.sql" })
-    if ($migrations.Count -gt 0) {
-        Warn "$($migrations.Count) migration(s) de base, appliquée(s) au redémarrage :"
-        $migrations | ForEach-Object { Info "  $_" }
-    } else {
-        Ok "Aucune migration de base."
-    }
+if ($known) {
+  Info "en service : $(git log -1 --format='%h %s' $deployed)"
+  $commits = @(git log --oneline "$deployed..$target")
+  Info "$($commits.Count) commit(s) à déployer :"
+  $commits | Select-Object -First 15 | ForEach-Object { Info "  $_" }
+  if ($commits.Count -gt 15) { Info "  ... et $($commits.Count - 15) autres" }
+  $migrations = @(git diff --name-only $deployed $target -- prisma/migrations | Where-Object { $_ -like '*migration.sql' })
+  if ($migrations.Count) {
+    Warn "$($migrations.Count) migration(s) de base, appliquée(s) au redémarrage :"
+    $migrations | ForEach-Object { Info "  $_" }
+  } else { Ok "aucune migration de base" }
+  $deleted = @(git diff --name-only --diff-filter=D $deployed $target)
+  if ($deleted.Count) { Info "$($deleted.Count) fichier(s) retiré(s) du dépôt, supprimé(s) sur le NAS." }
 } else {
-    Warn "La version du NAS ($($deployedSha.Substring(0, 7))) est inconnue ici : liste des changements indisponible."
+  Warn "version en service inconnue : liste des changements indisponible, et les fichiers retirés du dépôt ne seront pas supprimés cette fois."
 }
 
-if ($DryRun) {
-    Write-Host ""
-    Ok "Essai terminé : rien n'a été modifié."
-    exit 0
-}
-
-# ── 4. Confirmation ──────────────────────────────────────────────────────
+if ($DryRun) { Write-Host "`nEssai terminé : rien n'a été modifié." -ForegroundColor Green; exit 0 }
 
 Write-Host ""
-Confirm-Step "Déployer $($target.Substring(0, 7)) sur le NAS ?"
+Confirm-Step "Déployer $short sur le NAS ?"
 
-# ── 5. Déploiement ───────────────────────────────────────────────────────
+# --- 4) Archive du commit exact, avec son marqueur ---------------------------
+Step "Archive $ArchiveName"
+# Fabriquée par git depuis le commit validé, pas depuis le dossier de
+# travail : ni fichier en cours d'édition, ni .env local, ni node_modules.
+$archive = Join-Path $env:TEMP $ArchiveName
+git archive --format=tar.gz --add-virtual-file=".deploy-pending:$target" -o $archive $target
+if ($LASTEXITCODE) { Die "git archive a échoué." }
+$inArchive = (tar -xzOf $archive .deploy-pending | Out-String).Trim()
+if ($inArchive -ne $target) { Die "l'archive porte le marqueur $inArchive, attendu $target." }
+Ok "archive prête ($short, $([math]::Round((Get-Item $archive).Length / 1KB)) Ko)"
 
-Step "Déploiement sur le NAS"
-$docker = $config["NAS_DOCKER"]
-$backup = if ($SkipBackup) { "echo '  (sauvegarde ignorée : -SkipBackup)'" } else {
-    "echo '→ Sauvegarde de la base…' && $docker compose exec -T postgres-backup /backup.sh > /dev/null && echo '  ✓ sauvegarde faite (dossier backups/)'"
+# --- 5) Transfert (scp -O : le SFTP d'UGOS ne voit pas tout le disque) -----
+Step "Transfert vers ${NasHost}:$RemoteDir"
+scp -O -P $Port $archive "${NasHost}:$RemoteDir/$ArchiveName"
+if ($LASTEXITCODE) { Die "scp a échoué." }
+Remove-Item -LiteralPath $archive
+Ok "archive transférée"
+
+# --- 6) Sur le NAS : sauvegarde, extraction, marqueur, build, santé --------
+Step "Sauvegarde, extraction, vérification du marqueur, build et santé"
+$backup = if ($SkipBackup) { "echo '  (sauvegarde sautée : -SkipBackup)'" } else {
+  "echo '-> Sauvegarde de la base...'`n$Docker compose exec -T postgres-backup /backup.sh > /dev/null`necho '   OK  sauvegarde faite (dossier backups/)'"
 }
+$removals = ($deleted | ForEach-Object { "sudo rm -f -- $(Quote-Sh $_)" }) -join "`n"
 
 $remote = @"
 set -e
-cd '$($config['NAS_PATH'])'
+cd $(Quote-Sh $RemoteDir)
 $backup
-echo '→ Récupération de main…'
-git fetch --quiet origin
-git checkout --quiet main
-git pull --ff-only --quiet origin main
-echo "  ✓ version : `$(git log -1 --format='%h %s')"
-echo "→ Reconstruction de l'image et redémarrage (quelques minutes)…"
-$docker compose up -d --build app
-echo "→ Attente du feu vert de l'application (migrations comprises)…"
+echo '-> Extraction...'
+# sudo : les fichiers appartiennent à root (builds Docker précédents) ;
+# --no-same-owner : ils restent à root.
+sudo tar --no-same-owner -xzf $ArchiveName
+sudo rm -f $ArchiveName
+GOT=`$(cat .deploy-pending)
+if [ "`$GOT" != "$target" ]; then
+  echo "MARQUEUR KO : le NAS a `$GOT, attendu $target -- build annulé"; exit 3
+fi
+echo '   OK  marqueur vérifié ($short)'
+$removals
+echo "-> Reconstruction de l'image et redémarrage (quelques minutes)..."
+$Docker compose up -d --build app
+echo "-> Attente du feu vert de l'app (migrations comprises)..."
 i=0
 while [ `$i -lt 60 ]; do
-  s=`$($docker inspect --format '{{.State.Health.Status}}' $Container 2>/dev/null || echo inconnu)
-  if [ "`$s" = healthy ]; then echo '  ✓ application en bonne santé'; exit 0; fi
+  s=`$($Docker inspect --format '{{.State.Health.Status}}' $Container 2>/dev/null || echo inconnu)
+  if [ "`$s" = healthy ]; then
+    sudo mv -f .deploy-pending .deployed-commit
+    echo '   OK  application en bonne santé'
+    exit 0
+  fi
   if [ "`$s" = unhealthy ]; then break; fi
   sleep 5
   i=`$((i+1))
 done
-echo "  ✗ l'application ne répond pas correctement (état : `$s). Derniers journaux :"
-$docker compose logs --tail 60 app
+echo "   ECHEC  l'app ne répond pas correctement (état : `$s). Derniers journaux :"
+$Docker compose logs --tail 60 app
 exit 1
 "@
-
-$code = Invoke-NasScript $config $remote
-if ($code -ne 0) {
-    Write-Host ""
-    Write-Host "✗ Le déploiement a échoué sur le NAS : le détail est juste au-dessus." -ForegroundColor Red
-    Write-Host "  Les sauvegardes de la base sont dans backups/ sur le NAS." -ForegroundColor Red
-    exit 1
+$result = Invoke-Nas $remote -Tty
+if ($result.Code -eq 3) { Die "le marqueur ne correspond pas : build annulé, l'ancienne version tourne toujours." }
+if ($result.Code) {
+  Write-Host "`nECHEC : le déploiement a échoué sur le NAS (détail juste au-dessus)." -ForegroundColor Red
+  Write-Host "La base a été sauvegardée avant, dans backups/ sur le NAS." -ForegroundColor Red
+  exit 1
 }
 
-if ($config["APP_URL"]) {
-    Step "Vérification depuis ce PC"
-    try {
-        $health = Invoke-WebRequest -Uri "$($config['APP_URL'].TrimEnd('/'))/api/health" -UseBasicParsing -TimeoutSec 15
-        Ok "$($config['APP_URL']) répond ($($health.StatusCode))"
-    } catch {
-        Warn "$($config['APP_URL']) ne répond pas depuis ce PC : $($_.Exception.Message)"
-        Warn "L'app tourne sur le NAS ; vérifie Caddy ou la box si c'est inattendu."
-    }
+# --- 7) Vérification depuis ce PC -----------------------------------------
+if ($AppUrl) {
+  Step "Vérification depuis ce PC"
+  try {
+    $r = Invoke-WebRequest -Uri "$($AppUrl.TrimEnd('/'))/api/health" -UseBasicParsing -TimeoutSec 15
+    Ok "$AppUrl répond ($($r.StatusCode))"
+  } catch { Warn "$AppUrl ne répond pas depuis ce PC : $($_.Exception.Message)" }
 }
 
-Write-Host ""
-Write-Host "✓ Déployé : $(git log -1 --format='%h %s' $target)" -ForegroundColor Green
+Write-Host "`nDéployé : $(git log -1 --format='%h %s' $target)" -ForegroundColor Green
+Write-Host "-> Recharge l'app (sur iPhone : ferme-la complètement puis rouvre-la)." -ForegroundColor Green

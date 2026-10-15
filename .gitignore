@@ -33,6 +33,8 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 !.env.example
+# Modèle de configuration de deploy.ps1 (le vrai .env.deploy reste privé).
+!.env.deploy.example
 
 # Backups Postgres (dumps de la DB) — JAMAIS committer, contient des
 # données utilisateur. Créés par le container postgres-backup côté NAS.

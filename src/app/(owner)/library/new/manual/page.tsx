@@ -45,10 +45,10 @@ export default async function NewGameManualPage({ searchParams }: Props) {
         action={createGameAction}
         defaultValues={wishlist ? { wishlist: true } : undefined}
         submitLabel={
-          wishlist ? "Ajouter à ma wishlist" : "Ajouter à ma bibliothèque"
+          wishlist ? "Ajouter à ma wishlist" : "Ajouter à ma ludothèque"
         }
         successMessage={
-          wishlist ? "Jeu ajouté à ta wishlist" : "Jeu ajouté à ta bibliothèque"
+          wishlist ? "Jeu ajouté à ta wishlist" : "Jeu ajouté à ta ludothèque"
         }
       />
     </div>

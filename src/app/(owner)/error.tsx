@@ -21,7 +21,7 @@ export default function OwnerError({
 
   return (
     <div className="flex flex-col items-center justify-center gap-4 py-20 text-center">
-      <AlertTriangle className="size-12 text-amber-600" />
+      <AlertTriangle className="size-12 text-mustard-600" />
       <div>
         <h1 className="text-xl font-semibold tracking-tight">
           Une erreur est survenue

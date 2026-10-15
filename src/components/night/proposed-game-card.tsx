@@ -314,7 +314,7 @@ export function ProposedGameCard({
               />
             </div>
           ) : (
-            <div className="-mx-6 -mt-6 mb-1 flex h-56 w-[calc(100%+3rem)] items-center justify-center rounded-t-xl bg-gradient-to-br from-amber-50 to-amber-100 text-amber-700 dark:from-amber-950 dark:to-amber-900 dark:text-amber-300">
+            <div className="-mx-6 -mt-6 mb-1 flex h-56 w-[calc(100%+3rem)] items-center justify-center rounded-t-xl bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-950 dark:to-mustard-900 dark:text-mustard-300">
               <Dices className="size-16 opacity-60" />
             </div>
           )}
@@ -389,7 +389,7 @@ export function ProposedGameCard({
               icon={Users}
               label="Joueurs"
               value={formatPlayersLong(game.minPlayers, game.maxPlayers)}
-              accent="bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+              accent="bg-mustard-100 text-mustard-700 dark:bg-mustard-950 dark:text-mustard-300"
             />
             <StatCard
               icon={Clock}

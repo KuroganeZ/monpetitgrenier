@@ -177,9 +177,9 @@ export function ExtensionsSection({
 
       {/* Extension possédée sans son jeu de base : injouable en l'état. */}
       {orphan ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/50">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          <p className="text-amber-900 dark:text-amber-200">
+        <div className="flex items-start gap-2.5 rounded-xl border border-mustard-300 bg-mustard-50 p-3 text-sm dark:border-mustard-800 dark:bg-mustard-950/50">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-mustard-600 dark:text-mustard-400" />
+          <p className="text-mustard-900 dark:text-mustard-200">
             <span className="font-medium">Injouable en l&apos;état.</span>{" "}
             {parentGame?.wishlist
               ? `Tu possèdes cette extension mais « ${parentGame.name} » est encore en wishlist.`
@@ -201,7 +201,7 @@ export function ExtensionsSection({
                     ? `/wishlist/${parentGame.id}`
                     : `/library/${parentGame.id}`
                 }
-                className="font-medium text-foreground underline underline-offset-2 hover:text-amber-700 dark:hover:text-amber-400"
+                className="font-medium text-foreground underline underline-offset-2 hover:text-mustard-700 dark:hover:text-mustard-400"
               >
                 {parentGame.name}
               </Link>

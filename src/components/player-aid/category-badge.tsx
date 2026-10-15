@@ -8,7 +8,7 @@ const MAP: Record<ActionCategory, { label: string; icon: LucideIcon; cls: string
   principale: {
     label: "Principale",
     icon: Swords,
-    cls: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
+    cls: "bg-mustard-100 text-mustard-900 dark:bg-mustard-950 dark:text-mustard-200",
   },
   bonus: {
     label: "Bonus",

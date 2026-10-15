@@ -14,7 +14,7 @@
 import { GameTypeCategory } from "@prisma/client";
 
 const COLORS: Record<GameTypeCategory, string> = {
-  TYPE: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
+  TYPE: "bg-mustard-100 text-mustard-800 dark:bg-mustard-950 dark:text-mustard-200",
   MECHANIC: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
   STYLE: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
   THEME: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200",

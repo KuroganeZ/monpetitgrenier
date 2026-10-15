@@ -40,13 +40,13 @@ const TONE_STYLES: Record<Insight["tone"], string> = {
   positif:
     "border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40",
   action:
-    "border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40",
+    "border-mustard-200 bg-mustard-50 dark:border-mustard-900 dark:bg-mustard-950/40",
   neutre: "border-border bg-card",
 };
 
 const TONE_ICON: Record<Insight["tone"], string> = {
   positif: "text-emerald-600 dark:text-emerald-400",
-  action: "text-amber-600 dark:text-amber-400",
+  action: "text-mustard-600 dark:text-mustard-400",
   neutre: "text-muted-foreground",
 };
 
@@ -74,7 +74,7 @@ export default async function BilanPage() {
     <div className="flex flex-col gap-6 py-4 lg:py-6">
       <header className="space-y-1">
         <h1 className="flex items-center gap-2 text-title font-semibold tracking-tight">
-          <Lightbulb className="size-7 text-amber-600" />
+          <Lightbulb className="size-7 text-mustard-600" />
           Bilan
         </h1>
         <p className="text-muted-foreground">

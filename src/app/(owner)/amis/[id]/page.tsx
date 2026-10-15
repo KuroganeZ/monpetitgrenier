@@ -110,7 +110,7 @@ export default async function FriendPage({ params }: Props) {
                   <span className="flex shrink-0 items-center gap-1.5 tabular-nums">
                     {p.won ? (
                       <Trophy
-                        className="size-4 text-amber-600"
+                        className="size-4 text-mustard-600"
                         aria-label="Victoire"
                       />
                     ) : null}

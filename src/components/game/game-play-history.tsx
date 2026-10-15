@@ -101,7 +101,7 @@ export function GamePlayHistory({
             {stats.averageRating != null ? (
               <>
                 <p className="flex items-center justify-center gap-1 text-2xl font-semibold">
-                  <Star className="size-5 fill-amber-500 text-amber-500" />
+                  <Star className="size-5 fill-mustard-500 text-mustard-500" />
                   {stats.averageRating.toFixed(1)}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -149,7 +149,7 @@ export function GamePlayHistory({
                     {p.nightId ? (
                       <Link
                         href={`/nights/${p.nightId}`}
-                        className="inline-flex items-center gap-1.5 font-medium hover:text-amber-700 hover:underline dark:hover:text-amber-400"
+                        className="inline-flex items-center gap-1.5 font-medium hover:text-mustard-700 hover:underline dark:hover:text-mustard-400"
                       >
                         <Calendar className="size-3.5 text-muted-foreground" />
                         <span className="capitalize">
@@ -187,7 +187,7 @@ export function GamePlayHistory({
                   <div className="flex items-center gap-2">
                     {session?.rating != null ? (
                       <span
-                        className="inline-flex items-center gap-0.5 text-amber-600"
+                        className="inline-flex items-center gap-0.5 text-mustard-600"
                         aria-label={`Note ${session.rating} sur 5`}
                       >
                         {Array.from({ length: 5 }).map((_, i) => (
@@ -196,7 +196,7 @@ export function GamePlayHistory({
                             className={cn(
                               "size-3.5",
                               i < session.rating!
-                                ? "fill-amber-500 text-amber-500"
+                                ? "fill-mustard-500 text-mustard-500"
                                 : "text-muted-foreground/30",
                             )}
                           />
@@ -220,7 +220,7 @@ export function GamePlayHistory({
                     {session.winner ? (
                       <Badge
                         variant="secondary"
-                        className="gap-1 bg-amber-50 font-normal text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+                        className="gap-1 bg-mustard-50 font-normal text-mustard-700 dark:bg-mustard-950 dark:text-mustard-300"
                       >
                         <Trophy className="size-3" />
                         {session.winner.name}
@@ -235,7 +235,7 @@ export function GamePlayHistory({
                           className={cn(
                             "gap-1 font-normal",
                             isWinner &&
-                              "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
+                              "bg-mustard-50 text-mustard-700 dark:bg-mustard-950 dark:text-mustard-300",
                           )}
                         >
                           {s.participantName}
@@ -249,7 +249,7 @@ export function GamePlayHistory({
                 {/* Commentaire libre de la partie de soirée, si présent */}
                 {session?.playNote ? (
                   <p className="inline-flex items-start gap-1.5 text-xs italic text-muted-foreground">
-                    <Sparkles className="mt-0.5 size-3 shrink-0 text-amber-600" />
+                    <Sparkles className="mt-0.5 size-3 shrink-0 text-mustard-600" />
                     {session.playNote}
                   </p>
                 ) : null}

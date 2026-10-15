@@ -166,8 +166,8 @@ export function LibraryFilters({
     if ("hideExt" in next) apply("hideExt", next.hideExt);
     // nom = défaut → param omis, comme pour la vue.
     if ("sort" in next) apply("sort", next.sort === "nom" ? null : next.sort);
-    // table = défaut → on omet le param ; grid = explicite → on le persiste
-    if ("view" in next) apply("view", next.view === "table" ? null : next.view);
+    // grille = défaut → on omet le param ; la liste est explicite.
+    if ("view" in next) apply("view", next.view === "grid" ? null : next.view);
     if ("status" in next)
       apply("status", next.status === "all" ? null : next.status);
     const qs = sp.toString();
@@ -263,7 +263,7 @@ export function LibraryFilters({
     // repart à « Nom » : il figure dans les pastilles, l'effacer avec le
     // reste est ce qu'on attend.
     const sp = new URLSearchParams();
-    if (initial.view === "grid") sp.set("view", "grid");
+    if (initial.view === "table") sp.set("view", "table");
     if (!hideStatusToggle && initial.status !== "all") {
       sp.set("status", initial.status);
     }
@@ -311,7 +311,7 @@ export function LibraryFilters({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Chercher un jeu"
-            aria-label="Chercher dans ta bibliothèque"
+            aria-label="Chercher dans ta ludothèque"
             className="pl-9"
           />
         </div>
@@ -334,7 +334,7 @@ export function LibraryFilters({
           <SlidersHorizontal />
           <span>Filtres</span>
           {filterCount > 0 ? (
-            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-amber-600 px-1.5 text-xs font-semibold text-white">
+            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-mustard-600 px-1.5 text-xs font-semibold text-white">
               {filterCount}
             </span>
           ) : null}
@@ -401,14 +401,7 @@ export function LibraryFilters({
       <Dialog open={panelOpen} onOpenChange={setPanelOpen}>
         {/* Sur téléphone, le panneau monte du bas de l'écran, sous le
             pouce ; dès sm, il redevient une fenêtre centrée. */}
-        <DialogContent
-          className={cn(
-            "flex max-h-[85dvh] flex-col gap-0 p-0",
-            "top-auto bottom-0 left-0 max-w-full translate-x-0 translate-y-0 rounded-b-none pb-[env(safe-area-inset-bottom)]",
-            "data-open:slide-in-from-bottom-8",
-            "sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:pb-0",
-          )}
-        >
+        <DialogContent sheet>
           <DialogHeader className="border-b px-4 py-3">
             <DialogTitle>Filtres</DialogTitle>
           </DialogHeader>

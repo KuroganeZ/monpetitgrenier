@@ -201,11 +201,11 @@ export function BggSearch({
       ) : null}
 
       {authBlocked ? (
-        <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <div className="space-y-2 rounded-lg border border-mustard-200 bg-mustard-50 p-4 text-sm text-mustard-900">
           <p className="font-medium">
             La recherche BGG n&apos;est pas activée
           </p>
-          <p className="text-amber-800">
+          <p className="text-mustard-800">
             Depuis octobre 2025, BoardGameGeek exige un{" "}
             <span className="font-mono">BGG_TOKEN</span> pour utiliser leur API.
             Enregistre ton app sur leur site pour en obtenir un, puis ajoute-le
@@ -216,12 +216,12 @@ export function BggSearch({
               href={BGG_REGISTER_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-amber-900 underline underline-offset-2 hover:text-amber-700"
+              className="text-mustard-900 underline underline-offset-2 hover:text-mustard-700"
             >
               Page d&apos;enregistrement BGG →
             </a>
           </p>
-          <p className="text-xs text-amber-800">
+          <p className="text-xs text-mustard-800">
             En attendant, tu peux toujours{" "}
             <span className="font-medium">ajouter un jeu manuellement</span>{" "}
             (lien en bas de page).

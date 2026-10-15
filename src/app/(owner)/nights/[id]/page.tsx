@@ -66,7 +66,7 @@ function PhaseTitle({
   return (
     <h2 className="flex flex-wrap items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
       {step != null ? (
-        <span className="flex size-5 items-center justify-center rounded-full bg-amber-600 text-xs font-semibold text-white">
+        <span className="flex size-5 items-center justify-center rounded-full bg-mustard-600 text-xs font-semibold text-white">
           {step}
         </span>
       ) : null}

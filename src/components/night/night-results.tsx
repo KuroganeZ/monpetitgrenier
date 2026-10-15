@@ -31,7 +31,7 @@ export function NightResults({ results }: { results: NightPlayResult[] }) {
       </h2>
 
       {resume ? (
-        <p className="rounded-xl bg-amber-100 px-4 py-3 text-center font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
+        <p className="rounded-xl bg-mustard-100 px-4 py-3 text-center font-medium text-mustard-900 dark:bg-mustard-900/40 dark:text-mustard-100">
           {resume}
         </p>
       ) : null}
@@ -52,7 +52,7 @@ export function NightResults({ results }: { results: NightPlayResult[] }) {
               className="overflow-hidden rounded-xl bg-card shadow-xs"
             >
               <div className="flex items-center gap-2 border-b px-4 py-3">
-                <Trophy className="size-4 shrink-0 text-amber-600" aria-hidden />
+                <Trophy className="size-4 shrink-0 text-mustard-600" aria-hidden />
                 <div className="min-w-0">
                   <p className="truncate font-semibold">{r.gameName}</p>
                   {phrase ? (
@@ -73,7 +73,7 @@ export function NightResults({ results }: { results: NightPlayResult[] }) {
                         {s.name}
                       </span>
                       {s.name === r.winnerName ? (
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
+                        <span className="rounded-full bg-mustard-100 px-2 py-0.5 text-xs font-medium text-mustard-900 dark:bg-mustard-900/40 dark:text-mustard-100">
                           Gagnant
                         </span>
                       ) : null}

@@ -1,34 +1,28 @@
 // Barre de navigation basse — mobile uniquement (masquée dès md).
 //
-// 5 entrées pouce-first : Accueil, Jeux, « Une partie » (action centrale
-// mise en avant), Soirées, Plus. Client component : l'état actif dépend
-// de l'URL (usePathname).
+// 5 entrées pouce-first : Ludothèque, Soirées, « Partie » (action
+// centrale mise en avant), Amis, Plus. Client component : l'état actif
+// dépend de l'URL (usePathname).
 //
-// Le centre porte une ÉCRITURE, pas une lecture. Il pointait avant vers
-// « Ce soir ? », qui recommande — donc la place la plus atteignable de
-// l'app était occupée par un septième écran de consultation, alors que
-// six surfaces lisent le journal des parties et qu'une seule l'écrivait,
-// enterrée dans le troisième onglet d'une fiche jeu.
+// La ludothèque est l'accueil : l'ancien onglet « Accueil » (un tableau
+// de bord) et l'onglet « Jeux » ne font plus qu'un. La place libérée va
+// aux amis, deuxième pilier de l'app avec les jeux, jusque-là cachés au
+// fond du menu « Plus ».
 //
-// « Ce soir ? » n'a rien perdu : il reste en évidence sur l'accueil.
+// Le centre porte une ÉCRITURE, pas une lecture : enregistrer une partie,
+// le geste le plus fréquent à table.
 
 "use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  Home,
-  Library,
-  Menu,
-  PartyPopper,
-  Plus,
-} from "lucide-react";
+import { Library, Menu, PartyPopper, Plus, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Item = {
   href: string;
   label: string;
-  icon: typeof Home;
+  icon: typeof Library;
   /** Préfixes d'URL considérés actifs (en plus du href). */
   match?: string[];
   /** Entrée centrale accentuée. */
@@ -36,37 +30,36 @@ type Item = {
 };
 
 const ITEMS: Item[] = [
-  { href: "/", label: "Accueil", icon: Home },
-  { href: "/library", label: "Jeux", icon: Library, match: ["/wishlist"] },
+  {
+    href: "/",
+    label: "Ludothèque",
+    icon: Library,
+    // Les fiches de jeu, la wishlist et l'étagère font partie de la
+    // ludothèque : l'onglet reste allumé quand on y descend.
+    match: ["/library", "/wishlist", "/shelf"],
+  },
+  { href: "/nights", label: "Soirées", icon: PartyPopper },
   {
     href: "/parties/nouvelle",
-    label: "Une partie",
+    label: "Partie",
     icon: Plus,
     match: ["/parties"],
     accent: true,
   },
-  { href: "/nights", label: "Soirées", icon: PartyPopper },
+  { href: "/amis", label: "Amis", icon: Users },
   {
     href: "/more",
     label: "Plus",
     icon: Menu,
-    // /bilan et /oublies n'allumaient aucun onglet : on ne savait plus où
-    // on était. /tonight rejoint la liste depuis qu'il a quitté le centre.
-    match: [
-      "/leaderboard",
-      "/history",
-      "/settings",
-      "/bilan",
-      "/oublies",
-      "/tonight",
-      "/amis",
-    ],
+    match: ["/leaderboard", "/history", "/settings", "/bilan"],
   },
 ];
 
 function isActive(pathname: string, item: Item): boolean {
-  if (item.href === "/") return pathname === "/";
-  const prefixes = [item.href, ...(item.match ?? [])];
+  // « / » ne s'allume que sur lui-même : sinon toutes les pages
+  // commenceraient par lui. Ses sous-pages passent par `match`.
+  const prefixes = [...(item.href === "/" ? [] : [item.href]), ...(item.match ?? [])];
+  if (item.href === "/" && pathname === "/") return true;
   return prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
@@ -76,7 +69,9 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Navigation principale"
-      className="fixed inset-x-0 bottom-0 z-50 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
+      // Barre d'encre : le seul aplat sombre de l'écran, comme le cadre
+      // d'une affiche. L'onglet actif passe en moutarde, le « + » en tomate.
+      className="fixed inset-x-0 bottom-0 z-50 bg-ink text-ink-foreground pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <div className="grid grid-cols-5">
         {ITEMS.map((item) => {
@@ -96,16 +91,14 @@ export function BottomNav() {
                     s'applique au retour, l'enfoncement reste net). */}
                 <span
                   className={cn(
-                    "-mt-4 flex size-11 items-center justify-center rounded-full border-4 border-background shadow-md transition-transform duration-300 ease-spring",
+                    "-mt-4 flex size-12 items-center justify-center rounded-full border-4 border-ink shadow-md transition-transform duration-300 ease-spring",
                     "motion-safe:group-active/nav-accent:scale-90 motion-safe:group-active/nav-accent:duration-75 motion-safe:group-active/nav-accent:ease-out",
-                    active
-                      ? "bg-amber-700 text-white"
-                      : "bg-amber-600 text-white group-active/nav-accent:bg-amber-700",
+                    "bg-tomato text-white",
                   )}
                 >
                   <Icon className="size-5" />
                 </span>
-                <span className={cn(active ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
+                <span className={cn(active ? "text-mustard-400" : "text-ink-foreground/75")}>
                   {item.label}
                 </span>
               </Link>
@@ -120,8 +113,8 @@ export function BottomNav() {
               className={cn(
                 "flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition",
                 active
-                  ? "text-amber-700 dark:text-amber-400"
-                  : "text-muted-foreground active:text-foreground",
+                  ? "text-mustard-400"
+                  : "text-ink-foreground/75 active:text-ink-foreground",
               )}
             >
               <Icon className="size-5" />

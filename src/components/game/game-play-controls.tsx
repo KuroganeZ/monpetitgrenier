@@ -152,7 +152,7 @@ export function LogPlayButton({
                     className={cn(
                       "rounded-full border px-3 py-1.5 text-sm transition",
                       context === c
-                        ? "border-transparent bg-amber-500 font-medium text-amber-950"
+                        ? "border-transparent bg-mustard-500 font-medium text-mustard-950"
                         : "border-input bg-background text-muted-foreground hover:bg-muted",
                     )}
                   >

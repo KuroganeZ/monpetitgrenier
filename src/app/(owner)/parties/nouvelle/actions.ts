@@ -92,7 +92,7 @@ export async function logFinishedPlayAction(
     });
 
     revalidatePath("/");
-    revalidatePath("/library");
+    revalidatePath("/");
     revalidatePath(`/library/${gameId}`);
     revalidatePath("/history");
     revalidatePath("/bilan");

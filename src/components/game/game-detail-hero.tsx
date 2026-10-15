@@ -111,7 +111,7 @@ export function GameDetailHero({
               scroll={false}
               className="inline-flex flex-wrap items-center justify-center gap-1.5 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:justify-start"
             >
-              <Trophy className="size-4 text-amber-600" />
+              <Trophy className="size-4 text-mustard-600" />
               Joué {totalPlayed} fois
               {lastPlayedAgo ? <> · dernière {lastPlayedAgo}</> : null}
               {lastWinner ? (
@@ -137,7 +137,7 @@ export function GameDetailHero({
                       ? `/wishlist/${game.parentGame.id}`
                       : `/library/${game.parentGame.id}`
                   }
-                  className="font-medium text-foreground underline underline-offset-2 hover:text-amber-700 dark:hover:text-amber-400"
+                  className="font-medium text-foreground underline underline-offset-2 hover:text-mustard-700 dark:hover:text-mustard-400"
                 >
                   {game.parentGame.name}
                 </Link>

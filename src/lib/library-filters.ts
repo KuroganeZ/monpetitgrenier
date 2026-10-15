@@ -96,10 +96,11 @@ function readStatusParam(
 function readViewParam(
   v: string | string[] | undefined,
 ): "grid" | "table" {
-  // Vue table par défaut : pour les collections > 10 jeux, la table dense
-  // est plus efficace pour parcourir. L'utilisateur peut basculer en
-  // grille pour le visuel via le toggle.
-  return v === "grid" ? "grid" : "table";
+  // Les couvertures par défaut : la ludothèque est l'accueil de l'app, et
+  // ce sont les boîtes qui la rendent vivante. La liste dense reste à un
+  // toucher, pour faire l'inventaire. (Avant, la liste était le défaut :
+  // l'app s'ouvrait sans une seule image.)
+  return v === "table" ? "table" : "grid";
 }
 
 /**
@@ -221,7 +222,7 @@ export function sortLibraryGames(
     }
 
     // dormance : jamais sortis d'abord, puis du plus anciennement joué.
-    // Même règle que listDormantGames, appliquée ici aux jeux filtrés.
+    // Jamais sortis d'abord, puis les moins récemment joués.
     const la = sa?.lastPlayedAt ?? null;
     const lb = sb?.lastPlayedAt ?? null;
     if (la == null && lb == null) return byName(a, b);

@@ -107,7 +107,24 @@ src/
 
 **Règle :** seul `src/server/` touche directement à Prisma. Les Server Components/Actions appellent ces fonctions, jamais Prisma en direct.
 
-## Déploiement (Vercel + Neon)
+## Déployer sur le NAS (depuis Windows)
+
+La production tourne sur le NAS (Docker Compose, derrière Caddy). Le NAS
+n'a pas git : ce PC lui envoie une archive du commit de `main` validé par
+la CI, comme pour BiblioPresto. Un seul script fait tout : vérifier la CI,
+lister ce qui change, sauvegarder la base, envoyer, reconstruire, et
+attendre que l'app réponde.
+
+```powershell
+.\deploy.cmd -DryRun     # ce qui serait déployé, sans rien toucher
+.\deploy.cmd             # déploie la dernière version de main
+.\deploy.cmd -Pr 2       # fusionne la PR n° 2 si sa CI est verte, puis déploie
+```
+
+L'adresse du NAS et le dossier sont des paramètres avec des valeurs par
+défaut, en tête de `deploy.ps1`.
+
+## Ancien déploiement (Vercel + Neon)
 
 ### 1. Préparer la base Neon
 

@@ -171,17 +171,17 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
           « on est 5, ça rentre ? » se pose pendant qu'on lit les règles. */}
       <section className="animate-fade-up flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl bg-card shadow-xs px-5 py-4">
         <StatItem
-          icon={<Users className="size-4 text-amber-600" />}
+          icon={<Users className="size-4 text-mustard-600" />}
           label="Joueurs"
           value={formatPlayersLong(game.minPlayers, game.maxPlayers)}
         />
         <StatItem
-          icon={<Clock className="size-4 text-amber-600" />}
+          icon={<Clock className="size-4 text-mustard-600" />}
           label="Durée"
           value={duration ?? "—"}
         />
         <StatItem
-          icon={<PenLine className="size-4 text-amber-600" />}
+          icon={<PenLine className="size-4 text-mustard-600" />}
           label="Complexité"
           value={
             game.complexity != null ? (
@@ -195,13 +195,13 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
           }
         />
         <StatItem
-          icon={<Baby className="size-4 text-amber-600" />}
+          icon={<Baby className="size-4 text-mustard-600" />}
           label="Âge"
           value={game.minAge != null ? `${game.minAge}+` : "—"}
         />
         {game.explainMinutes != null ? (
           <StatItem
-            icon={<BookOpen className="size-4 text-amber-600" />}
+            icon={<BookOpen className="size-4 text-mustard-600" />}
             label="Explication"
             value={`~${game.explainMinutes} min`}
           />
@@ -277,8 +277,8 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
                 dupliquer — et l'invité n'a ainsi jamais accès aux
                 contrôles d'édition ni au bouton de révocation du lien. */}
             {game.aidShareCode ? (
-              <section className="flex flex-wrap items-center gap-4 rounded-xl border border-amber-200 bg-gradient-to-br from-amber-50 to-amber-100/50 p-5 dark:border-amber-900 dark:from-amber-950 dark:to-amber-950/40">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-600 text-white shadow-sm">
+              <section className="flex flex-wrap items-center gap-4 rounded-xl border border-mustard-200 bg-gradient-to-br from-mustard-50 to-mustard-100/50 p-5 dark:border-mustard-900 dark:from-mustard-950 dark:to-mustard-950/40">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-mustard-600 text-white shadow-sm">
                   <BookOpen className="size-5" />
                 </span>
                 <div className="min-w-40 flex-1">

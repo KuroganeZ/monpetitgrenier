@@ -42,7 +42,7 @@ export function ToggleWishlistButton({ gameId, isWishlist, action }: Props) {
       toast.success(
         result.wishlist
           ? "Déplacé dans ta wishlist"
-          : "Ajouté à ta bibliothèque",
+          : "Ajouté à ta ludothèque",
       );
       // Redirige vers l'URL canonique du nouveau statut.
       router.push(

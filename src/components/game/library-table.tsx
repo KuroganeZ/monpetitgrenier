@@ -124,14 +124,14 @@ function LibraryTableRow({ game }: { game: GameWithNote }) {
               className="size-10 shrink-0 rounded-md object-cover"
             />
           ) : (
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-amber-50 to-amber-100 text-amber-700 dark:from-amber-950 dark:to-amber-900 dark:text-amber-300">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-950 dark:to-mustard-900 dark:text-mustard-300">
               <Dices className="size-5 opacity-60" />
             </div>
           )}
           <div className="min-w-0 flex-1">
             <Link
               href={detailHref}
-              className="flex min-w-0 items-center gap-1.5 font-medium after:absolute after:inset-0 hover:text-amber-700 hover:underline dark:hover:text-amber-400"
+              className="flex min-w-0 items-center gap-1.5 font-medium after:absolute after:inset-0 hover:text-mustard-700 hover:underline dark:hover:text-mustard-400"
             >
               {game.parentGame ? (
                 <Puzzle
@@ -211,11 +211,11 @@ function LibraryTableRow({ game }: { game: GameWithNote }) {
         {rating ? (
           <span
             className={cn(
-              "inline-flex items-center gap-0.5 text-amber-600",
+              "inline-flex items-center gap-0.5 text-mustard-600",
             )}
             aria-label={`Note perso ${rating} sur 5`}
           >
-            <Star className="size-3.5 fill-amber-500 text-amber-500" />
+            <Star className="size-3.5 fill-mustard-500 text-mustard-500" />
             <span className="text-xs font-medium">{rating}</span>
           </span>
         ) : (

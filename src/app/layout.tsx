@@ -26,7 +26,7 @@ const fraunces = Fraunces({
 export const metadata: Metadata = {
   title: "Mon Petit Grenier",
   description:
-    "Organise tes soirées jeux et gère ta bibliothèque de jeux de société.",
+    "Organise tes soirées jeux et gère ta ludothèque de jeux de société.",
   // Le manifeste est défini dans app/manifest.ts et servi sur /manifest.webmanifest.
   // Next attache automatiquement le <link rel="manifest"> ici.
   manifest: "/manifest.webmanifest",
@@ -50,10 +50,9 @@ export const viewport: Viewport = {
     // La barre d'adresse du navigateur prend cette couleur. Adaptative
     // light / dark selon la préférence système (la classe sur <html>
     // pilote le rendu interne mais ne change pas la color-scheme du browser).
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    // #0a0a0a = --background sombre (oklch 0.145). L'ancien #0f172a
-    // (slate-900, bleuté) tranchait avec le header noir neutre de l'app.
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+    // = --background de la palette « Affiche » (crème / brun d'encre).
+    { media: "(prefers-color-scheme: light)", color: "#fffcf6" },
+    { media: "(prefers-color-scheme: dark)", color: "#181412" },
   ],
 };
 

@@ -131,7 +131,7 @@ function GameRow({
           className="size-14 shrink-0 rounded-lg object-cover sm:size-16"
         />
       ) : (
-        <div className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-amber-50 to-amber-100 text-amber-700 dark:from-amber-950 dark:to-amber-900 dark:text-amber-300 sm:size-16">
+        <div className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-950 dark:to-mustard-900 dark:text-mustard-300 sm:size-16">
           <Dices className="size-6 opacity-60" />
         </div>
       )}
@@ -167,7 +167,7 @@ function GameRow({
             </span>
           ) : null}
           {hasAid ? (
-            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
+            <span className="inline-flex items-center gap-1 text-mustard-700 dark:text-mustard-400">
               <BookOpen className="size-3" />
               Aide dispo
             </span>

@@ -40,7 +40,7 @@ export function DeleteGameDialog({
   gameId,
   gameName,
   action,
-  redirectAfterDelete = "/library",
+  redirectAfterDelete = "/",
 }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -79,7 +79,7 @@ export function DeleteGameDialog({
             <DialogDescription>
               Tu vas supprimer{" "}
               <span className="font-medium text-foreground">{gameName}</span> de
-              ta bibliothèque. Cette action est irréversible.
+              ta ludothèque. Cette action est irréversible.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

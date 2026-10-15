@@ -1,7 +1,7 @@
 // Apple Touch Icon (180×180 PNG) pour iOS quand l'app est ajoutée à
 // l'écran d'accueil. Next.js wire automatiquement le <link rel="apple-touch-icon">.
 //
-// Design : reprise du dé amber-600 du favicon, à plus grosse échelle pour
+// Design : reprise du dé mustard-600 du favicon, à plus grosse échelle pour
 // que les pips restent visibles à 180px.
 
 import { ImageResponse } from "next/og";

@@ -47,8 +47,8 @@ function rankAccent(rank: number): {
 } {
   if (rank === 1)
     return {
-      bg: "bg-amber-100 dark:bg-amber-950",
-      text: "text-amber-700 dark:text-amber-300",
+      bg: "bg-mustard-100 dark:bg-mustard-950",
+      text: "text-mustard-700 dark:text-mustard-300",
       label: "🥇",
     };
   if (rank === 2)
@@ -201,7 +201,7 @@ export default async function LeaderboardPage({ searchParams }: Props) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="flex items-center gap-2 text-title font-semibold tracking-tight">
-            <Trophy className="size-7 text-amber-600" />
+            <Trophy className="size-7 text-mustard-600" />
             Classements
           </h1>
           <p className="mt-1 text-muted-foreground">

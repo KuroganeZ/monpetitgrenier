@@ -256,7 +256,7 @@ export function FinishedPlayForm({
                 // Monté seulement pour le meneur : pop rejoue à chaque
                 // prise de tête, comme dans le compteur en direct.
                 <Trophy
-                  className="size-4 shrink-0 animate-pop text-amber-600"
+                  className="size-4 shrink-0 animate-pop text-mustard-600"
                   aria-label="En tête"
                 />
               ) : null}
@@ -389,7 +389,7 @@ export function FinishedPlayForm({
         {hasResult ? (
           // fade-up à l'apparition (premier score saisi) : l'annonce
           // arrive au lieu de pousser brutalement le bouton vers le bas.
-          <p className="animate-fade-up rounded-lg bg-amber-100 px-4 py-3 text-center font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
+          <p className="animate-fade-up rounded-lg bg-mustard-100 px-4 py-3 text-center font-medium text-mustard-900 dark:bg-mustard-900/40 dark:text-mustard-100">
             {sentence}
           </p>
         ) : null}

@@ -46,7 +46,7 @@ export async function createGameAction(
 
   try {
     const { id } = await createGame(parsed.data, session.user.id);
-    revalidatePath("/library");
+    revalidatePath("/");
     revalidatePath("/wishlist");
     return { ok: true, id };
   } catch (err) {
@@ -101,7 +101,7 @@ export async function importFromBggAction(
         ? options.name
         : details.name;
     const { id } = await createGameFromBgg({ ...details, name }, { wishlist });
-    revalidatePath("/library");
+    revalidatePath("/");
     revalidatePath("/wishlist");
     return { ok: true, id, wishlist };
   } catch (err) {
@@ -187,7 +187,7 @@ export async function importBggCollectionAction(
       }
     }
 
-    revalidatePath("/library");
+    revalidatePath("/");
     revalidatePath("/wishlist");
     return { ok: true, imported, skipped, failed };
   } catch (err) {

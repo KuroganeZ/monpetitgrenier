@@ -144,10 +144,10 @@ function durationMatch(g: TonightGame, maxMinutes: number | null): boolean {
  *    jamais vider les résultats.
  * 3. À préférence égale : compareByScore (nouveauté, variété, simple, court).
  */
-export function pickTonight(
-  games: TonightGame[],
+export function pickTonight<G extends TonightGame>(
+  games: G[],
   q: TonightQuery,
-): TonightGame[] {
+): G[] {
   const playable = games.filter(
     (g) =>
       g.minPlayers <= q.players &&
@@ -178,4 +178,96 @@ export function pickTonight(
     if (pa !== pb) return pa ? -1 : 1;
     return compareByScore(toEvaluation(a), toEvaluation(b));
   });
+}
+
+// ─── « Ce soir ? » dans la ludothèque ──────────────────────────────────────
+//
+// « Ce soir ? » n'est plus une page : c'est un mode de la ludothèque,
+// porté par l'adresse (/?soir=1&joueurs=4&temps=60&humeur=leger&envie=…),
+// pour que le bouton Précédent et un lien partagé marchent comme ailleurs.
+// Les noms français évitent la confusion avec les filtres de la
+// bibliothèque (?players=…), qui ont un autre sens.
+
+export const TONIGHT_TIMES = [
+  { value: "30", label: "30 min" },
+  { value: "60", label: "1 h" },
+  { value: "90", label: "1 h 30" },
+  { value: "120", label: "2 h +" },
+  // Pas de chaîne vide : un bouton de ChoiceGroup (Base UI) à la valeur
+  // "" ne s'affiche jamais comme choisi.
+  { value: "tous", label: "Peu importe" },
+] as const;
+
+export const TONIGHT_MOODS: { value: Mood; label: string }[] = [
+  { value: "leger", label: "Léger" },
+  { value: "moyen", label: "Moyen" },
+  { value: "expert", label: "Expert" },
+  { value: "tous", label: "Peu importe" },
+];
+
+export const TONIGHT_ENVIES: { value: Envie; label: string }[] = [
+  { value: "nouveaute", label: "Découverte" },
+  { value: "sur", label: "Valeur sûre" },
+  { value: "tous", label: "Peu importe" },
+];
+
+export type TonightParams = {
+  /** Le mode est demandé (?soir=1), même sans réponse encore. */
+  open: boolean;
+  /** La requête complète, quand le nombre de joueurs est connu. */
+  query: TonightQuery | null;
+};
+
+function firstParam(v: string | string[] | undefined): string {
+  return Array.isArray(v) ? (v[0] ?? "") : (v ?? "");
+}
+
+/** Lit le mode « Ce soir ? » depuis les paramètres de l'adresse. */
+export function parseTonightParams(
+  sp: Record<string, string | string[] | undefined>,
+): TonightParams {
+  const open = firstParam(sp.soir) === "1";
+  if (!open) return { open: false, query: null };
+
+  const players = Number.parseInt(firstParam(sp.joueurs), 10);
+  if (!Number.isFinite(players) || players < 1 || players > 20) {
+    return { open: true, query: null };
+  }
+  const minutes = Number.parseInt(firstParam(sp.temps), 10);
+  const mood = firstParam(sp.humeur);
+  const envie = firstParam(sp.envie);
+  return {
+    open: true,
+    query: {
+      players,
+      maxMinutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null,
+      mood: TONIGHT_MOODS.some((m) => m.value === mood) ? (mood as Mood) : "tous",
+      envie: TONIGHT_ENVIES.some((e) => e.value === envie)
+        ? (envie as Envie)
+        : "tous",
+    },
+  };
+}
+
+/** L'adresse d'une requête « Ce soir ? » (inverse de parseTonightParams). */
+export function tonightHref(q: TonightQuery): string {
+  const sp = new URLSearchParams({ soir: "1", joueurs: String(q.players) });
+  if (q.maxMinutes != null) sp.set("temps", String(q.maxMinutes));
+  if (q.mood !== "tous") sp.set("humeur", q.mood);
+  if (q.envie !== "tous") sp.set("envie", q.envie);
+  return `/?${sp.toString()}`;
+}
+
+/** Résumé lisible d'une requête : « 4 joueurs · 1 h · léger ». */
+export function tonightSummary(q: TonightQuery): string {
+  const parts = [`${q.players} joueur${q.players > 1 ? "s" : ""}`];
+  const time = TONIGHT_TIMES.find((t) => t.value === String(q.maxMinutes ?? ""));
+  if (q.maxMinutes != null) parts.push(time?.label ?? `${q.maxMinutes} min`);
+  if (q.mood !== "tous") {
+    parts.push(TONIGHT_MOODS.find((m) => m.value === q.mood)!.label.toLowerCase());
+  }
+  if (q.envie !== "tous") {
+    parts.push(TONIGHT_ENVIES.find((e) => e.value === q.envie)!.label.toLowerCase());
+  }
+  return parts.join(" · ");
 }

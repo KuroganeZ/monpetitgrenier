@@ -105,6 +105,13 @@ export function explainPick(g: TonightGame, now: Date = new Date()): PickReason 
     }
   }
 
+  // Joué « avant le journal » (sans date ni partie comptée) : sans doute
+  // il y a longtemps. Comparaisons strictes : un champ absent (undefined)
+  // veut dire « non fourni », pas « aucune partie ».
+  if (g.lastPlayedAt === null && g.playCount === 0) {
+    return { kind: "dormant", label: "Pas sorti depuis longtemps" };
+  }
+
   if (g.lastPlayedAt != null) {
     const days = daysSince(g.lastPlayedAt, now);
     if (days >= DORMANT_DAYS) {

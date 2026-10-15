@@ -210,6 +210,7 @@ export default async function LudothequePage({ searchParams }: Props) {
         priceCents: g.personalNote?.priceCents ?? null,
         typeNames: g.types.map((t) => t.name),
         playCount: playCount(g.id),
+        playedBefore: g.playedBefore,
       })),
     playDates,
   )[0];

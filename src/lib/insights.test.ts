@@ -53,6 +53,18 @@ describe("computeInsights — argent dormant", () => {
     expect(insight.detail).toBe("2 jeux jamais sortis de sa boîte.");
   });
 
+  it("ne compte pas un jeu déjà joué sans date", () => {
+    const games = [
+      ...filler(4),
+      g({ id: "a", playCount: 0, priceCents: 4500 }),
+      g({ id: "vieux", playCount: 0, priceCents: 2000, playedBefore: true }),
+    ];
+    const insight = computeInsights(games, [], NOW).find(
+      (i) => i.id === "argent-dormant",
+    )!;
+    expect(insight.title).toBe("45 € attendent leur première partie");
+  });
+
   it("dit combien de jeux dormants ont un prix quand tous ne l'ont pas", () => {
     const games = [
       ...filler(4),

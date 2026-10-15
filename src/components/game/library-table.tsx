@@ -225,7 +225,7 @@ function Cell({
 
     case "tags":
       // Cap à 3 en table (encore plus serré qu'en grille où on cape à 4).
-      return <TagList tags={game.types} max={3} size="sm" />;
+      return game.types.length > 0 ? <TagList tags={game.types} max={3} size="sm" /> : DASH;
 
     case "note": {
       const rating = game.personalNote?.rating;
@@ -252,6 +252,8 @@ function Cell({
     case "derniere":
       return stats?.lastPlayedAt ? (
         <span className="whitespace-nowrap">{formatRelativeTime(stats.lastPlayedAt)}</span>
+      ) : game.playedBefore ? (
+        <span className="whitespace-nowrap">Avant le journal</span>
       ) : (
         DASH
       );

@@ -260,6 +260,7 @@ export function GameDetailView({
               history={playHistory}
               plays={plays}
               canLog={!game.wishlist}
+              playedBefore={game.playedBefore}
               logPlayAction={logPlayAction}
               deletePlayAction={deletePlayAction}
             />
@@ -285,7 +286,9 @@ export function GameDetailView({
                       <span className="inline-flex items-baseline gap-1.5">
                         {costPerPlay.price}
                         <span className="text-xs font-normal text-muted-foreground">
-                          (jamais joué — à sortir !)
+                          {game.playedBefore
+                            ? "(parties d'avant le journal non comptées)"
+                            : "(jamais joué — à sortir !)"}
                         </span>
                       </span>
                     )

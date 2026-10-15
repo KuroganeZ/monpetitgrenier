@@ -66,6 +66,7 @@ export default async function BilanPage() {
         priceCents: g.personalNote?.priceCents ?? null,
         typeNames: g.types.map((t) => t.name),
         playCount: stats.get(g.id)?.playCount ?? 0,
+        playedBefore: g.playedBefore,
       })),
     playDates,
   );

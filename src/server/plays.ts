@@ -115,13 +115,23 @@ export async function getLastPlayedAt(gameId: string): Promise<Date | null> {
   return row?.playedAt ?? null;
 }
 
-/** IDs de tous les jeux joués au moins une fois (toutes périodes). */
+/**
+ * IDs de tous les jeux joués au moins une fois (toutes périodes) : ceux
+ * qui ont une partie au journal, plus ceux marqués « j'y ai déjà joué »
+ * sans date (Game.playedBefore). C'est l'inverse de « jamais sorti ».
+ */
 export async function getPlayedAtLeastOnceIds(): Promise<Set<string>> {
-  const rows = await db.play.findMany({
-    select: { gameId: true },
-    distinct: ["gameId"],
-  });
-  return new Set(rows.map((r) => r.gameId));
+  const [rows, before] = await Promise.all([
+    db.play.findMany({
+      select: { gameId: true },
+      distinct: ["gameId"],
+    }),
+    db.game.findMany({
+      where: { playedBefore: true },
+      select: { id: true },
+    }),
+  ]);
+  return new Set([...rows.map((r) => r.gameId), ...before.map((g) => g.id)]);
 }
 
 /**

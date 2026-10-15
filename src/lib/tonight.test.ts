@@ -114,6 +114,14 @@ describe("explainPick", () => {
     expect(explainPick(g, NOW).label).toBe("Jamais sorti — et déjà payé");
   });
 
+  it("déjà joué sans date → dort depuis longtemps", () => {
+    const g = game({ id: "vieux", lastPlayedAt: null, playCount: 0 });
+    expect(explainPick(g, NOW)).toEqual({
+      kind: "dormant",
+      label: "Pas sorti depuis longtemps",
+    });
+  });
+
   it("coût par partie élevé → à amortir, avec le montant", () => {
     const g = game({
       id: "cher",

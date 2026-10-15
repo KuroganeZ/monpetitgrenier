@@ -101,3 +101,12 @@ export function normalizeScoreLine(line: ScoreLineValues): {
     score: line.score === "" ? null : Number(line.score),
   };
 }
+
+/**
+ * « J'y ai déjà joué » sans date (Game.playedBefore), depuis la fiche :
+ * juste l'interrupteur, aucune partie créée.
+ */
+export const playedBeforeSchema = z.object({
+  gameId: z.string().min(1),
+  playedBefore: z.boolean(),
+});

@@ -13,7 +13,8 @@ import type { GameWithNote } from "@/server/games";
 /**
  * Ordres d'affichage de la bibliothèque.
  *   - nom      : alphabétique (défaut, ordre déjà rendu par listGames)
- *   - dormance : les oubliés d'abord (jamais sortis, puis plus anciens)
+ *   - dormance : les oubliés d'abord (jamais sortis, puis joués « avant
+ *                le journal », puis du plus ancien au plus récent)
  *   - note     : mes préférés d'abord
  *   - parties  : les plus joués d'abord
  */
@@ -221,16 +222,24 @@ export function sortLibraryGames(
       return diff !== 0 ? diff : byName(a, b);
     }
 
-    // dormance : jamais sortis d'abord, puis du plus anciennement joué.
-    // Jamais sortis d'abord, puis les moins récemment joués.
-    const la = sa?.lastPlayedAt ?? null;
-    const lb = sb?.lastPlayedAt ?? null;
-    if (la == null && lb == null) return byName(a, b);
-    if (la == null) return -1;
-    if (lb == null) return 1;
-    const diff = la.getTime() - lb.getTime();
-    return diff !== 0 ? diff : byName(a, b);
+    // dormance : jamais sortis d'abord, puis les jeux joués « avant le
+    // journal » (sans date : sans doute il y a longtemps), puis du plus
+    // anciennement joué au plus récent.
+    const ra = dormancyRank(a, sa?.lastPlayedAt ?? null);
+    const rb = dormancyRank(b, sb?.lastPlayedAt ?? null);
+    if (ra !== rb) return ra - rb;
+    if (ra === 2) {
+      const diff = sa!.lastPlayedAt.getTime() - sb!.lastPlayedAt.getTime();
+      if (diff !== 0) return diff;
+    }
+    return byName(a, b);
   });
+}
+
+/** 0 = jamais sorti, 1 = déjà joué sans date, 2 = dernière partie datée. */
+function dormancyRank(game: GameWithNote, lastPlayedAt: Date | null): number {
+  if (lastPlayedAt != null) return 2;
+  return game.playedBefore ? 1 : 0;
 }
 
 /**

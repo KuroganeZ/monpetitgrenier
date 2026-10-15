@@ -12,6 +12,7 @@ import {
   deleteGame,
   getGameById,
   linkExtensionToGame,
+  setGamePlayedBefore,
   toggleGameWishlist,
   unlinkExtensionFromGame,
 } from "@/server/games";
@@ -20,6 +21,7 @@ import { regeneratePlayerAidShareCode } from "@/server/player-aid";
 import {
   normalizePlayForDb,
   playFormSchema,
+  playedBeforeSchema,
   type PlayFormValues,
 } from "@/lib/validation/play";
 import { logger } from "@/lib/logger";
@@ -87,6 +89,35 @@ export async function deletePlayAction(
   } catch (err) {
     logger.error("deletePlayAction", { err });
     return { ok: false, error: "Erreur lors de la suppression. Réessaie." };
+  }
+}
+
+/**
+ * « J'y ai déjà joué » sans date, ou retour en arrière. Aucune partie
+ * n'est créée : le jeu cesse seulement d'être « jamais sorti ».
+ */
+export async function setPlayedBeforeAction(
+  gameId: string,
+  playedBefore: boolean,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { ok: false, error: "Non authentifié" };
+  }
+
+  const parsed = playedBeforeSchema.safeParse({ gameId, playedBefore });
+  if (!parsed.success) {
+    return { ok: false, error: "Saisie invalide." };
+  }
+
+  try {
+    await setGamePlayedBefore(parsed.data.gameId, parsed.data.playedBefore);
+    revalidatePath(`/library/${gameId}`);
+    revalidatePath("/");
+    return { ok: true };
+  } catch (err) {
+    logger.error("setPlayedBeforeAction", { err });
+    return { ok: false, error: "Erreur lors de l'enregistrement. Réessaie." };
   }
 }
 

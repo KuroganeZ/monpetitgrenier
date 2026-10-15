@@ -148,8 +148,11 @@ export default async function OwnerLayout({
         </div>
       </header>
 
-      {/* pb-24 : réserve la place de la BottomNav fixe sur mobile. */}
-      <main className="mx-auto max-w-5xl px-4 py-6 pb-24 md:pb-6">
+      {/* Réserve la place de la BottomNav fixe sur mobile, zone de
+          l'indicateur d'accueil de l'iPhone comprise : la barre grandit
+          d'autant, le dernier élément de la page ne doit pas passer
+          dessous. */}
+      <main className="mx-auto max-w-5xl px-4 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6">
         {children}
       </main>
 

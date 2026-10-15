@@ -10,6 +10,7 @@
 
 import Link from "next/link";
 import { Puzzle } from "lucide-react";
+import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { formatPlayers } from "@/lib/format-game";
 import { cn } from "@/lib/utils";
@@ -31,10 +32,10 @@ type Props = {
   game: CoverGame;
   /** Nombre de parties enregistrées. */
   playCount: number;
-  /** Jamais joué : le jeu porte l'étiquette « Jamais sorti ». */
+  /** Jamais joué : le jeu porte une pastille « ! ». */
   neverPlayed: boolean;
   /**
-   * Étiquette posée sur la couverture à la place de « Jamais sorti »,
+   * Étiquette posée sur la couverture à la place de la pastille « ! »,
    * par exemple « 8 mois » sur l'étagère « À ressortir ».
    */
   badge?: string | null;
@@ -49,18 +50,9 @@ export function GameCover({
   className,
 }: Props) {
   const href = game.wishlist ? `/wishlist/${game.id}` : `/library/${game.id}`;
-  // La vignette BGG suffit à cette taille, et pèse dix fois moins que
-  // l'image d'origine : ça compte avec quarante boîtes à l'écran.
-  const src = game.thumbnailUrl ?? game.imageUrl;
   const minutes = game.durationMax ?? game.durationMin;
 
-  const label = game.wishlist
-    ? "Wishlist"
-    : badge
-      ? badge
-      : neverPlayed
-        ? "Jamais sorti"
-        : null;
+  const label = game.wishlist ? "Wishlist" : badge ? badge : null;
 
   return (
     <Link
@@ -77,13 +69,14 @@ export function GameCover({
       )}
     >
       <div className="relative aspect-square max-w-full overflow-hidden rounded-lg border-2 border-ink bg-muted dark:border-foreground/15">
-        {src ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={src}
-            alt=""
-            loading="lazy"
-            className="size-full object-cover transition-transform duration-300 md:group-hover:scale-105"
+        {game.imageUrl ?? game.thumbnailUrl ? (
+          <GameImage
+            imageUrl={game.imageUrl}
+            thumbnailUrl={game.thumbnailUrl}
+            // Largeur d'une boîte selon la grille de l'accueil (3 à 6
+            // colonnes) ; l'étagère « À ressortir » est plus étroite.
+            sizes="(min-width: 1024px) 180px, (min-width: 768px) 20vw, (min-width: 640px) 25vw, 34vw"
+            className="transition-transform duration-300 md:group-hover:scale-105"
           />
         ) : (
           <GamePlaceholder name={game.name} className="size-full" />
@@ -95,12 +88,20 @@ export function GameCover({
               "absolute left-1.5 top-1.5 rounded-full px-1.5 py-px text-[10px] font-bold leading-4",
               game.wishlist
                 ? "bg-violet-600 text-white"
-                : badge
-                  ? "border border-ink bg-mustard-300 text-ink"
-                  : "bg-primary text-primary-foreground",
+                : "border border-ink bg-mustard-300 text-ink",
             )}
           >
             {label}
+          </span>
+        ) : neverPlayed ? (
+          // Jamais sorti de sa boîte : une simple pastille, qui se repère
+          // d'un coup d'œil sans masquer l'illustration.
+          <span
+            className="absolute left-1.5 top-1.5 flex size-5 items-center justify-center rounded-full border border-card bg-primary text-xs font-black leading-none text-primary-foreground shadow-xs"
+            title="Jamais sorti"
+          >
+            <span aria-hidden>!</span>
+            <span className="sr-only">Jamais sorti</span>
           </span>
         ) : null}
 

@@ -9,6 +9,7 @@ import Link from "next/link";
 import { SearchX, X } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
+import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { TonightSheet } from "@/components/library/tonight-sheet";
 import { formatPlayers } from "@/lib/format-game";
@@ -84,7 +85,6 @@ export function TonightResults({ query, results, defaultPlayers }: Props) {
         <ol className="divide-y overflow-hidden rounded-xl bg-card shadow-xs">
           {shown.map((g, i) => {
             const reason = explainPick(g);
-            const src = g.thumbnailUrl ?? g.imageUrl;
             const minutes = g.durationMax ?? g.durationMin;
             return (
               <li key={g.id}>
@@ -104,10 +104,13 @@ export function TonightResults({ query, results, defaultPlayers }: Props) {
                   >
                     {i + 1}
                   </span>
-                  <span className="size-12 shrink-0 overflow-hidden rounded-lg border-2 border-ink bg-muted dark:border-foreground/15">
-                    {src ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={src} alt="" loading="lazy" className="size-full object-cover" />
+                  <span className="relative size-12 shrink-0 overflow-hidden rounded-lg border-2 border-ink bg-muted dark:border-foreground/15">
+                    {g.imageUrl ?? g.thumbnailUrl ? (
+                      <GameImage
+                        imageUrl={g.imageUrl}
+                        thumbnailUrl={g.thumbnailUrl}
+                        sizes="48px"
+                      />
                     ) : (
                       <GamePlaceholder name={g.name} size="sm" className="size-full" />
                     )}

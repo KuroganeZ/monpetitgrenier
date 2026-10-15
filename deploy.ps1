@@ -29,7 +29,8 @@
 #   2. Recommandé : une clé SSH, pour ne pas taper le mot de passe du NAS
 #      à chaque déploiement :
 #        ssh-keygen -t ed25519
-#        type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh UTILISATEUR@NAS "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
+#        type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh UTILISATEUR@NAS "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+#      (les chmod comptent : SSH ignore une clé dont le dossier est trop ouvert)
 #   3. GitHub CLI connecté (gh auth status) : le script lit la CI avec.
 #
 # Compatible Windows PowerShell 5.1 (celui livré avec Windows) et
@@ -222,6 +223,12 @@ Wait-MainCi $target
 Step "Version en service sur le NAS"
 $deployed = Invoke-Nas $config "cd '$($config['NAS_PATH'])' && git rev-parse HEAD"
 if ($deployed.Code -ne 0) {
+    if ($deployed.Output -match "banner|Bad Request|HTTP/") {
+        Fail "Le port $($config['NAS_PORT']) du NAS répond en HTTP, pas en SSH : c'est sans doute l'interface web. Le port SSH est en général 22 (NAS_PORT dans .env.deploy)."
+    }
+    if ($deployed.Output -match "Permission denied") {
+        Fail "Le NAS refuse la connexion SSH (utilisateur ou mot de passe, ou clé non installée) :`n  $($deployed.Output)"
+    }
     Fail "Connexion au NAS ou dépôt introuvable ($($config['NAS_PATH'])) :`n  $($deployed.Output)"
 }
 $deployedSha = ($deployed.Output -split "`n" | Where-Object { $_ -match '^[0-9a-f]{40}$' } | Select-Object -Last 1)

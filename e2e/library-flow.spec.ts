@@ -1,0 +1,64 @@
+// Parcours ludothèque : un vieux jeu marqué « déjà joué, sans date » perd
+// sa pastille « jamais sorti », et le tableau garde les colonnes choisies.
+//
+// Couvre les deux réglages qui passent par une Server Action puis un
+// rendu serveur : le drapeau Game.playedBefore (base) et le cookie des
+// colonnes (relu au rechargement).
+
+import { expect, test } from "@playwright/test";
+import { E2E_OWNER } from "./global-setup";
+
+test("déjà joué sans date, puis tableau aux colonnes choisies", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(E2E_OWNER.email);
+  await page.getByLabel("Mot de passe").fill(E2E_OWNER.password);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+
+  // Un jeu neuf (nom unique par run) : jamais sorti.
+  const gameName = `Vieux jeu ${Date.now().toString(36).slice(-5)}`;
+  await page.goto("/library/new/manual");
+  await page.getByLabel(/nom/i).first().fill(gameName);
+  await page.getByRole("button", { name: /enregistrer|créer|ajouter/i }).first().click();
+  await expect(page.getByRole("heading", { name: gameName }).first()).toBeVisible({
+    timeout: 15_000,
+  });
+  const gameUrl = new URL(page.url()).pathname;
+
+  const cover = page.locator(`a[href="${gameUrl}"]`).first();
+  await page.goto(`/?q=${encodeURIComponent(gameName)}`);
+  await expect(cover.getByText("Jamais sorti")).toHaveCount(1);
+
+  // « J'y ai déjà joué, sans date » depuis l'onglet des parties.
+  await page.goto(`${gameUrl}?onglet=parties`);
+  await page.getByRole("button", { name: "J'y ai déjà joué, sans date" }).click();
+  await expect(page.getByText("avant de tenir le journal")).toBeVisible();
+
+  // La pastille a disparu de la ludothèque.
+  await page.goto(`/?q=${encodeURIComponent(gameName)}`);
+  await expect(cover).toBeVisible();
+  await expect(cover.getByText("Jamais sorti")).toHaveCount(0);
+
+  // Tableau : on ajoute « Dernière partie », on retire « Tags ».
+  await page.goto(`/?view=table&q=${encodeURIComponent(gameName)}`);
+  await page.getByRole("button", { name: "Colonnes" }).click();
+  await page.getByLabel("Dernière partie").check();
+  await page.getByLabel("Tags").uncheck();
+  await page.getByRole("button", { name: "Terminé" }).click();
+
+  const headers = page.getByRole("columnheader");
+  await expect(headers.filter({ hasText: "Dernière partie" })).toHaveCount(1);
+  await expect(headers.filter({ hasText: "Tags" })).toHaveCount(0);
+  await expect(page.getByRole("cell", { name: "Avant le journal" })).toBeVisible();
+
+  // Le choix survit au rechargement (cookie relu par le serveur).
+  await page.reload();
+  await expect(headers.filter({ hasText: "Dernière partie" })).toHaveCount(1);
+  await expect(headers.filter({ hasText: "Tags" })).toHaveCount(0);
+
+  // Toute la ligne ouvre la fiche, pas seulement le nom.
+  await page.getByRole("cell", { name: "Avant le journal" }).click();
+  await page.waitForURL((u) => u.pathname === gameUrl);
+});

@@ -581,6 +581,25 @@ export async function toggleGameWishlist(
 }
 
 /**
+ * « J'y ai déjà joué » sans date (ou retour en arrière). Refuse les jeux
+ * en wishlist : on ne joue pas un jeu qu'on ne possède pas.
+ */
+export async function setGamePlayedBefore(
+  id: string,
+  playedBefore: boolean,
+): Promise<void> {
+  const game = await db.game.findUnique({
+    where: { id },
+    select: { wishlist: true },
+  });
+  if (!game) throw new Error("Jeu introuvable");
+  if (game.wishlist && playedBefore) {
+    throw new Error("Ce jeu est en wishlist");
+  }
+  await db.game.update({ where: { id }, data: { playedBefore } });
+}
+
+/**
  * Supprime un jeu si possible.
  * Règles :
  *  - refus si le jeu est proposé dans une soirée à venir → message actionnable

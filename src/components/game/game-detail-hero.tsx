@@ -124,6 +124,15 @@ export function GameDetailHero({
                 </>
               ) : null}
             </Link>
+          ) : game.playedBefore ? (
+            <Link
+              href={historyHref}
+              scroll={false}
+              className="inline-flex flex-wrap items-center justify-center gap-1.5 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:justify-start"
+            >
+              <Trophy className="size-4 text-mustard-600" />
+              Déjà joué, avant le journal
+            </Link>
           ) : null}
 
           {game.parentGame ? (

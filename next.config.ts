@@ -5,6 +5,18 @@ const nextConfig: NextConfig = {
   // dépendances tracées par @vercel/nft. L'image Docker finale passe de
   // ~1 Go à ~150 Mo. Doc : node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/output.md
   output: "standalone",
+
+  // Optimiseur d'images (cf. components/game/game-image.tsx) : seules les
+  // boîtes servies par BGG sont redimensionnées par le serveur.
+  // Doc : node_modules/next/dist/docs/01-app/03-api-reference/02-components/image.md
+  images: {
+    remotePatterns: [new URL("https://cf.geekdo-images.com/**")],
+    // Obligatoire depuis Next 16 : la liste des qualités autorisées.
+    qualities: [75],
+    // Une image BGG ne change jamais à adresse égale : on garde la version
+    // redimensionnée un mois au lieu de 4 heures.
+    minimumCacheTTL: 60 * 60 * 24 * 30,
+  },
 };
 
 export default nextConfig;

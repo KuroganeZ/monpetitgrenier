@@ -2,6 +2,7 @@
 //   - LogPlayButton : bouton « J'y ai joué » + dialog de saisie (date,
 //     nombre de joueurs optionnel, contexte).
 //   - DeletePlayButton : petite corbeille sur une partie hors soirée.
+//   - PlayedBeforeButton : « j'y ai déjà joué, sans date ».
 //
 // Les deux vivent dans GamePlayHistory (server component) qui reste
 // responsable de l'affichage ; on isole ici la seule interactivité.
@@ -10,7 +11,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { History, Loader2, Plus, Trash2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ import {
   defaultPlayFormValues,
   type PlayFormValues,
 } from "@/lib/validation/play";
+import { setPlayedBeforeAction } from "@/app/(owner)/library/[id]/actions";
 
 export type LogPlayAction = (
   gameId: string,
@@ -225,5 +227,56 @@ export function DeletePlayButton({
         <Trash2 className="size-3.5" />
       )}
     </button>
+  );
+}
+
+/**
+ * « J'y ai déjà joué, sans date » (ou l'annuler) : pour les vieux jeux
+ * joués avant de tenir le journal. N'ajoute aucune partie ; le jeu cesse
+ * seulement d'être « jamais sorti ». Appelle la Server Action directement :
+ * elle ne sert que sur la fiche d'un jeu en collection.
+ */
+export function PlayedBeforeButton({
+  gameId,
+  playedBefore,
+}: {
+  gameId: string;
+  playedBefore: boolean;
+}) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+
+  function toggle() {
+    startTransition(async () => {
+      const result = await setPlayedBeforeAction(gameId, !playedBefore);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(
+        playedBefore ? "Repassé en « jamais sorti »" : "Noté : déjà joué",
+      );
+      router.refresh();
+    });
+  }
+
+  return (
+    <Button
+      type="button"
+      variant={playedBefore ? "ghost" : "outline"}
+      size="sm"
+      onClick={toggle}
+      disabled={isPending}
+      className="gap-1.5"
+    >
+      {isPending ? (
+        <Loader2 className="size-4 animate-spin" />
+      ) : playedBefore ? (
+        <Undo2 className="size-4" />
+      ) : (
+        <History className="size-4" />
+      )}
+      {playedBefore ? "Annuler" : "J'y ai déjà joué, sans date"}
+    </Button>
   );
 }

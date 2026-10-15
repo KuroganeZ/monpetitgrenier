@@ -1,137 +1,144 @@
-// Vue tableau dense de la bibliothèque/wishlist — alternative à la grille
-// de cartes. Pensée pour les collections qui grossissent (50+ jeux) où
-// l'aperçu en grille devient trop lourd à parcourir.
+// Vue tableau de la ludothèque : une ligne par jeu, les colonnes au choix.
 //
-// Colonnes :
-//   - Image (mini 40×30) + Nom (clic = navigation)        [toujours visible]
-//   - Joueurs                                              [toujours visible]
-//   - Durée                                                [≥ sm]
-//   - Complexité (en dots)                                 [≥ md]
-//   - Tags (capés à 3 via TagList)                         [≥ lg]
-//   - Note perso (étoile)                                  [≥ sm]
-//   - Actions : 2 boutons icons Voir + Éditer              [toujours visible]
+// La colonne « Jeu » (image + nom) est toujours là ; les autres se
+// choisissent dans le panneau « Colonnes » (cf. lib/library-columns.ts)
+// et le choix est gardé par appareil, dans un cookie.
 //
-// Sur mobile, on garde l'essentiel pour éviter un scroll horizontal pénible.
-// L'utilisateur peut toujours basculer en grille via le toggle si besoin.
+// Toute la ligne ouvre la fiche du jeu : plus de colonne « Actions »
+// (Voir / Éditer) — Éditer reste dans la fiche. Quand les colonnes
+// choisies dépassent la largeur de l'écran, le tableau défile de côté
+// dans son cadre, et la colonne du nom reste collée à gauche.
 //
-// Server Component : pas de JS pour la navigation, juste des <Link>. Chaque
-// ligne contient deux liens explicites (nom + action Voir + action Éditer),
-// plutôt qu'un stretch link unique qui complique la cohabitation avec des
-// boutons d'action.
+// Server Component : seule la ligne (clic) et le bouton « Colonnes » sont
+// des composants client.
 
 import Link from "next/link";
-import { Dices, Edit, Eye, Puzzle, Star } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { Dices, Puzzle, Star } from "lucide-react";
 import { ComplexityDots } from "@/components/game/complexity-dots";
+import { GameImage } from "@/components/game/game-image";
+import { LibraryColumnsPicker } from "@/components/game/library-columns-picker";
+import { LibraryTableRow } from "@/components/game/library-table-row";
 import { TagList } from "@/components/game/tag-list";
-import { formatDuration, formatPlayers } from "@/lib/format-game";
+import { formatRelativeTime } from "@/lib/format-date";
+import { formatDuration, formatPlayers, formatPrice } from "@/lib/format-game";
+import {
+  LIBRARY_COLUMNS,
+  libraryTableMinWidthRem,
+  NAME_COLUMN_MIN_REM,
+  type LibraryColumn,
+} from "@/lib/library-columns";
 import { cn } from "@/lib/utils";
 import type { GameWithNote } from "@/server/games";
 
+type PlayStats = { playCount: number; lastPlayedAt: Date | null };
+
 type Props = {
   games: GameWithNote[];
+  columns: LibraryColumn[];
+  /** Parties enregistrées par jeu (journal Play). */
+  playStats: Map<string, PlayStats>;
 };
 
-export function LibraryTable({ games }: Props) {
+// Fond opaque pour toutes les cellules : la colonne du nom, collée à
+// gauche, passe au-dessus des autres quand on fait défiler le tableau.
+// Un fond translucide laisserait voir le texte glisser dessous.
+const CELL = "bg-card px-3 py-2 transition-colors group-hover:bg-[color-mix(in_oklab,var(--muted)_60%,var(--card))]";
+const STICKY = "sticky left-0 z-[1]";
+const DASH = <span className="text-muted-foreground">—</span>;
+
+export function LibraryTable({ games, columns, playStats }: Props) {
+  const shown = LIBRARY_COLUMNS.filter((c) => columns.includes(c.id));
+
   return (
-    // table-fixed + largeurs explicites (via classes Tailwind sur les <th>) :
-    // contrôle précis des proportions et évite que la dernière colonne
-    // (Actions) se fasse pousser hors du wrapper par des cellules de Jeu
-    // ou Tags trop larges.
-    <div className="overflow-hidden rounded-lg bg-card shadow-xs">
-      <table className="w-full table-fixed text-sm">
-        <thead className="border-b bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground">
-          <tr>
-            {/* Jeu : largeur flexible, prend ce qui reste */}
-            <th scope="col" className="px-3 py-2 text-left font-medium">
-              Jeu
-            </th>
-            <th
-              scope="col"
-              className="w-20 whitespace-nowrap px-3 py-2 text-left font-medium"
-            >
-              Joueurs
-            </th>
-            <th
-              scope="col"
-              className="hidden w-24 whitespace-nowrap px-3 py-2 text-left font-medium sm:table-cell"
-            >
-              Durée
-            </th>
-            <th
-              scope="col"
-              className="hidden w-28 whitespace-nowrap px-3 py-2 text-left font-medium md:table-cell"
-            >
-              Complexité
-            </th>
-            <th
-              scope="col"
-              className="hidden w-56 px-3 py-2 text-left font-medium lg:table-cell"
-            >
-              Tags
-            </th>
-            <th
-              scope="col"
-              className="hidden w-16 whitespace-nowrap px-3 py-2 text-left font-medium sm:table-cell"
-            >
-              Note
-            </th>
-            <th
-              scope="col"
-              className="hidden w-24 whitespace-nowrap px-3 py-2 text-right font-medium sm:table-cell"
-            >
-              Actions
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
-          {games.map((g) => (
-            <LibraryTableRow key={g.id} game={g} />
-          ))}
-        </tbody>
-      </table>
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {games.length} jeu{games.length > 1 ? "x" : ""}
+        </p>
+        <LibraryColumnsPicker columns={columns} />
+      </div>
+
+      <div className="overflow-x-auto rounded-lg bg-card shadow-xs">
+        <table
+          className="w-full table-fixed text-sm"
+          style={{ minWidth: `${libraryTableMinWidthRem(columns)}rem` }}
+        >
+          <thead className="border-b text-xs uppercase tracking-wide text-muted-foreground">
+            <tr>
+              <th
+                scope="col"
+                className={cn(
+                  STICKY,
+                  "bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] px-3 py-2 text-left font-medium",
+                )}
+                style={{ minWidth: `${NAME_COLUMN_MIN_REM}rem` }}
+              >
+                Jeu
+              </th>
+              {shown.map((c) => (
+                <th
+                  key={c.id}
+                  scope="col"
+                  className="whitespace-nowrap bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] px-3 py-2 text-left font-medium"
+                  style={{ width: `${c.widthRem}rem` }}
+                >
+                  {c.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {games.map((g) => (
+              <GameRow
+                key={g.id}
+                game={g}
+                columns={shown.map((c) => c.id)}
+                stats={playStats.get(g.id) ?? null}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
-function LibraryTableRow({ game }: { game: GameWithNote }) {
-  const duration = formatDuration(game.durationMin, game.durationMax);
+function GameRow({
+  game,
+  columns,
+  stats,
+}: {
+  game: GameWithNote;
+  columns: LibraryColumn[];
+  stats: PlayStats | null;
+}) {
   // L'URL canonique dépend du statut wishlist. Si l'utilisateur se trompe
   // de page, /library et /wishlist se redirigent l'une l'autre.
   const detailHref = game.wishlist
     ? `/wishlist/${game.id}`
     : `/library/${game.id}`;
-  const editHref = `/library/${game.id}/edit`;
-  const rating = game.personalNote?.rating;
 
   return (
-    <tr className="transition hover:bg-muted/40 focus-within:bg-muted/40">
-      {/* Cellule Jeu : image + nom (Link) + extension. Le nom est cliquable
-          comme l'icône Voir dans la colonne action — double affordance pour
-          que l'utilisateur trouve naturellement comment ouvrir la fiche. */}
-      {/* Sur téléphone, la colonne Actions disparaît (ses deux icônes de
-          32 px mangeaient la place du nom) : c'est toute la cellule qui
-          ouvre la fiche, via le ::after du lien étiré sur la cellule.
-          Éditer reste accessible depuis la fiche. */}
-      <td className="relative px-3 py-2">
+    <LibraryTableRow href={detailHref} className="group cursor-pointer">
+      <td className={cn(CELL, STICKY)}>
         <div className="flex min-h-11 items-center gap-3">
-          {game.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={game.thumbnailUrl ?? game.imageUrl}
-              alt=""
-              loading="lazy"
-              className="size-10 shrink-0 rounded-md object-cover"
-            />
-          ) : (
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-950 dark:to-mustard-900 dark:text-mustard-300">
-              <Dices className="size-5 opacity-60" />
-            </div>
-          )}
+          <span className="relative size-10 shrink-0 overflow-hidden rounded-md">
+            {game.imageUrl ?? game.thumbnailUrl ? (
+              <GameImage
+                imageUrl={game.imageUrl}
+                thumbnailUrl={game.thumbnailUrl}
+                sizes="40px"
+              />
+            ) : (
+              <span className="flex size-full items-center justify-center bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-950 dark:to-mustard-900 dark:text-mustard-300">
+                <Dices className="size-5 opacity-60" />
+              </span>
+            )}
+          </span>
           <div className="min-w-0 flex-1">
             <Link
               href={detailHref}
-              className="flex min-w-0 items-center gap-1.5 font-medium after:absolute after:inset-0 hover:text-mustard-700 hover:underline dark:hover:text-mustard-400"
+              className="flex min-w-0 items-center gap-1.5 font-medium group-hover:text-mustard-700 dark:group-hover:text-mustard-400"
             >
               {game.parentGame ? (
                 <Puzzle
@@ -140,8 +147,7 @@ function LibraryTableRow({ game }: { game: GameWithNote }) {
                 />
               ) : null}
               {/* Le span doit être block-level pour que truncate s'applique :
-                  inline-level ignore overflow/text-overflow. min-w-0 + flex-1
-                  pour qu'il prenne la place restante puis tronque. */}
+                  inline-level ignore overflow/text-overflow. */}
               <span className="min-w-0 flex-1 truncate">{game.name}</span>
             </Link>
             {game.parentGame ? (
@@ -153,7 +159,7 @@ function LibraryTableRow({ game }: { game: GameWithNote }) {
                 extensions du jeu sont rangées ici plutôt qu'en lignes
                 indépendantes, cf. foldExtensionsUnderParents). */}
             {game.extensions.length > 0 ? (
-              <details className="relative z-10 mt-0.5">
+              <details className="mt-0.5">
                 <summary className="inline-flex cursor-pointer select-none items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
                   <Puzzle className="size-3" />
                   {game.extensions.length} extension
@@ -186,72 +192,84 @@ function LibraryTableRow({ game }: { game: GameWithNote }) {
         </div>
       </td>
 
-      <td className="px-3 py-2 text-muted-foreground">
-        {formatPlayers(game.minPlayers, game.maxPlayers)}
-      </td>
-
-      <td className="hidden px-3 py-2 text-muted-foreground sm:table-cell">
-        {duration ?? "—"}
-      </td>
-
-      <td className="hidden px-3 py-2 md:table-cell">
-        {game.complexity != null ? (
-          <ComplexityDots value={game.complexity} />
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        )}
-      </td>
-
-      <td className="hidden px-3 py-2 lg:table-cell">
-        {/* Cap à 3 en table (encore plus serré qu'en grille où on cape à 4). */}
-        <TagList tags={game.types} max={3} size="sm" />
-      </td>
-
-      <td className="hidden px-3 py-2 sm:table-cell">
-        {rating ? (
-          <span
-            className={cn(
-              "inline-flex items-center gap-0.5 text-mustard-600",
-            )}
-            aria-label={`Note perso ${rating} sur 5`}
-          >
-            <Star className="size-3.5 fill-mustard-500 text-mustard-500" />
-            <span className="text-xs font-medium">{rating}</span>
-          </span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        )}
-      </td>
-
-      {/* Actions : 2 boutons icon, taille compacte. Le td a px-3 (et pas
-          px-2) pour aligner avec les autres cellules et garantir une marge
-          intérieure à droite — sinon les boutons collent au bord du wrapper. */}
-      <td className="hidden whitespace-nowrap px-3 py-2 text-right sm:table-cell">
-        <div className="inline-flex items-center gap-1">
-          <Link
-            href={detailHref}
-            aria-label={`Voir la fiche de ${game.name}`}
-            title="Voir la fiche"
-            className={buttonVariants({
-              variant: "ghost",
-              size: "icon-sm",
-            })}
-          >
-            <Eye />
-          </Link>
-          <Link
-            href={editHref}
-            aria-label={`Éditer ${game.name}`}
-            title="Éditer"
-            className={buttonVariants({
-              variant: "ghost",
-              size: "icon-sm",
-            })}
-          >
-            <Edit />
-          </Link>
-        </div>
-      </td>
-    </tr>
+      {columns.map((col) => (
+        <td key={col} className={cn(CELL, "text-muted-foreground")}>
+          <Cell column={col} game={game} stats={stats} />
+        </td>
+      ))}
+    </LibraryTableRow>
   );
+}
+
+function Cell({
+  column,
+  game,
+  stats,
+}: {
+  column: LibraryColumn;
+  game: GameWithNote;
+  stats: PlayStats | null;
+}) {
+  switch (column) {
+    case "joueurs":
+      return <span className="tabular-nums">{formatPlayers(game.minPlayers, game.maxPlayers)}</span>;
+
+    case "duree":
+      return formatDuration(game.durationMin, game.durationMax) ?? DASH;
+
+    case "complexite":
+      return game.complexity != null ? <ComplexityDots value={game.complexity} /> : DASH;
+
+    case "age":
+      return game.minAge != null ? <span className="tabular-nums">{game.minAge}+</span> : DASH;
+
+    case "tags":
+      // Cap à 3 en table (encore plus serré qu'en grille où on cape à 4).
+      return game.types.length > 0 ? <TagList tags={game.types} max={3} size="sm" /> : DASH;
+
+    case "note": {
+      const rating = game.personalNote?.rating;
+      return rating ? (
+        <span
+          className="inline-flex items-center gap-0.5 text-mustard-600"
+          aria-label={`Note perso ${rating} sur 5`}
+        >
+          <Star className="size-3.5 fill-mustard-500 text-mustard-500" />
+          <span className="text-xs font-medium">{rating}</span>
+        </span>
+      ) : (
+        DASH
+      );
+    }
+
+    case "parties":
+      return stats && stats.playCount > 0 ? (
+        <span className="font-medium text-foreground tabular-nums">{stats.playCount}</span>
+      ) : (
+        DASH
+      );
+
+    case "derniere":
+      return stats?.lastPlayedAt ? (
+        <span className="whitespace-nowrap">{formatRelativeTime(stats.lastPlayedAt)}</span>
+      ) : game.playedBefore ? (
+        <span className="whitespace-nowrap">Avant le journal</span>
+      ) : (
+        DASH
+      );
+
+    case "prix": {
+      const cents = game.personalNote?.priceCents;
+      return cents != null ? <span className="tabular-nums">{formatPrice(cents)}</span> : DASH;
+    }
+
+    case "rangement":
+      return game.storageLocation ? (
+        <span className="block truncate" title={game.storageLocation}>
+          {game.storageLocation}
+        </span>
+      ) : (
+        DASH
+      );
+  }
 }

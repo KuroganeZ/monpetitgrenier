@@ -30,6 +30,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   DeletePlayButton,
   LogPlayButton,
+  PlayedBeforeButton,
   type DeletePlayAction,
   type LogPlayAction,
 } from "@/components/game/game-play-controls";
@@ -45,6 +46,8 @@ type Props = {
   plays: PlayEntry[];
   /** Le jeu peut-il être joué (collection, pas wishlist) ? */
   canLog: boolean;
+  /** Marqué « j'y ai déjà joué » sans date (Game.playedBefore). */
+  playedBefore: boolean;
   logPlayAction: LogPlayAction;
   deletePlayAction: DeletePlayAction;
 };
@@ -65,6 +68,7 @@ export function GamePlayHistory({
   history,
   plays,
   canLog,
+  playedBefore,
   logPlayAction,
   deletePlayAction,
 }: Props) {
@@ -257,11 +261,31 @@ export function GamePlayHistory({
             );
           })}
         </ul>
+      ) : playedBefore ? (
+        // Déjà joué, mais avant le journal : pas de date, pas de partie
+        // comptée. Le retour en arrière reste à portée.
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm text-muted-foreground">
+          <p>
+            <span className="font-medium text-foreground">Déjà joué</span>,
+            avant de tenir le journal. La prochaine partie enregistrée
+            datera la dernière sortie.
+          </p>
+          {canLog ? (
+            <PlayedBeforeButton gameId={gameId} playedBefore />
+          ) : null}
+        </div>
       ) : (
-        <p className="rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm italic text-muted-foreground">
-          Aucune partie enregistrée. Clique sur «&nbsp;J&apos;y ai joué&nbsp;»
-          après une partie pour nourrir tes stats.
-        </p>
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm text-muted-foreground">
+          <p className="italic">
+            Aucune partie enregistrée. Clique sur «&nbsp;J&apos;y ai joué&nbsp;»
+            après une partie pour nourrir tes stats.
+          </p>
+          {/* Un vieux jeu dont on ne retrouve pas la date : on dit juste
+              qu'il est déjà sorti de sa boîte. */}
+          {canLog ? (
+            <PlayedBeforeButton gameId={gameId} playedBefore={false} />
+          ) : null}
+        </div>
       )}
     </section>
   );

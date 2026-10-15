@@ -20,6 +20,8 @@ export type InsightGame = {
   /** Noms des tags du jeu. */
   typeNames: string[];
   playCount: number;
+  /** Déjà joué avant le journal (sans date, sans partie comptée). */
+  playedBefore?: boolean;
 };
 
 export type Insight = {
@@ -64,8 +66,8 @@ export function computeInsights(
   if (games.length < MIN_COLLECTION) return [];
 
   const out: Insight[] = [];
-  const neverPlayed = games.filter((g) => g.playCount === 0);
-  const played = games.filter((g) => g.playCount > 0);
+  const neverPlayed = games.filter((g) => g.playCount === 0 && !g.playedBefore);
+  const played = games.filter((g) => g.playCount > 0 || g.playedBefore);
 
   // ── Argent immobilisé dans des jeux jamais sortis ────────────────────
   // Seulement si des prix sont saisis : sinon la somme vaudrait 0 et

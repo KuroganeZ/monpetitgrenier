@@ -118,6 +118,12 @@ model Game {
   // (en collection).
   wishlist Boolean @default(false)
 
+  // « J'y ai déjà joué » sans date : joué avant de tenir le journal
+  // (vieux jeux). Ne crée aucune partie (Play) et ne compte pas dans le
+  // nombre de parties ; sert seulement à ne plus classer le jeu « jamais
+  // sorti ». Sans effet dès qu'une vraie partie existe.
+  playedBefore Boolean @default(false)
+
   /// Comment on gagne à ce jeu. Réglé une fois sur le jeu, servi à chaque
   /// partie — c'est une règle du jeu, pas une décision du soir.
   scoreDirection ScoreDirection @default(HIGHEST)

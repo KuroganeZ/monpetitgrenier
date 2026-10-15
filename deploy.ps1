@@ -29,7 +29,8 @@
 
   Aucun secret stocké : ssh / scp / sudo demandent ce qu'il faut de façon
   interactive (rien si une clé SSH est installée, sauf le mot de passe
-  sudo, demandé une fois).
+  sudo, demandé une fois au début de l'étape « Sauvegarde » : la ligne
+  « [sudo] password for ... » attend ta frappe, qui ne s'affiche pas).
 
 .EXAMPLE
   .\deploy.cmd -Pr 2
@@ -89,15 +90,17 @@ function Confirm-Step($question) {
 # Texte entre apostrophes pour bash : ' devient '\''.
 function Quote-Sh([string]$s) { return "'" + ($s -replace "'", "'\''") + "'" }
 
-# Exécute un script bash sur le NAS. Transport en base64 (comme
+# Script bash encodé pour le NAS. Transport en base64 (comme
 # BiblioPresto) : aucun guillemet ne se fait massacrer entre PowerShell,
-# ssh.exe et bash. -Tty : un vrai terminal, pour le mot de passe sudo.
-function Invoke-Nas([string]$script, [switch]$Tty) {
-  $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($script -replace "`r", "")))
-  if ($Tty) {
-    ssh -t -p $Port $NasHost "echo $b64 | base64 -d | bash"
-    return @{ Code = $LASTEXITCODE; Output = '' }
-  }
+# ssh.exe et bash.
+function ConvertTo-NasPayload([string]$script) {
+  return [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($script -replace "`r", "")))
+}
+
+# Exécute un script bash sur le NAS et RÉCUPÈRE sa sortie. Réservé aux
+# lectures : rien d'interactif ici (voir l'étape 6 pour sudo).
+function Invoke-Nas([string]$script) {
+  $b64 = ConvertTo-NasPayload $script
   $out = ssh -p $Port -o ConnectTimeout=10 $NasHost "echo $b64 | base64 -d | bash" 2>&1
   return @{ Code = $LASTEXITCODE; Output = ($out -join "`n") }
 }
@@ -290,9 +293,17 @@ echo "   ECHEC  l'app ne répond pas correctement (état : `$s). Derniers journa
 $Docker compose logs --tail 60 app
 exit 1
 "@
-$result = Invoke-Nas $remote -Tty
-if ($result.Code -eq 3) { Die "le marqueur ne correspond pas : build annulé, l'ancienne version tourne toujours." }
-if ($result.Code) {
+# ssh appelé ICI, au niveau principal, et pas dans une fonction : une
+# fonction PowerShell capture tout ce qu'elle affiche pour en faire sa
+# valeur de retour. La question « [sudo] password » restait alors
+# invisible, et le déploiement attendait un mot de passe que personne ne
+# savait devoir taper (premier essai réel, 15 octobre). -t : un vrai
+# terminal, pour que sudo puisse poser sa question.
+$payload = ConvertTo-NasPayload $remote
+ssh -t -p $Port $NasHost "echo $payload | base64 -d | bash"
+$code = $LASTEXITCODE
+if ($code -eq 3) { Die "le marqueur ne correspond pas : build annulé, l'ancienne version tourne toujours." }
+if ($code) {
   Write-Host "`nECHEC : le déploiement a échoué sur le NAS (détail juste au-dessus)." -ForegroundColor Red
   Write-Host "La base a été sauvegardée avant, dans backups/ sur le NAS." -ForegroundColor Red
   exit 1

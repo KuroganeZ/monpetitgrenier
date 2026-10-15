@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { explainPick, pickTonight, type TonightGame } from "./tonight";
+import {
+  explainPick,
+  parseTonightParams,
+  pickTonight,
+  tonightHref,
+  tonightSummary,
+  type TonightGame,
+} from "./tonight";
 
 function game(over: Partial<TonightGame> & { id: string }): TonightGame {
   return {
@@ -158,5 +165,50 @@ describe("explainPick", () => {
     expect(() => explainPick(g, NOW)).not.toThrow();
     expect(explainPick(g, NOW).label).not.toContain("Infinity");
     expect(explainPick(g, NOW).label).not.toContain("NaN");
+  });
+});
+
+describe("parseTonightParams", () => {
+  it("reste fermé sans ?soir=1", () => {
+    expect(parseTonightParams({ joueurs: "4" })).toEqual({ open: false, query: null });
+  });
+
+  it("s'ouvre sans requête tant que le nombre de joueurs manque", () => {
+    expect(parseTonightParams({ soir: "1" })).toEqual({ open: true, query: null });
+    expect(parseTonightParams({ soir: "1", joueurs: "0" }).query).toBeNull();
+  });
+
+  it("lit une requête complète et ignore les valeurs inconnues", () => {
+    expect(
+      parseTonightParams({ soir: "1", joueurs: "4", temps: "60", humeur: "leger", envie: "nimporte" }),
+    ).toEqual({
+      open: true,
+      query: { players: 4, maxMinutes: 60, mood: "leger", envie: "tous" },
+    });
+  });
+});
+
+describe("tonightHref", () => {
+  it("fait l'aller-retour avec parseTonightParams", () => {
+    const q = { players: 5, maxMinutes: 90, mood: "expert" as const, envie: "sur" as const };
+    const sp = Object.fromEntries(new URL(tonightHref(q), "http://x").searchParams);
+    expect(parseTonightParams(sp).query).toEqual(q);
+  });
+
+  it("omet ce qui vaut « peu importe »", () => {
+    expect(tonightHref({ players: 2, maxMinutes: null, mood: "tous", envie: "tous" })).toBe(
+      "/?soir=1&joueurs=2",
+    );
+  });
+});
+
+describe("tonightSummary", () => {
+  it("résume en une ligne", () => {
+    expect(
+      tonightSummary({ players: 4, maxMinutes: 60, mood: "leger", envie: "nouveaute" }),
+    ).toBe("4 joueurs · 1 h · léger · découverte");
+    expect(tonightSummary({ players: 1, maxMinutes: null, mood: "tous", envie: "tous" })).toBe(
+      "1 joueur",
+    );
   });
 });

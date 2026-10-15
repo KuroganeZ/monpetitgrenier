@@ -222,7 +222,7 @@ export function sortLibraryGames(
     }
 
     // dormance : jamais sortis d'abord, puis du plus anciennement joué.
-    // Même règle que listDormantGames, appliquée ici aux jeux filtrés.
+    // Jamais sortis d'abord, puis les moins récemment joués.
     const la = sa?.lastPlayedAt ?? null;
     const lb = sb?.lastPlayedAt ?? null;
     if (la == null && lb == null) return byName(a, b);

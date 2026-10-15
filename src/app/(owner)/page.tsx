@@ -30,6 +30,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LibraryFilters } from "@/components/game/library-filters";
 import { LibraryTable } from "@/components/game/library-table";
+import { getLibraryColumns } from "@/lib/library-columns-cookie";
 import {
   CoverQuickActions,
   type QuickGame,
@@ -88,6 +89,7 @@ export default async function LudothequePage({ searchParams }: Props) {
     typicalPlayers,
     playDates,
     aids,
+    tableColumns,
   ] = await Promise.all([
     listGames(),
     listGameTypes(),
@@ -97,6 +99,7 @@ export default async function LudothequePage({ searchParams }: Props) {
     getTypicalPlayersCount(),
     listPlayDates(),
     listAidSummaries(),
+    getLibraryColumns(),
   ]);
 
   const filtered = applyLibraryFilters(allGames, filters);
@@ -401,7 +404,11 @@ export default async function LudothequePage({ searchParams }: Props) {
                 </h2>
               )}
               {filters.view === "table" ? (
-                <LibraryTable games={displayGames} />
+                <LibraryTable
+                  games={displayGames}
+                  columns={tableColumns}
+                  playStats={playStats}
+                />
               ) : (
                 <CoverQuickActions
                   games={quickGames}

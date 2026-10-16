@@ -31,6 +31,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { LibraryFilters } from "@/components/game/library-filters";
 import { LibraryTable } from "@/components/game/library-table";
 import { getLibraryColumns } from "@/lib/library-columns-cookie";
+import { groupLibraryGames } from "@/lib/library-groups";
 import {
   CoverQuickActions,
   type QuickGame,
@@ -111,6 +112,8 @@ export default async function LudothequePage({ searchParams }: Props) {
     filters.sort,
     playStats,
   );
+  // Sections selon le tri : A, B, C… ou « Jamais sortis », « ★★★★★ »…
+  const groups = groupLibraryGames(displayGames, filters.sort, playStats);
   const hasAnyFilter = hasActiveFilters(filters);
 
   const owned = allGames.filter((g) => !g.wishlist);
@@ -406,7 +409,7 @@ export default async function LudothequePage({ searchParams }: Props) {
               )}
               {filters.view === "table" ? (
                 <LibraryTable
-                  games={displayGames}
+                  groups={groups}
                   columns={tableColumns}
                   playStats={playStats}
                 />
@@ -415,15 +418,33 @@ export default async function LudothequePage({ searchParams }: Props) {
                   games={quickGames}
                   nextNight={quickNight}
                   proposeAction={proposeGameAction}
-                  className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6"
+                  className="space-y-5"
                 >
-                  {displayGames.map((g) => (
-                    <GameCover
-                      key={g.id}
-                      game={g}
-                      playCount={playCount(g.id)}
-                      neverPlayed={!g.wishlist && neverPlayed(g.id)}
-                    />
+                  {groups.map((group) => (
+                    <section
+                      key={group.key}
+                      aria-label={group.label}
+                      className="space-y-2.5"
+                    >
+                      {/* Intertitre collé en haut de l'écran pendant qu'on
+                          parcourt sa section (sous l'encoche en mode app). */}
+                      <h3 className="sticky top-[env(safe-area-inset-top)] z-10 -mx-4 flex items-baseline gap-2 bg-ground/95 px-4 py-1.5 font-heading text-base font-bold">
+                        {group.label}
+                        <span className="font-sans text-xs font-normal text-muted-foreground tabular-nums">
+                          {group.games.length}
+                        </span>
+                      </h3>
+                      <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+                        {group.games.map((g) => (
+                          <GameCover
+                            key={g.id}
+                            game={g}
+                            playCount={playCount(g.id)}
+                            neverPlayed={!g.wishlist && neverPlayed(g.id)}
+                          />
+                        ))}
+                      </div>
+                    </section>
                   ))}
                 </CoverQuickActions>
               )}

@@ -10,11 +10,16 @@
 // State : tout dans l'URL via router.replace (no scroll). Re-render
 // Server Component à chaque change → applyLibraryFilters côté serveur.
 //
+// Sauf DANS le panneau : on y coche dans un brouillon local, qui réagit
+// tout de suite, et l'URL n'est mise à jour qu'une fois, à la fermeture.
+// Avant, chaque case relançait tout l'accueil côté serveur (9 requêtes)
+// et ne paraissait cochée qu'au retour : le panneau semblait lent.
+//
 // Choix design :
 //   - Panneau en Dialog (Base UI) : piège le focus, se ferme à Échap et
 //     au toucher du fond — ce qu'un <details> ne faisait pas.
-//   - Les filtres s'appliquent en direct ; « Voir N jeux » ne fait que
-//     refermer le panneau, en annonçant le résultat.
+//   - Les choix du panneau s'appliquent à sa fermeture (bouton, Échap ou
+//     toucher du fond) ; les pastilles, elles, retirent un filtre aussitôt.
 //   - Logique AND sur les tags : un jeu doit avoir TOUS les tags cochés
 //     (cf. lib/library-filters.ts).
 
@@ -83,6 +88,53 @@ type AvailableType = {
   emoji: string | null;
 };
 
+/** Ce que le panneau modifie (tout sauf la recherche, la vue, le statut). */
+type PanelDraft = Pick<
+  LibraryFilterValues,
+  | "sort"
+  | "players"
+  | "maxDuration"
+  | "maxComplexity"
+  | "minRating"
+  | "typeIds"
+  | "hideExtensions"
+>;
+
+const EMPTY_DRAFT: PanelDraft = {
+  sort: "nom",
+  players: null,
+  maxDuration: null,
+  maxComplexity: null,
+  minRating: null,
+  typeIds: [],
+  hideExtensions: false,
+};
+
+function draftFrom(v: LibraryFilterValues): PanelDraft {
+  return {
+    sort: v.sort,
+    players: v.players,
+    maxDuration: v.maxDuration,
+    maxComplexity: v.maxComplexity,
+    minRating: v.minRating,
+    typeIds: v.typeIds,
+    hideExtensions: v.hideExtensions,
+  };
+}
+
+function sameDraft(a: PanelDraft, b: PanelDraft): boolean {
+  return (
+    a.sort === b.sort &&
+    a.players === b.players &&
+    a.maxDuration === b.maxDuration &&
+    a.maxComplexity === b.maxComplexity &&
+    a.minRating === b.minRating &&
+    a.hideExtensions === b.hideExtensions &&
+    a.typeIds.length === b.typeIds.length &&
+    a.typeIds.every((id) => b.typeIds.includes(id))
+  );
+}
+
 type Props = {
   initial: LibraryFilterValues;
   availableTypes: AvailableType[];
@@ -118,6 +170,34 @@ export function LibraryFilters({
   }
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  // Brouillon du panneau : copié depuis l'URL à l'ouverture, appliqué à la
+  // fermeture (cf. en-tête).
+  const [draft, setDraft] = useState<PanelDraft>(() => draftFrom(initial));
+  const draftChanged = !sameDraft(draft, draftFrom(initial));
+
+  function openPanel() {
+    setDraft(draftFrom(initial));
+    setPanelOpen(true);
+  }
+
+  function closePanel() {
+    setPanelOpen(false);
+    if (draftChanged) {
+      pushParams({
+        sort: draft.sort,
+        players: draft.players,
+        maxDuration: draft.maxDuration,
+        maxComplexity: draft.maxComplexity,
+        minRating: draft.minRating,
+        tags: draft.typeIds,
+        hideExt: draft.hideExtensions,
+      });
+    }
+  }
+
+  function editDraft(next: Partial<PanelDraft>) {
+    setDraft((d) => ({ ...d, ...next }));
+  }
 
   /**
    * Pousse de nouveaux query params dans l'URL. Les clés non incluses dans
@@ -188,10 +268,12 @@ export function LibraryFilters({
   }, [q]);
 
   function toggleTag(id: string) {
-    const next = initial.typeIds.includes(id)
-      ? initial.typeIds.filter((t) => t !== id)
-      : [...initial.typeIds, id];
-    pushParams({ tags: next });
+    setDraft((d) => ({
+      ...d,
+      typeIds: d.typeIds.includes(id)
+        ? d.typeIds.filter((t) => t !== id)
+        : [...d.typeIds, id],
+    }));
   }
 
   function removeTag(id: string) {
@@ -271,10 +353,12 @@ export function LibraryFilters({
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
 
-  const sortSelect = (
+  // Le tri vit à deux endroits : dans la barre dès la tablette (appliqué
+  // aussitôt) et dans le panneau sur téléphone (dans le brouillon).
+  const sortSelect = (value: LibrarySort, onChange: (s: LibrarySort) => void) => (
     <Select
-      value={initial.sort}
-      onValueChange={(v) => pushParams({ sort: v as LibrarySort })}
+      value={value}
+      onValueChange={(v) => onChange(v as LibrarySort)}
       items={(Object.keys(SORT_LABELS) as LibrarySort[]).map((s) => ({
         value: s,
         label: SORT_LABELS[s],
@@ -318,12 +402,14 @@ export function LibraryFilters({
 
         {/* Dès la tablette, le tri reste à portée de clic : on change
             d'ordre plus souvent qu'on n'affine un filtre. */}
-        <div className="hidden md:block">{sortSelect}</div>
+        <div className="hidden md:block">
+          {sortSelect(initial.sort, (sort) => pushParams({ sort }))}
+        </div>
 
         <Button
           type="button"
           variant="outline"
-          onClick={() => setPanelOpen(true)}
+          onClick={openPanel}
           className="shrink-0"
           aria-label={
             filterCount > 0
@@ -398,7 +484,10 @@ export function LibraryFilters({
         </div>
       ) : null}
 
-      <Dialog open={panelOpen} onOpenChange={setPanelOpen}>
+      <Dialog
+        open={panelOpen}
+        onOpenChange={(open) => (open ? openPanel() : closePanel())}
+      >
         {/* Sur téléphone, le panneau monte du bas de l'écran, sous le
             pouce ; dès sm, il redevient une fenêtre centrée. */}
         <DialogContent sheet>
@@ -411,7 +500,7 @@ export function LibraryFilters({
               <legend className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 Trier par
               </legend>
-              {sortSelect}
+              {sortSelect(draft.sort, (sort) => editDraft({ sort }))}
             </fieldset>
 
           {/* Section Tags : checkboxes groupées par catégorie */}
@@ -432,7 +521,7 @@ export function LibraryFilters({
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {tagsInCat.map((t) => {
-                        const isChecked = initial.typeIds.includes(t.id);
+                        const isChecked = draft.typeIds.includes(t.id);
                         return (
                           <button
                             key={t.id}
@@ -469,31 +558,31 @@ export function LibraryFilters({
             <div className="grid grid-cols-2 gap-x-3 gap-y-2">
               <FilterSelect
                 label="Pour"
-                value={initial.players}
+                value={draft.players}
                 options={PLAYER_OPTIONS}
                 formatOption={(n) => `${n} joueur${n > 1 ? "s" : ""}`}
-                onChange={(v) => pushParams({ players: v })}
+                onChange={(v) => editDraft({ players: v })}
               />
               <FilterSelect
                 label="Durée max"
-                value={initial.maxDuration}
+                value={draft.maxDuration}
                 options={DURATION_OPTIONS}
                 formatOption={(n) => `≤ ${n} min`}
-                onChange={(v) => pushParams({ maxDuration: v })}
+                onChange={(v) => editDraft({ maxDuration: v })}
               />
               <FilterSelect
                 label="Complexité max"
-                value={initial.maxComplexity}
+                value={draft.maxComplexity}
                 options={COMPLEXITY_OPTIONS}
                 formatOption={(n) => `≤ ${n}`}
-                onChange={(v) => pushParams({ maxComplexity: v })}
+                onChange={(v) => editDraft({ maxComplexity: v })}
               />
               <FilterSelect
                 label="Ma note"
-                value={initial.minRating}
+                value={draft.minRating}
                 options={RATING_OPTIONS}
                 formatOption={(n) => `${"★".repeat(n)} et +`}
-                onChange={(v) => pushParams({ minRating: v })}
+                onChange={(v) => editDraft({ minRating: v })}
               />
             </div>
           </fieldset>
@@ -507,9 +596,9 @@ export function LibraryFilters({
             <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
               <input
                 type="checkbox"
-                checked={initial.hideExtensions}
+                checked={draft.hideExtensions}
                 onChange={(e) =>
-                  pushParams({ hideExt: e.target.checked })
+                  editDraft({ hideExtensions: e.target.checked })
                 }
                 className="size-4 rounded border-input"
               />
@@ -523,14 +612,17 @@ export function LibraryFilters({
             <Button
               type="button"
               variant="ghost"
-              onClick={resetAll}
-              disabled={filterCount === 0}
+              onClick={() => setDraft(EMPTY_DRAFT)}
+              disabled={sameDraft(draft, EMPTY_DRAFT)}
               className="text-muted-foreground"
             >
               Tout effacer
             </Button>
-            <Button type="button" onClick={() => setPanelOpen(false)}>
-              {resultCount == null
+            {/* Le nombre de jeux n'est connu que pour les filtres déjà
+                appliqués : dès qu'on a touché au brouillon, on propose
+                simplement d'appliquer. */}
+            <Button type="button" onClick={closePanel}>
+              {draftChanged || resultCount == null
                 ? "Voir les jeux"
                 : resultCount === 0
                   ? "Aucun jeu"

@@ -199,6 +199,16 @@ describe("parseDetailsXml", () => {
     expect(parseDetailsXml(xml, 1)?.complexity).toBeNull();
   });
 
+  it("ramène le nombre de joueurs entre 1 et 99", () => {
+    const xml = `<items><item id="1">
+      <name type="primary" value="X" />
+      <minplayers value="0" /><maxplayers value="150" />
+    </item></items>`;
+    const d = parseDetailsXml(xml, 1);
+    expect(d?.minPlayers).toBe(1);
+    expect(d?.maxPlayers).toBe(99);
+  });
+
   it("met les durées/âge à null quand absents ou <= 0", () => {
     const xml = `<items><item id="1">
       <name type="primary" value="X" />

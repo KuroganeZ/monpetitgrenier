@@ -11,6 +11,7 @@
 // depuis les tests (environnement node).
 
 import { XMLParser } from "fast-xml-parser";
+import { MAX_PLAYERS } from "@/lib/validation/game";
 
 /** BGG répond HTTP 200 avec un document <errors> pour un pseudo inconnu
  *  (endpoint /collection). Erreur dédiée pour un message UI clair. */
@@ -186,6 +187,11 @@ function toArray<T>(v: T | T[] | undefined): T[] {
   return Array.isArray(v) ? v : [v];
 }
 
+/** Nombre de joueurs ramené entre 1 et MAX_PLAYERS. */
+function clampPlayers(n: number): number {
+  return Math.min(MAX_PLAYERS, Math.max(1, Math.round(n)));
+}
+
 function toNumberOrNull(v: unknown): number | null {
   if (v == null || v === "") return null;
   const n = Number(v);
@@ -284,11 +290,15 @@ function mapDetailsItem(
   const weight = toNumberOrNull(weightRaw);
   const complexity = weight && weight > 0 ? weight : null;
 
-  const minPlayers =
-    toNumberOrNull((item.minplayers as ValueAttr | undefined)?.["@_value"]) ?? 1;
-  const maxPlayers =
+  // Bornés à MAX_PLAYERS : un jeu d'ambiance annoncé « 100 joueurs » sur
+  // BGG doit rester importable (le formulaire refuserait sinon de l'éditer).
+  const minPlayers = clampPlayers(
+    toNumberOrNull((item.minplayers as ValueAttr | undefined)?.["@_value"]) ?? 1,
+  );
+  const maxPlayers = clampPlayers(
     toNumberOrNull((item.maxplayers as ValueAttr | undefined)?.["@_value"]) ??
-    minPlayers;
+      minPlayers,
+  );
   const minPlayTime = toNumberOrNull(
     (item.minplaytime as ValueAttr | undefined)?.["@_value"],
   );

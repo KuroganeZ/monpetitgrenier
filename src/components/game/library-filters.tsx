@@ -58,7 +58,7 @@ import type {
   LibrarySort,
 } from "@/lib/library-filters";
 
-const PLAYER_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12];
+const PLAYER_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20];
 const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
 const COMPLEXITY_OPTIONS = [1.5, 2, 2.5, 3, 3.5, 4, 5];
 const RATING_OPTIONS = [5, 4, 3, 2, 1];

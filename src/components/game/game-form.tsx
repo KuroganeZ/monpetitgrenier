@@ -36,6 +36,7 @@ import {
 import {
   defaultGameFormValues,
   gameFormSchema,
+  MAX_PLAYERS,
   type GameFormValues,
 } from "@/lib/validation/game";
 import type { GameTypeCategory } from "@prisma/client";
@@ -410,7 +411,7 @@ export function GameForm({
                     <Input
                       type="number"
                       min={1}
-                      max={20}
+                      max={MAX_PLAYERS}
                       value={field.value}
                       onChange={(e) =>
                         field.onChange(
@@ -433,7 +434,7 @@ export function GameForm({
                     <Input
                       type="number"
                       min={1}
-                      max={20}
+                      max={MAX_PLAYERS}
                       value={field.value}
                       onChange={(e) =>
                         field.onChange(

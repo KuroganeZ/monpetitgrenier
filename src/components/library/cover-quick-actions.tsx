@@ -172,7 +172,7 @@ export function CoverQuickActions({
           {game ? (
             <>
               <DialogHeader className="flex-row items-center gap-3 border-b px-4 py-3 text-left">
-                <span className="size-14 shrink-0 overflow-hidden rounded-lg border-2 border-ink bg-muted dark:border-foreground/15">
+                <span className="size-14 shrink-0 overflow-hidden rounded-lg bg-muted shadow-sm ring-1 ring-foreground/10">
                   {game.src ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={game.src} alt="" className="size-full object-cover" />

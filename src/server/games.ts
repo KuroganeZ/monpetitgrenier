@@ -331,23 +331,30 @@ export async function updateGame(
   return { id };
 }
 
-/** Jeux BGG sans vignette (importés avant la colonne thumbnailUrl). */
-export async function listGamesMissingThumbnail(): Promise<
-  Array<{ id: string; bggId: number }>
+/** Jeux importés de BGG, pour « Mettre à jour depuis BGG ». */
+export async function listBggGames(): Promise<
+  Array<{ id: string; bggId: number; thumbnailUrl: string | null }>
 > {
   const rows = await db.game.findMany({
-    where: { bggId: { not: null }, thumbnailUrl: null },
-    select: { id: true, bggId: true },
+    where: { bggId: { not: null } },
+    select: { id: true, bggId: true, thumbnailUrl: true },
   });
-  return rows.filter((r): r is { id: string; bggId: number } => r.bggId !== null);
+  return rows.filter(
+    (r): r is { id: string; bggId: number; thumbnailUrl: string | null } =>
+      r.bggId !== null,
+  );
 }
 
-/** Renseigne la vignette d'un jeu (backfill). */
-export async function setGameThumbnail(
+/**
+ * Rafraîchit ce qui vient de BGG sans toucher aux saisies perso : la note
+ * BGG, et la vignette seulement si elle manquait (jeux importés avant la
+ * colonne thumbnailUrl).
+ */
+export async function updateGameFromBgg(
   id: string,
-  thumbnailUrl: string,
+  data: { bggRating: number | null; thumbnailUrl?: string },
 ): Promise<void> {
-  await db.game.update({ where: { id }, data: { thumbnailUrl } });
+  await db.game.update({ where: { id }, data });
 }
 
 /** Jeu déjà importé depuis BGG (dédup de l'import unitaire). */
@@ -401,6 +408,7 @@ export async function createGameFromBgg(
       durationMin: details.minPlayTime,
       durationMax: details.maxPlayTime,
       complexity: details.complexity,
+      bggRating: details.bggRating,
       minAge: details.minAge,
       description: details.description,
       imageUrl: details.imageUrl,

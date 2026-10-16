@@ -62,3 +62,27 @@ test("déjà joué sans date, puis tableau aux colonnes choisies", async ({
   await page.getByRole("cell", { name: "Avant le journal" }).click();
   await page.waitForURL((u) => u.pathname === gameUrl);
 });
+
+test("le panneau Filtres n'applique ses choix qu'à la fermeture", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(E2E_OWNER.email);
+  await page.getByLabel("Mot de passe").fill(E2E_OWNER.password);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Filtres/ }).click();
+  const box = page.getByRole("dialog").getByLabel("Masquer les extensions");
+  await box.check();
+  // Cochée tout de suite, sans aller-retour serveur : l'URL n'a pas bougé.
+  await expect(box).toBeChecked();
+  expect(page.url()).not.toContain("hideExt");
+
+  await page.getByRole("button", { name: "Voir les jeux" }).click();
+  await page.waitForURL(/hideExt=1/);
+  await expect(
+    page.getByRole("button", { name: "Retirer le filtre Sans extensions" }),
+  ).toBeVisible();
+});

@@ -6,9 +6,9 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { getTheme } from "@/lib/theme-cookie";
 import { listGameTypes } from "@/server/game-types";
 import { toggleThemeAction } from "@/app/theme-actions";
-import { BackfillThumbnailsButton } from "@/components/settings/backfill-thumbnails-button";
+import { BggRefreshButton } from "@/components/settings/bgg-refresh-button";
 import {
-  backfillThumbnailsAction,
+  refreshFromBggAction,
   createGameTypeAction,
   deleteGameTypeAction,
   seedDefaultGameTypesAction,
@@ -62,12 +62,12 @@ export default async function SettingsPage() {
         <div>
           <h2 className="text-lg font-medium">Maintenance</h2>
           <p className="text-sm text-muted-foreground">
-            Les jeux importés avant l&apos;arrivée des vignettes affichent
-            l&apos;image pleine résolution dans les listes. Ce bouton récupère
-            les vignettes BGG manquantes (opération ponctuelle, idempotente).
+            Récupère la note BGG de tous tes jeux importés de BGG, et les
+            vignettes qui manqueraient. Tes notes, prix et réglages ne sont
+            pas touchés : tu peux le relancer quand tu veux.
           </p>
         </div>
-        <BackfillThumbnailsButton action={backfillThumbnailsAction} />
+        <BggRefreshButton action={refreshFromBggAction} />
       </section>
     </div>
   );

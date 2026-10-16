@@ -4,6 +4,7 @@
 // Fonction pure, sans DB (même philosophie que recommendation.ts). Le
 // classement réutilise compareByScore : nouveauté > variété > simple > court.
 
+import { MAX_PLAYERS } from "@/lib/validation/game";
 import {
   compareByScore,
   type GameEvaluation,
@@ -237,7 +238,7 @@ export function parseTonightParams(
   if (!open) return { open: false, query: null };
 
   const players = Number.parseInt(firstParam(sp.joueurs), 10);
-  if (!Number.isFinite(players) || players < 1 || players > 20) {
+  if (!Number.isFinite(players) || players < 1 || players > MAX_PLAYERS) {
     return { open: true, query: null };
   }
   const minutes = Number.parseInt(firstParam(sp.temps), 10);

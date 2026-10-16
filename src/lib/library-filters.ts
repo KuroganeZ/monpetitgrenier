@@ -16,9 +16,16 @@ import type { GameWithNote } from "@/server/games";
  *   - dormance : les oubliés d'abord (jamais sortis, puis joués « avant
  *                le journal », puis du plus ancien au plus récent)
  *   - note     : mes préférés d'abord
+ *   - bgg      : les mieux notés sur BoardGameGeek d'abord
  *   - parties  : les plus joués d'abord
  */
-export const LIBRARY_SORTS = ["nom", "dormance", "note", "parties"] as const;
+export const LIBRARY_SORTS = [
+  "nom",
+  "dormance",
+  "note",
+  "bgg",
+  "parties",
+] as const;
 export type LibrarySort = (typeof LIBRARY_SORTS)[number];
 
 /** Agrégats du journal utilisés par les tris (cf. getPlayAggregates). */
@@ -212,6 +219,12 @@ export function sortLibraryGames(
 
     if (sort === "parties") {
       const diff = (sb?.playCount ?? 0) - (sa?.playCount ?? 0);
+      return diff !== 0 ? diff : byName(a, b);
+    }
+
+    if (sort === "bgg") {
+      // Sans note BGG (jeux manuels) en dernier.
+      const diff = (b.bggRating ?? -1) - (a.bggRating ?? -1);
       return diff !== 0 ? diff : byName(a, b);
     }
 

@@ -11,6 +11,7 @@
 // depuis les tests (environnement node).
 
 import { XMLParser } from "fast-xml-parser";
+import { MAX_PLAYERS } from "@/lib/validation/game";
 
 /** BGG répond HTTP 200 avec un document <errors> pour un pseudo inconnu
  *  (endpoint /collection). Erreur dédiée pour un message UI clair. */
@@ -54,6 +55,8 @@ export type BggGameDetails = {
   yearPublished: number | null;
   isExpansion: boolean;
   usersRated: number | null;
+  /** Note moyenne BGG sur 10 (2 décimales), null si personne n'a noté. */
+  bggRating: number | null;
   description: string | null;
   imageUrl: string | null;
   thumbnailUrl: string | null;
@@ -186,6 +189,11 @@ function toArray<T>(v: T | T[] | undefined): T[] {
   return Array.isArray(v) ? v : [v];
 }
 
+/** Nombre de joueurs ramené entre 1 et MAX_PLAYERS. */
+function clampPlayers(n: number): number {
+  return Math.min(MAX_PLAYERS, Math.max(1, Math.round(n)));
+}
+
 function toNumberOrNull(v: unknown): number | null {
   if (v == null || v === "") return null;
   const n = Number(v);
@@ -277,18 +285,33 @@ function mapDetailsItem(
     .filter((n) => n.length > 0 && n !== primaryName);
 
   const stats = item.statistics as
-    | { ratings?: { averageweight?: ValueAttr; usersrated?: ValueAttr } }
+    | {
+        ratings?: {
+          average?: ValueAttr;
+          averageweight?: ValueAttr;
+          usersrated?: ValueAttr;
+        };
+      }
     | undefined;
   const usersRated = toNumberOrNull(stats?.ratings?.usersrated?.["@_value"]);
+  const average = toNumberOrNull(stats?.ratings?.average?.["@_value"]);
+  // BGG renvoie 0 pour un jeu que personne n'a noté : ce n'est pas une
+  // note, c'est une absence de note.
+  const bggRating =
+    average && average > 0 ? Math.round(average * 100) / 100 : null;
   const weightRaw = stats?.ratings?.averageweight?.["@_value"];
   const weight = toNumberOrNull(weightRaw);
   const complexity = weight && weight > 0 ? weight : null;
 
-  const minPlayers =
-    toNumberOrNull((item.minplayers as ValueAttr | undefined)?.["@_value"]) ?? 1;
-  const maxPlayers =
+  // Bornés à MAX_PLAYERS : un jeu d'ambiance annoncé « 100 joueurs » sur
+  // BGG doit rester importable (le formulaire refuserait sinon de l'éditer).
+  const minPlayers = clampPlayers(
+    toNumberOrNull((item.minplayers as ValueAttr | undefined)?.["@_value"]) ?? 1,
+  );
+  const maxPlayers = clampPlayers(
     toNumberOrNull((item.maxplayers as ValueAttr | undefined)?.["@_value"]) ??
-    minPlayers;
+      minPlayers,
+  );
   const minPlayTime = toNumberOrNull(
     (item.minplaytime as ValueAttr | undefined)?.["@_value"],
   );
@@ -309,6 +332,7 @@ function mapDetailsItem(
     ),
     isExpansion: item["@_type"] === "boardgameexpansion",
     usersRated,
+    bggRating,
     description: decodeHtmlEntities(item.description as string | undefined),
     imageUrl: typeof item.image === "string" ? (item.image as string) : null,
     thumbnailUrl:

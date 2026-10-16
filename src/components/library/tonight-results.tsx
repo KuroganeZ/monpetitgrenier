@@ -104,7 +104,7 @@ export function TonightResults({ query, results, defaultPlayers }: Props) {
                   >
                     {i + 1}
                   </span>
-                  <span className="relative size-12 shrink-0 overflow-hidden rounded-lg border-2 border-ink bg-muted dark:border-foreground/15">
+                  <span className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-muted shadow-sm ring-1 ring-foreground/10">
                     {g.imageUrl ?? g.thumbnailUrl ? (
                       <GameImage
                         imageUrl={g.imageUrl}

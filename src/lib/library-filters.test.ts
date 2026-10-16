@@ -53,6 +53,7 @@ function makeGame(overrides: Partial<GameWithNote> = {}): GameWithNote {
     designer: null,
     wishlist: false,
     playedBefore: false,
+    bggRating: null,
     parentGameId: null,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -322,6 +323,19 @@ describe("sortLibraryGames", () => {
     const old = makeGame({ id: "o", name: "Old", playedBefore: true });
     const out = sortLibraryGames([a, old, b, c], "dormance", stats);
     expect(out.map((g) => g.id)).toEqual(["c", "o", "b", "a"]);
+  });
+
+  it("bgg : les mieux notés sur BGG d'abord, sans note en dernier", () => {
+    const out = sortLibraryGames(
+      [
+        makeGame({ id: "x", name: "X", bggRating: null }),
+        makeGame({ id: "y", name: "Y", bggRating: 6.4 }),
+        makeGame({ id: "z", name: "Z", bggRating: 8.1 }),
+      ],
+      "bgg",
+      new Map(),
+    );
+    expect(out.map((g) => g.id)).toEqual(["z", "y", "x"]);
   });
 
   it("parties : les plus joués d'abord, jamais joués en dernier", () => {

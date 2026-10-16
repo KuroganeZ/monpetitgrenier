@@ -9,9 +9,13 @@
 // une donnée de curation dérivée du prix d'achat, qui n'a rien à faire
 // dans la vue invité. En faire un slot rend l'omission structurelle.
 
-import { Archive, Baby, BookOpen, Clock, PenLine, Users } from "lucide-react";
+import { Archive, Baby, BookOpen, Clock, PenLine, Star, Users } from "lucide-react";
 import { ComplexityDots } from "@/components/game/complexity-dots";
-import { formatDuration, formatPlayersLong } from "@/lib/format-game";
+import {
+  formatBggRating,
+  formatDuration,
+  formatPlayersLong,
+} from "@/lib/format-game";
 import type { GameWithNote } from "@/server/games";
 
 /** Complexité en mots — mêmes bandes que le sélecteur « Ce soir ? ». */
@@ -67,6 +71,18 @@ export function GameStatsBand({
         label="Âge"
         value={game.minAge != null ? `${game.minAge}+` : "—"}
       />
+      {game.bggRating != null ? (
+        <StatItem
+          icon={<Star className="size-4 text-mustard-600" />}
+          label="Note BGG"
+          value={
+            <>
+              {formatBggRating(game.bggRating)}
+              <span className="font-normal text-muted-foreground"> / 10</span>
+            </>
+          }
+        />
+      ) : null}
       {game.setupMinutes != null ? (
         <StatItem
           icon={<Clock className="size-4 text-mustard-600" />}

@@ -13,8 +13,8 @@ import {
   updateGameType,
 } from "@/server/game-types";
 import {
-  listGamesMissingThumbnail,
-  setGameThumbnail,
+  listBggGames,
+  updateGameFromBgg,
 } from "@/server/games";
 import { BggAuthError, getGameDetailsBatch } from "@/lib/bgg";
 import { logger } from "@/lib/logger";
@@ -160,43 +160,52 @@ export async function seedDefaultGameTypesAction(): Promise<
 }
 
 /**
- * Backfill des vignettes BGG : les jeux importés avant la colonne
- * thumbnailUrl récupèrent leur <thumbnail> via /thing batché. Idempotent
- * (ne touche que les jeux sans vignette).
+ * « Mettre à jour depuis BGG » : pour chaque jeu importé de BGG, récupère
+ * la note BGG et, s'il en manquait une, la vignette. Via /thing par lots
+ * de 20 (getGameDetailsBatch). Ne touche à aucune saisie perso ;
+ * relançable sans risque.
  */
-export async function backfillThumbnailsAction(): Promise<
-  { ok: true; updated: number; missing: number } | { ok: false; error: string }
+export async function refreshFromBggAction(): Promise<
+  | { ok: true; rated: number; thumbnails: number; missing: number }
+  | { ok: false; error: string }
 > {
   const ctx = await requireAuth();
   if (!ctx.ok) return ctx;
 
   try {
-    const games = await listGamesMissingThumbnail();
-    if (games.length === 0) return { ok: true, updated: 0, missing: 0 };
-
-    const details = await getGameDetailsBatch(games.map((g) => g.bggId));
-    const thumbByBggId = new Map(
-      details
-        .filter((d) => d.thumbnailUrl)
-        .map((d) => [d.bggId, d.thumbnailUrl as string]),
-    );
-
-    let updated = 0;
-    for (const g of games) {
-      const thumb = thumbByBggId.get(g.bggId);
-      if (!thumb) continue;
-      await setGameThumbnail(g.id, thumb);
-      updated++;
+    const games = await listBggGames();
+    if (games.length === 0) {
+      return { ok: true, rated: 0, thumbnails: 0, missing: 0 };
     }
 
-    revalidatePath("/");
-    revalidatePath("/wishlist");
-    return { ok: true, updated, missing: games.length - updated };
+    const details = await getGameDetailsBatch(games.map((g) => g.bggId));
+    const byBggId = new Map(details.map((d) => [d.bggId, d]));
+
+    let rated = 0;
+    let thumbnails = 0;
+    let missing = 0;
+    for (const g of games) {
+      const d = byBggId.get(g.bggId);
+      if (!d) {
+        missing++;
+        continue;
+      }
+      const newThumb = g.thumbnailUrl == null && d.thumbnailUrl ? d.thumbnailUrl : undefined;
+      await updateGameFromBgg(g.id, {
+        bggRating: d.bggRating,
+        thumbnailUrl: newThumb,
+      });
+      if (d.bggRating != null) rated++;
+      if (newThumb) thumbnails++;
+    }
+
+    revalidatePath("/", "layout");
+    return { ok: true, rated, thumbnails, missing };
   } catch (err) {
     if (err instanceof BggAuthError) {
       return { ok: false, error: err.message };
     }
-    logger.error("backfillThumbnailsAction", { err });
-    return { ok: false, error: "Récupération des vignettes impossible. Réessaie." };
+    logger.error("refreshFromBggAction", { err });
+    return { ok: false, error: "Mise à jour depuis BGG impossible. Réessaie." };
   }
 }

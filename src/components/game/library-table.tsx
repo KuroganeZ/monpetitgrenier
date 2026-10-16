@@ -20,20 +20,27 @@ import { LibraryColumnsPicker } from "@/components/game/library-columns-picker";
 import { LibraryTableRow } from "@/components/game/library-table-row";
 import { TagList } from "@/components/game/tag-list";
 import { formatRelativeTime } from "@/lib/format-date";
-import { formatDuration, formatPlayers, formatPrice } from "@/lib/format-game";
+import {
+  formatBggRating,
+  formatDuration,
+  formatPlayers,
+  formatPrice,
+} from "@/lib/format-game";
 import {
   LIBRARY_COLUMNS,
   libraryTableMinWidthRem,
   NAME_COLUMN_MIN_REM,
   type LibraryColumn,
 } from "@/lib/library-columns";
+import type { LibraryGroup } from "@/lib/library-groups";
 import { cn } from "@/lib/utils";
 import type { GameWithNote } from "@/server/games";
 
 type PlayStats = { playCount: number; lastPlayedAt: Date | null };
 
 type Props = {
-  games: GameWithNote[];
+  /** Jeux déjà rangés en sections selon le tri (cf. groupLibraryGames). */
+  groups: LibraryGroup[];
   columns: LibraryColumn[];
   /** Parties enregistrées par jeu (journal Play). */
   playStats: Map<string, PlayStats>;
@@ -46,14 +53,15 @@ const CELL = "bg-card px-3 py-2 transition-colors group-hover:bg-[color-mix(in_o
 const STICKY = "sticky left-0 z-[1]";
 const DASH = <span className="text-muted-foreground">—</span>;
 
-export function LibraryTable({ games, columns, playStats }: Props) {
+export function LibraryTable({ groups, columns, playStats }: Props) {
   const shown = LIBRARY_COLUMNS.filter((c) => columns.includes(c.id));
+  const total = groups.reduce((n, g) => n + g.games.length, 0);
 
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground tabular-nums">
-          {games.length} jeu{games.length > 1 ? "x" : ""}
+          {total} jeu{total > 1 ? "x" : ""}
         </p>
         <LibraryColumnsPicker columns={columns} />
       </div>
@@ -87,16 +95,35 @@ export function LibraryTable({ games, columns, playStats }: Props) {
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y">
-            {games.map((g) => (
-              <GameRow
-                key={g.id}
-                game={g}
-                columns={shown.map((c) => c.id)}
-                stats={playStats.get(g.id) ?? null}
-              />
-            ))}
-          </tbody>
+          {/* Un <tbody> par section : son intertitre est une ligne d'en-tête
+              sur toute la largeur. Le libellé reste collé à gauche quand le
+              tableau défile de côté. */}
+          {groups.map((group) => (
+            <tbody key={group.key} className="divide-y border-b last:border-b-0">
+              <tr>
+                <th
+                  scope="colgroup"
+                  colSpan={shown.length + 1}
+                  className="bg-[color-mix(in_oklab,var(--muted)_25%,var(--card))] px-0 py-1.5 text-left"
+                >
+                  <span className="sticky left-0 inline-flex items-baseline gap-2 px-3 font-heading text-sm font-bold">
+                    {group.label}
+                    <span className="font-sans text-xs font-normal text-muted-foreground tabular-nums">
+                      {group.games.length}
+                    </span>
+                  </span>
+                </th>
+              </tr>
+              {group.games.map((g) => (
+                <GameRow
+                  key={g.id}
+                  game={g}
+                  columns={shown.map((c) => c.id)}
+                  stats={playStats.get(g.id) ?? null}
+                />
+              ))}
+            </tbody>
+          ))}
         </table>
       </div>
     </div>
@@ -241,6 +268,13 @@ function Cell({
         DASH
       );
     }
+
+    case "bgg":
+      return game.bggRating != null ? (
+        <span className="tabular-nums">{formatBggRating(game.bggRating)}</span>
+      ) : (
+        DASH
+      );
 
     case "parties":
       return stats && stats.playCount > 0 ? (

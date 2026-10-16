@@ -9,6 +9,12 @@
 
 import { z } from "zod";
 
+/**
+ * Nombre de joueurs maximum saisissable. Large exprès : certains jeux
+ * d'ambiance annoncent 30, 50 joueurs ou plus sur BGG.
+ */
+export const MAX_PLAYERS = 99;
+
 export const gameFormSchema = z
   .object({
     name: z.string().trim().min(1, "Le nom est requis").max(120, "Trop long"),
@@ -22,12 +28,12 @@ export const gameFormSchema = z
       .number({ message: "Requis" })
       .int("Doit être un entier")
       .min(1, "Au moins 1")
-      .max(20, "Au plus 20"),
+      .max(MAX_PLAYERS, `Au plus ${MAX_PLAYERS}`),
     maxPlayers: z
       .number({ message: "Requis" })
       .int("Doit être un entier")
       .min(1, "Au moins 1")
-      .max(20, "Au plus 20"),
+      .max(MAX_PLAYERS, `Au plus ${MAX_PLAYERS}`),
 
     durationMin: z
       .number()

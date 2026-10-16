@@ -68,7 +68,7 @@ export function GameCover({
         className,
       )}
     >
-      <div className="relative aspect-square max-w-full overflow-hidden rounded-lg border-2 border-ink bg-muted dark:border-foreground/15">
+      <div className="relative aspect-square max-w-full overflow-hidden rounded-lg bg-muted shadow-sm ring-1 ring-foreground/10">
         {game.imageUrl ?? game.thumbnailUrl ? (
           <GameImage
             imageUrl={game.imageUrl}

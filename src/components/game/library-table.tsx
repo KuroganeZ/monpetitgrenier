@@ -20,7 +20,12 @@ import { LibraryColumnsPicker } from "@/components/game/library-columns-picker";
 import { LibraryTableRow } from "@/components/game/library-table-row";
 import { TagList } from "@/components/game/tag-list";
 import { formatRelativeTime } from "@/lib/format-date";
-import { formatDuration, formatPlayers, formatPrice } from "@/lib/format-game";
+import {
+  formatBggRating,
+  formatDuration,
+  formatPlayers,
+  formatPrice,
+} from "@/lib/format-game";
 import {
   LIBRARY_COLUMNS,
   libraryTableMinWidthRem,
@@ -241,6 +246,13 @@ function Cell({
         DASH
       );
     }
+
+    case "bgg":
+      return game.bggRating != null ? (
+        <span className="tabular-nums">{formatBggRating(game.bggRating)}</span>
+      ) : (
+        DASH
+      );
 
     case "parties":
       return stats && stats.playCount > 0 ? (

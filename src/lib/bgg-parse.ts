@@ -55,6 +55,8 @@ export type BggGameDetails = {
   yearPublished: number | null;
   isExpansion: boolean;
   usersRated: number | null;
+  /** Note moyenne BGG sur 10 (2 décimales), null si personne n'a noté. */
+  bggRating: number | null;
   description: string | null;
   imageUrl: string | null;
   thumbnailUrl: string | null;
@@ -283,9 +285,20 @@ function mapDetailsItem(
     .filter((n) => n.length > 0 && n !== primaryName);
 
   const stats = item.statistics as
-    | { ratings?: { averageweight?: ValueAttr; usersrated?: ValueAttr } }
+    | {
+        ratings?: {
+          average?: ValueAttr;
+          averageweight?: ValueAttr;
+          usersrated?: ValueAttr;
+        };
+      }
     | undefined;
   const usersRated = toNumberOrNull(stats?.ratings?.usersrated?.["@_value"]);
+  const average = toNumberOrNull(stats?.ratings?.average?.["@_value"]);
+  // BGG renvoie 0 pour un jeu que personne n'a noté : ce n'est pas une
+  // note, c'est une absence de note.
+  const bggRating =
+    average && average > 0 ? Math.round(average * 100) / 100 : null;
   const weightRaw = stats?.ratings?.averageweight?.["@_value"];
   const weight = toNumberOrNull(weightRaw);
   const complexity = weight && weight > 0 ? weight : null;
@@ -319,6 +332,7 @@ function mapDetailsItem(
     ),
     isExpansion: item["@_type"] === "boardgameexpansion",
     usersRated,
+    bggRating,
     description: decodeHtmlEntities(item.description as string | undefined),
     imageUrl: typeof item.image === "string" ? (item.image as string) : null,
     thumbnailUrl:

@@ -44,6 +44,11 @@ export function estimateTotalDuration(
 }
 
 /** Prix en centimes → "34,90 €" (sans décimales si montant rond). */
+/** Note BGG sur 10, à une décimale et à la française : « 7,8 ». */
+export function formatBggRating(rating: number): string {
+  return rating.toFixed(1).replace(".", ",");
+}
+
 export function formatPrice(cents: number): string {
   return new Intl.NumberFormat("fr-FR", {
     style: "currency",

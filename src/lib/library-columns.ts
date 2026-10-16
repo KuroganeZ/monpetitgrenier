@@ -16,6 +16,7 @@ export const LIBRARY_COLUMNS = [
   { id: "age", label: "Âge", widthRem: 4.5 },
   { id: "tags", label: "Tags", widthRem: 14 },
   { id: "note", label: "Note", widthRem: 4.5 },
+  { id: "bgg", label: "Note BGG", widthRem: 6 },
   { id: "parties", label: "Parties", widthRem: 5 },
   { id: "derniere", label: "Dernière partie", widthRem: 9 },
   { id: "prix", label: "Prix", widthRem: 5.5 },

@@ -78,6 +78,7 @@ const SORT_LABELS: Record<LibrarySort, string> = {
   nom: "Nom (A→Z)",
   dormance: "Les oubliés d'abord",
   note: "Mieux notés d'abord",
+  bgg: "Mieux notés sur BGG",
   parties: "Plus joués d'abord",
 };
 

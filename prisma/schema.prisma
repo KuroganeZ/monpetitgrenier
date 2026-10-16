@@ -90,6 +90,11 @@ model Game {
   durationMin Int? // minutes
   durationMax Int? // minutes
   complexity  Float? // échelle BGG 1.0..5.0
+  // Note moyenne des joueurs sur BGG (sur 10, ex. 7.84). Distincte de la
+  // note perso (PersonalGameNote.rating, 1 à 5 étoiles). Rafraîchie depuis
+  // Paramètres → « Mettre à jour depuis BGG ». Null = jeu manuel ou pas
+  // encore assez noté sur BGG.
+  bggRating   Float?
   minAge      Int?
 
   // Temps « logistiques » (V2 fiche-outil) : installation et explication,

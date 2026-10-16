@@ -143,6 +143,7 @@ function detailsXml(): string {
         <statistics>
           <ratings>
             <usersrated value="120000" />
+            <average value="7.10432" />
             <averageweight value="2.31" />
           </ratings>
         </statistics>
@@ -161,6 +162,7 @@ describe("parseDetailsXml", () => {
       yearPublished: 1995,
       isExpansion: false,
       usersRated: 120000,
+      bggRating: 7.1,
       description: "Build settlements & roads.\nTrade resources.",
       imageUrl: "https://example.com/catan.jpg",
       thumbnailUrl: "https://example.com/catan-thumb.jpg",
@@ -197,6 +199,15 @@ describe("parseDetailsXml", () => {
       <statistics><ratings><averageweight value="0" /></ratings></statistics>
     </item></items>`;
     expect(parseDetailsXml(xml, 1)?.complexity).toBeNull();
+  });
+
+  it("note BGG à 0 (personne n'a noté) → null", () => {
+    const xml = `<items><item id="1">
+      <name type="primary" value="X" />
+      <minplayers value="2" /><maxplayers value="4" />
+      <statistics><ratings><usersrated value="0" /><average value="0" /></ratings></statistics>
+    </item></items>`;
+    expect(parseDetailsXml(xml, 1)?.bggRating).toBeNull();
   });
 
   it("ramène le nombre de joueurs entre 1 et 99", () => {

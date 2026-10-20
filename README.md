@@ -8,11 +8,11 @@ Application web personnelle pour gérer ma collection de jeux de société et or
 
 - [Next.js 16](https://nextjs.org) (App Router) + TypeScript
 - [Tailwind CSS v4](https://tailwindcss.com) + [shadcn/ui](https://ui.shadcn.com)
-- [Prisma](https://www.prisma.io) + PostgreSQL ([Neon](https://neon.tech))
+- [Prisma](https://www.prisma.io) + PostgreSQL 16 (auto-hébergé sur le NAS en production, [Neon](https://neon.tech) en développement)
 - [Auth.js v5](https://authjs.dev) (Credentials, JWT, propriétaire unique)
 - [Zod](https://zod.dev) + [React Hook Form](https://react-hook-form.com)
 - [BoardGameGeek XML API v2](https://boardgamegeek.com/wiki/page/BGG_XML_API2) pour l'enrichissement des fiches de jeux
-- Déploiement : [Vercel](https://vercel.com)
+- Production : Docker Compose sur un NAS UGREEN, derrière Caddy
 
 ## Prérequis
 
@@ -72,8 +72,8 @@ npm run db:studio      # Ouvre Prisma Studio (GUI tables)
 npm run db:reset       # ⚠️ Wipe complet de la base + replay migrations + seed
 ```
 
-En production (Vercel), `npm run build` enchaîne automatiquement
-`prisma migrate deploy` avant le build Next.
+En production (NAS), le conteneur applique `prisma migrate deploy` à
+chaque démarrage (`docker-entrypoint.sh`).
 
 ## Scripts
 
@@ -96,7 +96,8 @@ src/
 ├── app/                # Pages, layouts, route handlers (App Router)
 ├── components/
 │   ├── ui/             # Primitives shadcn/ui (Button, Input, Dialog…)
-│   ├── game/           # Composants liés aux jeux (GameCard, ComplexityDots…)
+│   ├── game/           # Composants liés aux jeux (fiche, tableau, ComplexityDots…)
+│   ├── library/        # Ludothèque (couvertures, « Ce soir ? », étagère)
 │   ├── night/          # Composants liés aux soirées (RsvpToggle, VoteHeart…)
 │   └── shared/         # Composants génériques (EmptyState, ConfirmDialog…)
 ├── lib/                # Helpers purs (recommandation, BGG, auth, cookies)
@@ -111,9 +112,15 @@ src/
 
 La production tourne sur le NAS (Docker Compose, derrière Caddy). Le NAS
 n'a pas git : ce PC lui envoie une archive du commit de `main` validé par
-la CI, comme pour BiblioPresto. Un seul script fait tout : vérifier la CI,
-lister ce qui change, sauvegarder la base, envoyer, reconstruire, et
-attendre que l'app réponde.
+la CI. Un seul script fait tout, sans mot de passe (clé SSH, et
+l'utilisateur SSH est dans le groupe docker) :
+
+1. vérifie la CI et liste ce qui change, migrations de base comprises ;
+2. sauvegarde la base, **vérifie que la sauvegarde se restaure** et en
+   garde une copie sur ce PC (voir ci-dessous) ;
+3. envoie l'archive, la copie dans le dossier de l'app et contrôle chaque
+   fichier ;
+4. reconstruit l'image et attend que l'app réponde (`/api/health`).
 
 ```powershell
 .\deploy.cmd -DryRun     # ce qui serait déployé, sans rien toucher
@@ -122,62 +129,29 @@ attendre que l'app réponde.
 ```
 
 L'adresse du NAS et le dossier sont des paramètres avec des valeurs par
-défaut, en tête de `deploy.ps1`.
+défaut, en tête de `deploy.ps1`. Le NAS s'éteint chaque soir vers 21 h 30
+et se rallume vers 5 h : en dehors de ces heures, rien ne répond.
 
-## Ancien déploiement (Vercel + Neon)
+## Sauvegardes
 
-### 1. Préparer la base Neon
+Trois couches :
 
-1. Crée un projet sur [neon.tech](https://neon.tech)
-2. Récupère la chaîne **pooled connection** (`postgresql://...-pooler...?sslmode=require`)
-3. Garde-la de côté, elle sera la `DATABASE_URL` de production
+- **Sur le NAS, automatiquement** : le conteneur `postgres-backup` sauvegarde
+  la base à chaque démarrage du NAS (chaque matin) puis toutes les 6 heures,
+  dans `backups/` (7 quotidiennes, 4 hebdomadaires, 6 mensuelles).
+- **Les instantanés UGREEN** du NAS, qui incluent ce dossier.
+- **Sur ce PC** : `backup.cmd` (lancé aussi par chaque déploiement) fait une
+  sauvegarde, la recharge dans une base temporaire pour prouver qu'elle se
+  restaure (mêmes nombres de jeux, soirées, parties, participants que la
+  base en service), puis la copie dans `Documents\Sauvegardes\MonPetitGrenier`
+  (30 dernières gardées).
 
-### 2. Pousser le code sur GitHub
-
-Si ce n'est pas déjà fait :
-
-```bash
-gh repo create monpetitgrenier --private --source=. --push
+```powershell
+.\backup.cmd
 ```
 
-### 3. Créer le projet Vercel
-
-1. Sur [vercel.com](https://vercel.com), `Add New… → Project`
-2. Importe le repo GitHub
-3. Framework Preset : **Next.js** (auto-détecté)
-4. Build command, Output directory : valeurs par défaut
-
-### 4. Configurer les variables d'environnement
-
-Dans `Project Settings → Environment Variables`, ajoute :
-
-| Clé              | Valeur                                                |
-| ---------------- | ----------------------------------------------------- |
-| `DATABASE_URL`   | La chaîne pooled Neon                                 |
-| `AUTH_SECRET`    | Une nouvelle clef aléatoire (différente du dev)       |
-| `OWNER_EMAIL`    | Ton email                                             |
-| `OWNER_PASSWORD` | Un mot de passe fort (sera celui de connexion en prod)|
-| `OWNER_NAME`    | Ton prénom                                            |
-| `BGG_TOKEN`      | (optionnel) ton token BGG                             |
-
-### 5. Premier déploiement + seed
-
-1. Déclenche le déploiement (`Deploy`). Le build lance automatiquement
-   `prisma migrate deploy` et crée les tables.
-2. Une fois le déploiement OK, ouvre ton URL Vercel : tu arriveras sur
-   `/login`, mais l'utilisateur propriétaire n'existe pas encore.
-3. Lance le seed une fois depuis ta machine, contre la DB de prod :
-
-```bash
-DATABASE_URL="<URL Neon prod>" npm run db:seed
-```
-
-Tu peux maintenant te connecter avec `OWNER_EMAIL` / `OWNER_PASSWORD`.
-
-### Déploiements suivants
-
-Chaque `git push` sur `main` déclenche un nouveau déploiement. Les migrations
-Prisma sont appliquées automatiquement avant le build.
+Pour restaurer un dump, la procédure est en commentaire dans
+`docker-compose.yml`, au-dessus du service `postgres-backup`.
 
 ## Documentation
 

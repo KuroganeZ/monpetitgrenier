@@ -66,19 +66,22 @@ services:
     #   - "127.0.0.1:5433:5432"
 
   # ─── Backup automatisé de la base ────────────────────────────────────────
-  # Container sidecar qui dump postgres toutes les nuits. Les fichiers
-  # atterrissent dans ./backups (bind mount, visible depuis le NAS) — ils
-  # sont donc inclus dans les snapshots UGREEN qui prennent ensuite le
-  # relais pour une 2e couche de protection.
+  # Container sidecar qui dump postgres. Les fichiers atterrissent dans
+  # ./backups (bind mount, visible depuis le NAS) — ils sont donc inclus
+  # dans les snapshots UGREEN qui prennent ensuite le relais pour une 2e
+  # couche de protection. Une 3e copie part sur le PC à chaque
+  # backup.cmd / deploy.cmd, après vérification qu'elle se restaure.
   #
   # Rotation auto : 7 quotidiens + 4 hebdomadaires + 6 mensuels = ~17
   # fichiers historiques au total, ~10-50 Mo chacun pour une DB MVP.
   #
-  # ⚠️ Pour RESTAURER un dump :
-  #   1. Décompresser : gunzip backups/last/monpetitgrenier-AAAAMMJJ-HHMMSS.sql.gz
-  #   2. docker compose stop app
-  #   3. cat backup.sql | docker compose exec -T postgres \
-  #        psql -U $POSTGRES_USER -d $POSTGRES_DB
+  # ⚠️ Pour RESTAURER un dump (remplace TOUTE la base) :
+  #   1. docker compose stop app
+  #   2. docker compose exec -T postgres dropdb -U $POSTGRES_USER $POSTGRES_DB
+  #      docker compose exec -T postgres createdb -U $POSTGRES_USER $POSTGRES_DB
+  #   3. gunzip -c backups/last/monpetitgrenier-AAAAMMJJ-HHMMSS.sql.gz | \
+  #        docker compose exec -T postgres psql -v ON_ERROR_STOP=1 \
+  #        -U $POSTGRES_USER -d $POSTGRES_DB
   #   4. docker compose start app
   #
   # Pour forcer un backup manuel immédiat :
@@ -95,9 +98,15 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      # Cron-style. "@daily" = tous les jours à 00:00. Voir le README de
-      # l'image pour d'autres patterns (@hourly, "0 3 * * *", etc.).
-      SCHEDULE: "@daily"
+      # Le NAS s'éteint chaque soir vers 21 h 30 et se rallume vers 5 h :
+      # l'ancien « @daily » (minuit) tombait NAS éteint, et plus aucune
+      # sauvegarde n'était faite depuis le 26 septembre (vu le 20 octobre).
+      # Désormais : une sauvegarde à chaque démarrage (donc chaque matin),
+      # puis toutes les 6 heures tant que le NAS tourne.
+      BACKUP_ON_START: "TRUE"
+      SCHEDULE: "@every 6h"
+      # Heure de Paris pour le nom des fichiers et la rotation.
+      TZ: Europe/Paris
       BACKUP_KEEP_DAYS: 7
       BACKUP_KEEP_WEEKS: 4
       BACKUP_KEEP_MONTHS: 6

@@ -51,6 +51,7 @@ import { StatCard } from "@/components/game/stat-card";
 import { TagBadge } from "@/components/game/tag-badge";
 import { TagList } from "@/components/game/tag-list";
 import { cn } from "@/lib/utils";
+import { GameImage } from "@/components/game/game-image";
 import {
   formatDuration,
   formatPlayers,
@@ -205,13 +206,13 @@ export function ProposedGameCard({
         )}
       >
         {game.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={game.imageUrl}
-            alt=""
-            loading="lazy"
-            className="h-24 w-full object-cover"
-          />
+          <div className="relative h-24 w-full">
+            <GameImage
+              imageUrl={game.imageUrl}
+              thumbnailUrl={game.thumbnailUrl}
+              sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw"
+            />
+          </div>
         ) : null}
         <CardHeader className="px-5 pt-5">
           <div className="min-w-0 space-y-1">

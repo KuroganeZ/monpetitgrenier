@@ -105,9 +105,10 @@ export function CloneNightDialog({
         variant="outline"
         onClick={() => handleOpen(true)}
         disabled={isPending}
+        title="Refaire cette soirée"
       >
         <Copy />
-        Refaire cette soirée
+        Refaire
       </Button>
 
       <Dialog open={open} onOpenChange={handleOpen}>

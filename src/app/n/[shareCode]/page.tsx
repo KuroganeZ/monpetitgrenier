@@ -10,6 +10,7 @@ import {
   BookOpen,
   Calendar,
   CalendarPlus,
+  ChevronDown,
   Gamepad2,
   GlassWater,
   MapPin,
@@ -39,7 +40,6 @@ import {
   estimateTotalDuration,
   formatMinutesAsDuration,
 } from "@/lib/format-game";
-import { cn } from "@/lib/utils";
 import {
   getNightByShareCode,
   getNightForGuest,
@@ -162,7 +162,7 @@ export default async function GuestNightPage({ params }: Props) {
         <div className="space-y-1 text-sm text-muted-foreground">
           <div className="flex items-center gap-2">
             <Calendar className="size-4 shrink-0" />
-            <span className="capitalize">{formatNightDate(night.date)}</span>
+            <span>{formatNightDate(night.date)}</span>
           </div>
           {night.location ? (
             <div className="flex items-center gap-2">
@@ -253,7 +253,7 @@ export default async function GuestNightPage({ params }: Props) {
       {/* Tant que pas de réponse (soirée à venir) : on invite à répondre
           avant de dévoiler le reste. */}
       {!showRest ? (
-        <div className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200">
+        <div className="rounded-lg border border-mustard-300 bg-mustard-50 p-4 text-sm text-mustard-950 dark:border-mustard-800 dark:bg-mustard-950 dark:text-mustard-100">
           <p>
             <span aria-hidden>↑ </span>Réponds à{" "}
             <span className="font-medium">« Tu viens à cette soirée ? »</span>{" "}
@@ -329,10 +329,7 @@ export default async function GuestNightPage({ params }: Props) {
             {/* Accès mis en avant aux fiches + aides de jeu (mode table). */}
             <a
               href={`/n/${shareCode}/jeux`}
-              className={cn(
-                buttonVariants({ size: "sm" }),
-                "bg-sky-600 text-white hover:bg-sky-700 dark:bg-sky-600 dark:hover:bg-sky-700",
-              )}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
             >
               <BookOpen />
               Voir les jeux &amp; leurs aides
@@ -371,7 +368,7 @@ export default async function GuestNightPage({ params }: Props) {
             !isOver &&
             me.rsvp !== "YES" &&
             me.rsvp !== "MAYBE" ? (
-              <div className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200">
+              <div className="rounded-lg border border-mustard-300 bg-mustard-50 p-4 text-sm text-mustard-950 dark:border-mustard-800 dark:bg-mustard-950 dark:text-mustard-100">
                 <p>
                   <span aria-hidden>↑ </span>Réponds{" "}
                   <span className="font-medium">oui</span> ou{" "}
@@ -427,12 +424,17 @@ export default async function GuestNightPage({ params }: Props) {
                 open={myContrib}
                 className="group rounded-lg bg-card shadow-xs"
               >
-                <summary className="flex cursor-pointer select-none items-center gap-2 px-5 py-4 text-sm font-medium">
-                  <UtensilsCrossed className="size-4 text-muted-foreground" />
-                  Ce que tu apportes
-                  <span className="ml-auto text-xs font-normal text-muted-foreground group-open:hidden">
-                    Facultatif — clique pour ajouter
+                {/* Libellé et aide l'un sous l'autre : côte à côte, ils
+                    se coupaient tous deux en deux lignes sur téléphone. */}
+                <summary className="flex min-h-14 cursor-pointer select-none items-center gap-3 px-5 py-3 text-sm font-medium">
+                  <UtensilsCrossed className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block">Ce que tu apportes</span>
+                    <span className="block text-xs font-normal text-muted-foreground group-open:hidden">
+                      Facultatif — touche pour ajouter
+                    </span>
                   </span>
+                  <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
                 </summary>
                 <div className="border-t px-5 py-4">
                   <ContributionsForm

@@ -21,6 +21,7 @@ import {
   Puzzle,
   Users,
 } from "lucide-react";
+import { GameImage } from "@/components/game/game-image";
 import { TagBadge } from "@/components/game/tag-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -122,14 +123,14 @@ function GameRow({
       // min-h-16 : cible tactile confortable, on consulte debout.
       className="flex min-h-16 items-center gap-3 p-3 transition active:bg-muted/50 sm:gap-4 sm:p-4"
     >
-      {game.imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={game.thumbnailUrl ?? game.imageUrl}
-          alt=""
-          loading="lazy"
-          className="size-14 shrink-0 rounded-lg object-cover sm:size-16"
-        />
+      {game.imageUrl ?? game.thumbnailUrl ? (
+        <span className="relative size-14 shrink-0 overflow-hidden rounded-lg sm:size-16">
+          <GameImage
+            imageUrl={game.imageUrl}
+            thumbnailUrl={game.thumbnailUrl}
+            sizes="64px"
+          />
+        </span>
       ) : (
         <div className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-950 dark:to-mustard-900 dark:text-mustard-300 sm:size-16">
           <Dices className="size-6 opacity-60" />

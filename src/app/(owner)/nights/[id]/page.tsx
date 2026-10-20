@@ -207,7 +207,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
                   {p.alternativeDate ? (
                     <span className="ml-auto text-xs text-muted-foreground">
                       propose :{" "}
-                      <span className="capitalize">
+                      <span>
                         {formatNightDate(p.alternativeDate)}
                       </span>
                     </span>
@@ -309,12 +309,6 @@ export default async function OwnerNightDetailPage({ params }: Props) {
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <CloneNightDialog
-              sourceNightId={night.id}
-              sourceTitle={night.title}
-              sourceDate={night.date}
-              action={cloneNightAction}
-            />
             <Link
               href={`/nights/${night.id}/edit`}
               className={buttonVariants({
@@ -325,6 +319,12 @@ export default async function OwnerNightDetailPage({ params }: Props) {
               <Edit />
               Éditer
             </Link>
+            <CloneNightDialog
+              sourceNightId={night.id}
+              sourceTitle={night.title}
+              sourceDate={night.date}
+              action={cloneNightAction}
+            />
             <DeleteNightDialog
               nightId={night.id}
               nightTitle={night.title}
@@ -335,7 +335,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
         <div className="space-y-1 text-sm text-muted-foreground">
           <div className="flex items-center gap-2">
             <Calendar className="size-4 shrink-0" />
-            <span className="capitalize">{formatNightDate(night.date)}</span>
+            <span>{formatNightDate(night.date)}</span>
           </div>
           {night.location ? (
             <div className="flex items-center gap-2">

@@ -131,7 +131,7 @@ export default async function HistoryPage() {
                               href={`/nights/${p.nightId}`}
                               className="block truncate text-xs text-muted-foreground hover:text-foreground"
                             >
-                              <span className="capitalize">
+                              <span>
                                 {formatNightDate(p.playedAt)}
                               </span>
                               {" · "}
@@ -139,7 +139,7 @@ export default async function HistoryPage() {
                             </Link>
                           ) : (
                             <span className="block truncate text-xs text-muted-foreground">
-                              <span className="capitalize">
+                              <span>
                                 {formatPlayDate(p.playedAt)}
                               </span>
                               {" · "}

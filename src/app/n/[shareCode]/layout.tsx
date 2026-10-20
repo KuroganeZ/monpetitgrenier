@@ -22,7 +22,7 @@ export default async function GuestLayout({ children, params }: Props) {
       <header className="border-b bg-background">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
           <span className="inline-flex items-center gap-2 font-semibold tracking-tight">
-            <Dices className="size-5 text-mustard-600" />
+            <Dices className="size-5 text-primary" />
             Mon Petit Grenier
           </span>
           {participant ? (

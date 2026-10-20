@@ -103,7 +103,7 @@ export default async function FriendPage({ params }: Props) {
                     <span className="block truncate font-medium">
                       {p.game.name}
                     </span>
-                    <span className="block text-xs capitalize text-muted-foreground">
+                    <span className="block text-xs text-muted-foreground">
                       {formatPlayDate(p.playedAt)}
                     </span>
                   </span>

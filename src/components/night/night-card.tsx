@@ -55,7 +55,7 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
         <CardContent className="space-y-2 px-5 text-sm text-muted-foreground">
           <div className="flex items-center gap-2">
             <Calendar className="size-3.5 shrink-0" />
-            <span className="capitalize">{formatNightDate(night.date)}</span>
+            <span>{formatNightDate(night.date)}</span>
           </div>
 
           {night.location ? (

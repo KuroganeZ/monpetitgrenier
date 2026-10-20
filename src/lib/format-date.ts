@@ -1,17 +1,41 @@
 // Formatage de date en français pour les soirées.
 
+/** Première lettre en majuscule, le reste intact. */
+function upperFirst(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** Heure à la française : « 20 h », « 20 h 30 ». */
+function frenchTime(date: Date): string {
+  const parts = new Intl.DateTimeFormat("fr-FR", {
+    hour: "numeric",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "Europe/Paris",
+  }).formatToParts(date);
+  const hour = Number(parts.find((p) => p.type === "hour")?.value ?? "0");
+  const minute = parts.find((p) => p.type === "minute")?.value ?? "00";
+  return minute === "00" ? `${hour} h` : `${hour} h ${minute}`;
+}
+
+/**
+ * Date d'une soirée, prête à afficher : « Mardi 27 octobre à 20 h 30 ».
+ *
+ * Majuscule à la seule première lettre, posée ici : la classe CSS
+ * `capitalize` mettait une majuscule à chaque mot (« Mardi 27 Octobre
+ * À 20:43 »).
+ */
 export function formatNightDate(date: Date): string {
-  return new Intl.DateTimeFormat("fr-FR", {
+  const day = new Intl.DateTimeFormat("fr-FR", {
     weekday: "long",
     day: "numeric",
     month: "long",
-    hour: "2-digit",
-    minute: "2-digit",
     // TZ explicite : ce format est rendu par des Server Components. Sans
     // elle, la TZ du SERVEUR s'applique (Docker NAS = UTC → heure affichée
     // 1-2 h plus tôt que l'heure saisie). Produit mono-fuseau français.
     timeZone: "Europe/Paris",
   }).format(date);
+  return `${upperFirst(day)} à ${frenchTime(date)}`;
 }
 
 /**
@@ -19,12 +43,14 @@ export function formatNightDate(date: Date): string {
  * Mono-fuseau français comme formatNightDate.
  */
 export function formatPlayDate(date: Date): string {
-  return new Intl.DateTimeFormat("fr-FR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "Europe/Paris",
-  }).format(date);
+  return upperFirst(
+    new Intl.DateTimeFormat("fr-FR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: "Europe/Paris",
+    }).format(date),
+  );
 }
 
 /**
@@ -93,16 +119,5 @@ export function formatTicketDate(date: Date): { day: string; time: string } {
     day: "numeric",
     timeZone: "Europe/Paris",
   }).format(date);
-  const parts = new Intl.DateTimeFormat("fr-FR", {
-    hour: "numeric",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone: "Europe/Paris",
-  }).formatToParts(date);
-  const hour = parts.find((p) => p.type === "hour")?.value ?? "";
-  const minute = parts.find((p) => p.type === "minute")?.value ?? "00";
-  return {
-    day,
-    time: minute === "00" ? `${Number(hour)} h` : `${Number(hour)} h ${minute}`,
-  };
+  return { day, time: frenchTime(date) };
 }

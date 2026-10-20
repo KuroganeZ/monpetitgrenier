@@ -51,6 +51,7 @@ import { StatCard } from "@/components/game/stat-card";
 import { TagBadge } from "@/components/game/tag-badge";
 import { TagList } from "@/components/game/tag-list";
 import { cn } from "@/lib/utils";
+import { GameImage } from "@/components/game/game-image";
 import {
   formatDuration,
   formatPlayers,
@@ -191,45 +192,49 @@ export function ProposedGameCard({
 
   return (
     <>
+      {/* La carte n'est PAS un bouton : elle contient le bouton de vote,
+          et un bouton dans un bouton égare les lecteurs d'écran. C'est le
+          titre qui est le bouton « voir le détail » ; son ::after s'étire
+          sur toute la carte pour que le clic n'importe où l'ouvre. Le vote
+          passe au-dessus (relative z-10). */}
       <Card
-        role="button"
-        tabIndex={0}
-        onClick={() => setOpen(true)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            setOpen(true);
-          }
-        }}
         className={cn(
-          "h-full cursor-pointer overflow-hidden pb-5 pt-0 transition-all duration-200",
+          "relative h-full cursor-pointer overflow-hidden pb-5 pt-0 transition-all duration-200",
           "hover:-translate-y-0.5 hover:shadow-md",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "has-[[data-open-detail]:focus-visible]:ring-2 has-[[data-open-detail]:focus-visible]:ring-ring",
           optimistic.iVoted && "ring-2 ring-rose-300",
         )}
       >
         {game.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={game.imageUrl}
-            alt=""
-            loading="lazy"
-            className="h-24 w-full object-cover"
-          />
+          <div className="relative h-24 w-full">
+            <GameImage
+              imageUrl={game.imageUrl}
+              thumbnailUrl={game.thumbnailUrl}
+              sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw"
+            />
+          </div>
         ) : null}
         <CardHeader className="px-5 pt-5">
           <div className="min-w-0 space-y-1">
             {/* line-clamp-2 + Puzzle inline dans le flow du texte : permet
                 d'afficher des titres longs sur 2 lignes max avec ellipsis,
-                plus robuste qu'un truncate flex (cf. game-card.tsx). */}
+                plus robuste qu'un truncate flex. */}
             <CardTitle className="line-clamp-2 text-base">
-              {game.parentGame ? (
-                <Puzzle
-                  className="mr-1 inline-block size-3.5 -translate-y-px text-muted-foreground"
-                  aria-label={`Extension de ${game.parentGame.name}`}
-                />
-              ) : null}
-              {game.name}
+              <button
+                type="button"
+                data-open-detail
+                onClick={() => setOpen(true)}
+                aria-haspopup="dialog"
+                className="text-left outline-none after:absolute after:inset-0 after:content-['']"
+              >
+                {game.parentGame ? (
+                  <Puzzle
+                    className="mr-1 inline-block size-3.5 -translate-y-px text-muted-foreground"
+                    aria-label={`Extension de ${game.parentGame.name}`}
+                  />
+                ) : null}
+                {game.name}
+              </button>
             </CardTitle>
             {game.parentGame ? (
               <p className="truncate text-xs text-muted-foreground">
@@ -286,7 +291,7 @@ export function ProposedGameCard({
           {/* CTA vote pleine largeur. stopPropagation pour ne pas ouvrir
               le Dialog au clic. Le titre HTML transmet la raison quand le
               vote est indisponible (soirée verrouillée, etc.). */}
-          <div className="pt-1">{voteButton}</div>
+          <div className="relative z-10 pt-1">{voteButton}</div>
         </CardContent>
       </Card>
 

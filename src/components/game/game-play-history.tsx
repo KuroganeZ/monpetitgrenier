@@ -156,7 +156,7 @@ export function GamePlayHistory({
                         className="inline-flex items-center gap-1.5 font-medium hover:text-mustard-700 hover:underline dark:hover:text-mustard-400"
                       >
                         <Calendar className="size-3.5 text-muted-foreground" />
-                        <span className="capitalize">
+                        <span>
                           {formatNightDate(p.playedAt)}
                         </span>
                         {p.nightTitle ? (
@@ -171,7 +171,7 @@ export function GamePlayHistory({
                     ) : (
                       <span className="inline-flex items-center gap-1.5 font-medium">
                         <Icon className="size-3.5 text-muted-foreground" />
-                        <span className="capitalize">
+                        <span>
                           {formatPlayDate(p.playedAt)}
                         </span>
                       </span>

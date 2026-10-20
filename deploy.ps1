@@ -3,10 +3,11 @@
   Déploie Mon Petit Grenier sur le NAS, en une commande, depuis ce PC.
 
 .DESCRIPTION
-  Même méthode que BiblioPresto : archive -> transfert (scp -O) ->
-  extraction (sudo tar) -> vérification du marqueur de version -> build
-  distant -> contrôle de santé. Le NAS n'a ni git ni accès au dépôt
-  GitHub (privé) : c'est ce PC qui lui envoie le code.
+  Archive -> transfert (scp -O) dans /tmp -> extraction -> vérification
+  du marqueur de version -> copie dans le dossier de l'app, vérifiée
+  fichier par fichier -> build distant -> contrôle de santé. Le NAS n'a
+  ni git ni accès au dépôt GitHub (privé) : c'est ce PC qui lui envoie
+  le code.
 
   Ce qui s'ajoute ici :
     - avec -Pr N : vérifie que la CI de la PR est verte, puis la fusionne ;
@@ -15,7 +16,9 @@
       ce commit précis, jamais depuis le dossier de travail ;
     - liste ce qui change depuis la version en service, migrations de
       base comprises, et demande confirmation ;
-    - sauvegarde la base avant de toucher à quoi que ce soit ;
+    - sauvegarde la base avant de toucher à quoi que ce soit, vérifie
+      que la sauvegarde se restaure et en garde une copie sur ce PC
+      (backup.ps1) ;
     - supprime sur le NAS les fichiers retirés du dépôt (sinon une page
       supprimée serait encore construite) ;
     - attend que le conteneur se déclare en bonne santé (/api/health,
@@ -27,10 +30,11 @@
   .deployed-commit une fois l'app en bonne santé. Ce fichier dit, au
   déploiement suivant, quelle version est en service.
 
-  Aucun secret stocké : ssh / scp / sudo demandent ce qu'il faut de façon
-  interactive (rien si une clé SSH est installée, sauf le mot de passe
-  sudo, demandé une fois au début de l'étape « Sauvegarde » : la ligne
-  « [sudo] password for ... » attend ta frappe, qui ne s'affiche pas).
+  Aucun secret stocké, et aucun mot de passe à taper : la clé SSH est
+  installée sur le NAS, et l'utilisateur SSH est dans le groupe docker.
+  Plus de sudo : les fichiers du dossier de l'app sont modifiables par
+  tous (777), une simple copie suffit — c'est la méthode qui a servi aux
+  déploiements d'octobre.
 
 .EXAMPLE
   .\deploy.cmd -Pr 2
@@ -49,9 +53,8 @@ param(
   [string]$NasHost   = 'Thibault@192.168.1.92',
   [int]   $Port      = 22,
   [string]$RemoteDir = '/volume1/docker/monpetitgrenier',
-  # « sudo docker » comme pour BiblioPresto ; « docker » suffit si
-  # l'utilisateur SSH est dans le groupe docker.
-  [string]$Docker    = 'sudo docker',
+  # L'utilisateur SSH est dans le groupe docker : pas besoin de sudo.
+  [string]$Docker    = 'docker',
   # Adresse publique, pour vérifier depuis ce PC après coup (facultatif).
   [string]$AppUrl    = '',
   [int]   $Pr        = 0,
@@ -98,7 +101,7 @@ function ConvertTo-NasPayload([string]$script) {
 }
 
 # Exécute un script bash sur le NAS et RÉCUPÈRE sa sortie. Réservé aux
-# lectures : rien d'interactif ici (voir l'étape 6 pour sudo).
+# courtes lectures : le build (étape 7) affiche sa progression en direct.
 function Invoke-Nas([string]$script) {
   $b64 = ConvertTo-NasPayload $script
   $out = ssh -p $Port -o ConnectTimeout=10 $NasHost "echo $b64 | base64 -d | bash" 2>&1
@@ -234,7 +237,15 @@ if ($DryRun) { Write-Host "`nEssai terminé : rien n'a été modifié." -Foregro
 Write-Host ""
 Confirm-Step "Déployer $short sur le NAS ?"
 
-# --- 4) Archive du commit exact, avec son marqueur ---------------------------
+# --- 4) Sauvegarde vérifiée, avant de toucher à quoi que ce soit -----------
+if ($SkipBackup) {
+  Warn "sauvegarde sautée (-SkipBackup)"
+} else {
+  & (Join-Path $PSScriptRoot 'backup.ps1') -NasHost $NasHost -Port $Port -RemoteDir $RemoteDir
+  if ($LASTEXITCODE) { Die "pas de sauvegarde vérifiée : déploiement annulé par prudence." }
+}
+
+# --- 5) Archive du commit exact, avec son marqueur ---------------------------
 Step "Archive $ArchiveName"
 # Fabriquée par git depuis le commit validé, pas depuis le dossier de
 # travail : ni fichier en cours d'édition, ni .env local, ni node_modules.
@@ -245,43 +256,59 @@ $inArchive = (tar -xzOf $archive .deploy-pending | Out-String).Trim()
 if ($inArchive -ne $target) { Die "l'archive porte le marqueur $inArchive, attendu $target." }
 Ok "archive prête ($short, $([math]::Round((Get-Item $archive).Length / 1KB)) Ko)"
 
-# --- 5) Transfert (scp -O : le SFTP d'UGOS ne voit pas tout le disque) -----
-Step "Transfert vers ${NasHost}:$RemoteDir"
-scp -O -P $Port $archive "${NasHost}:$RemoteDir/$ArchiveName"
+# --- 6) Transfert (scp -O : le SFTP d'UGOS ne voit pas /tmp) ---------------
+Step "Transfert vers ${NasHost}:/tmp"
+scp -O -P $Port $archive "${NasHost}:/tmp/$ArchiveName"
 if ($LASTEXITCODE) { Die "scp a échoué." }
 Remove-Item -LiteralPath $archive
 Ok "archive transférée"
 
-# --- 6) Sur le NAS : sauvegarde, extraction, marqueur, build, santé --------
-Step "Sauvegarde, extraction, vérification du marqueur, build et santé"
-$backup = if ($SkipBackup) { "echo '  (sauvegarde sautée : -SkipBackup)'" } else {
-  "echo '-> Sauvegarde de la base...'`n$Docker compose exec -T postgres-backup /backup.sh > /dev/null`necho '   OK  sauvegarde faite (dossier backups/)'"
-}
-$removals = ($deleted | ForEach-Object { "sudo rm -f -- $(Quote-Sh $_)" }) -join "`n"
+# --- 7) Sur le NAS : extraction, marqueur, copie vérifiée, build, santé ----
+Step "Extraction, vérification, copie, build et santé"
+$removals = ($deleted | ForEach-Object { "rm -f -- $(Quote-Sh $_)" }) -join "`n"
 
 $remote = @"
 set -e
 cd $(Quote-Sh $RemoteDir)
-$backup
-echo '-> Extraction...'
-# sudo : les fichiers appartiennent à root (builds Docker précédents) ;
-# --no-same-owner : ils restent à root.
-sudo tar --no-same-owner -xzf $ArchiveName
-sudo rm -f $ArchiveName
-GOT=`$(cat .deploy-pending)
+SRC=/tmp/mpg-deploy
+echo '-> Extraction dans /tmp...'
+rm -rf `$SRC && mkdir `$SRC
+tar -xzf /tmp/$ArchiveName -C `$SRC
+rm -f /tmp/$ArchiveName
+GOT=`$(cat `$SRC/.deploy-pending)
 if [ "`$GOT" != "$target" ]; then
-  echo "MARQUEUR KO : le NAS a `$GOT, attendu $target -- build annulé"; exit 3
+  echo "MARQUEUR KO : l'archive porte `$GOT, attendu $target -- rien copié"; exit 3
 fi
 echo '   OK  marqueur vérifié ($short)'
+
+# Contrôle préalable : tout ce que la copie va écraser doit être
+# modifiable. Sinon on s'arrête AVANT d'avoir copié quoi que ce soit.
+bad=0
+while IFS= read -r f; do
+  if [ -e "`$f" ] && [ ! -w "`$f" ]; then echo "   non modifiable : `$f"; bad=1; fi
+done < <(cd `$SRC && find . -mindepth 1 | sed 's|^\./||')
+if [ `$bad -ne 0 ]; then echo '   ECHEC  droits insuffisants : rien copié'; exit 4; fi
+
+echo '-> Copie dans le dossier de l app...'
+cp -r `$SRC/. ./
 $removals
+# Vérification : chaque fichier de l'archive est identique sur le NAS.
+diffs=`$(cd `$SRC && find . -type f | while IFS= read -r f; do cmp -s "`$f" "`$OLDPWD/`$f" || echo "`$f"; done | wc -l)
+if [ "`$diffs" -ne 0 ]; then echo "   ECHEC  `$diffs fichier(s) différent(s) après copie"; exit 7; fi
+rm -rf `$SRC
+echo '   OK  copie vérifiée'
+
+# Tous les services : l'app est reconstruite, et un service dont la
+# configuration a changé (la sauvegarde, par exemple) est recréé. Postgres,
+# inchangé, n'est pas touché.
 echo "-> Reconstruction de l'image et redémarrage (quelques minutes)..."
-$Docker compose up -d --build app
+$Docker compose up -d --build
 echo "-> Attente du feu vert de l'app (migrations comprises)..."
 i=0
 while [ `$i -lt 60 ]; do
   s=`$($Docker inspect --format '{{.State.Health.Status}}' $Container 2>/dev/null || echo inconnu)
   if [ "`$s" = healthy ]; then
-    sudo mv -f .deploy-pending .deployed-commit
+    mv -f .deploy-pending .deployed-commit
     echo '   OK  application en bonne santé'
     exit 0
   fi
@@ -295,21 +322,19 @@ exit 1
 "@
 # ssh appelé ICI, au niveau principal, et pas dans une fonction : une
 # fonction PowerShell capture tout ce qu'elle affiche pour en faire sa
-# valeur de retour. La question « [sudo] password » restait alors
-# invisible, et le déploiement attendait un mot de passe que personne ne
-# savait devoir taper (premier essai réel, 15 octobre). -t : un vrai
-# terminal, pour que sudo puisse poser sa question.
+# valeur de retour, et le build (plusieurs minutes) se déroulerait sans
+# rien montrer.
 $payload = ConvertTo-NasPayload $remote
-ssh -t -p $Port $NasHost "echo $payload | base64 -d | bash"
+ssh -p $Port $NasHost "echo $payload | base64 -d | bash"
 $code = $LASTEXITCODE
-if ($code -eq 3) { Die "le marqueur ne correspond pas : build annulé, l'ancienne version tourne toujours." }
+if ($code -in 3, 4) { Die "rien n'a été copié : l'ancienne version tourne toujours (détail au-dessus)." }
 if ($code) {
   Write-Host "`nECHEC : le déploiement a échoué sur le NAS (détail juste au-dessus)." -ForegroundColor Red
-  Write-Host "La base a été sauvegardée avant, dans backups/ sur le NAS." -ForegroundColor Red
+  Write-Host "La base a été sauvegardée avant : backups/ sur le NAS, et une copie sur ce PC." -ForegroundColor Red
   exit 1
 }
 
-# --- 7) Vérification depuis ce PC -----------------------------------------
+# --- 8) Vérification depuis ce PC -----------------------------------------
 if ($AppUrl) {
   Step "Vérification depuis ce PC"
   try {

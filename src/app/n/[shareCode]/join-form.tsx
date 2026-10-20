@@ -71,14 +71,22 @@ export function JoinForm({
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center">
-      <Card className="w-full max-w-sm py-6">
-        <CardHeader className="px-6">
-          <CardTitle className="text-lg">{nightTitle}</CardTitle>
-          <CardDescription className="space-y-1 text-sm">
+    <div className="flex min-h-[calc(100dvh-8rem)] items-center justify-center">
+      {/* Un billet d'invitation, comme celui de la prochaine soirée sur
+          l'accueil de l'organisateur : la première chose que voit un
+          invité doit dire « tu es attendu », pas « remplis ce champ ». */}
+      <Card className="w-full max-w-sm gap-0 overflow-hidden border-2 border-ink py-0 shadow-[4px_4px_0_var(--color-ink)] dark:border-mustard-500 dark:shadow-[4px_4px_0_black]">
+        <CardHeader className="gap-1.5 border-b-2 border-dashed border-ink/40 bg-mustard-300 px-6 py-5 text-ink">
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em]">
+            Tu es invité·e
+          </p>
+          <CardTitle className="font-heading text-2xl font-black leading-tight">
+            {nightTitle}
+          </CardTitle>
+          <CardDescription className="space-y-1 text-sm text-ink/80">
             <span className="flex items-center gap-2">
               <Calendar className="size-3.5 shrink-0" />
-              <span className="capitalize">{formatNightDate(nightDate)}</span>
+              <span>{formatNightDate(nightDate)}</span>
             </span>
             {nightLocation ? (
               <span className="flex items-center gap-2">
@@ -89,7 +97,7 @@ export function JoinForm({
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="px-6">
+        <CardContent className="px-6 py-6">
           <Form {...form}>
             <form
               onSubmit={form.handleSubmit(onSubmit)}
@@ -120,7 +128,7 @@ export function JoinForm({
                 disabled={isPending}
                 className="w-full"
               >
-                {isPending ? "..." : "Rejoindre la soirée"}
+                {isPending ? "Un instant…" : "Rejoindre la soirée"}
               </Button>
             </form>
           </Form>

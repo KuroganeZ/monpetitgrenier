@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { GameImage } from "@/components/game/game-image";
 import { TagList } from "@/components/game/tag-list";
 import {
   Dialog,
@@ -247,32 +248,35 @@ export function OwnerNightGames({
 
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="flex flex-wrap items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-          <Gamepad2 className="size-4" />
-          Jeux proposés ({nightGames.length})
+      {/* Titre et bouton sur une ligne, le détail (votes, durée) dessous :
+          collés au titre, ils le faisaient passer sur deux lignes. */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-0.5">
+          <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
+            <Gamepad2 className="size-4" />
+            Jeux proposés ({nightGames.length})
+          </h2>
           {totalVotes > 0 || totalDuration != null ? (
-            <span className="text-xs font-normal normal-case tracking-normal text-muted-foreground">
-              {totalVotes > 0 ? (
-                <>
-                  {" · "}
-                  {totalVotes} vote{totalVotes > 1 ? "s" : ""} au total
-                </>
-              ) : null}
-              {totalDuration != null ? (
-                <>
-                  {" · "}~{formatMinutesAsDuration(totalDuration)} si vous
-                  jouez à tout
-                </>
-              ) : null}
-            </span>
+            <p className="text-xs text-muted-foreground">
+              {[
+                totalVotes > 0
+                  ? `${totalVotes} vote${totalVotes > 1 ? "s" : ""} au total`
+                  : null,
+                totalDuration != null
+                  ? `~${formatMinutesAsDuration(totalDuration)} si vous jouez à tout`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
           ) : null}
-        </h2>
+        </div>
         <Button
           type="button"
           size="default"
           onClick={() => setDialogOpen(true)}
           disabled={availableGames.length === 0}
+          className="shrink-0"
         >
           <Plus />
           Ajouter un jeu
@@ -301,13 +305,13 @@ export function OwnerNightGames({
                 )}
               >
                 {ng.game.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={ng.game.imageUrl}
-                    alt=""
-                    loading="lazy"
-                    className="h-24 w-full object-cover"
-                  />
+                  <div className="relative h-24 w-full">
+                    <GameImage
+                      imageUrl={ng.game.imageUrl}
+                      thumbnailUrl={ng.game.thumbnailUrl}
+                      sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw"
+                    />
+                  </div>
                 ) : null}
                 <CardHeader className="px-5 pt-5">
                   <div className="flex items-start justify-between gap-2">

@@ -50,13 +50,17 @@ export function DeleteNightDialog({ nightId, nightTitle, action }: Props) {
 
   return (
     <>
+      {/* Icône seule sur téléphone : les trois actions de l'en-tête
+          (Éditer, Refaire, Supprimer) tiennent alors sur une ligne. */}
       <Button
         variant="destructive"
         onClick={() => setOpen(true)}
         disabled={isPending}
+        aria-label="Supprimer la soirée"
+        title="Supprimer la soirée"
       >
         <Trash2 />
-        Supprimer
+        <span className="hidden sm:inline">Supprimer</span>
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>

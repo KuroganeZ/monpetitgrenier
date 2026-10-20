@@ -1,8 +1,7 @@
 // Mini card pour afficher une stat d'un jeu (joueurs / durée / complexité / âge).
 //
-// Utilisée à la fois dans GameDetailView (fiche complète) et dans le
-// Dialog de GameCard (preview au clic sur une carte) — sortie en
-// composant à part pour rester DRY entre les deux usages.
+// Utilisée dans le détail d'un jeu proposé, côté invité
+// (ProposedGameCard).
 
 import type { LucideIcon } from "lucide-react";
 

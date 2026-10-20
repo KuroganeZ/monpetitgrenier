@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { formatSinceShort, formatTicketDate } from "./format-date";
+import {
+  formatNightDate,
+  formatPlayDate,
+  formatSinceShort,
+  formatTicketDate,
+} from "./format-date";
 
 describe("formatSinceShort", () => {
   const now = new Date("2026-10-15T12:00:00Z");
@@ -27,5 +32,28 @@ describe("formatTicketDate", () => {
       time: "20 h",
     });
     expect(formatTicketDate(new Date("2026-10-16T18:30:00Z")).time).toBe("20 h 30");
+  });
+});
+
+describe("formatNightDate", () => {
+  it("une seule majuscule, l'heure à la française", () => {
+    // 18:30 UTC en octobre = 20 h 30 à Paris (heure d'été).
+    expect(formatNightDate(new Date("2026-10-20T18:30:00Z"))).toBe(
+      "Mardi 20 octobre à 20 h 30",
+    );
+  });
+
+  it("heure ronde : « 20 h », sans minutes", () => {
+    expect(formatNightDate(new Date("2026-12-05T19:00:00Z"))).toBe(
+      "Samedi 5 décembre à 20 h",
+    );
+  });
+});
+
+describe("formatPlayDate", () => {
+  it("majuscule à la première lettre seulement", () => {
+    expect(formatPlayDate(new Date("2026-10-20T12:00:00Z"))).toBe(
+      "Mardi 20 octobre",
+    );
   });
 });

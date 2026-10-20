@@ -129,8 +129,9 @@ l'utilisateur SSH est dans le groupe docker) :
 ```
 
 L'adresse du NAS et le dossier sont des paramètres avec des valeurs par
-défaut, en tête de `deploy.ps1`. Le NAS s'éteint chaque soir vers 21 h 30
-et se rallume vers 5 h : en dehors de ces heures, rien ne répond.
+défaut, en tête de `deploy.ps1`. Le NAS est souvent éteint la nuit (arrêts
+vers 21 h 30, redémarrages vers 5 h dans les journaux) : rien ne répond
+alors.
 
 ## Sauvegardes
 

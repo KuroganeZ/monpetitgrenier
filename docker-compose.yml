@@ -98,11 +98,11 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      # Le NAS s'éteint chaque soir vers 21 h 30 et se rallume vers 5 h :
-      # l'ancien « @daily » (minuit) tombait NAS éteint, et plus aucune
-      # sauvegarde n'était faite depuis le 26 septembre (vu le 20 octobre).
-      # Désormais : une sauvegarde à chaque démarrage (donc chaque matin),
-      # puis toutes les 6 heures tant que le NAS tourne.
+      # Le NAS est souvent éteint la nuit (arrêts vers 21 h 30, retours vers
+      # 5 h) : l'ancien « @daily » (minuit) tombait NAS éteint, et plus
+      # aucune sauvegarde n'était faite depuis le 26 septembre (vu le
+      # 20 octobre). Désormais : une sauvegarde à chaque démarrage, puis
+      # toutes les 6 heures tant que le NAS tourne.
       BACKUP_ON_START: "TRUE"
       SCHEDULE: "@every 6h"
       # Heure de Paris pour le nom des fichiers et la rotation.

@@ -124,8 +124,13 @@ function Get-PrChecksState([int]$number) {
 function Wait-MainCi([string]$sha) {
   $short = $sha.Substring(0, 7)
   for ($i = 0; $i -lt 24; $i++) {
-    $run = gh run list --branch main --limit 10 --json databaseId,headSha,status,conclusion |
-      ConvertFrom-Json | Where-Object { $_.headSha -eq $sha } | Select-Object -First 1
+    # En deux temps, pas en un seul pipeline : sous Windows PowerShell 5.1,
+    # ConvertFrom-Json passe la liste ENTIÈRE comme un seul objet. Le
+    # filtre laissait alors passer les 10 exécutions d'un coup, et
+    # « gh run watch » recevait 10 identifiants (premier déploiement réel,
+    # 20 octobre). Une variable, elle, est énumérée élément par élément.
+    $runs = gh run list --branch main --limit 10 --json databaseId,headSha,status,conclusion | ConvertFrom-Json
+    $run = $runs | Where-Object { $_.headSha -eq $sha } | Select-Object -First 1
     if ($run) {
       if ($run.status -ne 'completed') {
         Info "La CI de $short tourne, j'attends son verdict (2 à 4 minutes)..."

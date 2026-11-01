@@ -38,14 +38,14 @@ const ICONS: Record<Insight["id"], React.ComponentType<{ className?: string }>> 
 
 const TONE_STYLES: Record<Insight["tone"], string> = {
   positif:
-    "border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40",
+    "border-sapin-200 bg-sapin-50 dark:border-sapin-900 dark:bg-sapin-950/40",
   action:
     "border-mustard-200 bg-mustard-50 dark:border-mustard-900 dark:bg-mustard-950/40",
   neutre: "border-border bg-card",
 };
 
 const TONE_ICON: Record<Insight["tone"], string> = {
-  positif: "text-emerald-600 dark:text-emerald-400",
+  positif: "text-sapin-600 dark:text-sapin-400",
   action: "text-mustard-600 dark:text-mustard-400",
   neutre: "text-muted-foreground",
 };

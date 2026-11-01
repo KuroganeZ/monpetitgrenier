@@ -11,7 +11,7 @@
 //   Le cœur isolé est invisible au premier coup d'œil pour un invité qui
 //   ne connaît pas l'app. Un bouton "Voter pour ce jeu" pleine largeur
 //   en bas de la card lève toute ambiguïté sur l'action attendue. Voté =
-//   bouton rose plein + cœur rempli ; non-voté = outline + cœur vide.
+//   bouton vermillon plein + cœur rempli ; non-voté = outline + cœur vide.
 //
 // Pourquoi pas de note perso, pas de "Voir la fiche", pas de "Éditer" ?
 //   Côté invité, on n'expose pas ces affordances owner-only. Le Dialog
@@ -147,7 +147,7 @@ export function ProposedGameCard({
 
   // Bouton CTA pleine largeur, partagé entre la card et le Dialog.
   // - non-voté : variant outline, cœur vide
-  // - voté    : fond rose plein, cœur rempli, libellé inversé
+  // - voté    : fond vermillon plein, cœur rempli, libellé inversé
   // Le compteur de votes est intégré dans une pastille à droite.
   const voteButton = (
     <Button
@@ -163,7 +163,7 @@ export function ProposedGameCard({
       className={cn(
         "w-full justify-center gap-2",
         optimistic.iVoted &&
-          "bg-rose-500 text-white hover:bg-rose-600 dark:bg-rose-600 dark:hover:bg-rose-700",
+          "bg-vermillon-500 text-white hover:bg-vermillon-600 dark:bg-vermillon-600 dark:hover:bg-vermillon-700",
       )}
     >
       <Heart
@@ -202,7 +202,7 @@ export function ProposedGameCard({
           "relative h-full cursor-pointer overflow-hidden pb-5 pt-0 transition-all duration-200",
           "hover:-translate-y-0.5 hover:shadow-md",
           "has-[[data-open-detail]:focus-visible]:ring-2 has-[[data-open-detail]:focus-visible]:ring-ring",
-          optimistic.iVoted && "ring-2 ring-rose-300",
+          optimistic.iVoted && "ring-2 ring-vermillon-300",
         )}
       >
         {game.imageUrl ? (
@@ -244,7 +244,7 @@ export function ProposedGameCard({
             {/* Badge "Proposé par X" pour les jeux suggérés par un invité.
                 Couleur émeraude pour distinguer (jeux owner = neutre). */}
             {proposedBy ? (
-              <p className="inline-flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-300">
+              <p className="inline-flex items-center gap-1 text-xs text-sapin-700 dark:text-sapin-300">
                 <Sparkles className="size-3" />
                 {isMyProposal
                   ? "Tu as proposé ce jeu"
@@ -276,7 +276,7 @@ export function ProposedGameCard({
             {ownedExtensions.length > 0 ? (
               <Badge
                 variant="secondary"
-                className="gap-1 bg-violet-50 font-normal text-violet-700 dark:bg-violet-950 dark:text-violet-300"
+                className="gap-1 bg-prune-50 font-normal text-prune-700 dark:bg-prune-950 dark:text-prune-300"
               >
                 <Puzzle className="size-3" />
                 {ownedExtensions.length} extension
@@ -359,7 +359,7 @@ export function ProposedGameCard({
               </a>
             ) : null}
             {proposedBy ? (
-              <p className="inline-flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-300">
+              <p className="inline-flex items-center gap-1.5 text-sm text-sapin-700 dark:text-sapin-300">
                 <Sparkles className="size-3.5" />
                 {isMyProposal
                   ? "Tu as proposé ce jeu"
@@ -400,7 +400,7 @@ export function ProposedGameCard({
               icon={Clock}
               label="Durée"
               value={duration ?? "—"}
-              accent="bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300"
+              accent="bg-ardoise-100 text-ardoise-700 dark:bg-ardoise-950 dark:text-ardoise-300"
             />
             <StatCard
               icon={PenLine}
@@ -417,13 +417,13 @@ export function ProposedGameCard({
                   "—"
                 )
               }
-              accent="bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
+              accent="bg-prune-100 text-prune-700 dark:bg-prune-950 dark:text-prune-300"
             />
             <StatCard
               icon={Baby}
               label="Âge"
               value={game.minAge != null ? `${game.minAge}+` : "—"}
-              accent="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+              accent="bg-sapin-100 text-sapin-700 dark:bg-sapin-950 dark:text-sapin-300"
             />
           </div>
 

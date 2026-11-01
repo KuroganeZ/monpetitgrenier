@@ -13,22 +13,22 @@ const MAP: Record<ActionCategory, { label: string; icon: LucideIcon; cls: string
   bonus: {
     label: "Bonus",
     icon: Sparkles,
-    cls: "bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200",
+    cls: "bg-ardoise-100 text-ardoise-900 dark:bg-ardoise-950 dark:text-ardoise-200",
   },
   gratuite: {
     label: "Gratuite",
     icon: Gift,
-    cls: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
+    cls: "bg-sapin-100 text-sapin-900 dark:bg-sapin-950 dark:text-sapin-200",
   },
   reaction: {
     label: "Réaction",
     icon: Zap,
-    cls: "bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200",
+    cls: "bg-vermillon-100 text-vermillon-900 dark:bg-vermillon-950 dark:text-vermillon-200",
   },
   finDeTour: {
     label: "Fin de tour",
     icon: Flag,
-    cls: "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-200",
+    cls: "bg-muted text-foreground",
   },
 };
 

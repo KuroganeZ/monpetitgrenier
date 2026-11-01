@@ -37,7 +37,7 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
           "h-full py-5 transition group-hover:ring-2 group-active:ring-2" +
           (isPast
             ? " opacity-90 group-hover:ring-foreground/20 group-active:ring-foreground/20"
-            : " group-hover:ring-emerald-500 group-active:ring-emerald-500")
+            : " group-hover:ring-sapin-500 group-active:ring-sapin-500")
         }
       >
         <CardHeader className="px-5">

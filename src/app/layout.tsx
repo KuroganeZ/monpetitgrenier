@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Montserrat, Geist_Mono } from "next/font/google";
+import { Fraunces, Figtree, Geist_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { getTheme } from "@/lib/theme-cookie";
 import "./globals.css";
 
-const montserrat = Montserrat({
+// Figtree plutôt que Montserrat : plus étroite, elle tient un nom de jeu
+// sur deux lignes dans la grille de trois jaquettes du téléphone, et
+// reste lisible jusqu'à 12 px.
+const figtree = Figtree({
   variable: "--font-sans",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
@@ -50,9 +53,9 @@ export const viewport: Viewport = {
     // La barre d'adresse du navigateur prend cette couleur. Adaptative
     // light / dark selon la préférence système (la classe sur <html>
     // pilote le rendu interne mais ne change pas la color-scheme du browser).
-    // = --background de la palette « Affiche » (crème / brun d'encre).
-    { media: "(prefers-color-scheme: light)", color: "#fffcf6" },
-    { media: "(prefers-color-scheme: dark)", color: "#181412" },
+    // = --background de la palette « Grenier éclairé » (papier / brun d'encre).
+    { media: "(prefers-color-scheme: light)", color: "#fbf6ec" },
+    { media: "(prefers-color-scheme: dark)", color: "#17120f" },
   ],
 };
 
@@ -65,7 +68,7 @@ export default async function RootLayout({
   return (
     <html
       lang="fr"
-      className={`${montserrat.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased ${
+      className={`${figtree.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased ${
         theme === "dark" ? "dark" : ""
       }`}
     >

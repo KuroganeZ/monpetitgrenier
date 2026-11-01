@@ -14,13 +14,13 @@ const CONFIG = {
     label: "Oui",
     icon: Check,
     className:
-      "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-200 dark:border-emerald-900",
+      "bg-sapin-50 text-sapin-700 border-sapin-200 dark:bg-sapin-950 dark:text-sapin-200 dark:border-sapin-900",
   },
   NO: {
     label: "Non",
     icon: X,
     className:
-      "bg-red-50 text-red-700 border-red-200 dark:bg-red-950 dark:text-red-200 dark:border-red-900",
+      "bg-vermillon-50 text-vermillon-700 border-vermillon-200 dark:bg-vermillon-950 dark:text-vermillon-200 dark:border-vermillon-900",
   },
   MAYBE: {
     label: "Peut-être",

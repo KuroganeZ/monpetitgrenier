@@ -344,7 +344,7 @@ export function FinishedPlayForm({
       {/* Le record : la raison de saisir des chiffres. */}
       {record && direction !== "COOP" ? (
         <p className="flex items-center gap-2 rounded-lg border border-dashed bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
-          <Flame className="size-4 shrink-0 text-orange-600" />
+          <Flame className="size-4 shrink-0 text-tomato" />
           Record sur ce jeu — {record.playerName}, {record.score} pts
         </p>
       ) : null}

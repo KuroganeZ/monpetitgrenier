@@ -309,7 +309,7 @@ function BggResultRow({ result: r, importing, disabled, onImport }: BggResultRow
         ) : null}
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
           {r.isExpansion ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-1.5 py-px font-medium text-violet-800 dark:bg-violet-950 dark:text-violet-200">
+            <span className="inline-flex items-center gap-1 rounded-full bg-prune-100 px-1.5 py-px font-medium text-prune-800 dark:bg-prune-950 dark:text-prune-200">
               <Puzzle className="size-3" />
               Extension
             </span>

@@ -138,7 +138,7 @@ export function ShareLink({ shareCode, title, date, location }: Props) {
             <Button
               type="button"
               onClick={openWhatsApp}
-              className="justify-start bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-700 dark:hover:bg-emerald-600"
+              className="justify-start bg-sapin-600 hover:bg-sapin-700 dark:bg-sapin-700 dark:hover:bg-sapin-600"
             >
               <MessageCircle />
               WhatsApp

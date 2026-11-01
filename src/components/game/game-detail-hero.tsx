@@ -172,7 +172,7 @@ export function GameDetailHero({
             {showLibraryLinks && game.wishlist ? (
               <Badge
                 variant="secondary"
-                className="gap-1 bg-violet-100 font-normal text-violet-800 dark:bg-violet-950 dark:text-violet-200"
+                className="gap-1 bg-prune-100 font-normal text-prune-800 dark:bg-prune-950 dark:text-prune-200"
               >
                 <Bookmark className="size-3" />
                 Wishlist

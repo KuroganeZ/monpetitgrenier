@@ -205,7 +205,7 @@ function GameRow({
                       >
                         {ext.name}
                         {ext.wishlist ? (
-                          <span className="rounded-full bg-violet-100 px-1.5 text-[10px] text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                          <span className="rounded-full bg-prune-100 px-1.5 text-[10px] text-prune-700 dark:bg-prune-950 dark:text-prune-300">
                             wishlist
                           </span>
                         ) : null}

@@ -152,8 +152,8 @@ export function GuestProposeGameDialog({
   // confirmation avec un bouton "Retirer" — pas de Dialog nécessaire.
   if (myProposal) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm dark:border-emerald-900 dark:bg-emerald-950">
-        <p className="flex items-center gap-2 text-emerald-900 dark:text-emerald-200">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-sapin-200 bg-sapin-50 px-4 py-3 text-sm dark:border-sapin-900 dark:bg-sapin-950">
+        <p className="flex items-center gap-2 text-sapin-900 dark:text-sapin-200">
           <Sparkles className="size-4 shrink-0" />
           <span>
             Tu as proposé{" "}
@@ -167,7 +167,7 @@ export function GuestProposeGameDialog({
           size="sm"
           onClick={handleUnpropose}
           disabled={isPending || !canPropose}
-          className="text-emerald-900 hover:bg-emerald-100 dark:text-emerald-200 dark:hover:bg-emerald-900"
+          className="text-sapin-900 hover:bg-sapin-100 dark:text-sapin-200 dark:hover:bg-sapin-900"
         >
           {isPending ? (
             <Loader2 className="animate-spin" />

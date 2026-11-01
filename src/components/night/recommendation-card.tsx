@@ -43,10 +43,10 @@ export function RecommendationCard({ recommendation }: Props) {
   const isFit = kind === "fit";
   const duration = formatDuration(chosen.durationMin, chosen.durationMax);
   const ringClass = isFit
-    ? "ring-emerald-300 dark:ring-emerald-800"
+    ? "ring-sapin-300 dark:ring-sapin-800"
     : "ring-mustard-300 dark:ring-mustard-800";
   const badgeColorClass = isFit
-    ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800"
+    ? "bg-sapin-50 text-sapin-700 border-sapin-200 dark:bg-sapin-950 dark:text-sapin-300 dark:border-sapin-800"
     : "bg-mustard-50 text-mustard-700 border-mustard-200 dark:bg-mustard-950 dark:text-mustard-300 dark:border-mustard-800";
 
   return (
@@ -54,7 +54,7 @@ export function RecommendationCard({ recommendation }: Props) {
       <CardHeader className="px-5">
         <div className="flex items-center gap-2">
           {isFit ? (
-            <Award className="size-4 text-emerald-600 dark:text-emerald-400" />
+            <Award className="size-4 text-sapin-600 dark:text-sapin-400" />
           ) : (
             <TriangleAlert className="size-4 text-mustard-600 dark:text-mustard-400" />
           )}
@@ -67,8 +67,8 @@ export function RecommendationCard({ recommendation }: Props) {
 
       <CardContent className="space-y-3 px-5">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="secondary" className="gap-1 font-normal text-rose-700">
-            <Heart className="size-3 fill-rose-500 text-rose-500" />
+          <Badge variant="secondary" className="gap-1 font-normal text-vermillon-700">
+            <Heart className="size-3 fill-vermillon-500 text-vermillon-500" />
             {chosen.voteCount} vote{chosen.voteCount > 1 ? "s" : ""}
           </Badge>
           <Badge variant="secondary" className="gap-1 font-normal">

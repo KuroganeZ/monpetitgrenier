@@ -87,7 +87,7 @@ export function GameCover({
             className={cn(
               "absolute left-1.5 top-1.5 rounded-full px-1.5 py-px text-[10px] font-bold leading-4",
               game.wishlist
-                ? "bg-violet-600 text-white"
+                ? "bg-prune-600 text-white"
                 : "border border-ink bg-mustard-300 text-ink",
             )}
           >

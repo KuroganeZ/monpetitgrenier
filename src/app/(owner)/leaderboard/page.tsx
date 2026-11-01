@@ -117,7 +117,7 @@ function GameRow({
             {entry.name}
             {entry.wishlist ? (
               <Bookmark
-                className="size-3.5 shrink-0 text-violet-600 dark:text-violet-400"
+                className="size-3.5 shrink-0 text-prune-600 dark:text-prune-400"
                 aria-label="En wishlist"
               />
             ) : null}
@@ -142,7 +142,7 @@ function GuestRow({
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <RankBadge rank={rank} />
-      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sapin-100 text-sapin-700 dark:bg-sapin-950 dark:text-sapin-300">
         <Users className="size-4" />
       </div>
       <div className="min-w-0 flex-1">
@@ -165,7 +165,7 @@ function WinnerRow({
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <RankBadge rank={rank} />
-      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-vermillon-100 text-vermillon-700 dark:bg-vermillon-950 dark:text-vermillon-300">
         <Sword className="size-4" />
       </div>
       <div className="min-w-0 flex-1">

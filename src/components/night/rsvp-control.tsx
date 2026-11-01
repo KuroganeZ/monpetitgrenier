@@ -43,20 +43,20 @@ const RSVP_BUTTONS: Array<{
     label: "Oui",
     icon: Check,
     selectedClass:
-      "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600",
+      "bg-sapin-600 hover:bg-sapin-700 text-white border-sapin-600",
   },
   {
     value: "MAYBE",
     label: "Peut-être",
     icon: HelpCircle,
     selectedClass:
-      "bg-mustard-500 hover:bg-mustard-600 text-white border-mustard-500",
+      "bg-mustard-400 hover:bg-mustard-500 text-ink border-mustard-400",
   },
   {
     value: "NO",
     label: "Non",
     icon: X,
-    selectedClass: "bg-red-600 hover:bg-red-700 text-white border-red-600",
+    selectedClass: "bg-vermillon-600 hover:bg-vermillon-700 text-white border-vermillon-600",
   },
 ];
 

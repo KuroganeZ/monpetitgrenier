@@ -301,7 +301,7 @@ export function OwnerNightGames({
                 key={ng.id}
                 className={cn(
                   "overflow-hidden pb-5 pt-0 transition",
-                  ng.wasPlayed && "ring-2 ring-emerald-300",
+                  ng.wasPlayed && "ring-2 ring-sapin-300",
                 )}
               >
                 {ng.game.imageUrl ? (
@@ -338,7 +338,7 @@ export function OwnerNightGames({
                           Permet au owner de voir d'un coup d'œil quelles
                           propositions viennent de qui. */}
                       {ng.proposedByParticipant ? (
-                        <p className="inline-flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-300">
+                        <p className="inline-flex items-center gap-1 text-xs text-sapin-700 dark:text-sapin-300">
                           <Sparkles className="size-3" />
                           Proposé par {ng.proposedByParticipant.name}
                         </p>
@@ -372,7 +372,7 @@ export function OwnerNightGames({
                     {ng.wasPlayed ? (
                       <Badge
                         variant="secondary"
-                        className="gap-1 bg-emerald-50 font-normal text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                        className="gap-1 bg-sapin-50 font-normal text-sapin-700 dark:bg-sapin-950 dark:text-sapin-300"
                       >
                         <Check className="size-3" />
                         Joué
@@ -394,9 +394,9 @@ export function OwnerNightGames({
                     ) : null}
                     <Badge
                       variant="secondary"
-                      className="gap-1 font-normal text-rose-700"
+                      className="gap-1 font-normal text-vermillon-700"
                     >
-                      <Heart className="size-3 fill-rose-500 text-rose-500" />
+                      <Heart className="size-3 fill-vermillon-500 text-vermillon-500" />
                       {ng.votes.length}
                     </Badge>
                     {ng.game.complexity != null ? (
@@ -417,7 +417,7 @@ export function OwnerNightGames({
                         className={cn(
                           "flex-1",
                           ng.wasPlayed &&
-                            "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-900",
+                            "bg-sapin-50 text-sapin-700 hover:bg-sapin-100 dark:bg-sapin-950 dark:text-sapin-300 dark:hover:bg-sapin-900",
                         )}
                       >
                         {pendingId === ng.id ? (

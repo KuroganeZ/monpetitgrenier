@@ -31,6 +31,60 @@
   --color-mustard-800: oklch(44% 0.1 55);
   --color-mustard-900: oklch(38% 0.085 54);
   --color-mustard-950: oklch(26% 0.06 52);
+  /* Gammes « Grenier éclairé » : même principe que la moutarde, elles
+     remplacent les gammes de Tailwind qui sortaient de la palette. Le
+     nuancier garde les numéros de Tailwind (100 = fond pâle, 700 = texte),
+     donc emerald-700 devient sapin-700 sans rien changer d'autre.
+     - sapin     (ex-emerald) : possédé, succès, « oui »      700 = #2F6B57
+     - prune     (ex-violet)  : wishlist, envies              700 = #8C3B5E
+     - ardoise   (ex-sky)     : prêts, infos, mécaniques      700 = #2F5577
+     - vermillon (ex-rose)    : votes, favoris, cœurs         600 = #B8402F
+     Contrastes vérifiés (WCAG) : 100/800 ≥ 7,9:1, 950/200 ≥ 11,9:1,
+     700 sur le papier ≥ 5,8:1, texte blanc sur 600 ≥ 5:1. */
+  --color-sapin-50: oklch(97.5% 0.009 169);
+  --color-sapin-100: oklch(94.5% 0.019 169);
+  --color-sapin-200: oklch(89.5% 0.034 169);
+  --color-sapin-300: oklch(82% 0.052 169);
+  --color-sapin-400: oklch(72% 0.067 169);
+  --color-sapin-500: oklch(62% 0.075 169);
+  --color-sapin-600: oklch(53% 0.075 169);
+  --color-sapin-700: oklch(48.2% 0.071 169);
+  --color-sapin-800: oklch(39% 0.064 169);
+  --color-sapin-900: oklch(33% 0.054 169);
+  --color-sapin-950: oklch(24% 0.041 169);
+  --color-prune-50: oklch(97.5% 0.013 355);
+  --color-prune-100: oklch(94.5% 0.031 355);
+  --color-prune-200: oklch(89.5% 0.055 355);
+  --color-prune-300: oklch(82% 0.086 355);
+  --color-prune-400: oklch(72% 0.111 355);
+  --color-prune-500: oklch(62% 0.123 355);
+  --color-prune-600: oklch(53% 0.123 355);
+  --color-prune-700: oklch(47.2% 0.117 355);
+  --color-prune-800: oklch(39% 0.105 355);
+  --color-prune-900: oklch(33% 0.089 355);
+  --color-prune-950: oklch(24% 0.068 355);
+  --color-ardoise-50: oklch(97.5% 0.009 247);
+  --color-ardoise-100: oklch(94.5% 0.019 247);
+  --color-ardoise-200: oklch(89.5% 0.034 247);
+  --color-ardoise-300: oklch(82% 0.053 247);
+  --color-ardoise-400: oklch(72% 0.068 247);
+  --color-ardoise-500: oklch(62% 0.075 247);
+  --color-ardoise-600: oklch(53% 0.075 247);
+  --color-ardoise-700: oklch(43.7% 0.071 247);
+  --color-ardoise-800: oklch(39% 0.064 247);
+  --color-ardoise-900: oklch(33% 0.054 247);
+  --color-ardoise-950: oklch(24% 0.041 247);
+  --color-vermillon-50: oklch(97.5% 0.011 31);
+  --color-vermillon-100: oklch(94.5% 0.028 31);
+  --color-vermillon-200: oklch(89.5% 0.055 31);
+  --color-vermillon-300: oklch(82% 0.101 31);
+  --color-vermillon-400: oklch(72% 0.143 31);
+  --color-vermillon-500: oklch(62% 0.158 31);
+  --color-vermillon-600: oklch(53.8% 0.158 31);
+  --color-vermillon-700: oklch(46% 0.15 31);
+  --color-vermillon-800: oklch(39% 0.135 31);
+  --color-vermillon-900: oklch(33% 0.114 31);
+  --color-vermillon-950: oklch(24% 0.087 31);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
@@ -74,101 +128,106 @@
 }
 
 :root {
-  /* ── Palette « Affiche » ────────────────────────────────────────────
-     Papier crème, encre, aplats francs : l'univers des personnages de
-     joueurs (dessin animé des années 30-50), étendu à toute l'app. Le
-     blanc pur et le noir pur ont disparu — c'est ce qui rendait l'app
-     « triste » : le thème neutre de shadcn n'avait jamais été personnalisé,
-     et le bouton principal était presque noir.
+  /* ── Palette « Grenier éclairé » ────────────────────────────────────
+     Papier, kraft, encre : le grenier à la lumière du jour. Elle prolonge
+     la palette « Affiche » (mêmes rôles, mêmes noms de variables) en
+     plus calme : le fond est désaturé pour que les jaquettes portent
+     seules la couleur de l'écran.
 
      Contrastes vérifiés (WCAG) : encre/papier 14,6:1, texte secondaire
-     /papier 5,3:1, crème/tomate 5,3:1, tomate/papier 4,7:1. */
-  --background: #fffcf6;
-  /* Le sol des pages : le papier. Les cartes, plus claires, s'en
+     /papier 5,6:1 (5,1:1 sur le kraft), crème/vermillon 5,4:1,
+     vermillon/papier 5,1:1. */
+  --background: #fbf6ec;
+  /* Le sol des pages : le kraft. Les cartes, plus claires, s'en
      détachent sans contour. */
-  --ground: #f5eedf;
-  --foreground: #221c18;
-  --card: #fffcf6;
-  --card-foreground: #221c18;
-  --popover: #fffcf6;
-  --popover-foreground: #221c18;
-  /* Tomate : la couleur de marque, sur les actions principales. Un cran
-     plus foncé que le rouge des personnages (#E8544A) pour que le texte
+  --ground: #f3ebdb;
+  --foreground: #2a211b;
+  --card: #fffdf8;
+  --card-foreground: #2a211b;
+  --popover: #fffdf8;
+  --popover-foreground: #2a211b;
+  /* Vermillon : la couleur de marque, sur les actions principales. Plus
+     sourd que la tomate des personnages (#E05A47) pour que le texte
      crème posé dessus reste lisible. */
-  --primary: #bf3a30;
-  --primary-foreground: #fffcf6;
-  --tomato: #e8544a;
-  --ink: #221c18;
-  --ink-foreground: #f5eedf;
+  --primary: #b8402f;
+  --primary-foreground: #fffdf8;
+  --tomato: #e05a47;
+  --ink: #2a211b;
+  --ink-foreground: #f3ebdb;
   --teal: #267a75;
-  --secondary: #efe6d5;
-  --secondary-foreground: #221c18;
-  --muted: #efe6d5;
-  --muted-foreground: #6b6058;
+  --secondary: #efe5d3;
+  --secondary-foreground: #2a211b;
+  --muted: #efe5d3;
+  --muted-foreground: #6e6157;
   --accent: #f3e8d2;
-  --accent-foreground: #221c18;
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: #e4d9c6;
-  --input: #d8cbb5;
-  /* Focus clavier = tomate : 4,7:1 sur le papier (WCAG demande 3:1). */
-  --ring: #bf3a30;
-  --chart-1: #e8544a;
-  --chart-2: #f2b32e;
-  --chart-3: #2f8c86;
-  --chart-4: #7b4fa8;
-  --chart-5: #4a7bc8;
-  --radius: 0.75rem;
-  --sidebar: #f5eedf;
-  --sidebar-foreground: #221c18;
-  --sidebar-primary: #bf3a30;
-  --sidebar-primary-foreground: #fffcf6;
-  --sidebar-accent: #efe6d5;
-  --sidebar-accent-foreground: #221c18;
-  --sidebar-border: #e4d9c6;
-  --sidebar-ring: #bf3a30;
+  --accent-foreground: #2a211b;
+  /* Rouge d'erreur, distinct du vermillon de marque : 5,6:1 sur #FDE8E5. */
+  --destructive: #b42318;
+  --border: #e6dac6;
+  /* Sert aussi de fond (bg-input/50 des champs désactivés) : on le garde
+     clair. Une bordure de champ à 3:1 demandera son propre token. */
+  --input: #d6c8b1;
+  /* Focus clavier = vermillon : 5,1:1 sur le papier (WCAG demande 3:1). */
+  --ring: #b8402f;
+  --chart-1: #e05a47;
+  --chart-2: #e3a82b;
+  --chart-3: #2f6b57;
+  --chart-4: #8c3b5e;
+  --chart-5: #2f5577;
+  /* 10 px : sm 6 (badges), md 8 (jaquettes), lg 10 (boutons, champs),
+     xl 14 (cartes, fenêtres). */
+  --radius: 0.625rem;
+  --sidebar: #f3ebdb;
+  --sidebar-foreground: #2a211b;
+  --sidebar-primary: #b8402f;
+  --sidebar-primary-foreground: #fffdf8;
+  --sidebar-accent: #efe5d3;
+  --sidebar-accent-foreground: #2a211b;
+  --sidebar-border: #e6dac6;
+  --sidebar-ring: #b8402f;
 }
 
 .dark {
-  /* L'affiche la nuit : un brun d'encre chaud plutôt qu'un noir neutre,
-     la même tomate éclaircie. Contrastes : texte/sol 15,3:1, texte
-     secondaire/carte 6,9:1, encre/tomate 6:1. */
-  --background: #181412;
-  --ground: #181412;
-  --foreground: #f3eadb;
-  --card: #241e1a;
-  --card-foreground: #f3eadb;
-  --popover: #241e1a;
-  --popover-foreground: #f3eadb;
-  --primary: #f0695e;
-  --primary-foreground: #1a1411;
-  --tomato: #f0695e;
+  /* Le grenier la nuit : un brun d'encre chaud plutôt qu'un noir neutre,
+     le vermillon éclairci. Contrastes : texte/sol 15,4:1, texte
+     secondaire/carte 7,2:1, encre/vermillon 6,5:1. */
+  --background: #17120f;
+  --ground: #17120f;
+  --foreground: #f2e9da;
+  --card: #221b17;
+  --card-foreground: #f2e9da;
+  --popover: #221b17;
+  --popover-foreground: #f2e9da;
+  --primary: #f07563;
+  --primary-foreground: #1a1310;
+  --tomato: #f07563;
   --ink: #0f0c0a;
-  --ink-foreground: #f3eadb;
+  --ink-foreground: #f2e9da;
   --teal: #4fb3ac;
-  --secondary: #2e2621;
-  --secondary-foreground: #f3eadb;
-  --muted: #2e2621;
-  --muted-foreground: #b3a595;
+  --secondary: #2c241f;
+  --secondary-foreground: #f2e9da;
+  --muted: #2c241f;
+  --muted-foreground: #b5a795;
   --accent: #352c26;
-  --accent-foreground: #f3eadb;
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: #3a312a;
+  --accent-foreground: #f2e9da;
+  --destructive: #f2877a;
+  --border: #3a2f28;
   --input: #4a3f36;
-  /* Focus en moutarde : 9,8:1 sur les cartes. */
-  --ring: #f5c04a;
-  --chart-1: #f0695e;
-  --chart-2: #f5c04a;
-  --chart-3: #4fb3ac;
-  --chart-4: #a77ad1;
-  --chart-5: #7aa3e0;
-  --sidebar: #181412;
-  --sidebar-foreground: #f3eadb;
-  --sidebar-primary: #f0695e;
-  --sidebar-primary-foreground: #1a1411;
-  --sidebar-accent: #2e2621;
-  --sidebar-accent-foreground: #f3eadb;
-  --sidebar-border: #3a312a;
-  --sidebar-ring: #f5c04a;
+  /* Focus en moutarde : 10:1 sur les cartes. */
+  --ring: #f2c14e;
+  --chart-1: #f07563;
+  --chart-2: #f2c14e;
+  --chart-3: #5fb394;
+  --chart-4: #d58aab;
+  --chart-5: #7fa8d1;
+  --sidebar: #17120f;
+  --sidebar-foreground: #f2e9da;
+  --sidebar-primary: #f07563;
+  --sidebar-primary-foreground: #1a1310;
+  --sidebar-accent: #2c241f;
+  --sidebar-accent-foreground: #f2e9da;
+  --sidebar-border: #3a2f28;
+  --sidebar-ring: #f2c14e;
 }
 
 @layer base {
@@ -259,6 +318,18 @@
      rem + vw (et pas vw seul) : le zoom du navigateur continue d'agir. */
   --text-title: clamp(1.875rem, 1.6193rem + 1.1364vw, 2.5rem);
   --text-title--line-height: 1.15;
+
+  /* ─── Ombres teintées d'encre ───
+     Classes `shadow-paper`, `shadow-box`, `shadow-lift`. Brunes et jamais
+     noires : sur le papier, une ombre grise salit. En sombre elles
+     disparaissent presque, et c'est voulu : la nuit, les surfaces se
+     détachent par leur luminosité (card plus claire que le sol).
+     - paper : une carte posée sur le kraft ;
+     - box   : une jaquette, comme une boîte posée sur l'étagère ;
+     - lift  : la même boîte soulevée (survol à la souris). */
+  --shadow-paper: 0 1px 0 rgb(42 33 27 / 0.06), 0 1px 2px rgb(42 33 27 / 0.08);
+  --shadow-box: 0 1px 1px rgb(42 33 27 / 0.1), 0 8px 16px -8px rgb(42 33 27 / 0.35);
+  --shadow-lift: 0 14px 28px -12px rgb(42 33 27 / 0.38);
 
   /* Décélération longue (« glide » sur kinetics.colorion.co). */
   --ease-glide: cubic-bezier(0.16, 1, 0.3, 1);

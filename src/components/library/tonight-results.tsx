@@ -25,13 +25,13 @@ import { cn } from "@/lib/utils";
 /** Couleur de la raison selon sa nature (cf. explainPick). */
 const REASON_STYLES: Record<PickReason["kind"], string> = {
   decouverte:
-    "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200",
+    "bg-prune-100 text-prune-800 dark:bg-prune-950 dark:text-prune-200",
   amortir:
     "bg-mustard-100 text-mustard-900 dark:bg-mustard-950 dark:text-mustard-200",
-  dormant: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
+  dormant: "bg-ardoise-100 text-ardoise-800 dark:bg-ardoise-950 dark:text-ardoise-200",
   recent: "bg-muted text-muted-foreground",
   "valeur-sure":
-    "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
+    "bg-sapin-100 text-sapin-800 dark:bg-sapin-950 dark:text-sapin-200",
 };
 
 /** Jeux affichés : au-delà, ce n'est plus une recommandation. */

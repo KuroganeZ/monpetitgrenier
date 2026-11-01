@@ -273,7 +273,7 @@ export function ExtensionsSection({
                       </span>
                       {ext.wishlist ? (
                         <Bookmark
-                          className="size-3.5 shrink-0 text-violet-600 dark:text-violet-400"
+                          className="size-3.5 shrink-0 text-prune-600 dark:text-prune-400"
                           aria-label="En wishlist"
                         />
                       ) : null}
@@ -354,7 +354,7 @@ export function ExtensionsSection({
                       {g.name}
                       {g.wishlist ? (
                         <Bookmark
-                          className="size-3.5 shrink-0 text-violet-600 dark:text-violet-400"
+                          className="size-3.5 shrink-0 text-prune-600 dark:text-prune-400"
                           aria-label="En wishlist"
                         />
                       ) : null}

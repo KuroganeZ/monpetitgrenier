@@ -102,14 +102,16 @@ export function GameCover({
           </Badge>
         ) : neverPlayed ? (
           // Jamais sorti de sa boîte : l'étiquette moutarde se repère d'un
-          // coup d'œil, le libellé dit pourquoi.
+          // coup d'œil. « À jouer » tient sur une boîte de téléphone ; le
+          // lecteur d'écran garde le terme de l'app, « Jamais sorti ».
           <Badge
             variant="toPlay"
             className={cn(onCover, "top-1.5")}
             title="Jamais sorti"
           >
             <Dices aria-hidden />
-            À jouer
+            <span aria-hidden>À jouer</span>
+            <span className="sr-only">Jamais sorti</span>
           </Badge>
         ) : null}
 

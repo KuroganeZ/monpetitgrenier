@@ -7,7 +7,8 @@
 // Variante `size` :
 //   - "default" : taille standard, utilisée dans la page de gestion des
 //     tags (cliquable, manipulable).
-//   - "sm" : version compacte (≈ 70% de la taille), utilisée partout où
+//   - "sm" : version compacte (padding réduit, texte de 12 px : le
+//     plancher de lisibilité de l'app), utilisée partout où
 //     les tags sont décoratifs (fiches, cards, dialogs). Évite de manger
 //     l'espace visuel quand un jeu a 4-5 tags.
 
@@ -39,7 +40,7 @@ export function TagBadge({ tag, size = "default", className }: Props) {
       className={cn(
         "font-normal",
         typeColorClasses(tag.category),
-        size === "sm" && "px-1.5 py-0 text-[10px] leading-4",
+        size === "sm" && "px-1.5 py-0 text-xs leading-4",
         className,
       )}
     >

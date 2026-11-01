@@ -104,6 +104,7 @@
   --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
+  --color-field: var(--field);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
@@ -165,8 +166,11 @@
   --destructive: #b42318;
   --border: #e6dac6;
   /* Sert aussi de fond (bg-input/50 des champs désactivés) : on le garde
-     clair. Une bordure de champ à 3:1 demandera son propre token. */
+     clair. Le contour des champs a son propre token, --field. */
   --input: #d6c8b1;
+  /* Contour des champs de saisie et des cases à cocher : WCAG demande
+     3:1 pour qu'on voie où taper. 3,2:1 sur le papier, 3,4:1 sur la carte. */
+  --field: #9a8770;
   /* Focus clavier = vermillon : 5,1:1 sur le papier (WCAG demande 3:1). */
   --ring: #b8402f;
   --chart-1: #e05a47;
@@ -213,6 +217,8 @@
   --destructive: #f2877a;
   --border: #3a2f28;
   --input: #4a3f36;
+  /* 3,6:1 sur la carte. */
+  --field: #807061;
   /* Focus en moutarde : 10:1 sur les cartes. */
   --ring: #f2c14e;
   --chart-1: #f07563;

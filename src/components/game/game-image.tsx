@@ -33,33 +33,58 @@ type Props = {
   thumbnailUrl: string | null;
   /** Largeur affichée, pour que le navigateur choisisse la bonne taille. */
   sizes: string;
+  /**
+   * "cover" (défaut) remplit le cadre quitte à rogner. "contain" montre
+   * la boîte entière : une boîte en largeur garde son titre, et les
+   * bandes vides sont comblées par la même image, floutée.
+   */
+  fit?: "cover" | "contain";
   className?: string;
 };
 
-export function GameImage({ imageUrl, thumbnailUrl, sizes, className }: Props) {
+export function GameImage({
+  imageUrl,
+  thumbnailUrl,
+  sizes,
+  fit = "cover",
+  className,
+}: Props) {
   // L'original d'abord : c'est l'optimiseur qui le réduit.
   const src = imageUrl ?? thumbnailUrl;
   if (!src) return null;
 
-  if (!isOptimizable(src)) {
-    return (
+  const optimizable = isOptimizable(src);
+  // Même adresse et même `sizes` que l'image nette : le navigateur ne la
+  // télécharge qu'une fois.
+  const picture = (imgClassName: string, decorative = false) =>
+    optimizable ? (
+      <Image
+        src={src}
+        alt=""
+        fill
+        sizes={sizes}
+        aria-hidden={decorative || undefined}
+        className={imgClassName}
+      />
+    ) : (
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={src}
         alt=""
         loading="lazy"
-        className={cn("absolute inset-0 size-full object-cover", className)}
+        aria-hidden={decorative || undefined}
+        className={cn("absolute inset-0 size-full", imgClassName)}
       />
+    );
+
+  if (fit === "contain") {
+    return (
+      <>
+        {picture("scale-125 object-cover opacity-60 blur-lg saturate-150", true)}
+        {picture(cn("object-contain", className))}
+      </>
     );
   }
 
-  return (
-    <Image
-      src={src}
-      alt=""
-      fill
-      sizes={sizes}
-      className={cn("object-cover", className)}
-    />
-  );
+  return picture(cn("object-cover", className));
 }

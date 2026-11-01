@@ -13,12 +13,13 @@
 // des composants client.
 
 import Link from "next/link";
-import { Dices, Puzzle, Star } from "lucide-react";
+import { BookmarkPlus, Dices, Puzzle, Star } from "lucide-react";
 import { ComplexityDots } from "@/components/game/complexity-dots";
 import { GameImage } from "@/components/game/game-image";
 import { LibraryColumnsPicker } from "@/components/game/library-columns-picker";
 import { LibraryTableRow } from "@/components/game/library-table-row";
 import { TagList } from "@/components/game/tag-list";
+import { Badge } from "@/components/ui/badge";
 import { formatRelativeTime } from "@/lib/format-date";
 import {
   formatBggRating,
@@ -205,9 +206,10 @@ function GameRow({
                       >
                         {ext.name}
                         {ext.wishlist ? (
-                          <span className="rounded-full bg-prune-100 px-1.5 text-[10px] text-prune-700 dark:bg-prune-950 dark:text-prune-300">
-                            wishlist
-                          </span>
+                          <Badge variant="wish">
+                            <BookmarkPlus aria-hidden />
+                            Wishlist
+                          </Badge>
                         ) : null}
                       </Link>
                     </li>

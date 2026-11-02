@@ -4,6 +4,7 @@ import {
   formatPlayDate,
   formatSinceShort,
   formatTicketDate,
+  formatTicketParts,
 } from "./format-date";
 
 describe("formatSinceShort", () => {
@@ -55,5 +56,17 @@ describe("formatPlayDate", () => {
     expect(formatPlayDate(new Date("2026-10-20T12:00:00Z"))).toBe(
       "Mardi 20 octobre",
     );
+  });
+});
+
+describe("formatTicketParts", () => {
+  it("découpe la date du billet, heure de Paris", () => {
+    // 18 h 30 UTC un samedi de novembre = 19 h 30 à Paris.
+    expect(formatTicketParts(new Date("2026-11-07T18:30:00Z"))).toEqual({
+      weekday: "sam.",
+      day: "7",
+      month: "nov.",
+      time: "19 h 30",
+    });
   });
 });

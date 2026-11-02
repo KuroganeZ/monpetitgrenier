@@ -9,15 +9,21 @@
 //
 // Le message pré-formatté contient titre + date + lieu + URL, prêt à
 // envoyer sans rien retoucher.
+//
+// À côté, un QR code à montrer à table : l'ami qui arrive sans avoir reçu
+// le lien le scanne sur ton téléphone. Généré dans le navigateur (lib
+// qrcode, déjà utilisée par l'aide de jeu), aucun appel externe.
 
 "use client";
 
 import { useState } from "react";
+import QRCode from "qrcode";
 import {
   Check,
   Copy,
   MessageCircle,
   MessageSquare,
+  QrCode,
   Share2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -64,6 +70,22 @@ function buildShareMessage(
 export function ShareLink({ shareCode, title, date, location }: Props) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [qr, setQr] = useState<string | null>(null);
+  const [qrOpen, setQrOpen] = useState(false);
+
+  async function openQr() {
+    try {
+      setQr(
+        await QRCode.toDataURL(buildShareUrl(shareCode), {
+          width: 280,
+          margin: 1,
+        }),
+      );
+    } catch {
+      setQr(null);
+    }
+    setQrOpen(true);
+  }
 
   async function copyLink() {
     const url = buildShareUrl(shareCode);
@@ -108,13 +130,54 @@ export function ShareLink({ shareCode, title, date, location }: Props) {
         <Button
           type="button"
           size="sm"
-          onClick={() => setOpen(true)}
+          variant="outline"
+          onClick={openQr}
           className="ml-auto shrink-0"
+          aria-label="Afficher le QR code de l'invitation"
+        >
+          <QrCode />
+          <span className="hidden min-[400px]:inline">QR code</span>
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => setOpen(true)}
+          className="shrink-0"
         >
           <Share2 />
           Partager
         </Button>
       </div>
+
+      <Dialog open={qrOpen} onOpenChange={setQrOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Scanne pour rejoindre</DialogTitle>
+            <DialogDescription>
+              {title} · {formatNightDate(date)}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center gap-3">
+            {qr ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={qr}
+                alt={`QR code vers l'invitation « ${title} »`}
+                width={280}
+                height={280}
+                className="rounded-lg border bg-white p-2"
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Le QR code n&apos;a pas pu être créé : partage le lien.
+              </p>
+            )}
+            <p className="break-all text-center font-mono text-xs text-muted-foreground">
+              {buildShareUrl(shareCode)}
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">

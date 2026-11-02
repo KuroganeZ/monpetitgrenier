@@ -663,6 +663,46 @@ export async function setGamesPlayedBefore(
 }
 
 /**
+ * Ajoute (add) ou retire un tag sur plusieurs jeux. `updated` compte les
+ * jeux qui ont vraiment changé : ceux qui l'avaient déjà (ou pas) sont
+ * dans `skipped`. Lève une erreur si le tag n'existe plus.
+ */
+export async function setTagOnGames(
+  ids: string[],
+  typeId: string,
+  add: boolean,
+): Promise<BulkResult> {
+  return db.$transaction(async (tx) => {
+    const tagged = await tx.game.count({
+      where: { id: { in: ids }, types: { some: { id: typeId } } },
+    });
+    const existing = await tx.game.count({ where: { id: { in: ids } } });
+    const refs = ids.map((id) => ({ id }));
+    await tx.gameType.update({
+      where: { id: typeId },
+      data: { games: add ? { connect: refs } : { disconnect: refs } },
+    });
+    const updated = add ? existing - tagged : tagged;
+    return { updated, skipped: ids.length - updated };
+  });
+}
+
+/**
+ * Range plusieurs jeux au même endroit (« étagère salon »), ou vide leur
+ * rangement (null).
+ */
+export async function setGamesStorage(
+  ids: string[],
+  storageLocation: string | null,
+): Promise<BulkResult> {
+  const { count } = await db.game.updateMany({
+    where: { id: { in: ids } },
+    data: { storageLocation },
+  });
+  return { updated: count, skipped: ids.length - count };
+}
+
+/**
  * Passe plusieurs jeux en wishlist ou en collection. Ceux qui y sont déjà
  * ne bougent pas ; un jeu prêté reste en collection (il est chez un ami,
  * pas sur une liste d'envies).

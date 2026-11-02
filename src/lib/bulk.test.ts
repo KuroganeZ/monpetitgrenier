@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { countGames, describeBulkResult, plural } from "./bulk";
-import { gameIdsSchema } from "./validation/bulk";
+import {
+  gameIdsSchema,
+  storageLocationSchema,
+  typeIdSchema,
+} from "./validation/bulk";
 
 describe("countGames", () => {
   it("accorde le pluriel", () => {
@@ -46,5 +50,30 @@ describe("gameIdsSchema", () => {
   it("refuse plus de 500 jeux", () => {
     const ids = Array.from({ length: 501 }, (_, i) => `g${i}`);
     expect(gameIdsSchema.safeParse(ids).success).toBe(false);
+  });
+});
+
+describe("storageLocationSchema", () => {
+  it("garde un rangement, sans espaces autour", () => {
+    expect(storageLocationSchema.parse("  Étagère salon ")).toBe(
+      "Étagère salon",
+    );
+  });
+
+  it("vide = retirer le rangement", () => {
+    expect(storageLocationSchema.parse("   ")).toBeNull();
+  });
+
+  it("refuse plus de 120 caractères", () => {
+    expect(storageLocationSchema.safeParse("x".repeat(121)).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("typeIdSchema", () => {
+  it("demande un tag", () => {
+    expect(typeIdSchema.safeParse("").success).toBe(false);
+    expect(typeIdSchema.parse("tag-coop")).toBe("tag-coop");
   });
 });

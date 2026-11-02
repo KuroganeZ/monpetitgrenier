@@ -31,12 +31,16 @@ import {
   ListChecks,
   Loader2,
   MapPin,
+  Star,
   Tag,
+  Trash2,
   Undo2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { BulkDeleteDialog } from "@/components/library/bulk-delete-dialog";
+import { BulkRatingDialog } from "@/components/library/bulk-rating-dialog";
 import { BulkStorageDialog } from "@/components/library/bulk-storage-dialog";
 import {
   BulkTagDialog,
@@ -65,6 +69,11 @@ type Props = {
     add: boolean,
   ) => Promise<BulkResult>;
   setStorageAction: (ids: string[], place: string) => Promise<BulkResult>;
+  setRatingAction: (
+    ids: string[],
+    rating: number | null,
+  ) => Promise<BulkResult>;
+  deleteAction: (ids: string[]) => Promise<BulkResult>;
   children: React.ReactNode;
 };
 
@@ -81,6 +90,8 @@ export function LibrarySelection({
   places,
   setTagAction,
   setStorageAction,
+  setRatingAction,
+  deleteAction,
   children,
 }: Props) {
   const router = useRouter();
@@ -88,7 +99,9 @@ export function LibrarySelection({
   const [picked, setPicked] = useState<string[]>([]);
   // Fenêtre ouverte depuis la barre (tag ou rangement). La barre se cache
   // pendant ce temps : elle passerait sinon par-dessus le panneau.
-  const [dialog, setDialog] = useState<"tag" | "storage" | null>(null);
+  const [dialog, setDialog] = useState<
+    "tag" | "storage" | "rating" | "delete" | null
+  >(null);
   const [isPending, startTransition] = useTransition();
   // Annonce aux lecteurs d'écran (la coche, elle, n'est que visuelle).
   const [announce, setAnnounce] = useState("");
@@ -324,6 +337,18 @@ export function LibrarySelection({
               disabled={n === 0 || isPending}
               onClick={() => setDialog("storage")}
             />
+            <ActionButton
+              icon={Star}
+              label="Noter"
+              disabled={n === 0 || isPending}
+              onClick={() => setDialog("rating")}
+            />
+            <ActionButton
+              icon={Trash2}
+              label="Supprimer"
+              disabled={n === 0 || isPending}
+              onClick={() => setDialog("delete")}
+            />
             {isPending ? (
               <Loader2
                 className="size-5 shrink-0 animate-spin self-center text-muted-foreground"
@@ -367,6 +392,34 @@ export function LibrarySelection({
                 ? `${countGames(k)} ${plural(k, "rangé")} : ${place.trim()}`
                 : `Rangement retiré de ${countGames(k)}`,
             (k) => `${countGames(k)} ${plural(k, "inchangé")}`,
+          )
+        }
+      />
+      <BulkRatingDialog
+        open={dialog === "rating"}
+        onOpenChange={(open) => setDialog(open ? "rating" : null)}
+        count={n}
+        onApply={(rating) =>
+          run(
+            () => setRatingAction(selected, rating),
+            (k) =>
+              rating == null
+                ? `Note effacée sur ${countGames(k)}`
+                : `${countGames(k)} ${plural(k, "noté")} ${rating} sur 5`,
+            (k) =>
+              `${countGames(k)} ${k > 1 ? "avaient" : "avait"} déjà cette note`,
+          )
+        }
+      />
+      <BulkDeleteDialog
+        open={dialog === "delete"}
+        onOpenChange={(open) => setDialog(open ? "delete" : null)}
+        count={n}
+        onConfirm={() =>
+          run(
+            () => deleteAction(selected),
+            (k) => `${countGames(k)} ${plural(k, "supprimé")}`,
+            (k) => `${countGames(k)} ${plural(k, "gardé")} (dans une soirée)`,
           )
         }
       />

@@ -698,6 +698,52 @@ export async function setTagOnGames(
 }
 
 /**
+ * Note perso posée sur plusieurs jeux d'un coup (null = effacer). Mêmes
+ * règles que setPersonalRating : pas de ligne vide créée pour effacer.
+ * En transaction : les notes existantes sont mises à jour, les autres
+ * créées.
+ */
+export async function setGamesRating(
+  ids: string[],
+  rating: number | null,
+  ownerId: string,
+): Promise<BulkResult> {
+  return db.$transaction(async (tx) => {
+    const games = await tx.game.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, personalNote: { select: { rating: true } } },
+    });
+    const changing = games.filter((g) => (g.personalNote?.rating ?? null) !== rating);
+    const withNote = changing.filter((g) => g.personalNote).map((g) => g.id);
+    const withoutNote = changing.filter((g) => !g.personalNote).map((g) => g.id);
+
+    await tx.personalGameNote.updateMany({
+      where: { gameId: { in: withNote } },
+      data: { rating },
+    });
+    if (rating != null && withoutNote.length > 0) {
+      await tx.personalGameNote.createMany({
+        data: withoutNote.map((gameId) => ({ gameId, userId: ownerId, rating })),
+      });
+    }
+    return { updated: changing.length, skipped: ids.length - changing.length };
+  });
+}
+
+/**
+ * Supprime plusieurs jeux, avec les règles de deleteGame : un jeu présent
+ * dans une soirée (à venir ou passée) est gardé et compté dans `skipped`.
+ */
+export async function deleteGames(ids: string[]): Promise<BulkResult> {
+  let updated = 0;
+  for (const id of ids) {
+    const result = await deleteGame(id);
+    if (result.ok) updated++;
+  }
+  return { updated, skipped: ids.length - updated };
+}
+
+/**
  * Range plusieurs jeux au même endroit (« étagère salon »), ou vide leur
  * rangement (null).
  */

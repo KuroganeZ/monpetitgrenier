@@ -69,6 +69,28 @@ describe("pickTonight", () => {
     expect(ids).toEqual(["classique", "neuf"]);
   });
 
+  it("« valeur sûre » : les mieux notés d'abord, les non notés entre 3★ et 2★", () => {
+    const games = [
+      game({ id: "bof", rating: 2 }),
+      game({ id: "inconnu", rating: null }),
+      game({ id: "coeur", rating: 5 }),
+      game({ id: "sympa", rating: 3 }),
+      game({ id: "neuf", neverPlayed: true, rating: 5 }),
+    ];
+    const ids = pickTonight(games, { players: 3, maxMinutes: null, mood: "tous", envie: "sur" }).map((g) => g.id);
+    // Les déjà-joués d'abord (même un 5★ jamais sorti passe après).
+    expect(ids).toEqual(["coeur", "sympa", "inconnu", "bof", "neuf"]);
+  });
+
+  it("« peu importe » ne trie pas par note", () => {
+    const games = [
+      game({ id: "simple", complexity: 1, rating: 2 }),
+      game({ id: "coeur", complexity: 3, rating: 5 }),
+    ];
+    const ids = pickTonight(games, { players: 3, maxMinutes: null, mood: "tous", envie: "tous" }).map((g) => g.id);
+    expect(ids).toEqual(["simple", "coeur"]);
+  });
+
   it("« nouveauté » remonte les jamais-sortis", () => {
     const games = [
       game({ id: "classique", neverPlayed: false }),
@@ -107,6 +129,38 @@ describe("explainPick", () => {
       kind: "decouverte",
       label: "Jamais sorti de sa boîte",
     });
+  });
+
+  it("5★ → coup de cœur, avant l'amortissement", () => {
+    const g = game({
+      id: "coeur",
+      rating: 5,
+      playCount: 1,
+      priceCents: 6000,
+      lastPlayedAt: daysAgo(10),
+    });
+    expect(explainPick(g, NOW)).toEqual({
+      kind: "coup-de-coeur",
+      label: "Coup de cœur",
+    });
+  });
+
+  it("5★ qui dort → le délai dans la même phrase", () => {
+    const g = game({ id: "coeur", rating: 5, lastPlayedAt: daysAgo(200) });
+    expect(explainPick(g, NOW)).toEqual({
+      kind: "coup-de-coeur",
+      label: "Coup de cœur, pas sorti depuis 6 mois",
+    });
+  });
+
+  it("5★ jamais sorti → reste une découverte", () => {
+    const g = game({ id: "neuf", rating: 5, neverPlayed: true });
+    expect(explainPick(g, NOW).kind).toBe("decouverte");
+  });
+
+  it("4★ → pas de coup de cœur", () => {
+    const g = game({ id: "bien", rating: 4, lastPlayedAt: daysAgo(10) });
+    expect(explainPick(g, NOW).kind).not.toBe("coup-de-coeur");
   });
 
   it("jamais joué ET payé → mentionne l'argent déjà dépensé", () => {

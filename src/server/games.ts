@@ -378,6 +378,23 @@ export async function setPersonalRating(
 }
 
 /** Jeux importés de BGG, pour « Mettre à jour depuis BGG ». */
+/**
+ * Résumé pour la carte BoardGameGeek des Paramètres : combien de jeux
+ * viennent de BGG, et quand le dernier a été ajouté. On n'enregistre pas
+ * la date des imports : la création du jeu le plus récent en tient lieu.
+ */
+export async function getBggSummary(): Promise<{
+  count: number;
+  lastAddedAt: Date | null;
+}> {
+  const { _count, _max } = await db.game.aggregate({
+    where: { bggId: { not: null } },
+    _count: true,
+    _max: { createdAt: true },
+  });
+  return { count: _count, lastAddedAt: _max.createdAt };
+}
+
 export async function listBggGames(): Promise<
   Array<{ id: string; bggId: number; thumbnailUrl: string | null }>
 > {

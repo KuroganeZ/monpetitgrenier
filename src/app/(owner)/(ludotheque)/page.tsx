@@ -186,6 +186,7 @@ export default async function LudothequePage({ searchParams }: Props) {
       href: g.wishlist ? `/wishlist/${g.id}` : `/library/${g.id}`,
       wishlist: g.wishlist,
       hasAid: aids.has(g.id),
+      rating: g.personalNote?.rating ?? null,
     };
   }
   const quickNight = nextNight

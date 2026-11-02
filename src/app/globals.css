@@ -2,7 +2,20 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* Mode sombre : choisi (classe « dark » sur <html>), ou suivi de
+   l'appareil quand le thème est sur Auto (classe « system »). Le même
+   variant sert aux utilitaires dark: et aux couleurs plus bas, écrites
+   une seule fois. */
+@custom-variant dark {
+  &:is(.dark, .dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:is(.system, .system *) {
+      @slot;
+    }
+  }
+}
 
 @theme inline {
   --color-background: var(--background);
@@ -189,51 +202,58 @@
   --sidebar-accent-foreground: #2a211b;
   --sidebar-border: #e6dac6;
   --sidebar-ring: #b8402f;
+  /* Sélection de texte à la marque plutôt que le bleu système. */
+  --selection: --theme(--color-mustard-200);
+  --selection-foreground: --theme(--color-mustard-950);
 }
 
-.dark {
-  /* Le grenier la nuit : un brun d'encre chaud plutôt qu'un noir neutre,
-     le vermillon éclairci. Contrastes : texte/sol 15,4:1, texte
-     secondaire/carte 7,2:1, encre/vermillon 6,5:1. */
-  --background: #17120f;
-  --ground: #17120f;
-  --foreground: #f2e9da;
-  --card: #221b17;
-  --card-foreground: #f2e9da;
-  --popover: #221b17;
-  --popover-foreground: #f2e9da;
-  --primary: #f07563;
-  --primary-foreground: #1a1310;
-  --tomato: #f07563;
-  --ink: #0f0c0a;
-  --ink-foreground: #f2e9da;
-  --teal: #4fb3ac;
-  --secondary: #2c241f;
-  --secondary-foreground: #f2e9da;
-  --muted: #2c241f;
-  --muted-foreground: #b5a795;
-  --accent: #352c26;
-  --accent-foreground: #f2e9da;
-  --destructive: #f2877a;
-  --border: #3a2f28;
-  --input: #4a3f36;
-  /* 3,6:1 sur la carte. */
-  --field: #807061;
-  /* Focus en moutarde : 10:1 sur les cartes. */
-  --ring: #f2c14e;
-  --chart-1: #f07563;
-  --chart-2: #f2c14e;
-  --chart-3: #5fb394;
-  --chart-4: #d58aab;
-  --chart-5: #7fa8d1;
-  --sidebar: #17120f;
-  --sidebar-foreground: #f2e9da;
-  --sidebar-primary: #f07563;
-  --sidebar-primary-foreground: #1a1310;
-  --sidebar-accent: #2c241f;
-  --sidebar-accent-foreground: #f2e9da;
-  --sidebar-border: #3a2f28;
-  --sidebar-ring: #f2c14e;
+:root {
+  @variant dark {
+    /* Le grenier la nuit : un brun d'encre chaud plutôt qu'un noir neutre,
+       le vermillon éclairci. Contrastes : texte/sol 15,4:1, texte
+       secondaire/carte 7,2:1, encre/vermillon 6,5:1. */
+    --background: #17120f;
+    --ground: #17120f;
+    --foreground: #f2e9da;
+    --card: #221b17;
+    --card-foreground: #f2e9da;
+    --popover: #221b17;
+    --popover-foreground: #f2e9da;
+    --primary: #f07563;
+    --primary-foreground: #1a1310;
+    --tomato: #f07563;
+    --ink: #0f0c0a;
+    --ink-foreground: #f2e9da;
+    --teal: #4fb3ac;
+    --secondary: #2c241f;
+    --secondary-foreground: #f2e9da;
+    --muted: #2c241f;
+    --muted-foreground: #b5a795;
+    --accent: #352c26;
+    --accent-foreground: #f2e9da;
+    --destructive: #f2877a;
+    --border: #3a2f28;
+    --input: #4a3f36;
+    /* 3,6:1 sur la carte. */
+    --field: #807061;
+    /* Focus en moutarde : 10:1 sur les cartes. */
+    --ring: #f2c14e;
+    --chart-1: #f07563;
+    --chart-2: #f2c14e;
+    --chart-3: #5fb394;
+    --chart-4: #d58aab;
+    --chart-5: #7fa8d1;
+    --sidebar: #17120f;
+    --sidebar-foreground: #f2e9da;
+    --sidebar-primary: #f07563;
+    --sidebar-primary-foreground: #1a1310;
+    --sidebar-accent: #2c241f;
+    --sidebar-accent-foreground: #f2e9da;
+    --sidebar-border: #3a2f28;
+    --sidebar-ring: #f2c14e;
+    --selection: --theme(--color-mustard-800);
+    --selection-foreground: --theme(--color-mustard-50);
+  }
 }
 
 @layer base {
@@ -252,9 +272,9 @@
        l'élément, coins arrondis compris. Les éléments tactiles portent
        leur propre état pressé (active:), plus discret et à la marque. */
     -webkit-tap-highlight-color: transparent;
-  }
-  .dark {
-    color-scheme: dark;
+    @variant dark {
+      color-scheme: dark;
+    }
   }
 
   /* Focus clavier : un contour ambre net, commun à tout ce qui n'a pas
@@ -274,12 +294,9 @@
     outline-offset: -2px;
   }
 
-  /* Sélection de texte à la marque plutôt que le bleu système. */
   ::selection {
-    @apply bg-mustard-200 text-mustard-950;
-  }
-  .dark ::selection {
-    @apply bg-mustard-800 text-mustard-50;
+    background-color: var(--selection);
+    color: var(--selection-foreground);
   }
   /* Titres de page en Fraunces (display serif). Les labels de section
      (h2 uppercase) restent en sans — le contraste fait la hiérarchie. */

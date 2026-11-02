@@ -64,13 +64,13 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Classe du thème sur <html> : « dark », « light » ou « system » (le
+  // variant dark: de globals.css suit alors le réglage de l'appareil).
   const theme = await getTheme();
   return (
     <html
       lang="fr"
-      className={`${figtree.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased ${
-        theme === "dark" ? "dark" : ""
-      }`}
+      className={`${figtree.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased ${theme}`}
     >
       <body className="min-h-full flex flex-col">
         {children}

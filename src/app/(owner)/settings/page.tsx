@@ -5,7 +5,7 @@ import { GameTypesManager } from "@/components/settings/game-types-manager";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getTheme } from "@/lib/theme-cookie";
 import { listGameTypes } from "@/server/game-types";
-import { toggleThemeAction } from "@/app/theme-actions";
+import { setThemeAction } from "@/app/theme-actions";
 import { BggRefreshButton } from "@/components/settings/bgg-refresh-button";
 import {
   refreshFromBggAction,
@@ -34,10 +34,10 @@ export default async function SettingsPage() {
         <div>
           <h2 className="text-lg font-medium">Apparence</h2>
           <p className="text-sm text-muted-foreground">
-            Bascule entre mode clair et sombre.
+            Auto suit le réglage clair ou sombre de ton appareil.
           </p>
         </div>
-        <ThemeToggle current={theme} toggleAction={toggleThemeAction} />
+        <ThemeToggle current={theme} setThemeAction={setThemeAction} />
       </section>
 
       <section className="space-y-3">

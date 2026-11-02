@@ -24,7 +24,9 @@ import { Badge } from "@/components/ui/badge";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { TagBadge } from "@/components/game/tag-badge";
+import { formatPrice } from "@/lib/format-game";
 import { formatLoanAge, loanAge } from "@/lib/loans";
+import { WISH_PRIORITY_LABELS } from "@/lib/wishes";
 import type { GameWithNote } from "@/server/games";
 
 type Props = {
@@ -69,6 +71,9 @@ export function GameDetailHero({
   // Jamais sorti : ni partie au journal, ni « déjà joué avant ». Sans
   // objet pour un jeu de la wishlist, qu'on n'a pas encore.
   const neverPlayed = !game.wishlist && totalPlayed === 0 && !game.playedBefore;
+  // Envie : sa priorité et le prix repéré, choses du propriétaire.
+  const wishPriority = game.wishlist ? game.personalNote?.wishPriority : null;
+  const wishPrice = game.wishlist ? game.personalNote?.priceCents : null;
   // Prêt en cours : affaire du propriétaire, pas des invités.
   const loan = showLibraryLinks ? game.loans[0] : undefined;
   const coverSrc = game.imageUrl ?? game.thumbnailUrl;
@@ -122,6 +127,14 @@ export function GameDetailHero({
                 <Badge variant="wish">
                   <BookmarkPlus aria-hidden />
                   Wishlist
+                  {wishPriority
+                    ? ` · ${WISH_PRIORITY_LABELS[wishPriority]}`
+                    : null}
+                </Badge>
+              ) : null}
+              {showLibraryLinks && wishPrice != null ? (
+                <Badge variant="outline" className="rounded-sm tabular-nums">
+                  Prix repéré ~{formatPrice(wishPrice)}
                 </Badge>
               ) : null}
               {loan ? (

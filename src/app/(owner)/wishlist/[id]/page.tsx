@@ -22,6 +22,7 @@ import {
   toggleWishlistAction,
   unlinkExtensionAction,
 } from "./actions";
+import { setWishSettingsAction } from "@/app/(owner)/listes/actions";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -76,6 +77,7 @@ export default async function WishlistGameDetailPage({
       activeTab={activeTab}
       pathname={`/wishlist/${id}`}
       searchParams={sp}
+      wishSettingsAction={setWishSettingsAction}
     />
   );
 }

@@ -1,6 +1,9 @@
-// Onglet « Envies » de Mes listes : les jeux repérés, du plus récent au
-// plus ancien, avec le prix noté s'il y en a un, et le geste attendu :
-// « Je l'ai ! », qui range le jeu dans la ludothèque sans quitter la liste.
+// Onglet « Envies » de Mes listes : les jeux repérés, par priorité (Très
+// envie d'abord) puis du plus récent au plus ancien, avec le prix repéré
+// s'il y en a un, et le geste attendu : « Je l'ai ! », qui range le jeu
+// dans la ludothèque sans quitter la liste.
+//
+// Le badge de priorité ouvre « Priorité et prix ».
 
 import Link from "next/link";
 import { Bookmark } from "lucide-react";
@@ -11,6 +14,10 @@ import {
   type ToggleWishlistAction,
 } from "@/components/game/toggle-wishlist-button";
 import { BoxThumb } from "@/components/lists/box-thumb";
+import {
+  WishSettingsDialog,
+  type WishSettingsAction,
+} from "@/components/lists/wish-settings-dialog";
 import { formatRelativeTime } from "@/lib/format-date";
 import { formatDuration, formatPlayers, formatPrice } from "@/lib/format-game";
 import { gameHref } from "@/lib/lists";
@@ -19,9 +26,10 @@ import type { Wish } from "@/server/lists";
 type Props = {
   wishes: Wish[];
   toggleAction: ToggleWishlistAction;
+  settingsAction: WishSettingsAction;
 };
 
-export function WishList({ wishes, toggleAction }: Props) {
+export function WishList({ wishes, toggleAction, settingsAction }: Props) {
   if (wishes.length === 0) {
     return (
       <EmptyState
@@ -46,18 +54,23 @@ export function WishList({ wishes, toggleAction }: Props) {
         const duration = formatDuration(wish.durationMin, wish.durationMax);
         const price = wish.personalNote?.priceCents;
         return (
-          <li key={wish.id} className="flex items-center gap-2 pr-3">
-            {/* Le lien couvre le jeu ; « Je l'ai ! » reste à côté, hors du
-                lien (un bouton dans un lien égare les lecteurs d'écran). */}
-            <Link
-              href={gameHref(wish)}
-              className="flex min-h-20 min-w-0 flex-1 items-center gap-3 py-3 pl-3 transition active:bg-muted/50 md:hover:bg-muted/40"
-            >
+          // Le lien est sur le nom, et son ::after couvre toute la ligne :
+          // la ligne entière mène à la fiche, mais le badge de priorité et
+          // « Je l'ai ! » restent hors du lien (un bouton dans un lien
+          // égare les lecteurs d'écran). Ils passent au-dessus (z-10).
+          <li
+            key={wish.id}
+            className="relative flex items-center gap-2 pr-3 transition has-[a:active]:bg-muted/50 md:has-[a:hover]:bg-muted/40"
+          >
+            <div className="flex min-h-20 min-w-0 flex-1 items-center gap-3 py-3 pl-3">
               <BoxThumb game={wish} px={56} />
-              <span className="min-w-0 flex-1 space-y-0.5">
-                <span className="block truncate font-semibold">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <Link
+                  href={gameHref(wish)}
+                  className="block truncate font-semibold outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
+                >
                   {wish.name}
-                </span>
+                </Link>
                 {wish.parentGame ? (
                   <span className="block truncate text-xs text-muted-foreground">
                     Extension de {wish.parentGame.name}
@@ -70,6 +83,18 @@ export function WishList({ wishes, toggleAction }: Props) {
                   {duration ? (
                     <span className="tabular-nums">{duration}</span>
                   ) : null}
+                </span>
+                {/* Priorité et prix côte à côte : c'est ce que règle le
+                    badge. */}
+                <span className="flex items-center gap-2.5 py-0.5 text-xs">
+                  <WishSettingsDialog
+                    gameId={wish.id}
+                    gameName={wish.name}
+                    priority={wish.personalNote?.wishPriority ?? null}
+                    priceCents={price ?? null}
+                    action={settingsAction}
+                    trigger="badge"
+                  />
                   {price != null ? (
                     <span className="font-semibold text-foreground tabular-nums">
                       ~{formatPrice(price)}
@@ -79,16 +104,18 @@ export function WishList({ wishes, toggleAction }: Props) {
                 <span className="block text-xs text-muted-foreground">
                   Ajouté {formatRelativeTime(wish.createdAt)}
                 </span>
-              </span>
-            </Link>
-            <ToggleWishlistButton
-              gameId={wish.id}
-              isWishlist
-              action={toggleAction}
-              prominent
-              stayOnPage
-              gameName={wish.name}
-            />
+              </div>
+            </div>
+            <div className="relative z-10">
+              <ToggleWishlistButton
+                gameId={wish.id}
+                isWishlist
+                action={toggleAction}
+                prominent
+                stayOnPage
+                gameName={wish.name}
+              />
+            </div>
           </li>
         );
       })}

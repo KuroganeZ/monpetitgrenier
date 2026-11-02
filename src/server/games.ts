@@ -268,7 +268,8 @@ export async function createGame(
 /**
  * Met à jour un jeu existant + sa note personnelle.
  * - Si le nom change, on régénère le slug (en cherchant un slug libre).
- * - Note perso : upsert si rating/comment présent, delete sinon.
+ * - Note perso : upsert si note/commentaire/prix présent, delete sinon
+ *   (sauf si une priorité d'envie la garde en vie).
  */
 export async function updateGame(
   id: string,
@@ -334,7 +335,16 @@ export async function updateGame(
         },
       });
     } else {
-      await tx.personalGameNote.deleteMany({ where: { gameId: id } });
+      // Plus de note, de commentaire ni de prix. La priorité d'envie, qui
+      // ne passe pas par ce formulaire (Mes listes → Priorité et prix),
+      // survit : on ne supprime la ligne que si elle n'en a pas.
+      await tx.personalGameNote.deleteMany({
+        where: { gameId: id, wishPriority: null },
+      });
+      await tx.personalGameNote.updateMany({
+        where: { gameId: id },
+        data: { rating: null, comment: null, priceCents: null },
+      });
     }
   });
 
@@ -658,6 +668,46 @@ export async function setGamesPlayedBefore(
   const { count } = await db.game.updateMany({
     where: playedBefore ? { id: { in: ids }, wishlist: false } : { id: { in: ids } },
     data: { playedBefore },
+  });
+  return { updated: count, skipped: ids.length - count };
+}
+
+/**
+ * Ajoute (add) ou retire un tag sur plusieurs jeux. `updated` compte les
+ * jeux qui ont vraiment changé : ceux qui l'avaient déjà (ou pas) sont
+ * dans `skipped`. Lève une erreur si le tag n'existe plus.
+ */
+export async function setTagOnGames(
+  ids: string[],
+  typeId: string,
+  add: boolean,
+): Promise<BulkResult> {
+  return db.$transaction(async (tx) => {
+    const tagged = await tx.game.count({
+      where: { id: { in: ids }, types: { some: { id: typeId } } },
+    });
+    const existing = await tx.game.count({ where: { id: { in: ids } } });
+    const refs = ids.map((id) => ({ id }));
+    await tx.gameType.update({
+      where: { id: typeId },
+      data: { games: add ? { connect: refs } : { disconnect: refs } },
+    });
+    const updated = add ? existing - tagged : tagged;
+    return { updated, skipped: ids.length - updated };
+  });
+}
+
+/**
+ * Range plusieurs jeux au même endroit (« étagère salon »), ou vide leur
+ * rangement (null).
+ */
+export async function setGamesStorage(
+  ids: string[],
+  storageLocation: string | null,
+): Promise<BulkResult> {
+  const { count } = await db.game.updateMany({
+    where: { id: { in: ids } },
+    data: { storageLocation },
   });
   return { updated: count, skipped: ids.length - count };
 }

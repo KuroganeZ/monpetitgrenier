@@ -70,7 +70,9 @@ import {
 } from "@/app/(owner)/nights/[id]/actions";
 import {
   setGamesPlayedBeforeAction,
+  setGamesStorageAction,
   setGamesWishlistAction,
+  setTagOnGamesAction,
 } from "./selection-actions";
 import {
   getPlayAggregates,
@@ -493,6 +495,16 @@ export default async function LudothequePage({ searchParams }: Props) {
                 setPlayedBeforeAction={setGamesPlayedBeforeAction}
                 setWishlistAction={setGamesWishlistAction}
                 proposeAction={proposeGamesAction}
+                tags={allTypes}
+                places={[
+                  ...new Set(
+                    allGames.flatMap((g) =>
+                      g.storageLocation ? [g.storageLocation] : [],
+                    ),
+                  ),
+                ].sort((a, b) => a.localeCompare(b, "fr"))}
+                setTagAction={setTagOnGamesAction}
+                setStorageAction={setGamesStorageAction}
               >
                 {filters.view === "table" ? (
                   <LibraryTable

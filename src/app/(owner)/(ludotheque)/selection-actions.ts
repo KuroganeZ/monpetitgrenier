@@ -7,10 +7,16 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { logger } from "@/lib/logger";
-import { gameIdsSchema } from "@/lib/validation/bulk";
+import {
+  gameIdsSchema,
+  storageLocationSchema,
+  typeIdSchema,
+} from "@/lib/validation/bulk";
 import {
   setGamesPlayedBefore,
+  setGamesStorage,
   setGamesWishlist,
+  setTagOnGames,
   type BulkResult,
 } from "@/server/games";
 
@@ -62,5 +68,40 @@ export async function setGamesWishlistAction(
 ): Promise<BulkActionResult> {
   return runBulk("setGamesWishlistAction", gameIds, (ids) =>
     setGamesWishlist(ids, wishlist === true),
+  );
+}
+
+/** Ajoute (add = true) ou retire un tag sur la sélection. */
+export async function setTagOnGamesAction(
+  gameIds: string[],
+  typeId: string,
+  add: boolean,
+): Promise<BulkActionResult> {
+  const tag = typeIdSchema.safeParse(typeId);
+  if (!tag.success) {
+    return {
+      ok: false,
+      error: tag.error.issues[0]?.message ?? "Tag invalide.",
+    };
+  }
+  return runBulk("setTagOnGamesAction", gameIds, (ids) =>
+    setTagOnGames(ids, tag.data, add === true),
+  );
+}
+
+/** Range la sélection au même endroit ; vide = retirer le rangement. */
+export async function setGamesStorageAction(
+  gameIds: string[],
+  storageLocation: string,
+): Promise<BulkActionResult> {
+  const place = storageLocationSchema.safeParse(storageLocation);
+  if (!place.success) {
+    return {
+      ok: false,
+      error: place.error.issues[0]?.message ?? "Rangement invalide.",
+    };
+  }
+  return runBulk("setGamesStorageAction", gameIds, (ids) =>
+    setGamesStorage(ids, place.data),
   );
 }

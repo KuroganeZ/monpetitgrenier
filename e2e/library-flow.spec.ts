@@ -80,7 +80,11 @@ test("le panneau Filtres n'applique ses choix qu'à la fermeture", async ({
   await expect(box).toBeChecked();
   expect(page.url()).not.toContain("hideExt");
 
-  await page.getByRole("button", { name: "Voir les jeux" }).click();
+  // Le bouton compte les jeux en direct : « Voir 3 jeux », « Aucun jeu ».
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^(Voir \d+ jeux?|Aucun jeu)$/ })
+    .click();
   await page.waitForURL(/hideExt=1/);
   await expect(
     page.getByRole("button", { name: "Retirer le filtre Sans extensions" }),

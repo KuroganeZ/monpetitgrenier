@@ -133,16 +133,37 @@ export function parseLibraryFilters(
 }
 
 /**
+ * Ce que le filtrage lit d'un jeu. Un GameWithNote convient tel quel ;
+ * le panneau « Filtres » reçoit des FilterFacet, beaucoup plus légers,
+ * pour compter les jeux dans le navigateur sans attendre le serveur.
+ */
+export type FilterableGame = {
+  name: string;
+  description?: string | null;
+  publisher?: string | null;
+  designer?: string | null;
+  wishlist: boolean;
+  minPlayers: number;
+  maxPlayers: number;
+  durationMin: number | null;
+  durationMax: number | null;
+  complexity: number | null;
+  personalNote: { rating: number | null } | null;
+  types: { id: string }[];
+  parentGame: { id: string } | null;
+};
+
+/**
  * Applique les filtres à une liste de jeux. Filtrage AND : un jeu doit
  * satisfaire TOUS les critères actifs (filtres null/vides = inactifs).
  *
  * Pour les tags : un jeu doit avoir tous les tags requis simultanément
  * (AND inter-tags, sans logique catégorielle particulière).
  */
-export function applyLibraryFilters(
-  games: GameWithNote[],
+export function applyLibraryFilters<G extends FilterableGame>(
+  games: G[],
   f: LibraryFilterValues,
-): GameWithNote[] {
+): G[] {
   return games.filter((g) => {
     // Collection ou wishlist. Le segment écrivait bien ?status= dans
     // l'URL, mais personne ne le lisait : les trois onglets donnaient la
@@ -281,4 +302,49 @@ export function hasActiveFilters(f: LibraryFilterValues): boolean {
     f.typeIds.length > 0 ||
     f.hideExtensions
   );
+}
+
+/**
+ * Les filtres réglés dans le panneau, remis à zéro : il ne reste que la
+ * recherche et le segment Tout / Collection / Wishlist. Les jeux qui
+ * passent ce premier tri sont ceux que le panneau compte.
+ */
+export function withoutPanelFilters(
+  f: LibraryFilterValues,
+): LibraryFilterValues {
+  return {
+    ...f,
+    players: null,
+    maxDuration: null,
+    maxComplexity: null,
+    minRating: null,
+    typeIds: [],
+    hideExtensions: false,
+  };
+}
+
+/** Un jeu réduit à ce que lisent les filtres du panneau. */
+export type FilterFacet = Omit<
+  FilterableGame,
+  "description" | "publisher" | "designer"
+>;
+
+/**
+ * Prépare les jeux envoyés au panneau « Filtres ». La recherche est déjà
+ * appliquée côté serveur (cf. withoutPanelFilters) : inutile d'envoyer
+ * descriptions, éditeurs et auteurs, les champs les plus lourds.
+ */
+export function toFilterFacets(games: FilterableGame[]): FilterFacet[] {
+  return games.map((g) => ({
+    name: g.name,
+    wishlist: g.wishlist,
+    minPlayers: g.minPlayers,
+    maxPlayers: g.maxPlayers,
+    durationMin: g.durationMin,
+    durationMax: g.durationMax,
+    complexity: g.complexity,
+    personalNote: g.personalNote ? { rating: g.personalNote.rating } : null,
+    types: g.types.map((t) => ({ id: t.id })),
+    parentGame: g.parentGame ? { id: g.parentGame.id } : null,
+  }));
 }

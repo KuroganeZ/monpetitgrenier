@@ -11,3 +11,13 @@ export const gameIdsSchema = z
   .min(1, "Aucun jeu sélectionné.")
   .max(BULK_MAX, "Trop de jeux sélectionnés.")
   .transform((ids) => [...new Set(ids)]);
+
+/** Un tag choisi dans la liste (id de GameType). */
+export const typeIdSchema = z.string().min(1, "Choisis un tag.").max(64);
+
+/** Rangement : vide = on retire le rangement. Même borne que le formulaire. */
+export const storageLocationSchema = z
+  .string()
+  .trim()
+  .max(120, "Trop long")
+  .transform((s) => (s === "" ? null : s));

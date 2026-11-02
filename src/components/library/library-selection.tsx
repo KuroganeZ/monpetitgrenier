@@ -30,11 +30,18 @@ import {
   Library,
   ListChecks,
   Loader2,
+  MapPin,
+  Tag,
   Undo2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { BulkStorageDialog } from "@/components/library/bulk-storage-dialog";
+import {
+  BulkTagDialog,
+  type BulkTag,
+} from "@/components/library/bulk-tag-dialog";
 import { countGames, describeBulkResult, plural } from "@/lib/bulk";
 import { cn } from "@/lib/utils";
 
@@ -48,6 +55,16 @@ type Props = {
   setPlayedBeforeAction: (ids: string[], value: boolean) => Promise<BulkResult>;
   setWishlistAction: (ids: string[], value: boolean) => Promise<BulkResult>;
   proposeAction: (nightId: string, ids: string[]) => Promise<BulkResult>;
+  /** Tags existants, pour « Tag ». */
+  tags: BulkTag[];
+  /** Rangements déjà utilisés, suggérés dans « Rangement ». */
+  places: string[];
+  setTagAction: (
+    ids: string[],
+    typeId: string,
+    add: boolean,
+  ) => Promise<BulkResult>;
+  setStorageAction: (ids: string[], place: string) => Promise<BulkResult>;
   children: React.ReactNode;
 };
 
@@ -60,11 +77,18 @@ export function LibrarySelection({
   setPlayedBeforeAction,
   setWishlistAction,
   proposeAction,
+  tags,
+  places,
+  setTagAction,
+  setStorageAction,
   children,
 }: Props) {
   const router = useRouter();
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
+  // Fenêtre ouverte depuis la barre (tag ou rangement). La barre se cache
+  // pendant ce temps : elle passerait sinon par-dessus le panneau.
+  const [dialog, setDialog] = useState<"tag" | "storage" | null>(null);
   const [isPending, startTransition] = useTransition();
   // Annonce aux lecteurs d'écran (la coche, elle, n'est que visuelle).
   const [announce, setAnnounce] = useState("");
@@ -212,7 +236,7 @@ export function LibrarySelection({
       {/* Barre d'actions : par-dessus la barre de navigation du bas, comme
           les Photos de l'iPhone. Les boutons défilent du pouce s'ils ne
           tiennent pas. */}
-      {selecting ? (
+      {selecting && dialog === null ? (
         <div
           role="toolbar"
           aria-label="Actions sur la sélection"
@@ -288,6 +312,18 @@ export function LibrarySelection({
                 )
               }
             />
+            <ActionButton
+              icon={Tag}
+              label="Tag"
+              disabled={n === 0 || isPending}
+              onClick={() => setDialog("tag")}
+            />
+            <ActionButton
+              icon={MapPin}
+              label="Rangement"
+              disabled={n === 0 || isPending}
+              onClick={() => setDialog("storage")}
+            />
             {isPending ? (
               <Loader2
                 className="size-5 shrink-0 animate-spin self-center text-muted-foreground"
@@ -297,6 +333,43 @@ export function LibrarySelection({
           </div>
         </div>
       ) : null}
+
+      <BulkTagDialog
+        open={dialog === "tag"}
+        onOpenChange={(open) => setDialog(open ? "tag" : null)}
+        tags={tags}
+        count={n}
+        onApply={(typeId, add) => {
+          const name = tags.find((t) => t.id === typeId)?.name ?? "le tag";
+          run(
+            () => setTagAction(selected, typeId, add),
+            (k) =>
+              add
+                ? `« ${name} » ajouté à ${countGames(k)}`
+                : `« ${name} » retiré de ${countGames(k)}`,
+            (k) =>
+              add
+                ? `${countGames(k)} ${k > 1 ? "l'avaient" : "l'avait"} déjà`
+                : `${countGames(k)} ne ${k > 1 ? "l'avaient" : "l'avait"} pas`,
+          );
+        }}
+      />
+      <BulkStorageDialog
+        open={dialog === "storage"}
+        onOpenChange={(open) => setDialog(open ? "storage" : null)}
+        places={places}
+        count={n}
+        onApply={(place) =>
+          run(
+            () => setStorageAction(selected, place),
+            (k) =>
+              place.trim()
+                ? `${countGames(k)} ${plural(k, "rangé")} : ${place.trim()}`
+                : `Rangement retiré de ${countGames(k)}`,
+            (k) => `${countGames(k)} ${plural(k, "inchangé")}`,
+          )
+        }
+      />
     </div>
   );
 }

@@ -53,4 +53,15 @@ test("sélection multiple : deux jeux marqués déjà joués d'un coup", async (
     page.getByText("2 jeux marqués déjà joués").first(),
   ).toBeVisible();
   await expect(page.getByText("Jamais sorti")).toHaveCount(0);
+
+  // Même sélection, rangée au même endroit d'un coup.
+  await page
+    .getByRole("toolbar")
+    .getByRole("button", { name: "Rangement" })
+    .click();
+  await page.getByLabel("Rangement", { exact: true }).fill("Étagère du test");
+  await page.getByRole("button", { name: "Ranger" }).click();
+  await expect(
+    page.getByText("2 jeux rangés : Étagère du test").first(),
+  ).toBeVisible();
 });

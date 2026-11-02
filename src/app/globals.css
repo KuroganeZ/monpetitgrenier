@@ -324,6 +324,11 @@
      rem + vw (et pas vw seul) : le zoom du navigateur continue d'agir. */
   --text-title: clamp(1.875rem, 1.6193rem + 1.1364vw, 2.5rem);
   --text-title--line-height: 1.15;
+  /* Classe `text-display` : le nom du jeu en tête de sa fiche, un cran
+     au-dessus des titres de page. 32 px au téléphone, 48 px sur grand
+     écran. */
+  --text-display: clamp(2rem, 1.55rem + 1.9vw, 3rem);
+  --text-display--line-height: 1.05;
 
   /* ─── Ombres teintées d'encre ───
      Classes `shadow-paper`, `shadow-box`, `shadow-lift`. Brunes et jamais

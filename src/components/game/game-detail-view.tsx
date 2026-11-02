@@ -13,7 +13,8 @@
 // en prop par la page hôte.
 
 import Link from "next/link";
-import { ArrowLeft, BookOpen, Coins } from "lucide-react";
+import { ArrowLeft, BookOpen, Coins, Dices } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { MarkdownContent } from "@/components/shared/markdown-content";
 import {
   type DeleteGameAction,
@@ -31,7 +32,10 @@ import { GameReadyToPlayCard } from "@/components/game/game-ready-to-play-card";
 import { GameStatsBand, StatItem } from "@/components/game/game-stats-band";
 import { GameTabOverview } from "@/components/game/game-tab-overview";
 import { GameDetailTabs } from "@/components/game/game-detail-tabs";
-import { type ToggleWishlistAction } from "@/components/game/toggle-wishlist-button";
+import {
+  ToggleWishlistButton,
+  type ToggleWishlistAction,
+} from "@/components/game/toggle-wishlist-button";
 import { formatRelativeTime } from "@/lib/format-date";
 import { computeCostPerPlay } from "@/lib/format-game";
 import {
@@ -166,6 +170,28 @@ export function GameDetailView({
         lastPlayedAgo={lastPlayedAgo}
         lastWinner={lastWinner}
         historyHref={href("parties")}
+        primaryActions={
+          // Le geste attendu selon le statut : on note une partie d'un jeu
+          // qu'on possède, on fait entrer dans la collection un jeu désiré.
+          // Le Mode table reste dans la carte « Prêt à jouer ? » juste
+          // dessous, pour ne pas l'afficher deux fois.
+          game.wishlist ? (
+            <ToggleWishlistButton
+              gameId={game.id}
+              isWishlist
+              action={toggleWishlistAction}
+              prominent
+            />
+          ) : (
+            <Link
+              href={`/parties/nouvelle?jeu=${game.id}`}
+              className={buttonVariants()}
+            >
+              <Dices />
+              Noter une partie
+            </Link>
+          )
+        }
         actionsSlot={
           <GameDetailActionsMenu
             gameId={game.id}

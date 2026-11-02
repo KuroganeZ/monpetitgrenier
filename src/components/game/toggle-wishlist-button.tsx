@@ -10,7 +10,7 @@
 
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Bookmark, Library, Loader2 } from "lucide-react";
+import { Bookmark, Library, Loader2, PackageCheck } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -26,9 +26,19 @@ type Props = {
   /** Statut actuel du jeu — détermine l'intitulé et l'icône du bouton. */
   isWishlist: boolean;
   action: ToggleWishlistAction;
+  /**
+   * Version mise en avant, en tête de fiche wishlist : bouton plein et
+   * libellé « Je l'ai ! » — c'est LE geste attendu sur un jeu désiré.
+   */
+  prominent?: boolean;
 };
 
-export function ToggleWishlistButton({ gameId, isWishlist, action }: Props) {
+export function ToggleWishlistButton({
+  gameId,
+  isWishlist,
+  action,
+  prominent = false,
+}: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -55,23 +65,33 @@ export function ToggleWishlistButton({ gameId, isWishlist, action }: Props) {
   const Icon = isPending
     ? Loader2
     : isWishlist
-      ? Library
+      ? prominent
+        ? PackageCheck
+        : Library
       : Bookmark;
 
   return (
     <Button
       type="button"
-      variant="outline"
+      variant={prominent ? "default" : "outline"}
       onClick={handleClick}
       disabled={isPending}
+      // Le nom lu commence par le libellé visible (WCAG 2.5.3) : une
+      // commande vocale « Je l'ai » doit trouver le bouton.
       aria-label={
         isWishlist
-          ? "Mettre dans ma collection"
+          ? prominent
+            ? "Je l'ai ! Mettre dans ma collection"
+            : "Mettre dans ma collection"
           : "Déplacer dans ma wishlist"
       }
     >
       <Icon className={isPending ? "animate-spin" : undefined} />
-      {isWishlist ? "Mettre en collection" : "Mettre en wishlist"}
+      {isWishlist
+        ? prominent
+          ? "Je l'ai !"
+          : "Mettre en collection"
+        : "Mettre en wishlist"}
     </Button>
   );
 }

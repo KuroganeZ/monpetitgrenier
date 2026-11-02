@@ -154,6 +154,7 @@ model Game {
   nightGames   NightGame[]
   playerAid    PlayerAid?
   plays        Play[]
+  loans        Loan[]
 
   @@index([parentGameId])
 }
@@ -207,6 +208,37 @@ model Player {
 
   participants Participant[]
   scores       PlayScore[]
+  loans        Loan[]
+}
+
+/// Un jeu prêté à un ami (Mes listes → Prêts).
+///
+/// L'emprunteur est un ami du carnet (Player) : retrouvé ou ajouté par son
+/// prénom, comme à la saisie d'une partie, ce qui donne son avatar.
+///
+/// Rendu = returnedAt rempli : la ligne reste, l'historique des prêts n'est
+/// pas effacé. Un seul prêt EN COURS par jeu : index unique partiel
+/// "Loan_one_active_per_game" (SQL brut dans la migration, Prisma ne
+/// modélise pas les index partiels).
+///
+/// Cascade des deux côtés : un jeu supprimé emporte ses prêts, et un ami
+/// retiré du carnet aussi — mais deletePlayer refuse tant qu'il a un jeu
+/// en main (cf. PlayerHasLoanError).
+model Loan {
+  id         String    @id @default(cuid())
+  gameId     String
+  playerId   String
+  lentAt     DateTime
+  returnedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  game   Game   @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([gameId])
+  @@index([playerId])
 }
 
 /// Score d'un joueur sur une partie du journal.

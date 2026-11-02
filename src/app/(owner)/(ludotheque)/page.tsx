@@ -194,11 +194,12 @@ export default async function LudothequePage({ searchParams }: Props) {
     : null;
 
   // « Ce soir ? » : le moteur de l'ancienne page, appliqué aux jeux de
-  // base possédés (une extension seule ne se sort pas).
+  // base possédés (une extension seule ne se sort pas) et sur l'étagère
+  // (un jeu prêté n'est pas là ce soir).
   const tonightResults = tonight.query
     ? pickTonight(
         owned
-          .filter((g) => g.parentGameId == null)
+          .filter((g) => g.parentGameId == null && g.loans.length === 0)
           .map((g) => {
             const agg = playStats.get(g.id);
             return {

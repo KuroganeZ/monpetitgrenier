@@ -116,6 +116,8 @@ type Props = {
    * ne pas importer getPlayerAid ici — la wishlist n'en a pas.
    */
   aidPanel?: React.ReactNode;
+  /** « Prêter… » ou « Rendu » pour le menu ⋯ (fiche d'un jeu possédé). */
+  loanControl?: React.ReactNode;
 };
 
 export function GameDetailView({
@@ -140,6 +142,7 @@ export function GameDetailView({
   pathname,
   searchParams,
   aidPanel = null,
+  loanControl,
 }: Props) {
   const lastWinner = playHistory[0]?.winner?.name ?? null;
   const lastPlayedAgo = formatRelativeTime(playStats.lastPlayedAt);
@@ -200,6 +203,7 @@ export function GameDetailView({
             toggleWishlistAction={toggleWishlistAction}
             deleteAction={deleteAction}
             redirectAfterDelete={redirectAfterDelete}
+            loanControl={loanControl}
           />
         }
       />

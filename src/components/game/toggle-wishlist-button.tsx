@@ -31,6 +31,16 @@ type Props = {
    * libellé « Je l'ai ! » — c'est LE geste attendu sur un jeu désiré.
    */
   prominent?: boolean;
+  /**
+   * Reste sur la page au lieu d'aller à la fiche : depuis « Mes listes »,
+   * le jeu quitte simplement la liste des envies.
+   */
+  stayOnPage?: boolean;
+  /**
+   * Nom du jeu, ajouté au nom lu par les lecteurs d'écran : dans une liste,
+   * dix « Je l'ai ! » identiques ne disent pas de quel jeu il s'agit.
+   */
+  gameName?: string;
 };
 
 export function ToggleWishlistButton({
@@ -38,6 +48,8 @@ export function ToggleWishlistButton({
   isWishlist,
   action,
   prominent = false,
+  stayOnPage = false,
+  gameName,
 }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -55,9 +67,11 @@ export function ToggleWishlistButton({
           : "Ajouté à ta ludothèque",
       );
       // Redirige vers l'URL canonique du nouveau statut.
-      router.push(
-        result.wishlist ? `/wishlist/${gameId}` : `/library/${gameId}`,
-      );
+      if (!stayOnPage) {
+        router.push(
+          result.wishlist ? `/wishlist/${gameId}` : `/library/${gameId}`,
+        );
+      }
       router.refresh();
     });
   }
@@ -81,7 +95,9 @@ export function ToggleWishlistButton({
       aria-label={
         isWishlist
           ? prominent
-            ? "Je l'ai ! Mettre dans ma collection"
+            ? gameName
+              ? `Je l'ai ! Mettre ${gameName} dans ma collection`
+              : "Je l'ai ! Mettre dans ma collection"
             : "Mettre dans ma collection"
           : "Déplacer dans ma wishlist"
       }

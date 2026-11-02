@@ -27,6 +27,8 @@ import {
 //                    minimale du jeu de base pour afficher "Extension de X"
 //   - extensions   : la liste des extensions liées (vide si c'est lui-
 //                    même une extension, ou si pas d'extensions)
+//   - loans        : le prêt EN COURS s'il y en a un (0 ou 1 élément, cf.
+//                    index "Loan_one_active_per_game") — badge « Prêté »
 export type GameWithNote = Prisma.GameGetPayload<{
   include: {
     personalNote: true;
@@ -35,6 +37,10 @@ export type GameWithNote = Prisma.GameGetPayload<{
     extensions: {
       include: { types: true; personalNote: true };
       orderBy: { name: "asc" };
+    };
+    loans: {
+      where: { returnedAt: null };
+      select: { id: true; lentAt: true; player: { select: { name: true } } };
     };
   };
 }>;
@@ -46,6 +52,10 @@ const GAME_INCLUDE = {
   extensions: {
     include: { types: true, personalNote: true },
     orderBy: { name: "asc" as const },
+  },
+  loans: {
+    where: { returnedAt: null },
+    select: { id: true, lentAt: true, player: { select: { name: true } } },
   },
 } satisfies Prisma.GameInclude;
 

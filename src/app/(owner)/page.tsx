@@ -46,6 +46,8 @@ import {
   hasActiveFilters,
   parseLibraryFilters,
   sortLibraryGames,
+  toFilterFacets,
+  withoutPanelFilters,
 } from "@/lib/library-filters";
 import { findOrphanExtensions } from "@/lib/extensions";
 import { computeInsights } from "@/lib/insights";
@@ -104,6 +106,11 @@ export default async function LudothequePage({ searchParams }: Props) {
   ]);
 
   const filtered = applyLibraryFilters(allGames, filters);
+  // Ce que le panneau « Filtres » compte en direct : les jeux qui passent
+  // la recherche et le segment, réduits aux champs que lisent ses filtres.
+  const filterFacets = toFilterFacets(
+    applyLibraryFilters(allGames, withoutPanelFilters(filters)),
+  );
   // Extensions dont le jeu de base est visible : repliées sous lui (pas
   // d'entrée séparée). Le tri vient APRÈS le repli : seuls les jeux
   // réellement affichés participent à l'ordre.
@@ -324,7 +331,7 @@ export default async function LudothequePage({ searchParams }: Props) {
             <LibraryFilters
               initial={filters}
               availableTypes={allTypes}
-              resultCount={filtered.length}
+              facets={filterFacets}
             />
           ) : null}
 

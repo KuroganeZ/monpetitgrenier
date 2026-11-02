@@ -5,6 +5,7 @@
 //      nombres invalides, listes, booléens, vue)
 //   2. applyLibraryFilters : filtrage AND sur une liste de jeux
 //   3. hasActiveFilters : au moins un filtre actif
+//   4. toFilterFacets + withoutPanelFilters : le compte du panneau
 //
 // On construit des GameWithNote minimaux via un builder : seuls les champs
 // lus par les filtres importent, le reste a des valeurs neutres.
@@ -15,6 +16,8 @@ import {
   hasActiveFilters,
   parseLibraryFilters,
   sortLibraryGames,
+  toFilterFacets,
+  withoutPanelFilters,
   type LibraryFilterValues,
   type PlayStatsByGame,
 } from "./library-filters";
@@ -365,5 +368,67 @@ describe("sortLibraryGames", () => {
     const out = sortLibraryGames(games, "note", new Map());
     expect(out.map((g) => g.name)).toEqual(["Alpha", "Bravo", "Charlie"]);
     expect(games.map((g) => g.id)).toEqual(["c", "b", "a"]);
+  });
+});
+
+// ─── Compte du panneau « Filtres » ──────────────────────────────────────────
+
+describe("toFilterFacets + withoutPanelFilters", () => {
+  const games = [
+    makeGame({ name: "Azul", minPlayers: 2, maxPlayers: 4, durationMax: 45 }),
+    makeGame({ name: "Root", minPlayers: 2, maxPlayers: 4, durationMax: 90, complexity: 3.8 }),
+    makeGame({ name: "Skyjo", minPlayers: 2, maxPlayers: 8, durationMax: 30, complexity: 1.1 }),
+    makeGame({ name: "Ark Nova", minPlayers: 1, maxPlayers: 4, durationMax: 150, wishlist: true }),
+    makeGame({ name: "Azul Pavillon", minPlayers: 2, maxPlayers: 4, types: [makeTag("abstrait")] }),
+  ];
+
+  it("compte comme le serveur, recherche et segment compris", () => {
+    const f: LibraryFilterValues = {
+      ...defaults(),
+      q: "azul",
+      status: "owned",
+      players: 4,
+      maxDuration: 60,
+    };
+    const server = applyLibraryFilters(games, f);
+    // Le serveur applique recherche et segment ; le navigateur, le reste.
+    const facets = toFilterFacets(
+      applyLibraryFilters(games, withoutPanelFilters(f)),
+    );
+    const browser = applyLibraryFilters(facets, {
+      ...f,
+      q: "",
+      status: "all",
+    });
+    expect(browser.map((g) => g.name)).toEqual(server.map((g) => g.name));
+  });
+
+  it("n'envoie ni description, ni éditeur, ni auteur", () => {
+    const [facet] = toFilterFacets([
+      makeGame({ description: "Un long texte", publisher: "Next Move", designer: "M. Kiesling" }),
+    ]);
+    expect(facet).not.toHaveProperty("description");
+    expect(facet).not.toHaveProperty("publisher");
+    expect(facet).not.toHaveProperty("designer");
+  });
+
+  it("withoutPanelFilters garde recherche, segment, vue et tri", () => {
+    const f: LibraryFilterValues = {
+      ...defaults(),
+      q: "root",
+      status: "wishlist",
+      view: "table",
+      sort: "note",
+      players: 3,
+      typeIds: ["coop"],
+      hideExtensions: true,
+    };
+    expect(withoutPanelFilters(f)).toEqual({
+      ...defaults(),
+      q: "root",
+      status: "wishlist",
+      view: "table",
+      sort: "note",
+    });
   });
 });

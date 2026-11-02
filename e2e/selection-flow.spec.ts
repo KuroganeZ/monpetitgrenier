@@ -64,4 +64,24 @@ test("sélection multiple : deux jeux marqués déjà joués d'un coup", async (
   await expect(
     page.getByText("2 jeux rangés : Étagère du test").first(),
   ).toBeVisible();
+
+  // Puis la même note pour les deux.
+  await page
+    .getByRole("toolbar")
+    .getByRole("button", { name: "Noter" })
+    .click();
+  await page.getByRole("button", { name: "4 étoiles" }).click();
+  await expect(page.getByText("2 jeux notés 4 sur 5").first()).toBeVisible();
+
+  // Enfin, suppression confirmée : la recherche ne trouve plus rien.
+  await page
+    .getByRole("toolbar")
+    .getByRole("button", { name: "Supprimer" })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Supprimer" })
+    .click();
+  await expect(page.getByText("2 jeux supprimés").first()).toBeVisible();
+  await expect(covers).toHaveCount(0);
 });

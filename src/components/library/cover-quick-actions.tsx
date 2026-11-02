@@ -2,6 +2,7 @@
 // clic droit à la souris) ouvre un panneau avec les gestes qu'on fait
 // vraiment avec un jeu, sans passer par sa fiche.
 //
+//   - Ma note            → cinq étoiles, enregistrées d'un toucher
 //   - J'y ai joué        → la feuille de score de ce jeu
 //   - Proposer pour …    → l'ajoute à la prochaine soirée
 //   - Mode table         → l'aide de jeu en grand (si le jeu en a une)
@@ -28,6 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { GameRatingInput } from "@/components/game/game-rating-input";
 import { cn } from "@/lib/utils";
 
 /** Durée d'appui avant d'ouvrir les actions (ms). */
@@ -44,6 +46,8 @@ export type QuickGame = {
   href: string;
   wishlist: boolean;
   hasAid: boolean;
+  /** Ma note (1..5), null = pas encore noté. */
+  rating: number | null;
 };
 
 type ActionResult = { ok: true } | { ok: false; error: string };
@@ -94,6 +98,13 @@ export function CoverQuickActions({
   }
 
   function onPointerDown(e: React.PointerEvent) {
+    // Un nouveau geste commence : le « click » d'après l'appui long, s'il
+    // devait venir, est passé. Sans ça, après un clic droit (ou un appui
+    // long que le téléphone ne termine pas par un click), le premier
+    // toucher dans le panneau — une étoile — était avalé. Les touchers
+    // dans le panneau arrivent ici aussi : React fait remonter les
+    // événements du portail jusqu'à ce composant.
+    swallowClick.current = false;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     const id = coverIdFrom(e.target);
     if (!id) return;
@@ -187,6 +198,19 @@ export function CoverQuickActions({
                   <span className="block text-xs text-muted-foreground">{game.meta}</span>
                 </span>
               </DialogHeader>
+
+              {/* La note d'abord : c'est elle qui range la ludothèque. Pas
+                  pour la wishlist, on ne note pas un jeu jamais joué. */}
+              {!game.wishlist ? (
+                <div className="flex flex-wrap items-center justify-between gap-x-2 border-b px-4 py-2">
+                  <span className="text-sm font-medium">Ma note</span>
+                  <GameRatingInput
+                    key={game.id}
+                    gameId={game.id}
+                    rating={game.rating}
+                  />
+                </div>
+              ) : null}
 
               <div className="flex flex-col gap-2 overflow-y-auto p-4">
                 {!game.wishlist ? (

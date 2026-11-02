@@ -101,6 +101,13 @@ export const gameFormSchema = z
 
 export type GameFormValues = z.infer<typeof gameFormSchema>;
 
+// Note perso posée d'un geste (appui long sur une boîte, fiche du jeu),
+// sans passer par le formulaire d'édition. null = effacer la note.
+export const gameRatingSchema = z.object({
+  gameId: z.string().min(1),
+  rating: z.number().int().min(1).max(5).nullable(),
+});
+
 // Pseudo BGG pour l'import de collection. On ne restreint pas les caractères
 // (BGG est permissif), juste présence + longueur.
 export const bggUsernameSchema = z

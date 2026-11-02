@@ -1,10 +1,12 @@
 // Contenu de l'onglet « Le jeu » : description et notes personnelles.
 //
 // `showPersonalNote` est faux côté invité : la note /5 et le commentaire
-// du propriétaire sont des données privées.
+// du propriétaire sont des données privées. Côté propriétaire, la note
+// d'un jeu en collection se pose ici d'un toucher (GameRatingInput).
 
 import { Star } from "lucide-react";
 import { ExpandableText } from "@/components/shared/expandable-text";
+import { GameRatingInput } from "@/components/game/game-rating-input";
 import type { GameWithNote } from "@/server/games";
 
 type Props = {
@@ -42,7 +44,10 @@ export function GameTabOverview({ game, showPersonalNote = true }: Props) {
             Mes notes
           </h2>
           <div className="space-y-3 rounded-xl bg-card shadow-xs p-5">
-            {note?.rating ? (
+            {!game.wishlist ? (
+              // Notée d'un toucher, sans ouvrir le formulaire d'édition.
+              <GameRatingInput gameId={game.id} rating={note?.rating ?? null} />
+            ) : note?.rating ? (
               <div
                 className="inline-flex items-center gap-1 text-mustard-600"
                 aria-label={`Note perso ${note.rating} sur 5`}

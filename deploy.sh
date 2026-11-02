@@ -235,7 +235,10 @@ if [ -n "$deployed" ] && git cat-file -e "$deployed^{commit}" 2>/dev/null; then
   else
     ok "aucune migration de base"
   fi
-  deleted=$(git diff --name-only --diff-filter=D "$deployed" "$target")
+  # --no-renames : un fichier déplacé (ex. une page passée dans un groupe
+  # de routes) est vu comme un renommage, et son ancien chemin resterait
+  # sur le NAS. Deux pages pour la même adresse, et le build échoue.
+  deleted=$(git diff --no-renames --name-only --diff-filter=D "$deployed" "$target")
   if [ -n "$deleted" ]; then
     info "$(printf '%s\n' "$deleted" | wc -l | tr -d ' ') fichier(s) retiré(s) du dépôt, supprimé(s) sur le NAS."
   fi

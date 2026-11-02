@@ -45,6 +45,7 @@ import { TonightResults } from "@/components/library/tonight-results";
 import { TonightSheet } from "@/components/library/tonight-sheet";
 import {
   applyLibraryFilters,
+  DEFAULT_LIBRARY_SORT,
   describeActiveFilters,
   foldExtensionsUnderParents,
   hasActiveFilters,
@@ -142,7 +143,7 @@ export default async function LudothequePage({ searchParams }: Props) {
   const clearAllHref = libraryHref({
     ...withoutPanelFilters(filters),
     q: "",
-    sort: "nom",
+    sort: DEFAULT_LIBRARY_SORT,
   });
 
   const owned = allGames.filter((g) => !g.wishlist);
@@ -473,10 +474,12 @@ export default async function LudothequePage({ searchParams }: Props) {
                   </h2>
                   {/* Le geste ne se devine pas : on le dit une fois, ici. */}
                   <p className="text-xs text-muted-foreground md:hidden">
-                    Garde le doigt sur une boîte pour ses actions rapides.
+                    Garde le doigt sur une boîte pour la noter ou pour ses
+                    actions rapides.
                   </p>
                   <p className="hidden text-xs text-muted-foreground md:block">
-                    Clic droit sur une boîte pour ses actions rapides.
+                    Clic droit sur une boîte pour la noter ou pour ses
+                    actions rapides.
                   </p>
                 </div>
               ) : (

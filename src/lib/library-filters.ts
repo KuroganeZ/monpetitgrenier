@@ -12,21 +12,27 @@ import type { GameWithNote } from "@/server/games";
 
 /**
  * Ordres d'affichage de la bibliothèque.
- *   - nom      : alphabétique (défaut, ordre déjà rendu par listGames)
+ *   - note     : mes préférés d'abord (défaut)
+ *   - nom      : alphabétique (ordre déjà rendu par listGames)
  *   - dormance : les oubliés d'abord (jamais sortis, puis joués « avant
  *                le journal », puis du plus ancien au plus récent)
- *   - note     : mes préférés d'abord
  *   - bgg      : les mieux notés sur BoardGameGeek d'abord
  *   - parties  : les plus joués d'abord
  */
 export const LIBRARY_SORTS = [
+  "note",
   "nom",
   "dormance",
-  "note",
   "bgg",
   "parties",
 ] as const;
 export type LibrarySort = (typeof LIBRARY_SORTS)[number];
+
+/**
+ * Le tri à l'ouverture de la ludothèque : on retrouve ses préférés tout
+ * de suite, plutôt qu'un répertoire alphabétique. Omis de l'adresse.
+ */
+export const DEFAULT_LIBRARY_SORT: LibrarySort = "note";
 
 /** Agrégats du journal utilisés par les tris (cf. getPlayAggregates). */
 export type PlayStatsByGame = Map<
@@ -55,7 +61,7 @@ export type LibraryFilterValues = {
   hideExtensions: boolean;
   /** Mode d'affichage. "grid" par défaut, "table" pour la vue dense. */
   view: "grid" | "table";
-  /** Ordre d'affichage. "nom" par défaut. */
+  /** Ordre d'affichage. DEFAULT_LIBRARY_SORT (« note ») par défaut. */
   sort: LibrarySort;
   /**
    * "all" (défaut), "owned" (en collection), "wishlist" (souhaité).
@@ -92,7 +98,7 @@ function readSortParam(v: string | string[] | undefined): LibrarySort {
   return typeof v === "string" &&
     (LIBRARY_SORTS as readonly string[]).includes(v)
     ? (v as LibrarySort)
-    : "nom";
+    : DEFAULT_LIBRARY_SORT;
 }
 
 function readStatusParam(
@@ -223,6 +229,10 @@ export function applyLibraryFilters<G extends FilterableGame>(
  *
  * Départage systématique par nom : sans lui, deux jeux à égalité (même
  * note, jamais joués…) s'afficheraient dans un ordre instable.
+ *
+ * "note" départage d'abord par nombre de parties : à note égale, le jeu
+ * qu'on sort le plus est sans doute celui qu'on préfère. Les non notés
+ * restent en ordre alphabétique, pour s'y retrouver.
  */
 export function sortLibraryGames(
   games: GameWithNote[],
@@ -251,9 +261,15 @@ export function sortLibraryGames(
 
     if (sort === "note") {
       // Non notés en dernier (-1), pas mélangés aux 1★.
-      const diff =
-        (b.personalNote?.rating ?? -1) - (a.personalNote?.rating ?? -1);
-      return diff !== 0 ? diff : byName(a, b);
+      const ra = a.personalNote?.rating ?? null;
+      const rb = b.personalNote?.rating ?? null;
+      const diff = (rb ?? -1) - (ra ?? -1);
+      if (diff !== 0) return diff;
+      if (ra != null) {
+        const plays = (sb?.playCount ?? 0) - (sa?.playCount ?? 0);
+        if (plays !== 0) return plays;
+      }
+      return byName(a, b);
     }
 
     // dormance : jamais sortis d'abord, puis les jeux joués « avant le
@@ -351,7 +367,7 @@ export function toFilterFacets(games: FilterableGame[]): FilterFacet[] {
 
 /**
  * L'adresse de la ludothèque pour ces filtres. Les valeurs par défaut
- * (tri par nom, grille, tout) sont omises, comme le fait la barre de
+ * (tri « Mes préférés », grille, tout) sont omises, comme le fait la barre de
  * filtres : une même vue a toujours la même adresse.
  */
 export function libraryHref(f: LibraryFilterValues, path = "/"): string {
@@ -363,7 +379,7 @@ export function libraryHref(f: LibraryFilterValues, path = "/"): string {
   if (f.minRating != null) sp.set("minRating", String(f.minRating));
   if (f.typeIds.length > 0) sp.set("tags", f.typeIds.join(","));
   if (f.hideExtensions) sp.set("hideExt", "1");
-  if (f.sort !== "nom") sp.set("sort", f.sort);
+  if (f.sort !== DEFAULT_LIBRARY_SORT) sp.set("sort", f.sort);
   if (f.view !== "grid") sp.set("view", f.view);
   if (f.status !== "all") sp.set("status", f.status);
   const qs = sp.toString();

@@ -106,7 +106,7 @@ export function TagList({ tags, max, size = "sm", className }: Props) {
           aria-label={`${hiddenCount} tag${hiddenCount > 1 ? "s" : ""} supplémentaire${hiddenCount > 1 ? "s" : ""}`}
           className={cn(
             "font-normal text-muted-foreground",
-            size === "sm" && "px-1.5 py-0 text-[10px] leading-4",
+            size === "sm" && "px-1.5 py-0 text-xs leading-4",
           )}
         >
           +{hiddenCount}

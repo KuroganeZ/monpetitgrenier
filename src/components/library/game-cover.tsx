@@ -9,9 +9,10 @@
 // Server Component : un simple lien, aucun JavaScript.
 
 import Link from "next/link";
-import { Puzzle } from "lucide-react";
+import { BookmarkPlus, Dices, Hourglass, Puzzle } from "lucide-react";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
+import { Badge } from "@/components/ui/badge";
 import { formatPlayers } from "@/lib/format-game";
 import { cn } from "@/lib/utils";
 
@@ -32,11 +33,11 @@ type Props = {
   game: CoverGame;
   /** Nombre de parties enregistrées. */
   playCount: number;
-  /** Jamais joué : le jeu porte une pastille « ! ». */
+  /** Jamais joué : le jeu porte l'étiquette « À jouer ». */
   neverPlayed: boolean;
   /**
-   * Étiquette posée sur la couverture à la place de la pastille « ! »,
-   * par exemple « 8 mois » sur l'étagère « À ressortir ».
+   * Étiquette posée sur la couverture à la place de « À jouer », par
+   * exemple « 8 mois » sur l'étagère « À ressortir ».
    */
   badge?: string | null;
   className?: string;
@@ -52,7 +53,11 @@ export function GameCover({
   const href = game.wishlist ? `/wishlist/${game.id}` : `/library/${game.id}`;
   const minutes = game.durationMax ?? game.durationMin;
 
-  const label = game.wishlist ? "Wishlist" : badge ? badge : null;
+  // Un seul statut par boîte, en haut à gauche ; les extensions en bas.
+  // Fond plein et liseré couleur carte : lisible sur n'importe quelle
+  // illustration.
+  const onCover = "absolute left-1.5 shadow-xs ring-1 ring-card";
+  const extensionCount = game.extensions.length;
 
   return (
     <Link
@@ -68,7 +73,9 @@ export function GameCover({
         className,
       )}
     >
-      <div className="relative aspect-square max-w-full overflow-hidden rounded-lg bg-muted shadow-sm ring-1 ring-foreground/10">
+      {/* La boîte posée sur l'étagère : coins de 8 px, ombre d'encre, et
+          soulevée au survol de la souris. */}
+      <div className="relative aspect-square max-w-full overflow-hidden rounded-md bg-muted shadow-box ring-1 ring-foreground/10 transition-[translate,box-shadow] duration-200 ease-glide md:group-hover:shadow-lift md:motion-safe:group-hover:-translate-y-0.5">
         {game.imageUrl ?? game.thumbnailUrl ? (
           <GameImage
             imageUrl={game.imageUrl}
@@ -76,43 +83,47 @@ export function GameCover({
             // Largeur d'une boîte selon la grille de l'accueil (3 à 6
             // colonnes) ; l'étagère « À ressortir » est plus étroite.
             sizes="(min-width: 1024px) 180px, (min-width: 768px) 20vw, (min-width: 640px) 25vw, 34vw"
-            className="transition-transform duration-300 md:group-hover:scale-105"
+            // Les boîtes en largeur gardaient leur titre rogné.
+            fit="contain"
           />
         ) : (
           <GamePlaceholder name={game.name} className="size-full" />
         )}
 
-        {label ? (
-          <span
-            className={cn(
-              "absolute left-1.5 top-1.5 rounded-full px-1.5 py-px text-[10px] font-bold leading-4",
-              game.wishlist
-                ? "bg-prune-600 text-white"
-                : "border border-ink bg-mustard-300 text-ink",
-            )}
-          >
-            {label}
-          </span>
+        {game.wishlist ? (
+          <Badge variant="wish" className={cn(onCover, "top-1.5")}>
+            <BookmarkPlus aria-hidden />
+            Wishlist
+          </Badge>
+        ) : badge ? (
+          <Badge variant="toPlay" className={cn(onCover, "top-1.5")}>
+            <Hourglass aria-hidden />
+            {badge}
+          </Badge>
         ) : neverPlayed ? (
-          // Jamais sorti de sa boîte : une simple pastille, qui se repère
-          // d'un coup d'œil sans masquer l'illustration.
-          <span
-            className="absolute left-1.5 top-1.5 flex size-5 items-center justify-center rounded-full border border-card bg-primary text-xs font-black leading-none text-primary-foreground shadow-xs"
+          // Jamais sorti de sa boîte : l'étiquette moutarde se repère d'un
+          // coup d'œil. « À jouer » tient sur une boîte de téléphone ; le
+          // lecteur d'écran garde le terme de l'app, « Jamais sorti ».
+          <Badge
+            variant="toPlay"
+            className={cn(onCover, "top-1.5")}
             title="Jamais sorti"
           >
-            <span aria-hidden>!</span>
+            <Dices aria-hidden />
+            <span aria-hidden>À jouer</span>
             <span className="sr-only">Jamais sorti</span>
-          </span>
+          </Badge>
         ) : null}
 
-        {game.extensions.length > 0 ? (
-          <span
-            className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-0.5 rounded-full bg-card/90 px-1.5 py-px text-[10px] font-semibold text-foreground"
-            aria-label={`${game.extensions.length} extension${game.extensions.length > 1 ? "s" : ""}`}
+        {extensionCount > 0 ? (
+          <Badge
+            variant="extension"
+            className={cn(onCover, "bottom-1.5")}
+            aria-label={`${extensionCount} extension${extensionCount > 1 ? "s" : ""}`}
           >
-            <Puzzle className="size-3" />
-            {game.extensions.length}
-          </span>
+            <Puzzle aria-hidden />
+            {extensionCount}
+          </Badge>
         ) : null}
       </div>
 
@@ -120,7 +131,7 @@ export function GameCover({
         <p className="line-clamp-2 text-[13px] font-semibold leading-tight">
           {game.name}
         </p>
-        <p className="flex items-center justify-between gap-1 text-[11px] text-muted-foreground tabular-nums">
+        <p className="flex items-center justify-between gap-1 text-xs text-muted-foreground tabular-nums">
           <span className="truncate">
             {formatPlayers(game.minPlayers, game.maxPlayers)}
             {minutes ? ` · ${minutes}′` : ""}

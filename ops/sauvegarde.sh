@@ -4,13 +4,13 @@
 # on compare le nombre de jeux, soirées, parties et participants avec la
 # base en service. Une sauvegarde jamais relue n'est qu'un espoir.
 #
-# Lancé sur le NAS par backup.ps1 (et donc par deploy.ps1), depuis le
-# dossier de l'app. Ne touche jamais à la base en service : la base
-# temporaire tourne dans un conteneur à part, sans réseau, supprimé à la
-# fin avec son volume (rm -fv), quoi qu'il arrive.
+# Lancé sur le NAS par backup.ps1 ou backup.sh (et donc par deploy.ps1
+# ou deploy.sh), depuis le dossier de l'app. Ne touche jamais à la base
+# en service : la base temporaire tourne dans un conteneur à part, sans
+# réseau, supprimé à la fin avec son volume (rm -fv), quoi qu'il arrive.
 #
 # Sortie : la dernière ligne est « FICHIER=<chemin du dump> », pour que
-# backup.ps1 sache quoi rapatrier sur le PC.
+# backup.ps1 / backup.sh sache quoi rapatrier sur l'ordinateur.
 #
 # Pas de sudo : l'utilisateur SSH est dans le groupe docker.
 

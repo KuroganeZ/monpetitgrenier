@@ -72,6 +72,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   applyLibraryFilters,
+  DEFAULT_LIBRARY_SORT,
   libraryHref,
   type FilterFacet,
   type LibraryFilterValues,
@@ -89,10 +90,11 @@ const STATUS_OPTIONS = [
   { value: "wishlist", label: "Wishlist" },
 ] as const;
 
+// L'ordre des clés est celui du menu : le tri par défaut en premier.
 const SORT_LABELS: Record<LibrarySort, string> = {
+  note: "Mes préférés d'abord",
   nom: "Nom (A→Z)",
   dormance: "Les oubliés d'abord",
-  note: "Mieux notés d'abord",
   bgg: "Mieux notés sur BGG",
   parties: "Plus joués d'abord",
 };
@@ -131,7 +133,7 @@ type PanelDraft = Pick<
 >;
 
 const EMPTY_DRAFT: PanelDraft = {
-  sort: "nom",
+  sort: DEFAULT_LIBRARY_SORT,
   players: null,
   maxDuration: null,
   maxComplexity: null,
@@ -303,8 +305,9 @@ export function LibraryFilters({
     if ("minRating" in next) apply("minRating", next.minRating);
     if ("tags" in next) apply("tags", next.tags);
     if ("hideExt" in next) apply("hideExt", next.hideExt);
-    // nom = défaut → param omis, comme pour la vue.
-    if ("sort" in next) apply("sort", next.sort === "nom" ? null : next.sort);
+    // Tri par défaut → param omis, comme pour la vue.
+    if ("sort" in next)
+      apply("sort", next.sort === DEFAULT_LIBRARY_SORT ? null : next.sort);
     // grille = défaut → on omet le param ; la liste est explicite.
     if ("view" in next) apply("view", next.view === "grid" ? null : next.view);
     if ("status" in next)
@@ -422,12 +425,12 @@ export function LibraryFilters({
     });
   }
   chips.push(
-    initial.sort !== "nom"
+    initial.sort !== DEFAULT_LIBRARY_SORT
       ? {
           key: "sort",
           label: SORT_LABELS[initial.sort],
           section: "sort",
-          onRemove: () => pushParams({ sort: "nom" }),
+          onRemove: () => pushParams({ sort: DEFAULT_LIBRARY_SORT }),
         }
       : {
           key: "sort",

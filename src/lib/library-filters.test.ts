@@ -14,6 +14,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyLibraryFilters,
+  DEFAULT_LIBRARY_SORT,
   describeActiveFilters,
   hasActiveFilters,
   libraryHref,
@@ -88,9 +89,15 @@ describe("parseLibraryFilters", () => {
       typeIds: [],
       hideExtensions: false,
       view: "grid",
-      sort: "nom",
+      sort: "note",
       status: "all",
     });
+  });
+
+  it("ouvre sur « Mes préférés » et retombe dessus si le tri est inconnu", () => {
+    expect(DEFAULT_LIBRARY_SORT).toBe("note");
+    expect(parseLibraryFilters({ sort: "nimporte" }).sort).toBe("note");
+    expect(parseLibraryFilters({ sort: "nom" }).sort).toBe("nom");
   });
 
   // Le segment Tout / Collection / Wishlist écrivait ?status= dans l'URL
@@ -366,6 +373,42 @@ describe("sortLibraryGames", () => {
     expect(out.map((g) => g.id)).toEqual(["z", "y", "x"]);
   });
 
+  it("note : à note égale, le plus joué d'abord ; non notés par nom", () => {
+    const n = (id: string, rating: number | null) =>
+      makeGame({
+        id,
+        name: id,
+        personalNote: rating == null
+          ? null
+          : ({ rating } as GameWithNote["personalNote"]),
+      });
+    const plays: PlayStatsByGame = new Map([
+      ["Brass", { playCount: 9, lastPlayedAt: d("2026-06-01") }],
+      ["Azul", { playCount: 2, lastPlayedAt: d("2026-06-01") }],
+      ["Zombicide", { playCount: 30, lastPlayedAt: d("2026-06-01") }],
+    ]);
+    const out = sortLibraryGames(
+      [
+        n("Zombicide", null),
+        n("Azul", 5),
+        n("Citadelles", 5),
+        n("Brass", 5),
+        n("Dixit", null),
+      ],
+      "note",
+      plays,
+    );
+    // 5★ : Brass (9 parties), Azul (2), Citadelles (0). Puis les non
+    // notés par nom, même si Zombicide est très joué.
+    expect(out.map((g) => g.id)).toEqual([
+      "Brass",
+      "Azul",
+      "Citadelles",
+      "Dixit",
+      "Zombicide",
+    ]);
+  });
+
   it("départage par nom à égalité et ne mute pas l'entrée", () => {
     const games = [c, b, a];
     const out = sortLibraryGames(games, "note", new Map());
@@ -442,6 +485,10 @@ describe("libraryHref", () => {
   it("omet les valeurs par défaut", () => {
     expect(libraryHref(defaults())).toBe("/");
     expect(libraryHref(defaults(), "/shelf")).toBe("/shelf");
+  });
+
+  it("écrit le tri alphabétique, qui n'est plus le défaut", () => {
+    expect(libraryHref({ ...defaults(), sort: "nom" })).toBe("/?sort=nom");
   });
 
   it("relit exactement ce que parseLibraryFilters écrit", () => {

@@ -98,7 +98,11 @@ describe("groupLibraryGames", () => {
       new Map(),
       NOW,
     );
-    expect(labels(out)).toEqual(["★★★★★:a,b", "★★★:d", "Pas encore notés:c"]);
+    expect(labels(out)).toEqual([
+      "★★★★★ Coups de cœur:a,b",
+      "★★★ Sympas:d",
+      "Pas encore notés:c",
+    ]);
   });
 
   it("bgg : par tranche de note, sans note à la fin", () => {

@@ -21,6 +21,18 @@ export type LibraryGroup = {
 
 type Slot = { rank: number; label: string };
 
+/**
+ * Les paliers de la tier list, du 5★ au 1★ : les étoiles restent la
+ * donnée (PersonalGameNote.rating), le mot dit ce qu'elles veulent dire.
+ */
+const RATING_TIERS: Record<number, string> = {
+  5: "Coups de cœur",
+  4: "On adore",
+  3: "Sympas",
+  2: "Bof",
+  1: "Pas pour nous",
+};
+
 const DAY_MS = 86_400_000;
 
 /** Lettre de section d'un nom : sans accent, en majuscule ; « # » sinon. */
@@ -66,7 +78,7 @@ function slotFor(
     case "note": {
       const r = game.personalNote?.rating ?? null;
       if (r == null) return { rank: 9, label: "Pas encore notés" };
-      return { rank: 5 - r, label: "★".repeat(r) };
+      return { rank: 5 - r, label: `${"★".repeat(r)} ${RATING_TIERS[r]}` };
     }
 
     case "bgg": {

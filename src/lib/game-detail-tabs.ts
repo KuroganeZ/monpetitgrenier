@@ -28,7 +28,7 @@ export const GUEST_TAB_KEYS = ["jeu", "regles"] as const satisfies readonly Game
 /** Libellés affichés. Le ton est celui d'une soirée, pas d'un logiciel. */
 export const GAME_TAB_LABELS: Record<GameTabKey, string> = {
   jeu: "Le jeu",
-  regles: "Comment on joue",
+  regles: "Règles",
   parties: "Nos parties",
 };
 

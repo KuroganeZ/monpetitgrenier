@@ -36,7 +36,7 @@ type Props = {
   searchParams: Record<string, string | string[] | undefined>;
   /** Nombre de parties : badge sur l'onglet « Nos parties ». */
   playCount?: number;
-  /** Une aide de jeu existe : pastille sur « Comment on joue ». */
+  /** Une aide de jeu existe : pastille sur « Règles ». */
   hasAid?: boolean;
 };
 

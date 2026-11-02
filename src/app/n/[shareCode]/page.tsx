@@ -156,26 +156,33 @@ export default async function GuestNightPage({ params }: Props) {
           quand l'onglet est en arrière-plan. */}
       {!isOver ? <LivePoller shareCode={shareCode} /> : null}
 
-      {/* Header soirée */}
-      <header className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">{night.title}</h1>
-        <div className="space-y-1 text-sm text-muted-foreground">
-          <div className="flex items-center gap-2">
-            <Calendar className="size-4 shrink-0" />
-            <span>{formatNightDate(night.date)}</span>
-          </div>
-          {night.location ? (
+      {/* Header soirée : le même billet que l'invitation (JoinForm). Le
+          talon moutarde dit quoi, quand, où ; le dessous papier garde le
+          mot de l'organisateur et l'ajout au calendrier. */}
+      <header className="overflow-hidden rounded-xl border-2 border-ink bg-card shadow-[4px_4px_0_var(--color-ink)] dark:border-mustard-500 dark:shadow-[4px_4px_0_black]">
+        <div className="space-y-1.5 border-b-2 border-dashed border-ink/40 bg-mustard-300 px-5 py-5 text-ink">
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em]">
+            Tu es invité·e
+          </p>
+          <h1 className="text-3xl font-black leading-tight">{night.title}</h1>
+          <div className="space-y-1 text-sm text-ink/80">
             <div className="flex items-center gap-2">
-              <MapPin className="size-4 shrink-0" />
-              <span>{night.location}</span>
+              <Calendar className="size-4 shrink-0" />
+              <span>{formatNightDate(night.date)}</span>
             </div>
-          ) : null}
+            {night.location ? (
+              <div className="flex items-center gap-2">
+                <MapPin className="size-4 shrink-0" />
+                <span>{night.location}</span>
+              </div>
+            ) : null}
+          </div>
         </div>
-        {night.description ? (
-          <p className="pt-1 text-sm text-foreground">{night.description}</p>
-        ) : null}
-        {!isOver ? (
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+        <div className="space-y-3 px-5 py-4">
+          {night.description ? (
+            <p className="text-sm text-foreground">{night.description}</p>
+          ) : null}
+          {!isOver ? (
             <a
               href={`/n/${shareCode}/calendar`}
               className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -183,12 +190,12 @@ export default async function GuestNightPage({ params }: Props) {
               <CalendarPlus />
               Ajouter à mon calendrier
             </a>
-          </div>
-        ) : (
-          <p className="pt-2 text-xs italic text-muted-foreground">
-            Cette soirée est terminée — tu ne peux plus modifier ta réponse.
-          </p>
-        )}
+          ) : (
+            <p className="text-xs italic text-muted-foreground">
+              Cette soirée est terminée — tu ne peux plus modifier ta réponse.
+            </p>
+          )}
+        </div>
       </header>
 
       {/* 1. Ta présence — toujours en premier, c'est la porte d'entrée. */}

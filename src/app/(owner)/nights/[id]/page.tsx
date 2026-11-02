@@ -174,7 +174,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
         detail={
           night.participants.length > 0 ? (
             <span className="text-xs font-normal normal-case tracking-normal text-muted-foreground">
-              · {yesCount} oui · {maybeCount} peut-être
+              {yesCount} oui · {maybeCount} peut-être
             </span>
           ) : undefined
         }

@@ -1,5 +1,5 @@
 // Mes listes — ce qui n'est pas (ou pas seulement) sur l'étagère : les
-// envies et les extensions. Les prêts arriveront avec leur migration.
+// envies, les jeux prêtés et les extensions.
 //
 // « Possédés » n'a pas d'onglet : c'est la ludothèque, filtrée sur
 // Collection. Un onglet de plus n'y ajouterait rien.
@@ -12,9 +12,14 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { WishList } from "@/components/lists/wish-list";
 import { ExtensionGroups } from "@/components/lists/extension-groups";
+import { LoanList } from "@/components/lists/loan-list";
 import { LIST_KEYS, LIST_LABELS, listHref, parseListParam } from "@/lib/lists";
 import { listExtensionGroups, listWishes } from "@/server/lists";
-import { toggleWishlistAction } from "@/app/(owner)/library/[id]/actions";
+import { listActiveLoans } from "@/server/loans";
+import {
+  returnLoanAction,
+  toggleWishlistAction,
+} from "@/app/(owner)/library/[id]/actions";
 
 export const metadata = {
   title: "Mes listes — Mon Petit Grenier",
@@ -26,14 +31,16 @@ type Props = {
 
 export default async function ListsPage({ searchParams }: Props) {
   const active = parseListParam((await searchParams).liste);
-  // Les deux listes à chaque fois : leurs compteurs s'affichent sur les
-  // onglets. Deux requêtes légères, en parallèle.
-  const [wishes, groups] = await Promise.all([
+  // Les trois listes à chaque fois : leurs compteurs s'affichent sur les
+  // onglets. Trois requêtes légères, en parallèle.
+  const [wishes, loans, groups] = await Promise.all([
     listWishes(),
+    listActiveLoans(),
     listExtensionGroups(),
   ]);
   const counts = {
     envies: wishes.length,
+    prets: loans.length,
     extensions: groups.reduce((n, g) => n + g.extensions.length, 0),
   };
 
@@ -42,7 +49,8 @@ export default async function ListsPage({ searchParams }: Props) {
       <header className="space-y-1">
         <h1 className="text-title font-semibold tracking-tight">Mes listes</h1>
         <p className="text-sm text-muted-foreground">
-          Les jeux qui te font envie, et les extensions de ceux que tu as.
+          Les jeux qui te font envie, ceux que tu as prêtés, et les
+          extensions de ceux que tu as.
         </p>
       </header>
 
@@ -83,6 +91,8 @@ export default async function ListsPage({ searchParams }: Props) {
 
       {active === "envies" ? (
         <WishList wishes={wishes} toggleAction={toggleWishlistAction} />
+      ) : active === "prets" ? (
+        <LoanList loans={loans} returnAction={returnLoanAction} />
       ) : (
         <ExtensionGroups groups={groups} />
       )}

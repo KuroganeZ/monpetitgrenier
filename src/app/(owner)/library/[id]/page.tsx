@@ -16,13 +16,18 @@ import {
   listGamesLinkableAsParent,
 } from "@/server/games";
 import { listPlays } from "@/server/plays";
+import { listPlayerNames } from "@/server/players";
+import { LendGameDialog } from "@/components/game/lend-game-dialog";
+import { ReturnLoanButton } from "@/components/game/return-loan-button";
 import { buildHref, parseGameTab } from "@/lib/game-detail-tabs";
 import {
   deleteGameAction,
   deletePlayAction,
+  lendGameAction,
   linkExtensionAction,
   logPlayAction,
   regenerateAidShareCodeAction,
+  returnLoanAction,
   toggleWishlistAction,
   unlinkExtensionAction,
 } from "./actions";
@@ -61,7 +66,7 @@ export default async function LibraryGameDetailPage({
   // pitch s'affiche dans le hero).
   const needPlays = activeTab === "parties";
   const needLinkable = activeTab === "jeu";
-  const [playStats, playHistory, plays, linkableGames, playerAid] =
+  const [playStats, playHistory, plays, linkableGames, playerAid, friendNames] =
     await Promise.all([
       getGamePlayStats(id),
       // Le hero ne lit que playHistory[0] (dernier vainqueur) : inutile de
@@ -76,7 +81,10 @@ export default async function LibraryGameDetailPage({
           : listGamesLinkableAsExtension(id)
         : Promise.resolve([]),
       getPlayerAid(id),
+      // Suggestions de « Prêter… » : inutiles si le jeu est déjà prêté.
+      game.loans.length > 0 ? Promise.resolve([]) : listPlayerNames(),
     ]);
+  const activeLoan = game.loans[0];
 
   const editAidHref = `/library/${id}/aid/edit`;
   // Une aide vidée (toutes sections vides) est traitée comme absente : on
@@ -106,6 +114,23 @@ export default async function LibraryGameDetailPage({
         activeTab={activeTab}
         pathname={pathname}
         searchParams={sp}
+        loanControl={
+          activeLoan ? (
+            <ReturnLoanButton
+              loanId={activeLoan.id}
+              gameName={game.name}
+              action={returnLoanAction}
+              label="Marquer comme rendu"
+            />
+          ) : (
+            <LendGameDialog
+              gameId={game.id}
+              gameName={game.name}
+              friendNames={friendNames}
+              action={lendGameAction}
+            />
+          )
+        }
         aidPanel={
           // L'aide vit dans l'onglet « Règles ». Passée en
           // ReactNode : la wishlist n'en a pas, et GameDetailView n'a pas

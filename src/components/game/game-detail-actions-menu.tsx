@@ -1,4 +1,4 @@
-// Menu « ⋯ » du hero : wishlist / éditer / étagère / supprimer.
+// Menu « ⋯ » du hero : wishlist / prêt / éditer / étagère / supprimer.
 //
 // Extrait de game-detail-view pour alléger l'orchestrateur. Server
 // Component dont deux enfants sont clients (ToggleWishlistButton,
@@ -28,6 +28,11 @@ type Props = {
   toggleWishlistAction: ToggleWishlistAction;
   deleteAction: DeleteGameAction;
   redirectAfterDelete: string;
+  /**
+   * « Prêter… » ou « Rendu », préparé par la page hôte (elle seule a les
+   * prénoms du carnet et le prêt en cours). Absent sur une fiche wishlist.
+   */
+  loanControl?: React.ReactNode;
 };
 
 export function GameDetailActionsMenu({
@@ -37,6 +42,7 @@ export function GameDetailActionsMenu({
   toggleWishlistAction,
   deleteAction,
   redirectAfterDelete,
+  loanControl,
 }: Props) {
   return (
     <details className="absolute right-3 top-3 z-20 sm:right-5 sm:top-5">
@@ -52,6 +58,7 @@ export function GameDetailActionsMenu({
           isWishlist={isWishlist}
           action={toggleWishlistAction}
         />
+        {loanControl}
         <Link
           href={`/library/${gameId}/edit`}
           className={buttonVariants({ variant: "outline", size: "default" })}

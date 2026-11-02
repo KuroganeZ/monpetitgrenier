@@ -11,11 +11,27 @@ import {
   type NightFormValues,
 } from "@/lib/validation/night";
 
+/** Jeux montrés en miniature sur le billet d'une soirée. */
+const TICKET_GAMES = 4;
+
+const NIGHT_SUMMARY_INCLUDE = {
+  _count: { select: { nightGames: true } },
+  // Le prénom sert aux personnages du billet (qui a dit oui).
+  participants: { select: { rsvp: true, name: true } },
+  nightGames: {
+    orderBy: { createdAt: "asc" },
+    take: TICKET_GAMES,
+    select: {
+      id: true,
+      game: {
+        select: { id: true, name: true, imageUrl: true, thumbnailUrl: true },
+      },
+    },
+  },
+} satisfies Prisma.NightInclude;
+
 export type NightSummary = Prisma.NightGetPayload<{
-  include: {
-    _count: { select: { nightGames: true } };
-    participants: { select: { rsvp: true } };
-  };
+  include: typeof NIGHT_SUMMARY_INCLUDE;
 }>;
 
 /** Lookup léger par shareCode (côté invité). */
@@ -657,10 +673,7 @@ export function nightToFormValues(night: {
 export async function listNights(): Promise<NightSummary[]> {
   return db.night.findMany({
     orderBy: { date: "asc" },
-    include: {
-      _count: { select: { nightGames: true } },
-      participants: { select: { rsvp: true } },
-    },
+    include: NIGHT_SUMMARY_INCLUDE,
   });
 }
 

@@ -1,40 +1,51 @@
-// Bouton bascule light / dark. Appelle une Server Action qui set le cookie
-// et revalide le layout pour propager la classe "dark" sur <html>.
+// Choix du thème : Auto (suit l'appareil), Clair ou Sombre. Appelle une
+// Server Action qui pose le cookie et revalide le layout pour propager
+// la classe du thème sur <html>.
 
 "use client";
 
-import { useTransition } from "react";
-import { Moon, Sun } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import type { Theme } from "@/lib/theme-cookie";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+import { ChoiceGroup } from "@/components/shared/choice-group";
+import type { Theme } from "@/lib/validation/theme";
+
+const OPTIONS = [
+  { value: "system", label: "Auto" },
+  { value: "light", label: "Clair" },
+  { value: "dark", label: "Sombre" },
+] as const satisfies readonly { value: Theme; label: string }[];
 
 type Props = {
   current: Theme;
-  toggleAction: () => Promise<{ theme: Theme }>;
+  setThemeAction: (
+    theme: string,
+  ) => Promise<{ ok: true } | { ok: false; error: string }>;
 };
 
-export function ThemeToggle({ current, toggleAction }: Props) {
+export function ThemeToggle({ current, setThemeAction }: Props) {
+  // L'option choisie s'allume tout de suite, sans attendre le serveur.
+  const [value, setValue] = useState<Theme>(current);
   const [isPending, startTransition] = useTransition();
 
-  function handleClick() {
+  function handleChange(next: Theme) {
+    setValue(next);
     startTransition(async () => {
-      await toggleAction();
+      const result = await setThemeAction(next);
+      if (!result.ok) {
+        setValue(current);
+        toast.error(result.error);
+      }
     });
   }
 
-  const isDark = current === "dark";
-
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      onClick={handleClick}
+    <ChoiceGroup
+      label="Thème"
+      value={value}
+      options={OPTIONS}
+      onChange={handleChange}
       disabled={isPending}
-      aria-label={isDark ? "Passer en mode clair" : "Passer en mode sombre"}
-    >
-      {isDark ? <Sun /> : <Moon />}
-      {isDark ? "Mode clair" : "Mode sombre"}
-    </Button>
+      className="max-w-sm"
+    />
   );
 }

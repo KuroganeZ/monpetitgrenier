@@ -11,8 +11,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
-  Calendar,
-  Edit,
   Eye,
   GlassWater,
   MapPin,
@@ -20,22 +18,24 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { auth } from "@/auth";
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { CloneNightDialog } from "@/components/night/clone-night-dialog";
 import { CopyRecapButton } from "@/components/night/copy-recap-button";
 import { RenameParticipantButton } from "@/components/night/rename-participant-button";
-import { DeleteNightDialog } from "@/components/night/delete-night-dialog";
 import { LivePoller } from "@/components/night/live-poller";
+import { NightActionsMenu } from "@/components/night/night-actions-menu";
 import { NightRecapEditor } from "@/components/night/night-recap-editor";
 import { OwnerNightGames } from "@/components/night/owner-night-games";
 import { RecommendationCard } from "@/components/night/recommendation-card";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
 import { ShareLink } from "@/components/night/share-link";
-import { formatNightDate, formatRelativeTime } from "@/lib/format-date";
+import {
+  formatNightDate,
+  formatRelativeTime,
+  formatTicketParts,
+} from "@/lib/format-date";
 import { hasNightStarted, isNightOver } from "@/lib/night-window";
 import { computeRecommendation } from "@/lib/recommendation";
+import { cn } from "@/lib/utils";
 import { getNightForOwner, listGamesNotInNight } from "@/server/nights";
 import { getRecommendationContext } from "@/server/recommendation-context";
 import {
@@ -66,7 +66,8 @@ function PhaseTitle({
   return (
     <h2 className="flex flex-wrap items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
       {step != null ? (
-        <span className="flex size-5 items-center justify-center rounded-full bg-mustard-600 text-xs font-semibold text-white">
+        // Encre sur moutarde : le blanc sur moutarde-600 restait sous 3:1.
+        <span className="flex size-5 items-center justify-center rounded-full border border-ink bg-mustard-300 text-xs font-bold text-ink">
           {step}
         </span>
       ) : null}
@@ -106,6 +107,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
   const maybeCount = night.participants.filter(
     (p) => p.rsvp === "MAYBE",
   ).length;
+  const ticket = formatTicketParts(night.date);
 
   const recommendation = computeRecommendation({
     games: night.nightGames.map((ng) => ({
@@ -172,7 +174,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
         detail={
           night.participants.length > 0 ? (
             <span className="text-xs font-normal normal-case tracking-normal text-muted-foreground">
-              · {yesCount} oui · {maybeCount} peut-être
+              {yesCount} oui · {maybeCount} peut-être
             </span>
           ) : undefined
         }
@@ -244,7 +246,16 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           <PhaseTitle step={3} label="Préparer — quel jeu sortir ?" />
           {/* Shortlist calculée sur les réponses réelles (oui / peut-être) :
               elle s'ajuste automatiquement à mesure que les RSVP tombent. */}
-          <RecommendationCard recommendation={recommendation} />
+          <RecommendationCard
+            recommendation={recommendation}
+            cover={
+              recommendation.kind === "none"
+                ? null
+                : (night.nightGames.find(
+                    (ng) => ng.game.id === recommendation.chosen.gameId,
+                  )?.game ?? null)
+            }
+          />
         </>
       ) : (
         <PhaseTitle step={null} label="Parties jouées" />
@@ -291,62 +302,70 @@ export default async function OwnerNightDetailPage({ params }: Props) {
         Retour aux soirées
       </Link>
 
-      {/* Header */}
-      <header className="space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <h1 className="text-title font-semibold tracking-tight">
-              {night.title}
-            </h1>
-            {hasStarted ? (
-              <Badge variant="outline" className="font-normal">
-                Passée
-              </Badge>
-            ) : (
-              <Badge variant="secondary" className="font-normal">
-                À venir
-              </Badge>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href={`/nights/${night.id}/edit`}
-              className={buttonVariants({
-                variant: "outline",
-                size: "default",
-              })}
-            >
-              <Edit />
-              Éditer
-            </Link>
-            <CloneNightDialog
-              sourceNightId={night.id}
-              sourceTitle={night.title}
-              sourceDate={night.date}
-              action={cloneNightAction}
-            />
-            <DeleteNightDialog
-              nightId={night.id}
-              nightTitle={night.title}
-              action={deleteNightAction}
-            />
-          </div>
+      {/* L'en-tête est le billet de la soirée : talon de date à gauche,
+          pointillé, puis titre, lieu et mot d'accueil. À venir, il porte
+          la signature « Affiche » (moutarde, encre, ombre décalée) ;
+          passée, il redevient du papier. Les actions rares (éditer,
+          refaire, supprimer) sont dans le menu « ⋯ ». */}
+      <header
+        className={cn(
+          "relative flex overflow-hidden rounded-xl",
+          hasStarted
+            ? "border bg-card shadow-paper"
+            : "border-2 border-ink bg-mustard-300 text-ink shadow-[3px_3px_0_var(--color-ink)] dark:border-mustard-500 dark:shadow-[3px_3px_0_black]",
+        )}
+      >
+        <div
+          className={cn(
+            "flex w-20 shrink-0 flex-col items-center justify-center border-r-2 border-dashed px-2 py-4 text-center leading-none sm:w-24",
+            hasStarted ? "border-border" : "border-ink/40",
+          )}
+        >
+          <span className="text-xs font-semibold uppercase tracking-wide">
+            {ticket.weekday}
+          </span>
+          <span className="mt-1 font-heading text-4xl font-bold tabular-nums">
+            {ticket.day}
+          </span>
+          <span className="mt-0.5 text-xs font-semibold uppercase">
+            {ticket.month}
+          </span>
+          <span className="mt-2 text-sm font-bold tabular-nums">
+            {ticket.time}
+          </span>
         </div>
-        <div className="space-y-1 text-sm text-muted-foreground">
-          <div className="flex items-center gap-2">
-            <Calendar className="size-4 shrink-0" />
-            <span>{formatNightDate(night.date)}</span>
-          </div>
+        <div className="min-w-0 flex-1 space-y-2 py-4 pl-4 pr-14">
+          <p className="text-xs font-bold uppercase tracking-[0.18em]">
+            {hasStarted ? "Soirée passée" : "Soirée à venir"}
+          </p>
+          <h1 className="text-title font-semibold tracking-tight">
+            {night.title}
+          </h1>
           {night.location ? (
-            <div className="flex items-center gap-2">
-              <MapPin className="size-4 shrink-0" />
+            <p
+              className={cn(
+                "flex items-center gap-1.5 text-sm",
+                hasStarted ? "text-muted-foreground" : "text-ink/80",
+              )}
+            >
+              <MapPin className="size-4 shrink-0" aria-hidden />
               <span>{night.location}</span>
-            </div>
+            </p>
           ) : null}
+          {night.description ? (
+            <p className="text-sm">{night.description}</p>
+          ) : null}
+          {/* La date en toutes lettres, pour les lecteurs d'écran : le
+              talon découpé en morceaux se lit mal. */}
+          <p className="sr-only">{formatNightDate(night.date)}</p>
         </div>
-        {night.description ? (
-          <p className="text-sm">{night.description}</p>
-        ) : null}
+        <NightActionsMenu
+          nightId={night.id}
+          title={night.title}
+          date={night.date}
+          cloneAction={cloneNightAction}
+          deleteAction={deleteNightAction}
+        />
       </header>
 
       {hasStarted

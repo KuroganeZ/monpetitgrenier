@@ -587,7 +587,10 @@ export function LibraryFilters({
             value={initial.status}
             options={STATUS_OPTIONS}
             onChange={(status) => pushParams({ status })}
-            className="flex-1"
+            // À 375 px, trois parts égales laissaient « Collection » coller
+            // aux bords : chaque bouton prend la largeur de son libellé.
+            className="flex min-w-0 flex-1 gap-1"
+            itemClassName="w-auto flex-auto px-1.5"
           />
         )}
         <div className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border bg-card p-0.5">

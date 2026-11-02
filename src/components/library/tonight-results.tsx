@@ -11,6 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
+import { ProposeToNightButton } from "@/components/library/propose-to-night-button";
 import { TonightSheet } from "@/components/library/tonight-sheet";
 import { formatPlayers } from "@/lib/format-game";
 import {
@@ -22,10 +23,13 @@ import {
 } from "@/lib/tonight";
 import { cn } from "@/lib/utils";
 
-/** Couleur de la raison selon sa nature (cf. explainPick). */
+/**
+ * Couleur de la raison selon sa nature (cf. explainPick), en étiquette
+ * comme les statuts des boîtes. « Jamais sorti » prend l'aplat moutarde
+ * cerné d'encre de l'étiquette « À jouer » : c'est le même fait.
+ */
 const REASON_STYLES: Record<PickReason["kind"], string> = {
-  decouverte:
-    "bg-prune-100 text-prune-800 dark:bg-prune-950 dark:text-prune-200",
+  decouverte: "border border-ink bg-mustard-300 text-ink dark:border-mustard-300",
   amortir:
     "bg-mustard-100 text-mustard-900 dark:bg-mustard-950 dark:text-mustard-200",
   dormant: "bg-ardoise-100 text-ardoise-800 dark:bg-ardoise-950 dark:text-ardoise-200",
@@ -42,13 +46,24 @@ export type TonightResult = TonightGame & {
   thumbnailUrl: string | null;
 };
 
+type ActionResult = { ok: true } | { ok: false; error: string };
+
 type Props = {
   query: TonightQuery;
   results: TonightResult[];
   defaultPlayers: number | null;
+  /** Prochaine soirée : chaque jeu peut y être proposé d'un toucher. */
+  nextNight?: { id: string; title: string; gameIds: string[] } | null;
+  proposeAction?: (nightId: string, gameId: string) => Promise<ActionResult>;
 };
 
-export function TonightResults({ query, results, defaultPlayers }: Props) {
+export function TonightResults({
+  query,
+  results,
+  defaultPlayers,
+  nextNight = null,
+  proposeAction,
+}: Props) {
   const shown = results.slice(0, MAX_RESULTS);
 
   return (
@@ -87,10 +102,13 @@ export function TonightResults({ query, results, defaultPlayers }: Props) {
             const reason = explainPick(g);
             const minutes = g.durationMax ?? g.durationMin;
             return (
-              <li key={g.id}>
+              <li key={g.id} className="flex items-center gap-1 pr-3">
+                {/* Le lien couvre le jeu ; « Proposer » reste à côté, hors
+                    du lien (un bouton dans un lien égare les lecteurs
+                    d'écran). */}
                 <Link
                   href={`/library/${g.id}`}
-                  className="flex min-h-16 items-center gap-3 px-3 py-2.5 transition active:bg-muted/50 md:hover:bg-muted/40"
+                  className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 pl-3 transition active:bg-muted/50 md:hover:bg-muted/40"
                 >
                   {/* Le rang : en tomate et en grand pour les trois
                       premières idées, discret ensuite. */}
@@ -104,12 +122,13 @@ export function TonightResults({ query, results, defaultPlayers }: Props) {
                   >
                     {i + 1}
                   </span>
-                  <span className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-muted shadow-sm ring-1 ring-foreground/10">
+                  <span className="relative size-12 shrink-0 overflow-hidden rounded-md bg-muted shadow-box ring-1 ring-foreground/10">
                     {g.imageUrl ?? g.thumbnailUrl ? (
                       <GameImage
                         imageUrl={g.imageUrl}
                         thumbnailUrl={g.thumbnailUrl}
                         sizes="48px"
+                        fit="contain"
                       />
                     ) : (
                       <GamePlaceholder name={g.name} size="sm" className="size-full" />
@@ -124,7 +143,7 @@ export function TonightResults({ query, results, defaultPlayers }: Props) {
                       </span>
                       <span
                         className={cn(
-                          "rounded-full px-2 py-px font-medium",
+                          "rounded-sm px-1.5 py-0.5 font-semibold",
                           REASON_STYLES[reason.kind],
                         )}
                       >
@@ -133,6 +152,15 @@ export function TonightResults({ query, results, defaultPlayers }: Props) {
                     </span>
                   </span>
                 </Link>
+                {nextNight && proposeAction ? (
+                  <ProposeToNightButton
+                    night={nextNight}
+                    gameId={g.id}
+                    gameName={g.name}
+                    alreadyProposed={nextNight.gameIds.includes(g.id)}
+                    proposeAction={proposeAction}
+                  />
+                ) : null}
               </li>
             );
           })}

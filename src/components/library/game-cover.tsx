@@ -9,7 +9,7 @@
 // Server Component : un simple lien, aucun JavaScript.
 
 import Link from "next/link";
-import { BookmarkPlus, Dices, Hourglass, Puzzle } from "lucide-react";
+import { BookmarkPlus, Dices, Handshake, Hourglass, Puzzle } from "lucide-react";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +27,8 @@ export type CoverGame = {
   durationMax: number | null;
   wishlist: boolean;
   extensions: { id: string }[];
+  /** Prêt en cours (0 ou 1 élément) : la boîte n'est pas sur l'étagère. */
+  loans?: { player: { name: string } }[];
 };
 
 type Props = {
@@ -58,6 +60,7 @@ export function GameCover({
   // illustration.
   const onCover = "absolute left-1.5 shadow-xs ring-1 ring-card";
   const extensionCount = game.extensions.length;
+  const borrower = game.loans?.[0]?.player.name;
 
   return (
     <Link
@@ -94,6 +97,19 @@ export function GameCover({
           <Badge variant="wish" className={cn(onCover, "top-1.5")}>
             <BookmarkPlus aria-hidden />
             Wishlist
+          </Badge>
+        ) : borrower ? (
+          // Prêté : le statut qui compte, avant « À jouer » ou la dormance.
+          // « Prêté » tient sur une boîte ; le prénom est pour le survol et
+          // le lecteur d'écran.
+          <Badge
+            variant="lent"
+            className={cn(onCover, "top-1.5")}
+            title={`Prêté à ${borrower}`}
+          >
+            <Handshake aria-hidden />
+            <span aria-hidden>Prêté</span>
+            <span className="sr-only">Prêté à {borrower}</span>
           </Badge>
         ) : badge ? (
           <Badge variant="toPlay" className={cn(onCover, "top-1.5")}>

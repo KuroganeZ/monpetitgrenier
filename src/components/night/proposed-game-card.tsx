@@ -1,7 +1,9 @@
 // Carte d'un jeu proposé — vue invité.
 //
-// Vignette compacte (image + titre + tags + meta) avec CTA "Voter pour ce
-// jeu" pleine largeur en bas. Clic sur la card (hors bouton vote) ouvre
+// Vignette compacte (boîte entière + titre + tags + meta) avec CTA "Voter
+// pour ce jeu" pleine largeur en bas. La boîte est carrée et non rognée,
+// comme sur l'étagère : l'ancien bandeau de 96 px de haut coupait les
+// boîtes, et un jeu sans image n'avait rien. Clic sur la card (hors bouton vote) ouvre
 // un Dialog riche, calqué sur celui de la bibliothèque côté owner :
 // image en hero (object-contain + blur background), 4 StatCards
 // (joueurs/durée/complexité/âge), tags, description, règles markdown
@@ -52,15 +54,14 @@ import { TagBadge } from "@/components/game/tag-badge";
 import { TagList } from "@/components/game/tag-list";
 import { cn } from "@/lib/utils";
 import { GameImage } from "@/components/game/game-image";
+import { GamePlaceholder } from "@/components/game/game-placeholder";
 import {
   formatDuration,
   formatPlayers,
   formatPlayersLong,
 } from "@/lib/format-game";
 
-type ToggleResult =
-  | { ok: true; voted: boolean }
-  | { ok: false; error: string };
+type ToggleResult = { ok: true; voted: boolean } | { ok: false; error: string };
 
 type Props = {
   // Forme dérivée de la requête serveur, pas le modèle Game complet :
@@ -174,9 +175,7 @@ export function ProposedGameCard({
           optimistic.iVoted && "fill-current",
         )}
       />
-      <span>
-        {optimistic.iVoted ? "Voté" : "Voter pour ce jeu"}
-      </span>
+      <span>{optimistic.iVoted ? "Voté" : "Voter pour ce jeu"}</span>
       <span
         className={cn(
           "ml-1 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-medium",
@@ -199,23 +198,30 @@ export function ProposedGameCard({
           passe au-dessus (relative z-10). */}
       <Card
         className={cn(
-          "relative h-full cursor-pointer overflow-hidden pb-5 pt-0 transition-all duration-200",
+          "relative h-full cursor-pointer overflow-hidden py-5 transition-all duration-200",
           "hover:-translate-y-0.5 hover:shadow-md",
           "has-[[data-open-detail]:focus-visible]:ring-2 has-[[data-open-detail]:focus-visible]:ring-ring",
           optimistic.iVoted && "ring-2 ring-vermillon-300",
         )}
       >
-        {game.imageUrl ? (
-          <div className="relative h-24 w-full">
-            <GameImage
-              imageUrl={game.imageUrl}
-              thumbnailUrl={game.thumbnailUrl}
-              sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw"
-            />
+        <CardHeader className="flex items-start gap-3 px-5">
+          <div className="relative aspect-square w-16 shrink-0 overflow-hidden rounded-md bg-muted shadow-box ring-1 ring-foreground/10">
+            {(game.imageUrl ?? game.thumbnailUrl) ? (
+              <GameImage
+                imageUrl={game.imageUrl}
+                thumbnailUrl={game.thumbnailUrl}
+                sizes="64px"
+                fit="contain"
+              />
+            ) : (
+              <GamePlaceholder
+                name={game.name}
+                size="sm"
+                className="size-full"
+              />
+            )}
           </div>
-        ) : null}
-        <CardHeader className="px-5 pt-5">
-          <div className="min-w-0 space-y-1">
+          <div className="min-w-0 flex-1 space-y-1">
             {/* line-clamp-2 + Puzzle inline dans le flow du texte : permet
                 d'afficher des titres longs sur 2 lignes max avec ellipsis,
                 plus robuste qu'un truncate flex. */}
@@ -274,11 +280,8 @@ export function ProposedGameCard({
               </Badge>
             ) : null}
             {ownedExtensions.length > 0 ? (
-              <Badge
-                variant="secondary"
-                className="gap-1 bg-prune-50 font-normal text-prune-700 dark:bg-prune-950 dark:text-prune-300"
-              >
-                <Puzzle className="size-3" />
+              <Badge variant="extension">
+                <Puzzle aria-hidden />
                 {ownedExtensions.length} extension
                 {ownedExtensions.length > 1 ? "s" : ""}
               </Badge>
@@ -300,22 +303,13 @@ export function ProposedGameCard({
           {/* Hero : pattern "image + blur background" pour ne rien rogner
               même si l'image source a un ratio différent du conteneur.
               Identique au Dialog côté owner pour une vraie cohérence. */}
-          {game.imageUrl ? (
+          {(game.imageUrl ?? game.thumbnailUrl) ? (
             <div className="-mx-6 -mt-6 mb-1 relative h-56 w-[calc(100%+3rem)] overflow-hidden rounded-t-xl bg-muted">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={game.imageUrl}
-                alt=""
-                aria-hidden
-                loading="lazy"
-                className="absolute inset-0 size-full scale-110 object-cover opacity-40 blur-xl"
-              />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={game.imageUrl}
-                alt=""
-                loading="lazy"
-                className="relative size-full object-contain"
+              <GameImage
+                imageUrl={game.imageUrl}
+                thumbnailUrl={game.thumbnailUrl}
+                sizes="(min-width: 640px) 576px, 100vw"
+                fit="contain"
               />
             </div>
           ) : (

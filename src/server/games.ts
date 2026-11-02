@@ -27,6 +27,8 @@ import {
 //                    minimale du jeu de base pour afficher "Extension de X"
 //   - extensions   : la liste des extensions liées (vide si c'est lui-
 //                    même une extension, ou si pas d'extensions)
+//   - loans        : le prêt EN COURS s'il y en a un (0 ou 1 élément, cf.
+//                    index "Loan_one_active_per_game") — badge « Prêté »
 export type GameWithNote = Prisma.GameGetPayload<{
   include: {
     personalNote: true;
@@ -35,6 +37,10 @@ export type GameWithNote = Prisma.GameGetPayload<{
     extensions: {
       include: { types: true; personalNote: true };
       orderBy: { name: "asc" };
+    };
+    loans: {
+      where: { returnedAt: null };
+      select: { id: true; lentAt: true; player: { select: { name: true } } };
     };
   };
 }>;
@@ -46,6 +52,10 @@ const GAME_INCLUDE = {
   extensions: {
     include: { types: true, personalNote: true },
     orderBy: { name: "asc" as const },
+  },
+  loans: {
+    where: { returnedAt: null },
+    select: { id: true, lentAt: true, player: { select: { name: true } } },
   },
 } satisfies Prisma.GameInclude;
 
@@ -329,6 +339,32 @@ export async function updateGame(
   });
 
   return { id };
+}
+
+/**
+ * Pose (ou efface) la note perso d'un jeu, et rien d'autre : commentaire,
+ * prix et autres champs de la note restent tels quels. Contrairement à
+ * updateGame, effacer la note ne supprime jamais la ligne.
+ */
+export async function setPersonalRating(
+  gameId: string,
+  rating: number | null,
+  ownerId: string,
+): Promise<void> {
+  if (rating == null) {
+    // Pas de note à effacer si le jeu n'a pas encore de ligne : inutile
+    // d'en créer une vide.
+    await db.personalGameNote.updateMany({
+      where: { gameId },
+      data: { rating: null },
+    });
+    return;
+  }
+  await db.personalGameNote.upsert({
+    where: { gameId },
+    update: { rating },
+    create: { gameId, userId: ownerId, rating },
+  });
 }
 
 /** Jeux importés de BGG, pour « Mettre à jour depuis BGG ». */

@@ -1,4 +1,4 @@
-// Page Mes soirées — liste séparée à venir / passées.
+// Page Mes soirées — liste séparée à venir / passées, en billets.
 
 import Link from "next/link";
 import { PartyPopper, Plus } from "lucide-react";
@@ -53,9 +53,14 @@ export default async function NightsPage() {
               <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
                 À venir
               </h2>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {upcoming.map((night) => (
-                  <NightCard key={night.id} night={night} variant="upcoming" />
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {upcoming.map((night, i) => (
+                  <NightCard
+                    key={night.id}
+                    night={night}
+                    // La plus proche porte la signature du billet d'accueil.
+                    variant={i === 0 ? "next" : "upcoming"}
+                  />
                 ))}
               </div>
             </section>
@@ -66,7 +71,7 @@ export default async function NightsPage() {
               <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
                 Passées
               </h2>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {past.map((night) => (
                   <NightCard key={night.id} night={night} variant="past" />
                 ))}

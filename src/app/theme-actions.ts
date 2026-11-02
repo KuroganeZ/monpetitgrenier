@@ -1,15 +1,19 @@
-// Server Action pour basculer le thème (light <-> dark).
+// Server Action pour choisir le thème (auto, clair ou sombre).
 
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getTheme, setTheme, type Theme } from "@/lib/theme-cookie";
+import { setTheme } from "@/lib/theme-cookie";
+import { themeSchema } from "@/lib/validation/theme";
 
-export async function toggleThemeAction(): Promise<{ theme: Theme }> {
-  const current = await getTheme();
-  const next: Theme = current === "dark" ? "light" : "dark";
-  await setTheme(next);
+export async function setThemeAction(
+  theme: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const parsed = themeSchema.safeParse(theme);
+  if (!parsed.success) return { ok: false, error: "Thème inconnu." };
+
+  await setTheme(parsed.data);
   // Revalide la racine pour que le <html className> reflète le changement.
   revalidatePath("/", "layout");
-  return { theme: next };
+  return { ok: true };
 }

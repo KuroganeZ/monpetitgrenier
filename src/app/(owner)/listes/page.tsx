@@ -1,0 +1,101 @@
+// Mes listes — ce qui n'est pas (ou pas seulement) sur l'étagère : les
+// envies, les jeux prêtés et les extensions.
+//
+// « Possédés » n'a pas d'onglet : c'est la ludothèque, filtrée sur
+// Collection. Un onglet de plus n'y ajouterait rien.
+//
+// Onglets = liens (?liste=…), comme sur la fiche jeu : chaque liste a son
+// adresse, et la page marche sans JavaScript. <nav> + aria-current plutôt
+// que role="tablist" : l'URL change, c'est de la navigation.
+
+import Link from "next/link";
+import { cn } from "@/lib/utils";
+import { WishList } from "@/components/lists/wish-list";
+import { ExtensionGroups } from "@/components/lists/extension-groups";
+import { LoanList } from "@/components/lists/loan-list";
+import { LIST_KEYS, LIST_LABELS, listHref, parseListParam } from "@/lib/lists";
+import { listExtensionGroups, listWishes } from "@/server/lists";
+import { listActiveLoans } from "@/server/loans";
+import {
+  returnLoanAction,
+  toggleWishlistAction,
+} from "@/app/(owner)/library/[id]/actions";
+
+export const metadata = {
+  title: "Mes listes — Mon Petit Grenier",
+};
+
+type Props = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default async function ListsPage({ searchParams }: Props) {
+  const active = parseListParam((await searchParams).liste);
+  // Les trois listes à chaque fois : leurs compteurs s'affichent sur les
+  // onglets. Trois requêtes légères, en parallèle.
+  const [wishes, loans, groups] = await Promise.all([
+    listWishes(),
+    listActiveLoans(),
+    listExtensionGroups(),
+  ]);
+  const counts = {
+    envies: wishes.length,
+    prets: loans.length,
+    extensions: groups.reduce((n, g) => n + g.extensions.length, 0),
+  };
+
+  return (
+    <div className="flex flex-col gap-5 py-4 lg:py-6">
+      <header className="space-y-1">
+        <h1 className="text-title font-semibold tracking-tight">Mes listes</h1>
+        <p className="text-sm text-muted-foreground">
+          Les jeux qui te font envie, ceux que tu as prêtés, et les
+          extensions de ceux que tu as.
+        </p>
+      </header>
+
+      <nav aria-label="Listes" className="rounded-xl border bg-card p-1">
+        <ul className="flex gap-1">
+          {LIST_KEYS.map((key) => {
+            const isActive = key === active;
+            return (
+              <li key={key} className="flex-1">
+                <Link
+                  href={listHref(key)}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    // 44 px : seuil de confort tactile.
+                    "flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium transition",
+                    isActive
+                      ? "bg-mustard-100 text-mustard-900 dark:bg-mustard-900/40 dark:text-mustard-100"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground active:bg-muted",
+                  )}
+                >
+                  {LIST_LABELS[key]}
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums",
+                      isActive
+                        ? "bg-mustard-200 text-mustard-900 dark:bg-mustard-800 dark:text-mustard-50"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {counts[key]}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      {active === "envies" ? (
+        <WishList wishes={wishes} toggleAction={toggleWishlistAction} />
+      ) : active === "prets" ? (
+        <LoanList loans={loans} returnAction={returnLoanAction} />
+      ) : (
+        <ExtensionGroups groups={groups} />
+      )}
+    </div>
+  );
+}

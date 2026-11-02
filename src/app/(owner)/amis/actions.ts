@@ -5,6 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import {
+  PlayerHasLoanError,
   PlayerMergeConflictError,
   PlayerNameTakenError,
   deletePlayer,
@@ -32,6 +33,8 @@ function revalidatePlayerSurfaces(id?: string) {
   revalidatePath("/parties/nouvelle");
   revalidatePath("/leaderboard");
   revalidatePath("/history");
+  // Les prêts affichent le prénom de l'emprunteur.
+  revalidatePath("/listes");
 }
 
 export async function renamePlayerAction(
@@ -118,6 +121,12 @@ export async function deletePlayerAction(
     revalidatePlayerSurfaces();
     return { ok: true };
   } catch (err) {
+    if (err instanceof PlayerHasLoanError) {
+      return {
+        ok: false,
+        error: `${err.message} Marque-le comme rendu d'abord (Mes listes → Prêts).`,
+      };
+    }
     logger.error("deletePlayerAction", { err });
     return { ok: false, error: "Erreur lors de la suppression." };
   }

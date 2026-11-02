@@ -13,10 +13,17 @@ import {
   getGameById,
   linkExtensionToGame,
   setGamePlayedBefore,
+  setPersonalRating,
   toggleGameWishlist,
   unlinkExtensionFromGame,
 } from "@/server/games";
 import { createPlay, deletePlay } from "@/server/plays";
+import {
+  GameAlreadyLentError,
+  GameNotLendableError,
+  lendGame,
+  returnLoan,
+} from "@/server/loans";
 import { regeneratePlayerAidShareCode } from "@/server/player-aid";
 import {
   normalizePlayForDb,
@@ -24,6 +31,8 @@ import {
   playedBeforeSchema,
   type PlayFormValues,
 } from "@/lib/validation/play";
+import { gameRatingSchema } from "@/lib/validation/game";
+import { lendGameSchema } from "@/lib/validation/loan";
 import { logger } from "@/lib/logger";
 
 /**
@@ -118,6 +127,40 @@ export async function setPlayedBeforeAction(
   } catch (err) {
     logger.error("setPlayedBeforeAction", { err });
     return { ok: false, error: "Erreur lors de l'enregistrement. Réessaie." };
+  }
+}
+
+/**
+ * Note perso posée d'un geste (appui long sur une boîte, fiche du jeu).
+ * null efface la note. Ne touche ni au commentaire ni au prix.
+ */
+export async function setRatingAction(
+  gameId: string,
+  rating: number | null,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { ok: false, error: "Non authentifié" };
+  }
+
+  const parsed = gameRatingSchema.safeParse({ gameId, rating });
+  if (!parsed.success) {
+    return { ok: false, error: "Note invalide." };
+  }
+
+  try {
+    await setPersonalRating(
+      parsed.data.gameId,
+      parsed.data.rating,
+      session.user.id,
+    );
+    revalidatePath(`/library/${gameId}`);
+    revalidatePath(`/wishlist/${gameId}`);
+    revalidatePath("/");
+    return { ok: true };
+  } catch (err) {
+    logger.error("setRatingAction", { err });
+    return { ok: false, error: "La note n'a pas été enregistrée. Réessaie." };
   }
 }
 
@@ -246,6 +289,7 @@ export async function toggleWishlistAction(
     // sont impactées.
     revalidatePath("/");
     revalidatePath("/wishlist");
+    revalidatePath("/listes");
     revalidatePath(`/library/${id}`);
     revalidatePath(`/wishlist/${id}`);
     return { ok: true, wishlist };
@@ -256,4 +300,73 @@ export async function toggleWishlistAction(
       error: "Erreur lors du déplacement. Réessaie.",
     };
   }
+}
+
+/**
+ * Prête un jeu de la collection à un ami (menu ⋯ de la fiche → Prêter…).
+ * L'emprunteur est retrouvé ou ajouté au carnet par son prénom.
+ */
+export async function lendGameAction(
+  input: unknown,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { ok: false, error: "Non authentifié" };
+  }
+
+  const parsed = lendGameSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Prêt invalide",
+    };
+  }
+
+  try {
+    await lendGame({
+      gameId: parsed.data.gameId,
+      borrowerName: parsed.data.borrowerName,
+      lentAt: new Date(parsed.data.lentAt),
+    });
+    revalidateLoanSurfaces(parsed.data.gameId);
+    return { ok: true };
+  } catch (err) {
+    if (
+      err instanceof GameAlreadyLentError ||
+      err instanceof GameNotLendableError
+    ) {
+      return { ok: false, error: err.message };
+    }
+    logger.error("lendGameAction", { err });
+    return { ok: false, error: "Erreur lors du prêt. Réessaie." };
+  }
+}
+
+/** « Rendu ✓ » : depuis la fiche du jeu ou depuis Mes listes → Prêts. */
+export async function returnLoanAction(
+  loanId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { ok: false, error: "Non authentifié" };
+  }
+
+  try {
+    const loan = await returnLoan(loanId);
+    if (!loan) return { ok: false, error: "Prêt introuvable." };
+    revalidateLoanSurfaces(loan.gameId);
+    return { ok: true };
+  } catch (err) {
+    logger.error("returnLoanAction", { err });
+    return { ok: false, error: "Erreur lors du retour. Réessaie." };
+  }
+}
+
+/** Le badge « Prêté » s'affiche sur l'accueil, la fiche et Mes listes ; le
+ *  prêt peut aussi avoir ajouté l'emprunteur au carnet. */
+function revalidateLoanSurfaces(gameId: string) {
+  revalidatePath("/");
+  revalidatePath("/listes");
+  revalidatePath("/amis");
+  revalidatePath(`/library/${gameId}`);
 }

@@ -90,6 +90,15 @@ services:
     image: prodrigestivill/postgres-backup-local:16-alpine
     container_name: monpetitgrenier-postgres-backup
     restart: unless-stopped
+    # Attendre que Postgres accepte les connexions AVANT de lancer la
+    # sauvegarde de démarrage (BACKUP_ON_START). depends_on ne joue qu'au
+    # « docker compose up » : quand le NAS redémarre, Docker relance tous
+    # les conteneurs en même temps, et la sauvegarde du matin échouait
+    # (« Connection refused », 2 novembre). $$ : un $ littéral pour le shell.
+    command:
+      - /bin/sh
+      - -c
+      - until pg_isready -q -h "$$POSTGRES_HOST" -U "$$POSTGRES_USER"; do sleep 3; done; exec /init.sh
     depends_on:
       postgres:
         condition: service_healthy

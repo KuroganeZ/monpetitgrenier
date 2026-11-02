@@ -348,3 +348,89 @@ export function toFilterFacets(games: FilterableGame[]): FilterFacet[] {
     parentGame: g.parentGame ? { id: g.parentGame.id } : null,
   }));
 }
+
+/**
+ * L'adresse de la ludothèque pour ces filtres. Les valeurs par défaut
+ * (tri par nom, grille, tout) sont omises, comme le fait la barre de
+ * filtres : une même vue a toujours la même adresse.
+ */
+export function libraryHref(f: LibraryFilterValues, path = "/"): string {
+  const sp = new URLSearchParams();
+  if (f.q) sp.set("q", f.q);
+  if (f.players != null) sp.set("players", String(f.players));
+  if (f.maxDuration != null) sp.set("maxDuration", String(f.maxDuration));
+  if (f.maxComplexity != null) sp.set("maxComplexity", String(f.maxComplexity));
+  if (f.minRating != null) sp.set("minRating", String(f.minRating));
+  if (f.typeIds.length > 0) sp.set("tags", f.typeIds.join(","));
+  if (f.hideExtensions) sp.set("hideExt", "1");
+  if (f.sort !== "nom") sp.set("sort", f.sort);
+  if (f.view !== "grid") sp.set("view", f.view);
+  if (f.status !== "all") sp.set("status", f.status);
+  const qs = sp.toString();
+  return qs ? `${path}?${qs}` : path;
+}
+
+/** Un filtre actif, son libellé, et les filtres une fois retiré. */
+export type ActiveFilter = {
+  key: string;
+  label: string;
+  without: LibraryFilterValues;
+};
+
+/**
+ * Les filtres actifs (recherche comprise), dans l'ordre des pastilles.
+ * Sert à l'état vide « Aucun jeu ne correspond » : chacun se retire d'un
+ * toucher, sans rouvrir le panneau.
+ */
+export function describeActiveFilters(
+  f: LibraryFilterValues,
+  tags: { id: string; name: string; emoji: string | null }[],
+): ActiveFilter[] {
+  const out: ActiveFilter[] = [];
+  if (f.q) out.push({ key: "q", label: `« ${f.q} »`, without: { ...f, q: "" } });
+  if (f.players != null) {
+    out.push({
+      key: "players",
+      label: `${f.players} joueur${f.players > 1 ? "s" : ""}`,
+      without: { ...f, players: null },
+    });
+  }
+  if (f.maxDuration != null) {
+    out.push({
+      key: "maxDuration",
+      label: `≤ ${f.maxDuration} min`,
+      without: { ...f, maxDuration: null },
+    });
+  }
+  if (f.maxComplexity != null) {
+    out.push({
+      key: "maxComplexity",
+      label: `Complexité ≤ ${f.maxComplexity.toLocaleString("fr-FR")}`,
+      without: { ...f, maxComplexity: null },
+    });
+  }
+  if (f.minRating != null) {
+    out.push({
+      key: "minRating",
+      label: `${"★".repeat(f.minRating)} et +`,
+      without: { ...f, minRating: null },
+    });
+  }
+  for (const id of f.typeIds) {
+    const tag = tags.find((t) => t.id === id);
+    if (!tag) continue;
+    out.push({
+      key: `tag-${id}`,
+      label: `${tag.emoji ? `${tag.emoji} ` : ""}${tag.name}`,
+      without: { ...f, typeIds: f.typeIds.filter((t) => t !== id) },
+    });
+  }
+  if (f.hideExtensions) {
+    out.push({
+      key: "hideExt",
+      label: "Sans extensions",
+      without: { ...f, hideExtensions: false },
+    });
+  }
+  return out;
+}

@@ -5,11 +5,21 @@
 //
 // Garde auth propre (même règle que le layout owner) : la collection est
 // une donnée du propriétaire.
+//
+// Troisième vue de la ludothèque (grille / liste / étagère) : elle lit les
+// mêmes paramètres d'URL que la grille, et n'expose que les jeux qui
+// passent recherche et filtres. Ses propres pastilles affinent ensuite.
 
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { ShelfView, type ShelfGame } from "@/components/library/shelf-view";
+import {
+  applyLibraryFilters,
+  hasActiveFilters,
+  libraryHref,
+  parseLibraryFilters,
+} from "@/lib/library-filters";
 import { listGames } from "@/server/games";
 import { listAidSummaries } from "@/server/player-aid";
 import { getRecommendationContext } from "@/server/recommendation-context";
@@ -18,15 +28,25 @@ export const metadata: Metadata = {
   title: "La Bibliothèque — Mon Petit Grenier",
 };
 
-export default async function ShelfPage() {
+type Props = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default async function ShelfPage({ searchParams }: Props) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const [games, context, aids] = await Promise.all([
+  // L'étagère ne range que la collection : le segment Tout / Collection /
+  // Wishlist ne la concerne pas.
+  const filters = { ...parseLibraryFilters(await searchParams), status: "all" as const };
+
+  const [allGames, context, aids] = await Promise.all([
     listGames({ wishlist: false }),
     getRecommendationContext(),
     listAidSummaries(),
   ]);
+  const games = applyLibraryFilters(allGames, filters);
+  const filtered = hasActiveFilters(filters);
 
   // Ordre d'étagère : chaque jeu de base est suivi de ses extensions
   // possédées (petites boîtes reconnaissables, rangées à côté). Les
@@ -92,6 +112,10 @@ export default async function ShelfPage() {
       games={shelfGames}
       typeOptions={typeOptions}
       featuredId={featuredId}
+      // Retour à la même vue de la ludothèque, filtres compris.
+      backHref={libraryHref({ ...filters, view: "grid" })}
+      filteredFrom={filtered ? allGames.length : null}
+      clearFiltersHref="/shelf"
     />
   );
 }

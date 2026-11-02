@@ -6,6 +6,7 @@
 //   2. applyLibraryFilters : filtrage AND sur une liste de jeux
 //   3. hasActiveFilters : au moins un filtre actif
 //   4. toFilterFacets + withoutPanelFilters : le compte du panneau
+//   5. libraryHref + describeActiveFilters : l'état vide « Aucun jeu »
 //
 // On construit des GameWithNote minimaux via un builder : seuls les champs
 // lus par les filtres importent, le reste a des valeurs neutres.
@@ -13,7 +14,9 @@
 import { describe, expect, it } from "vitest";
 import {
   applyLibraryFilters,
+  describeActiveFilters,
   hasActiveFilters,
+  libraryHref,
   parseLibraryFilters,
   sortLibraryGames,
   toFilterFacets,
@@ -430,5 +433,59 @@ describe("toFilterFacets + withoutPanelFilters", () => {
       view: "table",
       sort: "note",
     });
+  });
+});
+
+// ─── État vide : adresses et filtres actifs ─────────────────────────────────
+
+describe("libraryHref", () => {
+  it("omet les valeurs par défaut", () => {
+    expect(libraryHref(defaults())).toBe("/");
+    expect(libraryHref(defaults(), "/shelf")).toBe("/shelf");
+  });
+
+  it("relit exactement ce que parseLibraryFilters écrit", () => {
+    const f: LibraryFilterValues = {
+      ...defaults(),
+      q: "azul",
+      players: 4,
+      maxComplexity: 2.5,
+      typeIds: ["coop", "famille"],
+      hideExtensions: true,
+      sort: "dormance",
+      view: "table",
+      status: "owned",
+    };
+    const qs = libraryHref(f).split("?")[1];
+    expect(parseLibraryFilters(Object.fromEntries(new URLSearchParams(qs)))).toEqual(f);
+  });
+});
+
+describe("describeActiveFilters", () => {
+  const tags = [{ id: "coop", name: "Coopératif", emoji: "🤝" }];
+
+  it("liste recherche, filtres et tags, chacun retirable", () => {
+    const f: LibraryFilterValues = {
+      ...defaults(),
+      q: "root",
+      players: 1,
+      maxComplexity: 2.5,
+      typeIds: ["coop", "inconnu"],
+    };
+    const active = describeActiveFilters(f, tags);
+    expect(active.map((a) => a.label)).toEqual([
+      "« root »",
+      "1 joueur",
+      "Complexité ≤ 2,5",
+      "🤝 Coopératif",
+    ]);
+    expect(active[1].without.players).toBeNull();
+    expect(active[3].without.typeIds).toEqual(["inconnu"]);
+    // Retirer un filtre laisse les autres en place.
+    expect(active[0].without.players).toBe(1);
+  });
+
+  it("ne liste rien sans filtre", () => {
+    expect(describeActiveFilters(defaults(), tags)).toEqual([]);
   });
 });

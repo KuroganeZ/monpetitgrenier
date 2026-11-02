@@ -68,7 +68,8 @@ export default async function NewGamePage({ searchParams }: Props) {
         </CardContent>
       </Card>
 
-      <Card className="py-5">
+      {/* Ancre visée par l'état vide de la ludothèque. */}
+      <Card id="importer-collection" className="scroll-mt-4 py-5">
         <CardHeader className="px-5">
           <CardTitle className="text-base">Importer ma collection</CardTitle>
           <CardDescription>

@@ -127,11 +127,23 @@ export function ShelfView({
   games,
   typeOptions,
   featuredId,
+  backHref = "/",
+  filteredFrom = null,
+  clearFiltersHref = "/shelf",
 }: {
   games: ShelfGame[];
   typeOptions: string[];
   /** Jeu mis en vitrine (« à (re)sortir ») — boîte de face au sommet. */
   featuredId: string | null;
+  /** « Vue classique » : la ludothèque, avec les mêmes filtres. */
+  backHref?: string;
+  /**
+   * Taille de la collection quand les filtres de la ludothèque réduisent
+   * l'étagère (null sinon) : l'en-tête dit « 8 sur 23 jeux ».
+   */
+  filteredFrom?: number | null;
+  /** L'étagère sans les filtres de la ludothèque. */
+  clearFiltersHref?: string;
 }) {
   const [sel, setSel] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -612,14 +624,26 @@ export function ShelfView({
             <h1 style={{ margin: 0, font: `400 27px ${FONT_SERIF}`, color: "#f2e2c2" }}>
               La Bibliothèque
             </h1>
-            <Link href="/" className="transition hover:opacity-80" style={{ display: "inline-flex", alignItems: "center", gap: 5, font: `700 11.5px ${FONT_SANS}`, color: "#a98d68" }}>
+            <Link href={backHref} className="transition hover:opacity-80" style={{ display: "inline-flex", alignItems: "center", gap: 5, font: `700 11.5px ${FONT_SANS}`, color: "#a98d68" }}>
               <ArrowLeft size={13} />
               Vue classique
             </Link>
           </div>
           <div style={{ font: `600 12px ${FONT_SANS}`, color: "#a98d68", marginTop: 3 }}>
-            {games.length} jeu{games.length > 1 ? "x" : ""} de société ·
-            cliquez sur une tranche pour sortir la boîte
+            {filteredFrom != null ? (
+              <>
+                {games.length} sur {filteredFrom} jeux · filtres de la
+                ludothèque ·{" "}
+                <Link href={clearFiltersHref} className="underline underline-offset-2 transition hover:opacity-80" style={{ color: "#f0c684" }}>
+                  Tout afficher
+                </Link>
+              </>
+            ) : (
+              <>
+                {games.length} jeu{games.length > 1 ? "x" : ""} de société ·
+                cliquez sur une tranche pour sortir la boîte
+              </>
+            )}
           </div>
         </div>
         <input

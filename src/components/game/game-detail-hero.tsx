@@ -1,5 +1,5 @@
-// Hero de la fiche jeu : image floutée en fond, couverture nette, titre,
-// pitch, ligne mémoire, filiation, badges de rebond.
+// Hero de la fiche jeu : image floutée en fond, boîte nette, titre,
+// statuts, pitch, ligne mémoire, actions principales, badges de rebond.
 //
 // Reste TOUJOURS visible, quel que soit l'onglet actif : c'est la réponse
 // à « je suis sur quel jeu ? ». Changer d'onglet sans repère d'identité
@@ -11,14 +11,16 @@
 
 import Link from "next/link";
 import {
-  Bookmark,
+  BookmarkPlus,
   Clock,
+  Dices,
   ExternalLink,
   Puzzle,
   Trophy,
   Users,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { TagBadge } from "@/components/game/tag-badge";
 import type { GameWithNote } from "@/server/games";
@@ -38,6 +40,12 @@ type Props = {
   /** Menu « ⋯ ». Omis côté invité. */
   actionsSlot?: React.ReactNode;
   /**
+   * Actions principales, sous l'identité (« Noter une partie », « Je
+   * l'ai ! »). Visibles sans défiler, sans barre fixée qui s'empilerait
+   * sur la barre de navigation du téléphone. Omises côté invité.
+   */
+  primaryActions?: React.ReactNode;
+  /**
    * Affiche les liens de rebond vers la bibliothèque (tags, joueurs,
    * durée) et le badge wishlist. Faux côté invité : ces liens mènent à
    * des pages protégées, et le statut wishlist est une info de gestion.
@@ -53,47 +61,101 @@ export function GameDetailHero({
   lastWinner,
   historyHref,
   actionsSlot,
+  primaryActions,
   showLibraryLinks = true,
 }: Props) {
+  // Jamais sorti : ni partie au journal, ni « déjà joué avant ». Sans
+  // objet pour un jeu de la wishlist, qu'on n'a pas encore.
+  const neverPlayed = !game.wishlist && totalPlayed === 0 && !game.playedBefore;
+  const coverSrc = game.imageUrl ?? game.thumbnailUrl;
+  // Même `sizes` pour le fond flou et la boîte nette : une seule image
+  // téléchargée, via l'optimiseur (l'original BGG pèse souvent 1 à 3 Mo).
+  const coverSizes = "(min-width: 640px) 224px, 176px";
+
   return (
     <section className="animate-fade-up relative -mx-4 overflow-hidden border-y bg-muted sm:mx-0 sm:rounded-2xl sm:border">
       {/* Fond : la même image floutée + dégradé vers le fond de page —
           immersif sans nuire à la lisibilité du texte. */}
-      {game.imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={game.imageUrl}
-          alt=""
-          aria-hidden
-          loading="lazy"
-          className="absolute inset-0 size-full scale-110 object-cover opacity-40 blur-2xl"
+      {coverSrc ? (
+        <GameImage
+          imageUrl={game.imageUrl}
+          thumbnailUrl={game.thumbnailUrl}
+          sizes={coverSizes}
+          className="scale-110 opacity-40 blur-2xl"
         />
       ) : null}
       <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-background/70 to-background" />
-
       {actionsSlot}
-
       <div className="relative flex flex-col items-center gap-5 p-5 pt-12 sm:flex-row sm:items-end sm:gap-8 sm:p-8 sm:pt-14">
-        {/* Couverture nette, zoom léger au hover. */}
-        <div className="group w-44 shrink-0 overflow-hidden rounded-xl bg-card shadow-lg sm:w-56">
-          {game.imageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={game.imageUrl}
-              alt={game.name}
-              loading="lazy"
-              className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105"
+        {/* La boîte entière, posée comme sur l'étagère : carrée, sans
+            rogner une boîte en largeur (l'ancien cadre 4:3 coupait son
+            titre). */}
+        <div className="relative aspect-square w-44 max-w-full shrink-0 overflow-hidden rounded-md bg-muted shadow-box ring-1 ring-foreground/10 sm:w-56">
+          {coverSrc ? (
+            <GameImage
+              imageUrl={game.imageUrl}
+              thumbnailUrl={game.thumbnailUrl}
+              sizes={coverSizes}
+              fit="contain"
             />
           ) : (
-            <GamePlaceholder name={game.name} className="aspect-[4/3] w-full" />
+            <GamePlaceholder name={game.name} className="size-full" />
           )}
         </div>
-
         {/* Identité */}
         <div className="min-w-0 flex-1 space-y-2.5 text-center sm:text-left">
-          <h1 className="text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+          <h1 className="text-display font-semibold tracking-tight">
             {game.name}
           </h1>
+          {/* Statuts : une étiquette par fait, icône + libellé. */}
+          {(showLibraryLinks && game.wishlist) ||
+          neverPlayed ||
+          game.parentGame ||
+          game.extensions.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
+              {showLibraryLinks && game.wishlist ? (
+                <Badge variant="wish">
+                  <BookmarkPlus aria-hidden />
+                  Wishlist
+                </Badge>
+              ) : null}
+              {neverPlayed ? (
+                <Badge variant="toPlay">
+                  <Dices aria-hidden />
+                  Jamais sorti
+                </Badge>
+              ) : null}
+              {game.parentGame ? (
+                showLibraryLinks ? (
+                  <Link
+                    href={
+                      game.parentGame.wishlist
+                        ? `/wishlist/${game.parentGame.id}`
+                        : `/library/${game.parentGame.id}`
+                    }
+                    className="rounded-sm transition hover:opacity-80"
+                  >
+                    <Badge variant="extension">
+                      <Puzzle aria-hidden />
+                      Extension de {game.parentGame.name}
+                    </Badge>
+                  </Link>
+                ) : (
+                  <Badge variant="extension">
+                    <Puzzle aria-hidden />
+                    Extension de {game.parentGame.name}
+                  </Badge>
+                )
+              ) : null}
+              {game.extensions.length > 0 ? (
+                <Badge variant="extension">
+                  <Puzzle aria-hidden />
+                  {game.extensions.length} extension
+                  {game.extensions.length > 1 ? "s" : ""}
+                </Badge>
+              ) : null}
+            </div>
+          ) : null}
 
           {/* Pitch de l'aide en exergue — la phrase qui donne envie. */}
           {pitch ? (
@@ -135,28 +197,6 @@ export function GameDetailHero({
             </Link>
           ) : null}
 
-          {game.parentGame ? (
-            <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-              <Puzzle className="size-3.5" />
-              Extension de{" "}
-              {showLibraryLinks ? (
-                <Link
-                  href={
-                    game.parentGame.wishlist
-                      ? `/wishlist/${game.parentGame.id}`
-                      : `/library/${game.parentGame.id}`
-                  }
-                  className="font-medium text-foreground underline underline-offset-2 hover:text-mustard-700 dark:hover:text-mustard-400"
-                >
-                  {game.parentGame.name}
-                </Link>
-              ) : (
-                <span className="font-medium text-foreground">
-                  {game.parentGame.name}
-                </span>
-              )}
-            </p>
-          ) : null}
           {game.publisher || game.designer ? (
             <p className="text-sm text-muted-foreground">
               {game.designer ? <>par {game.designer}</> : null}
@@ -165,24 +205,20 @@ export function GameDetailHero({
             </p>
           ) : null}
 
-          {/* Badges : statut, tags (cliquables → bibliothèque filtrée),
+          {primaryActions ? (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1 sm:justify-start">
+              {primaryActions}
+            </div>
+          ) : null}
+          {/* Badges : tags (cliquables → ludothèque filtrée),
               chips de rebond (joueurs / durée), source. La fiche devient
               un point de départ, pas un cul-de-sac. */}
           <div className="flex flex-wrap items-center justify-center gap-2 pt-1 sm:justify-start">
-            {showLibraryLinks && game.wishlist ? (
-              <Badge
-                variant="secondary"
-                className="gap-1 bg-prune-100 font-normal text-prune-800 dark:bg-prune-950 dark:text-prune-200"
-              >
-                <Bookmark className="size-3" />
-                Wishlist
-              </Badge>
-            ) : null}
             {game.types.map((t) =>
               showLibraryLinks ? (
                 <Link
                   key={t.id}
-                  href={`/library?tags=${t.id}`}
+                  href={`/?tags=${t.id}`}
                   title={`Voir les jeux « ${t.name} »`}
                   className="rounded-full transition hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
@@ -195,7 +231,7 @@ export function GameDetailHero({
             {showLibraryLinks ? (
               <>
                 <Link
-                  href={`/library?players=${game.maxPlayers}`}
+                  href={`/?players=${game.maxPlayers}`}
                   title={`Voir les jeux jouables à ${game.maxPlayers}`}
                   className="inline-flex items-center gap-1 rounded-full border border-input bg-background px-2.5 py-0.5 text-xs font-normal text-muted-foreground transition hover:bg-muted hover:text-foreground"
                 >
@@ -209,7 +245,7 @@ export function GameDetailHero({
                         [15, 30, 45, 60, 90, 120].find((b) => b >= d) ?? 120;
                       return (
                         <Link
-                          href={`/library?maxDuration=${bucket}`}
+                          href={`/?maxDuration=${bucket}`}
                           title={`Voir les jeux en ${bucket} min ou moins`}
                           className="inline-flex items-center gap-1 rounded-full border border-input bg-background px-2.5 py-0.5 text-xs font-normal text-muted-foreground transition hover:bg-muted hover:text-foreground"
                         >

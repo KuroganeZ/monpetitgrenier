@@ -228,6 +228,7 @@ export default async function LudothequePage({ searchParams }: Props) {
               lastPlayedAt: agg?.lastPlayedAt ?? null,
               playCount: agg?.playCount ?? 0,
               priceCents: g.personalNote?.priceCents ?? null,
+              rating: g.personalNote?.rating ?? null,
               imageUrl: g.imageUrl,
               thumbnailUrl: g.thumbnailUrl,
             };

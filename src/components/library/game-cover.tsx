@@ -9,7 +9,15 @@
 // Server Component : un simple lien, aucun JavaScript.
 
 import Link from "next/link";
-import { BookmarkPlus, Check, Dices, Handshake, Hourglass, Puzzle } from "lucide-react";
+import {
+  BookmarkPlus,
+  Check,
+  Dices,
+  Handshake,
+  Heart,
+  Hourglass,
+  Puzzle,
+} from "lucide-react";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +37,8 @@ export type CoverGame = {
   extensions: { id: string }[];
   /** Prêt en cours (0 ou 1 élément) : la boîte n'est pas sur l'étagère. */
   loans?: { player: { name: string } }[];
+  /** Ma note : un 5★ porte le cœur vermillon. */
+  personalNote?: { rating: number | null } | null;
 };
 
 type Props = {
@@ -151,6 +161,22 @@ export function GameCover({
           >
             <Puzzle aria-hidden />
             {extensionCount}
+          </Badge>
+        ) : null}
+
+        {/* Coup de cœur (5★), en bas à droite : le haut à droite est la
+            case de la sélection multiple. On le repère d'un coup d'œil sur
+            « À ressortir » et dans les tris autres que « Mes préférés ». */}
+        {!game.wishlist && game.personalNote?.rating === 5 ? (
+          <Badge
+            variant="favorite"
+            // Aplat vermillon plein, comme l'aplat moutarde de « À jouer » :
+            // la variante pâle se perdait sur les couvertures rosées.
+            className="absolute right-1.5 bottom-1.5 bg-vermillon-600 px-1.5 text-white shadow-xs ring-1 ring-card dark:bg-vermillon-500 dark:text-white"
+            title="Coup de cœur"
+          >
+            <Heart aria-hidden className="fill-current" />
+            <span className="sr-only">Coup de cœur</span>
           </Badge>
         ) : null}
       </div>

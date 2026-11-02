@@ -30,6 +30,9 @@ import { cn } from "@/lib/utils";
  */
 const REASON_STYLES: Record<PickReason["kind"], string> = {
   decouverte: "border border-ink bg-mustard-300 text-ink dark:border-mustard-300",
+  // Le vermillon des coups de cœur, comme le cœur sur les boîtes.
+  "coup-de-coeur":
+    "bg-vermillon-100 text-vermillon-800 dark:bg-vermillon-950 dark:text-vermillon-200",
   amortir:
     "bg-mustard-100 text-mustard-900 dark:bg-mustard-950 dark:text-mustard-200",
   dormant: "bg-ardoise-100 text-ardoise-800 dark:bg-ardoise-950 dark:text-ardoise-200",

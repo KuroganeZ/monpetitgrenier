@@ -40,20 +40,32 @@ export type TonightGame = {
   playCount?: number;
   /** Prix d'achat en centimes, si saisi. */
   priceCents?: number | null;
+  /** Ma note (1..5). null ou absent = pas encore noté. */
+  rating?: number | null;
 };
 
 /**
  * Raison affichée sous une suggestion : POURQUOI ce jeu, maintenant.
  *   - decouverte : jamais sorti de sa boîte
+ *   - coup-de-coeur : noté 5★ (et depuis combien de temps il dort)
  *   - dormant    : pas revu depuis longtemps (avec le délai)
  *   - amortir    : cher au regard du nombre de parties
  *   - recent     : sorti récemment (signal d'usure, pas un argument)
  *   - valeur-sure: déjà joué, ni récent ni dormant
  */
 export type PickReason = {
-  kind: "decouverte" | "dormant" | "amortir" | "recent" | "valeur-sure";
+  kind:
+    | "decouverte"
+    | "coup-de-coeur"
+    | "dormant"
+    | "amortir"
+    | "recent"
+    | "valeur-sure";
   label: string;
 };
+
+/** Rang d'un jeu pas encore noté pour « valeur sûre » : entre 2★ et 3★. */
+const UNRATED = 2.5;
 
 /** Seuil de dormance : au-delà, on considère que le jeu dort. */
 const DORMANT_DAYS = 90;
@@ -77,7 +89,8 @@ function humanDelay(days: number): string {
 /**
  * Raison principale de proposer ce jeu. Une seule raison, la plus
  * parlante — empiler « jamais sorti + à amortir + pas cher » noierait le
- * signal. Ordre de priorité : découverte > amortir > dormant > récent.
+ * signal. Ordre de priorité : découverte > coup de cœur > amortir >
+ * dormant > récent.
  *
  * `now` est injecté pour rendre la fonction testable et déterministe.
  */
@@ -90,6 +103,19 @@ export function explainPick(g: TonightGame, now: Date = new Date()): PickReason 
       };
     }
     return { kind: "decouverte", label: "Jamais sorti de sa boîte" };
+  }
+
+  // Un 5★ : c'est l'argument qui compte le plus. S'il dort, on le dit
+  // dans la même phrase plutôt que d'empiler deux raisons.
+  if (g.rating === 5) {
+    const days = g.lastPlayedAt != null ? daysSince(g.lastPlayedAt, now) : null;
+    return {
+      kind: "coup-de-coeur",
+      label:
+        days != null && days >= DORMANT_DAYS
+          ? `Coup de cœur, pas sorti depuis ${humanDelay(days)}`
+          : "Coup de cœur",
+    };
   }
 
   const plays = g.playCount ?? 0;
@@ -150,7 +176,10 @@ function durationMatch(g: TonightGame, maxMinutes: number | null): boolean {
  * 2. Envie = préférence (partition stable), pas un filtre : « valeur sûre »
  *    remonte les jeux déjà joués, « nouveauté » les jamais sortis — sans
  *    jamais vider les résultats.
- * 3. À préférence égale : compareByScore (nouveauté, variété, simple, court).
+ * 3. « Valeur sûre » : parmi eux, les mieux notés d'abord — une valeur
+ *    sûre, c'est d'abord un jeu qu'on aime. Un jeu pas encore noté se
+ *    range entre les 3★ et les 2★ : rien ne dit qu'il est « Bof ».
+ * 4. À préférence égale : compareByScore (nouveauté, variété, simple, court).
  */
 export function pickTonight<G extends TonightGame>(
   games: G[],
@@ -184,6 +213,10 @@ export function pickTonight<G extends TonightGame>(
     const pa = preferred(a);
     const pb = preferred(b);
     if (pa !== pb) return pa ? -1 : 1;
+    if (q.envie === "sur") {
+      const diff = (b.rating ?? UNRATED) - (a.rating ?? UNRATED);
+      if (diff !== 0) return diff;
+    }
     return compareByScore(toEvaluation(a), toEvaluation(b));
   });
 }

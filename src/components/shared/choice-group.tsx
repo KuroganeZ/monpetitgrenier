@@ -28,6 +28,8 @@ type Props<T extends string> = {
   onChange: (value: T) => void;
   disabled?: boolean;
   className?: string;
+  /** Ajouts aux boutons (ex. largeur selon le libellé plutôt qu'égale). */
+  itemClassName?: string;
 };
 
 export function ChoiceGroup<T extends string>({
@@ -37,6 +39,7 @@ export function ChoiceGroup<T extends string>({
   onChange,
   disabled,
   className,
+  itemClassName,
 }: Props<T>) {
   return (
     <ToggleGroup
@@ -65,6 +68,7 @@ export function ChoiceGroup<T extends string>({
             // l'information pour les lecteurs d'écran.
             "aria-pressed:border-mustard-500 aria-pressed:bg-mustard-100 aria-pressed:font-medium aria-pressed:text-mustard-900",
             "dark:aria-pressed:bg-mustard-900/40 dark:aria-pressed:text-mustard-100",
+            itemClassName,
           )}
         >
           {option.label}

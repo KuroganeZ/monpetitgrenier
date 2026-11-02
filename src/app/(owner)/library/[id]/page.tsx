@@ -107,7 +107,7 @@ export default async function LibraryGameDetailPage({
         pathname={pathname}
         searchParams={sp}
         aidPanel={
-          // L'aide vit dans l'onglet « Comment on joue ». Passée en
+          // L'aide vit dans l'onglet « Règles ». Passée en
           // ReactNode : la wishlist n'en a pas, et GameDetailView n'a pas
           // à connaître getPlayerAid.
           hasAid ? (

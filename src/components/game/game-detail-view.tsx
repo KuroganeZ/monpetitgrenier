@@ -111,7 +111,7 @@ type Props = {
   /** searchParams courants, préservés dans les liens d'onglet. */
   searchParams: Record<string, string | string[] | undefined>;
   /**
-   * Aide de jeu complète, rendue dans l'onglet « Comment on joue ».
+   * Aide de jeu complète, rendue dans l'onglet « Règles ».
    * Passée en ReactNode par la page hôte (pattern d'interleaving) pour
    * ne pas importer getPlayerAid ici — la wishlist n'en a pas.
    */

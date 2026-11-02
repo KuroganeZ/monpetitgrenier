@@ -311,6 +311,31 @@ export async function addGameToNight(
   });
 }
 
+/**
+ * Propose plusieurs jeux d'un coup (sélection multiple de la ludothèque).
+ * Seuls les jeux possédés et pas prêtés : on ne sort pas un jeu qu'on n'a
+ * pas sous la main. Ceux déjà proposés sont ignorés (skipDuplicates sur
+ * l'unique nightId + gameId).
+ */
+export async function addGamesToNight(
+  nightId: string,
+  gameIds: string[],
+): Promise<{ updated: number; skipped: number }> {
+  const playable = await db.game.findMany({
+    where: {
+      id: { in: gameIds },
+      wishlist: false,
+      loans: { none: { returnedAt: null } },
+    },
+    select: { id: true },
+  });
+  const { count } = await db.nightGame.createMany({
+    data: playable.map((g) => ({ nightId, gameId: g.id })),
+    skipDuplicates: true,
+  });
+  return { updated: count, skipped: gameIds.length - count };
+}
+
 /** Retire un jeu proposé d'une soirée (cascade sur les votes). */
 export async function removeGameFromNight(nightGameId: string): Promise<void> {
   const ng = await db.nightGame.findUnique({

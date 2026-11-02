@@ -13,6 +13,7 @@ import {
   getGameById,
   linkExtensionToGame,
   setGamePlayedBefore,
+  setPersonalRating,
   toggleGameWishlist,
   unlinkExtensionFromGame,
 } from "@/server/games";
@@ -24,6 +25,7 @@ import {
   playedBeforeSchema,
   type PlayFormValues,
 } from "@/lib/validation/play";
+import { gameRatingSchema } from "@/lib/validation/game";
 import { logger } from "@/lib/logger";
 
 /**
@@ -118,6 +120,40 @@ export async function setPlayedBeforeAction(
   } catch (err) {
     logger.error("setPlayedBeforeAction", { err });
     return { ok: false, error: "Erreur lors de l'enregistrement. Réessaie." };
+  }
+}
+
+/**
+ * Note perso posée d'un geste (appui long sur une boîte, fiche du jeu).
+ * null efface la note. Ne touche ni au commentaire ni au prix.
+ */
+export async function setRatingAction(
+  gameId: string,
+  rating: number | null,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { ok: false, error: "Non authentifié" };
+  }
+
+  const parsed = gameRatingSchema.safeParse({ gameId, rating });
+  if (!parsed.success) {
+    return { ok: false, error: "Note invalide." };
+  }
+
+  try {
+    await setPersonalRating(
+      parsed.data.gameId,
+      parsed.data.rating,
+      session.user.id,
+    );
+    revalidatePath(`/library/${gameId}`);
+    revalidatePath(`/wishlist/${gameId}`);
+    revalidatePath("/");
+    return { ok: true };
+  } catch (err) {
+    logger.error("setRatingAction", { err });
+    return { ok: false, error: "La note n'a pas été enregistrée. Réessaie." };
   }
 }
 

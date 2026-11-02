@@ -15,6 +15,7 @@ import {
   Clock,
   Dices,
   ExternalLink,
+  Handshake,
   Puzzle,
   Trophy,
   Users,
@@ -23,6 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { TagBadge } from "@/components/game/tag-badge";
+import { formatLoanAge, loanAge } from "@/lib/loans";
 import type { GameWithNote } from "@/server/games";
 
 type Props = {
@@ -67,6 +69,8 @@ export function GameDetailHero({
   // Jamais sorti : ni partie au journal, ni « déjà joué avant ». Sans
   // objet pour un jeu de la wishlist, qu'on n'a pas encore.
   const neverPlayed = !game.wishlist && totalPlayed === 0 && !game.playedBefore;
+  // Prêt en cours : affaire du propriétaire, pas des invités.
+  const loan = showLibraryLinks ? game.loans[0] : undefined;
   const coverSrc = game.imageUrl ?? game.thumbnailUrl;
   // Même `sizes` pour le fond flou et la boîte nette : une seule image
   // téléchargée, via l'optimiseur (l'original BGG pèse souvent 1 à 3 Mo).
@@ -109,6 +113,7 @@ export function GameDetailHero({
           </h1>
           {/* Statuts : une étiquette par fait, icône + libellé. */}
           {(showLibraryLinks && game.wishlist) ||
+          loan ||
           neverPlayed ||
           game.parentGame ||
           game.extensions.length > 0 ? (
@@ -117,6 +122,13 @@ export function GameDetailHero({
                 <Badge variant="wish">
                   <BookmarkPlus aria-hidden />
                   Wishlist
+                </Badge>
+              ) : null}
+              {loan ? (
+                <Badge variant="lent">
+                  <Handshake aria-hidden />
+                  Prêté à {loan.player.name} ·{" "}
+                  {formatLoanAge(loanAge(loan.lentAt).days)}
                 </Badge>
               ) : null}
               {neverPlayed ? (

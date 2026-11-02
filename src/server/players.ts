@@ -43,6 +43,15 @@ export async function listPlayers(): Promise<PlayerSummary[]> {
     .sort((a, b) => b.playCount - a.playCount || a.name.localeCompare(b.name));
 }
 
+/** Les prénoms du carnet, par ordre alphabétique (suggestions de saisie). */
+export async function listPlayerNames(): Promise<string[]> {
+  const players = await db.player.findMany({
+    select: { name: true },
+    orderBy: { name: "asc" },
+  });
+  return players.map((p) => p.name);
+}
+
 /**
  * Retrouve un ami par son prénom, ou l'ajoute au carnet.
  *
@@ -174,6 +183,12 @@ export async function mergePlayers(
       where: { playerId: sourceId },
       data: { playerId: targetId },
     });
+    // Ses prêts (en cours et rendus) suivent : sinon la suppression de la
+    // fiche (Cascade) les emporterait.
+    await tx.loan.updateMany({
+      where: { playerId: sourceId },
+      data: { playerId: targetId },
+    });
     await tx.player.delete({ where: { id: sourceId } });
   });
 }
@@ -260,14 +275,37 @@ export async function getPlayerDetail(id: string): Promise<PlayerDetail | null> 
   };
 }
 
+/** L'ami a encore un jeu en main : on ne l'efface pas du carnet. */
+export class PlayerHasLoanError extends Error {
+  constructor(
+    readonly gameName: string,
+    readonly playerName: string,
+  ) {
+    super(`« ${gameName} » est encore chez ${playerName}.`);
+  }
+}
+
 /**
  * Retire quelqu'un du carnet.
  *
  * Ses scores partent avec lui (Cascade) mais pas sa présence aux soirées
  * passées : Participant.playerId passe à null (SetNull). La soirée a bien
  * eu lieu, avec lui — l'effacer serait réécrire l'histoire.
+ *
+ * Ses prêts rendus partent aussi (Cascade). Un prêt EN COURS bloque : le
+ * jeu disparaîtrait de « Prêts » alors qu'il n'est pas revenu.
  */
 export async function deletePlayer(id: string): Promise<void> {
+  const active = await db.loan.findFirst({
+    where: { playerId: id, returnedAt: null },
+    select: {
+      game: { select: { name: true } },
+      player: { select: { name: true } },
+    },
+  });
+  if (active) {
+    throw new PlayerHasLoanError(active.game.name, active.player.name);
+  }
   await db.player.delete({ where: { id } });
 }
 

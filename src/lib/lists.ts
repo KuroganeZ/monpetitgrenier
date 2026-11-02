@@ -1,12 +1,13 @@
 // Onglets de « Mes listes » (/listes?liste=…). Logique pure, testée dans
-// lists.test.ts. Les prêts s'ajouteront ici avec leur migration.
+// lists.test.ts.
 
-export const LIST_KEYS = ["envies", "extensions"] as const;
+export const LIST_KEYS = ["envies", "prets", "extensions"] as const;
 
 export type ListKey = (typeof LIST_KEYS)[number];
 
 export const LIST_LABELS: Record<ListKey, string> = {
   envies: "Envies",
+  prets: "Prêts",
   extensions: "Extensions",
 };
 

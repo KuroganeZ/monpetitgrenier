@@ -268,7 +268,8 @@ export async function createGame(
 /**
  * Met à jour un jeu existant + sa note personnelle.
  * - Si le nom change, on régénère le slug (en cherchant un slug libre).
- * - Note perso : upsert si rating/comment présent, delete sinon.
+ * - Note perso : upsert si note/commentaire/prix présent, delete sinon
+ *   (sauf si une priorité d'envie la garde en vie).
  */
 export async function updateGame(
   id: string,
@@ -334,7 +335,16 @@ export async function updateGame(
         },
       });
     } else {
-      await tx.personalGameNote.deleteMany({ where: { gameId: id } });
+      // Plus de note, de commentaire ni de prix. La priorité d'envie, qui
+      // ne passe pas par ce formulaire (Mes listes → Priorité et prix),
+      // survit : on ne supprime la ligne que si elle n'en a pas.
+      await tx.personalGameNote.deleteMany({
+        where: { gameId: id, wishPriority: null },
+      });
+      await tx.personalGameNote.updateMany({
+        where: { gameId: id },
+        data: { rating: null, comment: null, priceCents: null },
+      });
     }
   });
 

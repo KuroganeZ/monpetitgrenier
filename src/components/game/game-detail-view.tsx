@@ -36,6 +36,10 @@ import {
   ToggleWishlistButton,
   type ToggleWishlistAction,
 } from "@/components/game/toggle-wishlist-button";
+import {
+  WishSettingsDialog,
+  type WishSettingsAction,
+} from "@/components/lists/wish-settings-dialog";
 import { formatRelativeTime } from "@/lib/format-date";
 import { computeCostPerPlay } from "@/lib/format-game";
 import {
@@ -118,6 +122,8 @@ type Props = {
   aidPanel?: React.ReactNode;
   /** « Prêter… » ou « Rendu » pour le menu ⋯ (fiche d'un jeu possédé). */
   loanControl?: React.ReactNode;
+  /** « Priorité et prix », à côté de « Je l'ai ! » (fiche wishlist). */
+  wishSettingsAction?: WishSettingsAction;
 };
 
 export function GameDetailView({
@@ -143,6 +149,7 @@ export function GameDetailView({
   searchParams,
   aidPanel = null,
   loanControl,
+  wishSettingsAction,
 }: Props) {
   const lastWinner = playHistory[0]?.winner?.name ?? null;
   const lastPlayedAgo = formatRelativeTime(playStats.lastPlayedAt);
@@ -179,12 +186,24 @@ export function GameDetailView({
           // Le Mode table reste dans la carte « Prêt à jouer ? » juste
           // dessous, pour ne pas l'afficher deux fois.
           game.wishlist ? (
-            <ToggleWishlistButton
-              gameId={game.id}
-              isWishlist
-              action={toggleWishlistAction}
-              prominent
-            />
+            <>
+              <ToggleWishlistButton
+                gameId={game.id}
+                isWishlist
+                action={toggleWishlistAction}
+                prominent
+              />
+              {wishSettingsAction ? (
+                <WishSettingsDialog
+                  gameId={game.id}
+                  gameName={game.name}
+                  priority={game.personalNote?.wishPriority ?? null}
+                  priceCents={game.personalNote?.priceCents ?? null}
+                  action={wishSettingsAction}
+                  trigger="button"
+                />
+              ) : null}
+            </>
           ) : (
             <Link
               href={`/parties/nouvelle?jeu=${game.id}`}

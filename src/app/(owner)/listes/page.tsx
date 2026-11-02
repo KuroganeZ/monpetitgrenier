@@ -20,6 +20,7 @@ import {
   returnLoanAction,
   toggleWishlistAction,
 } from "@/app/(owner)/library/[id]/actions";
+import { setWishSettingsAction } from "./actions";
 
 export const metadata = {
   title: "Mes listes — Mon Petit Grenier",
@@ -90,7 +91,11 @@ export default async function ListsPage({ searchParams }: Props) {
       </nav>
 
       {active === "envies" ? (
-        <WishList wishes={wishes} toggleAction={toggleWishlistAction} />
+        <WishList
+          wishes={wishes}
+          toggleAction={toggleWishlistAction}
+          settingsAction={setWishSettingsAction}
+        />
       ) : active === "prets" ? (
         <LoanList loans={loans} returnAction={returnLoanAction} />
       ) : (

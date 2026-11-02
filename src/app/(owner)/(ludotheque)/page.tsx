@@ -286,6 +286,8 @@ export default async function LudothequePage({ searchParams }: Props) {
           query={tonight.query}
           results={tonightResults}
           defaultPlayers={typicalPlayers}
+          nextNight={quickNight}
+          proposeAction={proposeGameAction}
         />
       ) : (
         <>

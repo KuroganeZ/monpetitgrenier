@@ -6,7 +6,8 @@
 //     Durée, Complexité, Ma note, Tags. Une pastille vide ouvre le
 //     panneau sur sa section ; une pastille active passe à l'encre, avec
 //     une croix pour la retirer d'un geste.
-//   - Ligne 3 : Tout / Collection / Wishlist + vue grille / liste
+//   - Ligne 3 : Tout / Collection / Wishlist + vue grille / liste /
+//     étagère (la page /shelf, qui reçoit les mêmes filtres)
 //   - Panneau « Filtres » : joueurs, durée, complexité, note, tags,
 //     extensions, tri (téléphone) — monte du bas de l'écran sur mobile
 //
@@ -34,11 +35,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowDownWideNarrow,
   ChevronDown,
   LayoutGrid,
+  LibraryBig,
   Rows3,
   Search,
   SlidersHorizontal,
@@ -69,6 +72,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   applyLibraryFilters,
+  libraryHref,
   type FilterFacet,
   type LibraryFilterValues,
   type LibrarySort,
@@ -601,6 +605,20 @@ export function LibraryFilters({
           >
             <Rows3 className="size-4" />
           </ViewButton>
+          {/* L'étagère est une page plein écran : un lien, qui emporte la
+              recherche et les filtres (l'étagère ne range que la
+              collection, d'où le statut remis à « tout »). */}
+          <Link
+            href={libraryHref(
+              { ...initial, q, view: "grid", status: "all" },
+              "/shelf",
+            )}
+            aria-label="Vue étagère"
+            title="Vue étagère"
+            className={cn(VIEW_BUTTON, VIEW_BUTTON_OFF)}
+          >
+            <LibraryBig className="size-4" />
+          </Link>
         </div>
       </div>
 
@@ -753,6 +771,11 @@ const OPTION =
 const OPTION_ON = "border-foreground bg-foreground font-semibold text-background";
 const OPTION_OFF = "border-input bg-card hover:bg-muted";
 
+const VIEW_BUTTON =
+  "inline-flex size-10 items-center justify-center rounded-md transition md:size-8";
+const VIEW_BUTTON_ON = "bg-background text-foreground shadow-sm";
+const VIEW_BUTTON_OFF = "text-muted-foreground hover:text-foreground";
+
 type ViewButtonProps = {
   active: boolean;
   label: string;
@@ -768,12 +791,7 @@ function ViewButton({ active, label, onClick, children }: ViewButtonProps) {
       aria-label={label}
       aria-pressed={active}
       title={label}
-      className={cn(
-        "inline-flex size-10 items-center justify-center rounded-md transition md:size-8",
-        active
-          ? "bg-background text-foreground shadow-sm"
-          : "text-muted-foreground hover:text-foreground",
-      )}
+      className={cn(VIEW_BUTTON, active ? VIEW_BUTTON_ON : VIEW_BUTTON_OFF)}
     >
       {children}
     </button>

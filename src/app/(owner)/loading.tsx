@@ -1,5 +1,5 @@
-// Skeleton par défaut des pages owner sans loading.tsx dédié (accueil,
-// /tonight, /more…) : un gabarit générique titre + blocs.
+// Skeleton par défaut des pages owner sans loading.tsx dédié (/tonight,
+// /more…) : un gabarit générique titre + blocs. L'accueil a le sien.
 
 import { Skeleton } from "@/components/ui/skeleton";
 

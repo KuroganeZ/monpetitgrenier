@@ -18,13 +18,15 @@
 
 import Link from "next/link";
 import {
+  BookmarkPlus,
+  Download,
   Library,
-  LibraryBig,
   Lightbulb,
   PackagePlus,
-  Plus,
+  Search,
   SearchX,
   TriangleAlert,
+  X,
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -42,8 +44,10 @@ import { TonightResults } from "@/components/library/tonight-results";
 import { TonightSheet } from "@/components/library/tonight-sheet";
 import {
   applyLibraryFilters,
+  describeActiveFilters,
   foldExtensionsUnderParents,
   hasActiveFilters,
+  libraryHref,
   parseLibraryFilters,
   sortLibraryGames,
   toFilterFacets,
@@ -122,6 +126,14 @@ export default async function LudothequePage({ searchParams }: Props) {
   // Sections selon le tri : A, B, C… ou « Jamais sortis », « ★★★★★ »…
   const groups = groupLibraryGames(displayGames, filters.sort, playStats);
   const hasAnyFilter = hasActiveFilters(filters);
+  // Pour l'état « Aucun jeu ne correspond » : chaque filtre se retire
+  // d'un toucher, et « Tout effacer » garde la vue et le segment.
+  const activeFilters = describeActiveFilters(filters, allTypes);
+  const clearAllHref = libraryHref({
+    ...withoutPanelFilters(filters),
+    q: "",
+    sort: "nom",
+  });
 
   const owned = allGames.filter((g) => !g.wishlist);
   let totalPlays = 0;
@@ -249,17 +261,6 @@ export default async function LudothequePage({ searchParams }: Props) {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <Link
-            href="/shelf"
-            aria-label="Vue étagère"
-            className={cn(
-              buttonVariants({ variant: "outline", size: "icon" }),
-              "md:w-auto md:px-2.5",
-            )}
-          >
-            <LibraryBig />
-            <span className="hidden md:inline">Vue étagère</span>
-          </Link>
           {/* Sur téléphone, une boîte « + » seule : le titre tient sur une
               ligne, et l'icône ne se confond pas avec le « + » de la barre
               du bas, qui enregistre une partie. */}
@@ -376,12 +377,36 @@ export default async function LudothequePage({ searchParams }: Props) {
           {allGames.length === 0 ? (
             <EmptyState
               icon={Library}
-              title="Ta ludothèque est vide"
-              description="Ajoute ton premier jeu : une recherche sur BoardGameGeek remplit sa fiche toute seule."
+              title="Ton grenier est vide, pour l'instant"
+              description="Cherche ton premier jeu sur BoardGameGeek : sa fiche se remplit toute seule. Tu as déjà un compte BGG ? Importe toute ta collection d'un coup."
               action={
-                <Link href="/library/new" className={buttonVariants()}>
-                  <Plus />
-                  Ajouter un jeu
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Link href="/library/new" className={buttonVariants()}>
+                    <Search />
+                    Chercher sur BoardGameGeek
+                  </Link>
+                  <Link
+                    href="/library/new#importer-collection"
+                    className={buttonVariants({ variant: "outline" })}
+                  >
+                    <Download />
+                    Importer ma collection
+                  </Link>
+                </div>
+              }
+            />
+          ) : filtered.length === 0 && !hasAnyFilter && filters.status === "wishlist" ? (
+            <EmptyState
+              icon={BookmarkPlus}
+              title="Ta wishlist est vide"
+              description="Note ici les jeux qui te font envie : ils resteront à part de ta collection, prêts à être offerts ou achetés."
+              action={
+                <Link
+                  href="/library/new?wishlist=1"
+                  className={buttonVariants()}
+                >
+                  <BookmarkPlus />
+                  Ajouter une envie
                 </Link>
               }
             />
@@ -389,7 +414,38 @@ export default async function LudothequePage({ searchParams }: Props) {
             <EmptyState
               icon={SearchX}
               title="Aucun jeu ne correspond"
-              description="Essaie d'élargir tes filtres ou de modifier ta recherche."
+              description={
+                activeFilters.length > 0
+                  ? "Retire un filtre pour élargir la recherche :"
+                  : "Aucun jeu dans cette partie de la ludothèque."
+              }
+              action={
+                activeFilters.length > 0 ? (
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {activeFilters.map((a) => (
+                      <Link
+                        key={a.key}
+                        href={libraryHref(a.without)}
+                        scroll={false}
+                        aria-label={`Retirer le filtre ${a.label}`}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-foreground bg-foreground px-3 text-sm font-medium text-background transition motion-safe:active:scale-97"
+                      >
+                        {a.label}
+                        <X className="size-3.5" aria-hidden />
+                      </Link>
+                    ))}
+                    {activeFilters.length > 1 ? (
+                      <Link
+                        href={clearAllHref}
+                        scroll={false}
+                        className="h-9 px-2 text-sm leading-9 text-muted-foreground underline-offset-4 hover:underline"
+                      >
+                        Tout effacer
+                      </Link>
+                    ) : null}
+                  </div>
+                ) : undefined
+              }
             />
           ) : (
             <section className="space-y-3" aria-labelledby="collection">
@@ -441,7 +497,9 @@ export default async function LudothequePage({ searchParams }: Props) {
                           {group.games.length}
                         </span>
                       </h3>
-                      <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+                      {/* 12 px entre les boîtes au téléphone, 20 dès la tablette : sur
+                          grand écran, les jaquettes serrées formaient un mur. */}
+                      <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5 md:gap-x-5 md:gap-y-6 lg:grid-cols-6">
                         {group.games.map((g) => (
                           <GameCover
                             key={g.id}

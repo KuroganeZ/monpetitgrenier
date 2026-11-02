@@ -246,6 +246,7 @@ export async function toggleWishlistAction(
     // sont impactées.
     revalidatePath("/");
     revalidatePath("/wishlist");
+    revalidatePath("/listes");
     revalidatePath(`/library/${id}`);
     revalidatePath(`/wishlist/${id}`);
     return { ok: true, wishlist };

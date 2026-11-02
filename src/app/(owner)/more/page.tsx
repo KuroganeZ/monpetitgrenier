@@ -1,14 +1,14 @@
 // Page « Plus » — destination du 5e onglet de la bottom nav mobile.
-// Regroupe les sections secondaires (wishlist, classements, historique,
+// Regroupe les sections secondaires (listes, classements, historique,
 // paramètres) et la déconnexion. Sur desktop ces liens sont dans le header,
 // mais la page reste accessible (inoffensif).
 
 import Link from "next/link";
 import {
-  Bookmark,
   ChevronRight,
   History,
   Lightbulb,
+  ListChecks,
   LogOut,
   Settings,
   Trophy,
@@ -17,7 +17,7 @@ import { signOut } from "@/auth";
 import { Button } from "@/components/ui/button";
 
 const LINKS = [
-  { href: "/?status=wishlist", label: "Ma wishlist", icon: Bookmark },
+  { href: "/listes", label: "Mes listes", icon: ListChecks },
   { href: "/bilan", label: "Bilan", icon: Lightbulb },
   { href: "/leaderboard", label: "Classements", icon: Trophy },
   { href: "/history", label: "Historique des parties", icon: History },

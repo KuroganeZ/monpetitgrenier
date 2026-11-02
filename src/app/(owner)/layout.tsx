@@ -20,6 +20,7 @@ import { redirect } from "next/navigation";
 import {
   Dices,
   History,
+  ListChecks,
   Library,
   LogOut,
   PartyPopper,
@@ -110,6 +111,14 @@ export default async function OwnerLayout({
               title="Classements"
             >
               <Trophy />
+            </Link>
+            <Link
+              href="/listes"
+              className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+              aria-label="Mes listes"
+              title="Mes listes"
+            >
+              <ListChecks />
             </Link>
             <Link
               href="/history"

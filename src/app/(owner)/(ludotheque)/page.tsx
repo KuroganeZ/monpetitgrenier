@@ -69,7 +69,9 @@ import {
   proposeGamesAction,
 } from "@/app/(owner)/nights/[id]/actions";
 import {
+  deleteGamesAction,
   setGamesPlayedBeforeAction,
+  setGamesRatingAction,
   setGamesStorageAction,
   setGamesWishlistAction,
   setTagOnGamesAction,
@@ -506,6 +508,8 @@ export default async function LudothequePage({ searchParams }: Props) {
                 ].sort((a, b) => a.localeCompare(b, "fr"))}
                 setTagAction={setTagOnGamesAction}
                 setStorageAction={setGamesStorageAction}
+                setRatingAction={setGamesRatingAction}
+                deleteAction={deleteGamesAction}
               >
                 {filters.view === "table" ? (
                   <LibraryTable

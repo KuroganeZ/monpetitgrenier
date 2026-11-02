@@ -8,12 +8,15 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { logger } from "@/lib/logger";
 import {
+  bulkRatingSchema,
   gameIdsSchema,
   storageLocationSchema,
   typeIdSchema,
 } from "@/lib/validation/bulk";
 import {
+  deleteGames,
   setGamesPlayedBefore,
+  setGamesRating,
   setGamesStorage,
   setGamesWishlist,
   setTagOnGames,
@@ -26,7 +29,7 @@ export type BulkActionResult =
 async function runBulk(
   name: string,
   gameIds: string[],
-  run: (ids: string[]) => Promise<BulkResult>,
+  run: (ids: string[], ownerId: string) => Promise<BulkResult>,
 ): Promise<BulkActionResult> {
   const session = await auth();
   if (!session?.user?.id) return { ok: false, error: "Non authentifié" };
@@ -40,7 +43,7 @@ async function runBulk(
   }
 
   try {
-    const result = await run(parsed.data);
+    const result = await run(parsed.data, session.user.id);
     // Les jeux changent de statut ou d'étiquette : l'accueil, les listes
     // et leurs fiches sont concernés.
     revalidatePath("/", "layout");
@@ -104,4 +107,26 @@ export async function setGamesStorageAction(
   return runBulk("setGamesStorageAction", gameIds, (ids) =>
     setGamesStorage(ids, place.data),
   );
+}
+
+/** Note perso sur la sélection ; null efface la note. */
+export async function setGamesRatingAction(
+  gameIds: string[],
+  rating: number | null,
+): Promise<BulkActionResult> {
+  const value = bulkRatingSchema.safeParse(rating);
+  if (!value.success) return { ok: false, error: "Note invalide." };
+  return runBulk("setGamesRatingAction", gameIds, (ids, ownerId) =>
+    setGamesRating(ids, value.data, ownerId),
+  );
+}
+
+/**
+ * Supprime la sélection. Les jeux présents dans une soirée sont gardés
+ * (historique), comme pour une suppression à l'unité.
+ */
+export async function deleteGamesAction(
+  gameIds: string[],
+): Promise<BulkActionResult> {
+  return runBulk("deleteGamesAction", gameIds, (ids) => deleteGames(ids));
 }

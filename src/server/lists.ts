@@ -1,14 +1,15 @@
-// Lectures de « Mes listes » : les envies (jeux en wishlist) et les
-// extensions groupées sous leur jeu de base. SEUL module autorisé à toucher
-// Prisma pour ces listes (cf. CLAUDE.md, couches).
+// « Mes listes » : les envies (jeux en wishlist), leur priorité et leur
+// prix repéré, et les extensions groupées sous leur jeu de base. SEUL
+// module autorisé à toucher Prisma pour ces listes (cf. CLAUDE.md,
+// couches). Les prêts ont leur module (loans.ts).
 //
-// Pas de nouvelle donnée ici : tout existe déjà sur Game (wishlist,
-// parentGameId) et PersonalGameNote (priceCents). Les prêts viendront avec
-// leur propre migration.
+// Données : Game (wishlist, parentGameId) et PersonalGameNote
+// (priceCents, wishPriority).
 
 import "server-only";
-import type { Prisma } from "@prisma/client";
+import type { Prisma, WishPriority } from "@prisma/client";
 import { db } from "@/lib/db";
+import { sortWishes } from "@/lib/wishes";
 
 /** Ce qu'il faut pour afficher une boîte en vignette et y mener. */
 const COVER_SELECT = {
@@ -27,21 +28,51 @@ const WISH_SELECT = {
   durationMax: true,
   createdAt: true,
   parentGame: { select: { id: true, name: true, wishlist: true } },
-  personalNote: { select: { priceCents: true } },
+  personalNote: { select: { priceCents: true, wishPriority: true } },
 } satisfies Prisma.GameSelect;
 
 export type Wish = Prisma.GameGetPayload<{ select: typeof WISH_SELECT }>;
 
 /**
- * Les jeux désirés, du plus récemment ajouté au plus ancien : ce qu'on
- * vient de repérer est ce qu'on a le plus en tête.
+ * Les jeux désirés, par priorité (Très envie, Envie, Un jour, puis sans
+ * priorité), et à priorité égale du plus récemment ajouté au plus ancien.
+ * Tri en JS (sortWishes) : une liste d'envies tient en quelques dizaines
+ * de lignes, et l'ordre reste ainsi testé sans base.
  */
 export async function listWishes(): Promise<Wish[]> {
-  return db.game.findMany({
+  const wishes = await db.game.findMany({
     where: { wishlist: true },
-    orderBy: [{ createdAt: "desc" }, { name: "asc" }],
     select: WISH_SELECT,
   });
+  return sortWishes(wishes);
+}
+
+/**
+ * « Priorité et prix » d'une envie. Écrit sur la note perso (créée au
+ * besoin) sans toucher à la note ni au commentaire. Renvoie false si le
+ * jeu n'est pas (ou plus) en wishlist.
+ */
+export async function setWishSettings(
+  input: {
+    gameId: string;
+    priority: WishPriority | null;
+    priceCents: number | null;
+  },
+  ownerId: string,
+): Promise<boolean> {
+  const game = await db.game.findUnique({
+    where: { id: input.gameId },
+    select: { wishlist: true },
+  });
+  if (!game?.wishlist) return false;
+
+  const data = { wishPriority: input.priority, priceCents: input.priceCents };
+  await db.personalGameNote.upsert({
+    where: { gameId: input.gameId },
+    update: data,
+    create: { ...data, gameId: input.gameId, userId: ownerId },
+  });
+  return true;
 }
 
 const EXTENSION_GROUP_SELECT = {

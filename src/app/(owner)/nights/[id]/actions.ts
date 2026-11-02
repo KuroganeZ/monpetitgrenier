@@ -7,6 +7,7 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import {
   addGameToNight,
+  addGamesToNight,
   cloneNight,
   deleteNight,
   removeGameFromNight,
@@ -19,6 +20,7 @@ import {
   normalizeNightGameScoreForDb,
 } from "@/lib/validation/night";
 import { joinNightSchema } from "@/lib/validation/participant";
+import { gameIdsSchema } from "@/lib/validation/bulk";
 import { renameParticipant } from "@/server/participants";
 import { logger } from "@/lib/logger";
 
@@ -144,6 +146,37 @@ export async function proposeGameAction(
     return { ok: true };
   } catch (err) {
     logger.error("proposeGameAction", { err });
+    return { ok: false, error: "Erreur lors de la proposition." };
+  }
+}
+
+/**
+ * Propose plusieurs jeux d'un coup, depuis la sélection multiple de la
+ * ludothèque. Les jeux en wishlist, prêtés ou déjà proposés sont ignorés
+ * (cf. addGamesToNight) et comptés dans `skipped`.
+ */
+export async function proposeGamesAction(
+  nightId: string,
+  gameIds: string[],
+): Promise<
+  { ok: true; updated: number; skipped: number } | { ok: false; error: string }
+> {
+  const ctx = await requireOwnership(nightId);
+  if (!ctx.ok) return ctx;
+
+  const parsed = gameIdsSchema.safeParse(gameIds);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Sélection invalide." };
+  }
+
+  try {
+    const result = await addGamesToNight(nightId, parsed.data);
+    revalidatePath(`/nights/${nightId}`);
+    revalidatePath("/nights");
+    revalidatePath("/");
+    return { ok: true, ...result };
+  } catch (err) {
+    logger.error("proposeGamesAction", { err });
     return { ok: false, error: "Erreur lors de la proposition." };
   }
 }

@@ -13,7 +13,7 @@
 // des composants client.
 
 import Link from "next/link";
-import { BookmarkPlus, Dices, Puzzle, Star } from "lucide-react";
+import { BookmarkPlus, Check, Dices, Puzzle, Star } from "lucide-react";
 import { ComplexityDots } from "@/components/game/complexity-dots";
 import { GameImage } from "@/components/game/game-image";
 import { LibraryColumnsPicker } from "@/components/game/library-columns-picker";
@@ -147,10 +147,23 @@ function GameRow({
     : `/library/${game.id}`;
 
   return (
-    <LibraryTableRow href={detailHref} className="group cursor-pointer">
+    <LibraryTableRow
+      href={detailHref}
+      gameId={game.id}
+      gameName={game.name}
+      className="group cursor-pointer"
+    >
       <td className={cn(CELL, STICKY)}>
         <div className="flex min-h-11 items-center gap-3">
           <span className="relative size-10 shrink-0 overflow-hidden rounded-md">
+            {/* Pastille de la sélection multiple (cf. LibrarySelection). */}
+            <span
+              data-select-mark
+              aria-hidden
+              className="absolute inset-0 z-10 hidden items-center justify-center rounded-md border-2 border-field bg-background/70"
+            >
+              <Check className="size-5 opacity-0" strokeWidth={3} />
+            </span>
             {game.imageUrl ?? game.thumbnailUrl ? (
               <GameImage
                 imageUrl={game.imageUrl}

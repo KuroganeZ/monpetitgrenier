@@ -108,12 +108,12 @@ src/
 
 **Règle :** seul `src/server/` touche directement à Prisma. Les Server Components/Actions appellent ces fonctions, jamais Prisma en direct.
 
-## Déployer sur le NAS (depuis Windows)
+## Déployer sur le NAS
 
 La production tourne sur le NAS (Docker Compose, derrière Caddy). Le NAS
-n'a pas git : ce PC lui envoie une archive du commit de `main` validé par
-la CI. Un seul script fait tout, sans mot de passe (clé SSH, et
-l'utilisateur SSH est dans le groupe docker) :
+n'a pas git : l'ordinateur (PC Windows ou Mac) lui envoie une archive du
+commit de `main` validé par la CI. Un seul script fait tout, sans mot de
+passe (clé SSH, et l'utilisateur SSH est dans le groupe docker) :
 
 1. vérifie la CI et liste ce qui change, migrations de base comprises ;
 2. sauvegarde la base, **vérifie que la sauvegarde se restaure** et en
@@ -122,14 +122,45 @@ l'utilisateur SSH est dans le groupe docker) :
    fichier ;
 4. reconstruit l'image et attend que l'app réponde (`/api/health`).
 
+Depuis le PC Windows :
+
 ```powershell
 .\deploy.cmd -DryRun     # ce qui serait déployé, sans rien toucher
 .\deploy.cmd             # déploie la dernière version de main
 .\deploy.cmd -Pr 2       # fusionne la PR n° 2 si sa CI est verte, puis déploie
 ```
 
-L'adresse du NAS et le dossier sont des paramètres avec des valeurs par
-défaut, en tête de `deploy.ps1`. Le NAS est souvent éteint la nuit (arrêts
+Depuis un Mac (mêmes étapes, en bash) :
+
+```bash
+./deploy.sh --dry-run    # ce qui serait déployé, sans rien toucher
+./deploy.sh              # déploie la dernière version de main
+./deploy.sh --pr 2       # fusionne la PR n° 2 si sa CI est verte, puis déploie
+```
+
+Le Mac a besoin de `gh` (Homebrew) et d'une clé SSH installée sur le NAS,
+une seule fois. La phrase secrète de la clé est gardée dans le trousseau
+macOS : on ne la tape qu'à la création.
+
+```bash
+ssh-keygen -t ed25519 -C "mac-mon-petit-grenier"
+ssh-copy-id Thibault@192.168.1.92      # demande le mot de passe du NAS
+ssh-add --apple-use-keychain ~/.ssh/id_ed25519
+```
+
+Puis, dans `~/.ssh/config`, pour que la clé soit reprise du trousseau à
+chaque session :
+
+```
+Host 192.168.1.92
+  UseKeychain yes
+  AddKeysToAgent yes
+  IdentityFile ~/.ssh/id_ed25519
+```
+
+L'adresse du NAS et le dossier ont des valeurs par défaut, en tête de
+`deploy.ps1` (paramètres) et de `deploy.sh` (variables d'environnement
+`NAS_HOST`, `REMOTE_DIR`…). Le NAS est souvent éteint la nuit (arrêts
 vers 21 h 30, redémarrages vers 5 h dans les journaux) : rien ne répond
 alors.
 
@@ -141,14 +172,18 @@ Trois couches :
   la base à chaque démarrage du NAS (chaque matin) puis toutes les 6 heures,
   dans `backups/` (7 quotidiennes, 4 hebdomadaires, 6 mensuelles).
 - **Les instantanés UGREEN** du NAS, qui incluent ce dossier.
-- **Sur ce PC** : `backup.cmd` (lancé aussi par chaque déploiement) fait une
-  sauvegarde, la recharge dans une base temporaire pour prouver qu'elle se
-  restaure (mêmes nombres de jeux, soirées, parties, participants que la
-  base en service), puis la copie dans `Documents\Sauvegardes\MonPetitGrenier`
-  (30 dernières gardées).
+- **Sur l'ordinateur** : `backup.cmd` (PC) ou `backup.sh` (Mac), lancé aussi
+  par chaque déploiement, fait une sauvegarde, la recharge dans une base
+  temporaire pour prouver qu'elle se restaure (mêmes nombres de jeux,
+  soirées, parties, participants que la base en service), puis la copie
+  dans `Documents/Sauvegardes/MonPetitGrenier` (30 dernières gardées).
 
 ```powershell
 .\backup.cmd
+```
+
+```bash
+./backup.sh
 ```
 
 Pour restaurer un dump, la procédure est en commentaire dans

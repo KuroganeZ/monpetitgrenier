@@ -231,7 +231,10 @@ if ($known) {
     Warn "$($migrations.Count) migration(s) de base, appliquée(s) au redémarrage :"
     $migrations | ForEach-Object { Info "  $_" }
   } else { Ok "aucune migration de base" }
-  $deleted = @(git diff --name-only --diff-filter=D $deployed $target)
+  # --no-renames : un fichier déplacé (ex. une page passée dans un groupe
+  # de routes) est vu comme un renommage, et son ancien chemin resterait
+  # sur le NAS. Deux pages pour la même adresse, et le build échoue.
+  $deleted = @(git diff --no-renames --name-only --diff-filter=D $deployed $target)
   if ($deleted.Count) { Info "$($deleted.Count) fichier(s) retiré(s) du dépôt, supprimé(s) sur le NAS." }
 } else {
   Warn "version en service inconnue : liste des changements indisponible, et les fichiers retirés du dépôt ne seront pas supprimés cette fois."

@@ -113,6 +113,27 @@ export function formatSinceShort(date: Date, now: Date = new Date()): string {
  * { day: "ven. 17", time: "20 h" } ou { …, time: "20 h 30" }.
  * Mono-fuseau français, comme formatNightDate.
  */
+/**
+ * La date d'un billet de soirée en morceaux, pour une colonne de date
+ * façon talon de billet : « sam. » / « 7 » / « nov. » / « 19 h 30 ».
+ * Heure de Paris, comme le reste de l'app.
+ */
+export function formatTicketParts(date: Date): {
+  weekday: string;
+  day: string;
+  month: string;
+  time: string;
+} {
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("fr-FR", { ...options, timeZone: "Europe/Paris" }).format(date);
+  return {
+    weekday: part({ weekday: "short" }),
+    day: part({ day: "numeric" }),
+    month: part({ month: "short" }),
+    time: frenchTime(date),
+  };
+}
+
 export function formatTicketDate(date: Date): { day: string; time: string } {
   const day = new Intl.DateTimeFormat("fr-FR", {
     weekday: "short",

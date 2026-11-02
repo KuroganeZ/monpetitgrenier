@@ -1,6 +1,9 @@
 // Côté propriétaire : grille des jeux proposés pour une soirée + dialog
-// pour en ajouter depuis la bibliothèque. Inclut le bouton "Retirer" sur
-// chaque jeu proposé.
+// pour en ajouter depuis la bibliothèque. Chaque jeu montre sa boîte
+// entière (carrée, comme sur l'étagère) et se retire d'un petit ✕ dans le
+// coin : un gros bouton « Retirer » par carte prenait plus de place que
+// le jeu lui-même. Le retrait est sans confirmation, comme avant —
+// reproposer le jeu suffit à annuler.
 
 "use client";
 
@@ -20,8 +23,8 @@ import {
   Puzzle,
   Search,
   Sparkles,
-  Trash2,
   Users,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -31,6 +34,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { GameImage } from "@/components/game/game-image";
+import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { TagList } from "@/components/game/tag-list";
 import {
   Dialog,
@@ -139,9 +143,7 @@ function buildScoreSummary(ng: NightGameWithVotes): string | null {
   }
   // Score à afficher : celui du gagnant s'il est désigné, sinon le max.
   const winnerScoreEntry = ng.winnerParticipantId
-    ? ng.playerScores.find(
-        (s) => s.participantId === ng.winnerParticipantId,
-      )
+    ? ng.playerScores.find((s) => s.participantId === ng.winnerParticipantId)
     : null;
   if (winnerScoreEntry) {
     parts.push(`${winnerScoreEntry.score} pts`);
@@ -300,22 +302,46 @@ export function OwnerNightGames({
               <Card
                 key={ng.id}
                 className={cn(
-                  "overflow-hidden pb-5 pt-0 transition",
+                  "relative py-5 transition",
                   ng.wasPlayed && "ring-2 ring-sapin-300",
                 )}
               >
-                {ng.game.imageUrl ? (
-                  <div className="relative h-24 w-full">
-                    <GameImage
-                      imageUrl={ng.game.imageUrl}
-                      thumbnailUrl={ng.game.thumbnailUrl}
-                      sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 100vw"
-                    />
-                  </div>
-                ) : null}
-                <CardHeader className="px-5 pt-5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-1">
+                <button
+                  type="button"
+                  onClick={() => handleRemove(ng.id, ng.game.name)}
+                  disabled={pendingId === ng.id}
+                  aria-label={`Retirer ${ng.game.name} de la soirée`}
+                  title="Retirer de la soirée"
+                  className="absolute right-2 top-2 flex size-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-50"
+                >
+                  {pendingId === ng.id ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <X className="size-4" />
+                  )}
+                </button>
+                <CardHeader className="px-5 pr-12">
+                  <div className="flex items-start gap-3">
+                    {/* La boîte entière, comme sur l'étagère : l'ancien
+                        bandeau de 96 px de haut la rognait, et un jeu sans
+                        image n'avait rien. */}
+                    <div className="relative aspect-square w-16 shrink-0 overflow-hidden rounded-md bg-muted shadow-box ring-1 ring-foreground/10">
+                      {(ng.game.imageUrl ?? ng.game.thumbnailUrl) ? (
+                        <GameImage
+                          imageUrl={ng.game.imageUrl}
+                          thumbnailUrl={ng.game.thumbnailUrl}
+                          sizes="64px"
+                          fit="contain"
+                        />
+                      ) : (
+                        <GamePlaceholder
+                          name={ng.game.name}
+                          size="sm"
+                          className="size-full"
+                        />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
                       {/* line-clamp-2 + icône inline (même pattern que
                           game-card / proposed-game-card pour les titres
                           longs d'extensions). */}
@@ -406,8 +432,8 @@ export function OwnerNightGames({
                       />
                     ) : null}
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    {hasStarted ? (
+                  {hasStarted ? (
+                    <div className="flex flex-wrap gap-2">
                       <Button
                         type="button"
                         variant={ng.wasPlayed ? "secondary" : "outline"}
@@ -429,23 +455,8 @@ export function OwnerNightGames({
                         )}
                         {ng.wasPlayed ? "Joué" : "Marquer joué"}
                       </Button>
-                    ) : null}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleRemove(ng.id, ng.game.name)}
-                      disabled={pendingId === ng.id}
-                      className={hasStarted ? "flex-1" : "w-full"}
-                    >
-                      {pendingId === ng.id ? (
-                        <Loader2 className="animate-spin" />
-                      ) : (
-                        <Trash2 />
-                      )}
-                      Retirer
-                    </Button>
-                  </div>
+                    </div>
+                  ) : null}
 
                   {/* Noter la partie : visible uniquement quand wasPlayed=true.
                       Le Dialog gère son propre déclencheur (bouton plein
@@ -558,16 +569,15 @@ export function OwnerNightGames({
                                   aria-label={`Extension de ${game.parentGame.name}`}
                                 />
                               ) : null}
-                              <span className="min-w-0 flex-1 truncate">{game.name}</span>
+                              <span className="min-w-0 flex-1 truncate">
+                                {game.name}
+                              </span>
                             </p>
                             <p className="text-xs text-muted-foreground">
                               {game.parentGame ? (
                                 <>Extension de {game.parentGame.name} · </>
                               ) : null}
-                              {formatPlayers(
-                                game.minPlayers,
-                                game.maxPlayers,
-                              )}{" "}
+                              {formatPlayers(game.minPlayers, game.maxPlayers)}{" "}
                               joueurs
                               {duration ? ` · ${duration}` : ""}
                             </p>

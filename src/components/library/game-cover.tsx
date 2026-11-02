@@ -9,7 +9,7 @@
 // Server Component : un simple lien, aucun JavaScript.
 
 import Link from "next/link";
-import { BookmarkPlus, Dices, Handshake, Hourglass, Puzzle } from "lucide-react";
+import { BookmarkPlus, Check, Dices, Handshake, Hourglass, Puzzle } from "lucide-react";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { Badge } from "@/components/ui/badge";
@@ -68,6 +68,8 @@ export function GameCover({
       // Repère pour l'appui long (cf. CoverQuickActions), qui écoute la
       // grille entière plutôt que chaque boîte.
       data-cover-id={game.id}
+      // Nom annoncé par la sélection multiple (cf. LibrarySelection).
+      data-cover-name={game.name}
       className={cn(
         // Pas de menu « aperçu du lien » d'iOS ni de sélection de texte
         // sous le doigt : l'appui long ouvre nos actions rapides.
@@ -78,7 +80,17 @@ export function GameCover({
     >
       {/* La boîte posée sur l'étagère : coins de 8 px, ombre d'encre, et
           soulevée au survol de la souris. */}
-      <div className="relative aspect-square max-w-full overflow-hidden rounded-md bg-muted shadow-box ring-1 ring-foreground/10 transition-[translate,box-shadow] duration-200 ease-glide md:group-hover:shadow-lift md:motion-safe:group-hover:-translate-y-0.5">
+      <div data-select-box className="relative aspect-square max-w-full overflow-hidden rounded-md bg-muted shadow-box ring-1 ring-foreground/10 transition-[translate,box-shadow] duration-200 ease-glide md:group-hover:shadow-lift md:motion-safe:group-hover:-translate-y-0.5">
+        {/* Pastille de la sélection multiple : cachée hors sélection,
+            remplie quand le jeu est choisi (styles posés par
+            LibrarySelection). En haut à droite, loin du statut. */}
+        <span
+          data-select-mark
+          aria-hidden
+          className="absolute right-1.5 top-1.5 z-10 hidden size-6 items-center justify-center rounded-full border-2 border-card bg-background/85 shadow-xs"
+        >
+          <Check className="size-4 opacity-0" strokeWidth={3} />
+        </span>
         {game.imageUrl ?? game.thumbnailUrl ? (
           <GameImage
             imageUrl={game.imageUrl}

@@ -643,6 +643,45 @@ export async function setGamePlayedBefore(
   await db.game.update({ where: { id }, data: { playedBefore } });
 }
 
+/** Bilan d'une opération en lot : ce qui a changé, ce qui a été laissé. */
+export type BulkResult = { updated: number; skipped: number };
+
+/**
+ * « Déjà joué » / « Jamais joué » sur plusieurs jeux (sélection multiple).
+ * Mêmes règles que setGamePlayedBefore : un jeu en wishlist ne peut pas
+ * être marqué joué, il est laissé de côté et compté dans `skipped`.
+ */
+export async function setGamesPlayedBefore(
+  ids: string[],
+  playedBefore: boolean,
+): Promise<BulkResult> {
+  const { count } = await db.game.updateMany({
+    where: playedBefore ? { id: { in: ids }, wishlist: false } : { id: { in: ids } },
+    data: { playedBefore },
+  });
+  return { updated: count, skipped: ids.length - count };
+}
+
+/**
+ * Passe plusieurs jeux en wishlist ou en collection. Ceux qui y sont déjà
+ * ne bougent pas ; un jeu prêté reste en collection (il est chez un ami,
+ * pas sur une liste d'envies).
+ */
+export async function setGamesWishlist(
+  ids: string[],
+  wishlist: boolean,
+): Promise<BulkResult> {
+  const { count } = await db.game.updateMany({
+    where: {
+      id: { in: ids },
+      wishlist: !wishlist,
+      ...(wishlist ? { loans: { none: { returnedAt: null } } } : {}),
+    },
+    data: { wishlist },
+  });
+  return { updated: count, skipped: ids.length - count };
+}
+
 /**
  * Supprime un jeu si possible.
  * Règles :

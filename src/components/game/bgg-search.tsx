@@ -31,6 +31,7 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { addGameHref } from "@/lib/add-game-href";
 import type { BggSearchResult } from "@/lib/bgg-parse";
 import { parseBggIdInput } from "@/lib/bgg-search-rank";
 import { formatDuration, formatPlayers } from "@/lib/format-game";
@@ -45,9 +46,15 @@ type Props = {
   addToWishlist?: boolean;
   /** Focus sur le champ à l'arrivée. Par défaut : oui. */
   autoFocus?: boolean;
+  /** Id du jeu de base : le jeu choisi deviendra son extension. */
+  extensionOf?: string | null;
 };
 
-export function BggSearch({ addToWishlist = false, autoFocus = true }: Props) {
+export function BggSearch({
+  addToWishlist = false,
+  autoFocus = true,
+  extensionOf = null,
+}: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<BggSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
@@ -196,6 +203,7 @@ export function BggSearch({ addToWishlist = false, autoFocus = true }: Props) {
               key={r.bggId}
               result={r}
               wishlistMode={addToWishlist}
+              extensionOf={extensionOf}
             />
           ))}
         </ul>
@@ -215,6 +223,7 @@ export function BggSearch({ addToWishlist = false, autoFocus = true }: Props) {
 type BggResultRowProps = {
   result: BggSearchResult;
   wishlistMode: boolean;
+  extensionOf: string | null;
 };
 
 /**
@@ -225,6 +234,7 @@ type BggResultRowProps = {
 function BggResultRow({
   result: r,
   wishlistMode,
+  extensionOf,
 }: BggResultRowProps) {
   const players =
     r.minPlayers != null && r.maxPlayers != null
@@ -303,14 +313,13 @@ function BggResultRow({
   // import (/library/[id] renvoie vers /wishlist/[id] si c'est une envie).
   // Sinon : vers l'étape « Vérifie », avec le nom AFFICHÉ, souvent le
   // titre français trouvé par la recherche (gardé s'il est connu de BGG).
-  let href: string;
-  if (r.existing) {
-    href = `/library/${r.existing.id}`;
-  } else {
-    const params = new URLSearchParams({ name: r.name });
-    if (wishlistMode) params.set("wishlist", "1");
-    href = `/library/new/bgg/${r.bggId}?${params}`;
-  }
+  const href = r.existing
+    ? `/library/${r.existing.id}`
+    : addGameHref(`/library/new/bgg/${r.bggId}`, {
+        name: r.name,
+        wishlist: wishlistMode,
+        extensionOf,
+      });
 
   return (
     <li>

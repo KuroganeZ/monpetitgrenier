@@ -8,18 +8,21 @@
 // Paramètres d'URL :
 //   ?name=     le nom choisi dans la recherche (souvent le titre français),
 //              gardé seulement s'il est connu de BGG ;
-//   ?wishlist=1  ajout à la wishlist plutôt qu'au grenier.
+//   ?wishlist=1  ajout à la wishlist plutôt qu'au grenier ;
+//   ?extensionOf=<id>  le jeu devient l'extension de ce jeu de base.
 //
 // Jeu déjà en base → on file vers sa fiche plutôt qu'un second import.
 
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, Dices, PenLine, TriangleAlert } from "lucide-react";
+import { ExtensionOfBanner } from "@/components/game/extension-of-banner";
 import { GameForm } from "@/components/game/game-form";
+import { addGameHref } from "@/lib/add-game-href";
 import { BggAuthError, getGameDetails, type BggGameDetails } from "@/lib/bgg";
 import { bggDetailsToFormValues } from "@/lib/validation/game";
 import { listGameTypes } from "@/server/game-types";
-import { findGameByBggId } from "@/server/games";
+import { findExtensionParent, findGameByBggId } from "@/server/games";
 import { importFromBggAction } from "../../actions";
 
 type Props = {
@@ -37,10 +40,16 @@ export default async function VerifyBggGamePage({
   if (!Number.isInteger(bggId) || bggId <= 0) notFound();
 
   const wishlist = sp.wishlist === "1";
-  const searchHref = wishlist ? "/library/new?wishlist=1" : "/library/new";
-  const manualHref = wishlist
-    ? "/library/new/manual?wishlist=1"
-    : "/library/new/manual";
+  const name = typeof sp.name === "string" ? sp.name : undefined;
+  const parent =
+    typeof sp.extensionOf === "string"
+      ? await findExtensionParent(sp.extensionOf)
+      : null;
+  const extensionOf = parent?.id;
+  const manualHref = addGameHref("/library/new/manual", {
+    wishlist,
+    extensionOf,
+  });
 
   const existing = await findGameByBggId(bggId);
   if (existing) redirect(`/library/${existing.id}`);
@@ -64,7 +73,7 @@ export default async function VerifyBggGamePage({
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
       <Link
-        href={searchHref}
+        href={addGameHref("/library/new", { wishlist, extensionOf })}
         className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
@@ -98,20 +107,30 @@ export default async function VerifyBggGamePage({
             </div>
           </div>
 
+          {parent ? (
+            <ExtensionOfBanner
+              parentName={parent.name}
+              cancelHref={addGameHref(`/library/new/bgg/${bggId}`, {
+                name,
+                wishlist,
+              })}
+            />
+          ) : null}
+
           <GameForm
             layout="essentials"
             availableTypes={types}
-            action={importFromBggAction.bind(null, bggId)}
-            defaultValues={bggDetailsToFormValues(details, {
-              name: typeof sp.name === "string" ? sp.name : undefined,
-              wishlist,
-            })}
+            action={importFromBggAction.bind(null, bggId, parent?.id ?? null)}
+            defaultValues={bggDetailsToFormValues(details, { name, wishlist })}
             submitLabel={
               wishlist ? "Ajouter à mes envies" : "Ranger dans le grenier"
             }
-            successMessage={
-              wishlist ? "Jeu ajouté à tes envies" : "Jeu rangé dans ton grenier"
-            }
+            afterAdd={{
+              searchHref: addGameHref("/library/new", { wishlist }),
+              extensionOf: parent,
+              // Une extension BGG n'a pas d'extension à elle.
+              offerExtension: !details.isExpansion,
+            }}
           />
         </>
       ) : (

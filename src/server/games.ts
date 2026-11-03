@@ -433,6 +433,22 @@ export async function updateGameFromBgg(
   await db.game.update({ where: { id }, data });
 }
 
+/**
+ * Jeu de base visé par `?extensionOf=` sur les pages d'ajout : le jeu
+ * qu'on ajoute deviendra son extension. null si l'id ne mène à rien ou
+ * vers une extension (profondeur 1, cf. linkExtensionToGame).
+ */
+export async function findExtensionParent(
+  id: string,
+): Promise<{ id: string; name: string } | null> {
+  const game = await db.game.findUnique({
+    where: { id },
+    select: { id: true, name: true, parentGameId: true },
+  });
+  if (!game || game.parentGameId !== null) return null;
+  return { id: game.id, name: game.name };
+}
+
 /** Jeu déjà importé depuis BGG (dédup de l'import unitaire). */
 export async function findGameByBggId(
   bggId: number,

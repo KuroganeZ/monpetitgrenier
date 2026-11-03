@@ -109,6 +109,10 @@ export const gameRatingSchema = z.object({
   rating: z.number().int().min(1).max(5).nullable(),
 });
 
+// Jeu de base passé aux actions d'ajout (?extensionOf=) : le jeu créé
+// devient son extension. null = jeu indépendant.
+export const extensionOfSchema = z.string().min(1).max(100).nullable();
+
 // Pseudo BGG pour l'import de collection. On ne restreint pas les caractères
 // (BGG est permissif), juste présence + longueur.
 export const bggUsernameSchema = z

@@ -13,6 +13,10 @@ import type { GameTypeCategory } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { BggGameDetails } from "@/lib/bgg";
 import { slugify } from "@/lib/slug";
+import {
+  sortStorageLocations,
+  type StorageLocation,
+} from "@/lib/storage-locations";
 import { normalizeForDb, type GameFormValues } from "@/lib/validation/game";
 import {
   getLastPlayedAt,
@@ -761,6 +765,35 @@ export async function deleteGames(ids: string[]): Promise<BulkResult> {
     if (result.ok) updated++;
   }
   return { updated, skipped: ids.length - updated };
+}
+
+/** Les rangements utilisés, avec leur nombre de jeux, par ordre alphabétique. */
+export async function listStorageLocations(): Promise<StorageLocation[]> {
+  const rows = await db.game.groupBy({
+    by: ["storageLocation"],
+    where: { storageLocation: { not: null } },
+    _count: true,
+  });
+  return sortStorageLocations(
+    rows.flatMap((r) =>
+      r.storageLocation ? [{ name: r.storageLocation, count: r._count }] : [],
+    ),
+  );
+}
+
+/**
+ * Déplace tous les jeux rangés à `from` vers `to` : un renommage, ou une
+ * fusion si `to` est déjà un rangement (cf. lib/storage-locations.ts).
+ */
+export async function renameStorageLocation(
+  from: string,
+  to: string,
+): Promise<number> {
+  const { count } = await db.game.updateMany({
+    where: { storageLocation: from },
+    data: { storageLocation: to },
+  });
+  return count;
 }
 
 /**

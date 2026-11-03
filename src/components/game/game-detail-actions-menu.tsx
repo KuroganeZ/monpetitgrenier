@@ -4,14 +4,14 @@
 // Component dont deux enfants sont clients (ToggleWishlistButton,
 // DeleteGameDialog) : ils appellent des Server Actions.
 //
-// <details> natif — ponytail : ne se referme pas au clic extérieur
-// (plafond accepté, un vrai dropdown demanderait un composant client
-// dédié). Ne pas lui ajouter d'attribut `open` conditionnel : ce serait
-// un mismatch d'hydratation.
+// <details> natif, enveloppé dans DismissibleDetails : Échap, un clic ou
+// un focus en dehors le referment. Ne pas lui ajouter d'attribut `open`
+// conditionnel : ce serait un mismatch d'hydratation.
 
 import Link from "next/link";
 import { Edit, LibraryBig, MoreHorizontal } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { DismissibleDetails } from "@/components/shared/dismissible-details";
 import {
   DeleteGameDialog,
   type DeleteGameAction,
@@ -45,7 +45,7 @@ export function GameDetailActionsMenu({
   loanControl,
 }: Props) {
   return (
-    <details className="absolute right-3 top-3 z-20 sm:right-5 sm:top-5">
+    <DismissibleDetails className="absolute right-3 top-3 z-20 sm:right-5 sm:top-5">
       <summary
         aria-label="Plus d'actions"
         className="flex size-9 cursor-pointer list-none items-center justify-center rounded-full border bg-background/80 backdrop-blur transition hover:bg-background [&::-webkit-details-marker]:hidden"
@@ -82,6 +82,6 @@ export function GameDetailActionsMenu({
           redirectAfterDelete={redirectAfterDelete}
         />
       </div>
-    </details>
+    </DismissibleDetails>
   );
 }

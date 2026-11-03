@@ -420,7 +420,7 @@ export function OwnerNightGames({
                     ) : null}
                     <Badge
                       variant="secondary"
-                      className="gap-1 font-normal text-vermillon-700"
+                      className="gap-1 font-normal text-vermillon-700 dark:text-vermillon-300"
                     >
                       <Heart className="size-3 fill-vermillon-500 text-vermillon-500" />
                       {ng.votes.length}

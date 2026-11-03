@@ -560,7 +560,15 @@ export function ShelfView({
         onClick={(e) => pick(g, e.currentTarget)}
         onMouseEnter={() => preload(g)}
         onFocus={() => preload(g)}
-        aria-label={`Sortir ${g.name}${g.isExtension ? " (extension)" : ""} de l'étagère`}
+        // La marque du bas (« 2–4 », « EXT ») est dessinée en CSS
+        // (.shelf-mark) : son contenu est ici, dans le nom du bouton.
+        aria-label={`Sortir ${g.name} de l'étagère${
+          g.isExtension
+            ? " (extension)"
+            : g.minPlayers === g.maxPlayers
+              ? `, ${g.minPlayers} joueurs`
+              : `, ${g.minPlayers} à ${g.maxPlayers} joueurs`
+        }`}
         className="shelf-box focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mustard-400"
         style={{ padding: 0, border: "none", background: "none", opacity: hidden ? 0 : ok ? 1 : 0.15, filter: ok ? "none" : "grayscale(.7) brightness(.6)", cursor: "pointer", transition: "opacity .3s, filter .3s", animation: "rise .55s cubic-bezier(.2,.8,.3,1) both" }}
       >
@@ -599,13 +607,17 @@ export function ShelfView({
           <span style={{ writingMode: "vertical-rl", font: `700 ${g.isExtension ? 9.5 : 12}px ${FONT_SANS}`, color: v.ink, letterSpacing: ".06em", maxHeight: g.isExtension ? 82 : 124, overflow: "hidden", whiteSpace: "nowrap" }}>
             {g.name}
           </span>
-          <span style={{ font: `800 7.5px ${FONT_SANS}`, color: v.acc, letterSpacing: ".08em" }}>
-            {g.isExtension
-              ? "EXT"
-              : g.minPlayers === g.maxPlayers
-                ? g.minPlayers
-                : `${g.minPlayers}–${g.maxPlayers}`}
-          </span>
+          <span
+            className="shelf-mark"
+            data-mark={
+              g.isExtension
+                ? "EXT"
+                : g.minPlayers === g.maxPlayers
+                  ? g.minPlayers
+                  : `${g.minPlayers}–${g.maxPlayers}`
+            }
+            style={{ font: `800 7.5px ${FONT_SANS}`, color: v.acc, letterSpacing: ".08em" }}
+          />
         </span>
       </button>
       </div>
@@ -1078,6 +1090,10 @@ export function ShelfView({
            (sinon il chevauche le meuble). */
         .room-decor { display: none; }
         @media (min-width: 1180px) { .room-decor { display: block; } }
+        /* Marque du bas de la tranche, en contenu CSS : le texte visible
+           du bouton reste le seul nom du jeu, que son nom accessible
+           contient (règle axe label-content-name-mismatch). */
+        .shelf-mark::after { content: attr(data-mark); }
         .shelf-box > span { transition: transform .22s; }
         .shelf-box:hover > span { transform: translateY(-9px) rotate(var(--tilt, 0deg)); }
         @media (prefers-reduced-motion: reduce) {

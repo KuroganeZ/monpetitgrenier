@@ -1,6 +1,7 @@
-// Page d'ajout MANUEL d'un jeu (sans passer par BGG).
+// Page d'ajout MANUEL d'un jeu (sans passer par BGG). Même formulaire
+// court que l'étape « Vérifie » d'un import BGG.
 //
-// Avec ?wishlist=1 : le checkbox wishlist est pré-coché et le retour
+// Avec ?wishlist=1 : le jeu part en wishlist (case masquée) et le retour
 // après save part vers /wishlist/[id] (logique gérée par GameForm via
 // le successRedirect par défaut, qui choisit l'URL selon values.wishlist).
 
@@ -31,24 +32,25 @@ export default async function NewGameManualPage({ searchParams }: Props) {
 
       <div>
         <h1 className="text-title font-semibold tracking-tight">
-          {wishlist
-            ? "Ajouter à la wishlist manuellement"
-            : "Ajouter un jeu manuellement"}
+          Saisir à la main
         </h1>
         <p className="mt-1 text-muted-foreground">
-          Pour un jeu introuvable sur BGG ou pour aller plus vite.
+          {wishlist
+            ? "Une envie introuvable sur BGG ? Note l'essentiel."
+            : "Un jeu introuvable sur BGG ? Note l'essentiel."}
         </p>
       </div>
 
       <GameForm
+        layout="essentials"
         availableTypes={types}
         action={createGameAction}
         defaultValues={wishlist ? { wishlist: true } : undefined}
         submitLabel={
-          wishlist ? "Ajouter à ma wishlist" : "Ajouter à ma ludothèque"
+          wishlist ? "Ajouter à mes envies" : "Ranger dans le grenier"
         }
         successMessage={
-          wishlist ? "Jeu ajouté à ta wishlist" : "Jeu ajouté à ta ludothèque"
+          wishlist ? "Jeu ajouté à tes envies" : "Jeu rangé dans ton grenier"
         }
       />
     </div>

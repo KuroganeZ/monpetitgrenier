@@ -1,7 +1,8 @@
 // Page d'ajout d'un jeu — la recherche BGG d'abord.
 //
 // Ordre de la page, du plus courant au plus rare :
-//   1. la recherche BGG, avec le focus automatique ;
+//   1. la recherche BGG, avec le focus automatique ; un résultat mène à
+//      l'étape « Vérifie » (/library/new/bgg/[bggId]) ;
 //   2. un lien discret vers la saisie manuelle (/library/new/manual) ;
 //   3. l'import de toute une collection BGG, replié en bas de page.
 //
@@ -17,7 +18,7 @@ import Link from "next/link";
 import { ArrowLeft, ChevronDown, Download, PenLine } from "lucide-react";
 import { BggSearch } from "@/components/game/bgg-search";
 import { BggCollectionImport } from "@/components/game/bgg-collection-import";
-import { importBggCollectionAction, importFromBggAction } from "./actions";
+import { importBggCollectionAction } from "./actions";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -52,7 +53,6 @@ export default async function NewGamePage({ searchParams }: Props) {
       </div>
 
       <BggSearch
-        importAction={importFromBggAction}
         addToWishlist={wishlist}
         // Venu pour importer sa collection : pas de focus (ni de clavier
         // sur téléphone) sur la recherche, tout en haut.

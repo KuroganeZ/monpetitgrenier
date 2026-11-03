@@ -1,4 +1,4 @@
-// Recherche dans BoardGameGeek + import en un clic.
+// Recherche dans BoardGameGeek, première étape de l'ajout d'un jeu.
 //
 // - Input avec debounce (400ms)
 // - Appelle /api/bgg/search?q=... — par nom, par lien de page BGG, ou
@@ -7,18 +7,15 @@
 //   année, joueurs, durée, « Extension ». La première version n'affichait
 //   qu'un nom et une année : impossible de distinguer le jeu de base de
 //   ses vingt variantes.
-// - Liste les résultats avec un bouton "Ajouter"
+// - Chaque ligne est un lien vers l'étape « Vérifie »
+//   (/library/new/bgg/[bggId]), qui préremplit le formulaire
 // - Un jeu déjà en base (champ `existing`, posé par la route) affiche un
 //   badge « Déjà dans ton grenier » et mène à sa fiche, pas à un import
-// - Sur clic : appelle importAction(bggId)
-//   - Si déjà importé : toast + bouton pour aller voir le jeu existant
-//   - Sinon : toast succès + redirect vers la fiche du nouveau jeu
 
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   Bookmark,
   Check,
@@ -27,15 +24,12 @@ import {
   Dices,
   Link2,
   Loader2,
-  Plus,
   Puzzle,
   Search,
   Users,
 } from "lucide-react";
-import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { BggSearchResult } from "@/lib/bgg-parse";
 import { parseBggIdInput } from "@/lib/bgg-search-rank";
@@ -43,38 +37,22 @@ import { formatDuration, formatPlayers } from "@/lib/format-game";
 
 const BGG_REGISTER_URL = "https://boardgamegeek.com/using_the_xml_api";
 
-type ImportResult =
-  | { ok: true; id: string; wishlist: boolean }
-  | { ok: false; error: string; existingId?: string };
-
 type Props = {
-  importAction: (
-    bggId: number,
-    options?: { wishlist?: boolean; name?: string },
-  ) => Promise<ImportResult>;
   /**
-   * Si true, le jeu importé sera classé en wishlist et la redirection
-   * pointera vers /wishlist/[id]. Utilisé quand on accède à /library/new
-   * avec ?wishlist=1.
+   * Si true, l'étape « Vérifie » ajoutera le jeu à la wishlist. Utilisé
+   * quand on accède à /library/new avec ?wishlist=1.
    */
   addToWishlist?: boolean;
   /** Focus sur le champ à l'arrivée. Par défaut : oui. */
   autoFocus?: boolean;
 };
 
-export function BggSearch({
-  importAction,
-  addToWishlist = false,
-  autoFocus = true,
-}: Props) {
-  const router = useRouter();
+export function BggSearch({ addToWishlist = false, autoFocus = true }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<BggSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [authBlocked, setAuthBlocked] = useState(false);
-  const [importingId, setImportingId] = useState<number | null>(null);
-  const [, startTransition] = useTransition();
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -136,48 +114,6 @@ export function BggSearch({
 
     return () => clearTimeout(handle);
   }, [query]);
-
-  function handleImport(r: BggSearchResult) {
-    setImportingId(r.bggId);
-    startTransition(async () => {
-      // On transmet le nom AFFICHÉ : souvent le titre français trouvé par
-      // la recherche. Le serveur ne le garde que s'il est connu de BGG.
-      const result = await importAction(r.bggId, {
-        wishlist: addToWishlist,
-        name: r.name,
-      });
-      setImportingId(null);
-
-      if (!result.ok) {
-        if (result.existingId) {
-          toast.error(result.error, {
-            action: {
-              label: "Voir le jeu",
-              // Le jeu existant peut être en collection ou en wishlist :
-              // /library/[id] redirige automatiquement vers /wishlist/[id]
-              // si besoin (cf. cross-redirect dans les pages fiche).
-              onClick: () =>
-                router.push(`/library/${result.existingId}`),
-            },
-          });
-        } else {
-          toast.error(result.error);
-        }
-        return;
-      }
-
-      toast.success(
-        result.wishlist
-          ? "Jeu ajouté à ta wishlist"
-          : "Jeu importé depuis BGG",
-      );
-      router.push(
-        result.wishlist
-          ? `/wishlist/${result.id}`
-          : `/library/${result.id}`,
-      );
-    });
-  }
 
   return (
     <div className="space-y-4">
@@ -259,9 +195,6 @@ export function BggSearch({
             <BggResultRow
               key={r.bggId}
               result={r}
-              importing={importingId === r.bggId}
-              disabled={importingId !== null}
-              onImport={() => handleImport(r)}
               wishlistMode={addToWishlist}
             />
           ))}
@@ -281,9 +214,6 @@ export function BggSearch({
 
 type BggResultRowProps = {
   result: BggSearchResult;
-  importing: boolean;
-  disabled: boolean;
-  onImport: () => void;
   wishlistMode: boolean;
 };
 
@@ -294,9 +224,6 @@ type BggResultRowProps = {
  */
 function BggResultRow({
   result: r,
-  importing,
-  disabled,
-  onImport,
   wishlistMode,
 }: BggResultRowProps) {
   const players =
@@ -372,41 +299,28 @@ function BggResultRow({
     </>
   );
 
-  // Déjà là : la ligne entière mène à la fiche, pas de second import.
-  // /library/[id] renvoie vers /wishlist/[id] si le jeu est une envie.
+  // La ligne entière est un lien. Déjà là : vers la fiche, pas de second
+  // import (/library/[id] renvoie vers /wishlist/[id] si c'est une envie).
+  // Sinon : vers l'étape « Vérifie », avec le nom AFFICHÉ, souvent le
+  // titre français trouvé par la recherche (gardé s'il est connu de BGG).
+  let href: string;
   if (r.existing) {
-    return (
-      <li>
-        <Link
-          href={`/library/${r.existing.id}`}
-          className="flex items-center gap-3 px-3 py-2.5 transition hover:bg-muted/50"
-        >
-          {summary}
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-          <span className="sr-only">Voir la fiche</span>
-        </Link>
-      </li>
-    );
+    href = `/library/${r.existing.id}`;
+  } else {
+    const params = new URLSearchParams({ name: r.name });
+    if (wishlistMode) params.set("wishlist", "1");
+    href = `/library/new/bgg/${r.bggId}?${params}`;
   }
 
   return (
-    <li className="flex items-center gap-3 px-3 py-2.5">
-      {summary}
-
-      <Button
-        type="button"
-        onClick={onImport}
-        disabled={disabled}
-        aria-label={
-          wishlistMode ? `Ajouter ${r.name} à mes envies` : `Ajouter ${r.name}`
-        }
-        className="shrink-0"
+    <li>
+      <Link
+        href={href}
+        className="flex items-center gap-3 px-3 py-2.5 transition hover:bg-muted/50"
       >
-        {importing ? <Loader2 className="animate-spin" /> : <Plus />}
-        <span className="hidden sm:inline">
-          {importing ? "Ajout…" : "Ajouter"}
-        </span>
-      </Button>
+        {summary}
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+      </Link>
     </li>
   );
 }

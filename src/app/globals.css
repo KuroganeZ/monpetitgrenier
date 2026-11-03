@@ -401,6 +401,17 @@
   }
 }
 
+/* Changement de thème (theme-toggle.tsx) : le nouveau thème se déploie
+   en cercle depuis le bouton, par une animation posée en JS sur
+   ::view-transition-new(root). On coupe ici le fondu enchaîné par défaut
+   du navigateur, seulement pendant ce changement-là (attribut posé le
+   temps de la transition) : les autres View Transitions gardent le leur. */
+html[data-theme-switching]::view-transition-old(root),
+html[data-theme-switching]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* Pas d'animation imposée : les éléments s'affichent directement dans
      leur état final. On vise nos trois animations, pas `*` : les

@@ -48,6 +48,15 @@ export class BggAuthError extends Error {
   }
 }
 
+/**
+ * Un token BGG est-il configuré ? Pour l'état affiché dans Paramètres :
+ * on ne dit jamais sa valeur, et on ne le teste pas auprès de BGG (il
+ * peut être présent mais refusé ; on le saura au premier appel).
+ */
+export function hasBggToken(): boolean {
+  return Boolean(process.env.BGG_TOKEN?.trim());
+}
+
 const BGG_BASE = "https://boardgamegeek.com/xmlapi2";
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24h
 const QUEUED_RETRY_DELAY_MS = 1500;

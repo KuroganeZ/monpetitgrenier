@@ -12,12 +12,14 @@
 
 "use client";
 
+import type { ReactNode } from "react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 
 type Option<T extends string> = {
   value: T;
-  label: string;
+  /** Le plus souvent un mot ; peut porter une miniature (choix du thème). */
+  label: ReactNode;
 };
 
 type Props<T extends string> = {

@@ -15,8 +15,11 @@ type Result =
 
 export function BggRefreshButton({
   action,
+  disabled = false,
 }: {
   action: () => Promise<Result>;
+  /** Sans token BGG, le bouton ne peut rien faire : on le grise. */
+  disabled?: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -43,7 +46,7 @@ export function BggRefreshButton({
   }
 
   return (
-    <Button type="button" variant="outline" onClick={run} disabled={isPending}>
+    <Button type="button" variant="outline" onClick={run} disabled={disabled || isPending}>
       <RefreshCw className={isPending ? "animate-spin" : undefined} />
       {isPending ? "Mise à jour…" : "Mettre à jour depuis BGG"}
     </Button>

@@ -1,10 +1,10 @@
 // Gestionnaire des tags de jeux : 4 sections par catégorie, ajout +
-// edit inline + delete, et bouton pour charger les 56 tags par défaut.
+// edit inline + delete. Le rechargement des tags par défaut, destructif,
+// est à part, dans la zone sensible des Paramètres (danger-zone.tsx).
 //
 // Édition inline : on bascule une ligne en mode édition (input name +
 // select catégorie + input emoji, Save / Annuler).
 // Suppression : confirmation simple via window.confirm.
-// Seed : confirmation explicite avec compteur car DESTRUCTIF.
 
 "use client";
 
@@ -12,7 +12,6 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   Check,
-  Download,
   Edit,
   Loader2,
   Plus,
@@ -61,9 +60,6 @@ type Props = {
     input: TagInput,
   ) => Promise<ActionResult>;
   deleteAction: (id: string) => Promise<ActionResult>;
-  seedDefaultsAction: () => Promise<
-    ActionResult & { count?: number }
-  >;
 };
 
 export function GameTypesManager({
@@ -71,7 +67,6 @@ export function GameTypesManager({
   createAction,
   updateAction,
   deleteAction,
-  seedDefaultsAction,
 }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -169,23 +164,6 @@ export function GameTypesManager({
     });
   }
 
-  function handleSeed() {
-    const msg = `⚠️ Cette action va SUPPRIMER tous tes tags existants (${types.length}) et les remplacer par les 56 tags par défaut classés en 4 catégories.\n\nLes associations entre tes jeux et leurs tags actuels seront perdues — il faudra re-tagger tes jeux manuellement.\n\nContinuer ?`;
-    if (!window.confirm(msg)) return;
-
-    setPendingId("seed");
-    startTransition(async () => {
-      const result = await seedDefaultsAction();
-      setPendingId(null);
-      if (!result.ok) {
-        toast.error(result.error);
-        return;
-      }
-      toast.success(`${result.count ?? 0} tags par défaut chargés`);
-      router.refresh();
-    });
-  }
-
   // Groupement par catégorie pour les 4 sections d'affichage.
   const grouped: Record<GameTypeCategory, GameTypeWithCount[]> = {
     TYPE: [],
@@ -197,33 +175,8 @@ export function GameTypesManager({
 
   return (
     <div className="space-y-6">
-      {/* Bouton seed (haut de zone, action utilitaire séparée) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/30 p-3">
-        <div className="text-sm">
-          <p className="font-medium">Tags par défaut</p>
-          <p className="text-xs text-muted-foreground">
-            Recharger les 56 tags pré-configurés en 4 catégories
-            (destructif — supprime tes tags actuels).
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={handleSeed}
-          disabled={isPending}
-        >
-          {pendingId === "seed" ? (
-            <Loader2 className="animate-spin" />
-          ) : (
-            <Download />
-          )}
-          Charger les défauts
-        </Button>
-      </div>
-
       {/* Formulaire d'ajout */}
-      <div className="space-y-2 rounded-lg bg-card shadow-xs p-3">
+      <div className="space-y-2 rounded-lg border p-3">
         <p className="text-sm font-medium">Ajouter un tag</p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_5rem_auto]">
           <Input
@@ -284,8 +237,8 @@ export function GameTypesManager({
       {/* Liste — 4 sections par catégorie */}
       {types.length === 0 ? (
         <p className="rounded-lg border border-dashed bg-muted/30 p-6 text-center text-sm italic text-muted-foreground">
-          Aucun tag pour le moment. Charge les défauts ou crée-en
-          ci-dessus.
+          Aucun tag pour le moment. Crée-en ci-dessus, ou recharge les
+          tags par défaut dans la zone sensible, en bas de la page.
         </p>
       ) : (
         <div className="space-y-4">
@@ -302,11 +255,17 @@ export function GameTypesManager({
                     {tagsInCat.length > 1 ? "s" : ""}
                   </span>
                 </h3>
-                <ul className="divide-y rounded-lg bg-card shadow-xs">
+                <ul className="divide-y rounded-lg border">
                   {tagsInCat.map((t) => (
                     <li
                       key={t.id}
-                      className="flex flex-wrap items-center gap-2 px-4 py-3"
+                      // En lecture, une seule ligne : le nom du tag passe à
+                      // la ligne plutôt que de renvoyer les boutons dessous.
+                      className={
+                        editingId === t.id
+                          ? "flex flex-wrap items-center gap-2 px-3 py-3"
+                          : "flex items-center gap-1 px-3 py-2"
+                      }
                     >
                       {editingId === t.id ? (
                         <>
@@ -382,8 +341,13 @@ export function GameTypesManager({
                         </>
                       ) : (
                         <>
-                          <TagBadge tag={t} />
-                          <span className="ml-auto text-xs text-muted-foreground">
+                          <span className="min-w-0 flex-1">
+                            <TagBadge
+                              tag={t}
+                              className="h-auto whitespace-normal"
+                            />
+                          </span>
+                          <span className="shrink-0 text-xs text-muted-foreground">
                             {t.gameCount} jeu
                             {t.gameCount > 1 ? "x" : ""}
                           </span>

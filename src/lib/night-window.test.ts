@@ -3,6 +3,7 @@ import {
   NIGHT_DURATION_MS,
   hasNightStarted,
   isNightInProgress,
+  isNightSoon,
   isNightOver,
 } from "./night-window";
 
@@ -82,5 +83,19 @@ describe("les deux notions ne basculent pas au même instant", () => {
     const pendant = at(30 * MINUTE);
     expect(hasNightStarted(START, pendant)).toBe(true);
     expect(isNightOver(START, pendant)).toBe(false);
+  });
+});
+
+describe("isNightSoon", () => {
+  const NOW = new Date("2026-11-03T12:00:00Z");
+  const inDays = (d: number) => new Date(NOW.getTime() + d * 86_400_000);
+
+  it("garde le billet pour une soirée dans la semaine", () => {
+    expect(isNightSoon(inDays(1), NOW)).toBe(true);
+    expect(isNightSoon(inDays(7), NOW)).toBe(true);
+  });
+
+  it("le retire pour une soirée plus lointaine", () => {
+    expect(isNightSoon(inDays(8), NOW)).toBe(false);
   });
 });

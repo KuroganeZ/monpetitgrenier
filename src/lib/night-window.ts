@@ -63,3 +63,15 @@ export function isNightOver(date: Date, now: Date): boolean {
 export function isNightInProgress(date: Date, now: Date): boolean {
   return hasNightStarted(date, now) && !isNightOver(date, now);
 }
+
+/** Une soirée « proche » : dans les SOON_DAYS jours à venir. */
+export const SOON_DAYS = 7;
+
+/**
+ * Vrai si la soirée commence dans les SOON_DAYS jours (ou a déjà
+ * commencé). Sert au billet de la ludothèque : une soirée lointaine a sa
+ * place sur la page Soirées, pas au-dessus des jeux.
+ */
+export function isNightSoon(date: Date, now: Date): boolean {
+  return date.getTime() - now.getTime() <= SOON_DAYS * 86_400_000;
+}

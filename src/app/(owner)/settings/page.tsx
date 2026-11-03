@@ -1,9 +1,17 @@
 // Page Paramètres, en sections de cartes : Apparence, Ludothèque
-// (colonnes, rangements, tags), BoardGameGeek, puis une zone sensible à part, en bas, pour les actions
+// (colonnes, rangements, tags), BoardGameGeek, Données (export), puis une zone sensible à part, en bas, pour les actions
 // qui détruisent des données.
 
 import type { ReactNode } from "react";
-import { CircleAlert, CircleCheck, Settings } from "lucide-react";
+import {
+  CircleAlert,
+  CircleCheck,
+  FileJson,
+  FileSpreadsheet,
+  Settings,
+} from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   Card,
   CardContent,
@@ -181,6 +189,47 @@ export default async function SettingsPage() {
                 disabled={!tokenOk || bgg.count === 0}
               />
             </div>
+          </CardContent>
+        </Card>
+      </Section>
+
+      <Section id="donnees" title="Données">
+        <Card>
+          <CardHeader>
+            <CardTitle>Exporter la collection</CardTitle>
+            <CardDescription>
+              Tous tes jeux, collection et envies : joueurs, durée, ta note,
+              tags, rangement, prix, parties… Le CSV s&apos;ouvre dans un
+              tableur, le JSON sert de sauvegarde.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            {/* Des liens et pas des boutons : la route répond par un
+                fichier en pièce jointe, le navigateur le télécharge.
+                cn() fusionne les classes comme le fait <Button> (sinon
+                border-transparent de la base masque le contour). */}
+            <a
+              href="/api/export?format=csv"
+              download
+              className={cn(
+                buttonVariants({ variant: "outline" }),
+                "flex-1 basis-40",
+              )}
+            >
+              <FileSpreadsheet />
+              Exporter en CSV
+            </a>
+            <a
+              href="/api/export?format=json"
+              download
+              className={cn(
+                buttonVariants({ variant: "outline" }),
+                "flex-1 basis-40",
+              )}
+            >
+              <FileJson />
+              Exporter en JSON
+            </a>
           </CardContent>
         </Card>
       </Section>

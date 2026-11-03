@@ -1,7 +1,7 @@
 // Le résumé de la prochaine soirée, posé en haut de la ludothèque.
 //
 // C'était la première brique d'un tableau de bord d'accueil. L'accueil
-// est devenu la ludothèque : les jeux « à ressortir » y sont calculés
+// est devenu la ludothèque : les jeux « à tester » y sont calculés
 // avec le tri « Les oubliés d'abord », et les compteurs avec la liste des
 // jeux déjà chargée. Il ne reste ici que ce que la ludothèque ne sait pas
 // déjà : la soirée qui vient.

@@ -28,7 +28,7 @@ test("l'owner se connecte et ajoute un jeu manuellement", async ({ page }) => {
   ).toBeVisible({ timeout: 15_000 });
 
   // Et le jeu apparaît dans la bibliothèque. Dans la collection elle-même :
-  // un jeu neuf figure aussi dans « À ressortir », repliée par défaut.
+  // un jeu neuf figure aussi dans « À tester », repliée par défaut.
   await page.goto("/library");
   await expect(
     page.locator("[data-selection-root]").getByText(gameName).first(),

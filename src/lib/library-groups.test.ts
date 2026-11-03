@@ -99,10 +99,13 @@ describe("groupLibraryGames", () => {
       NOW,
     );
     expect(labels(out)).toEqual([
-      "★★★★★ Coups de cœur:a,b",
-      "★★★ Sympas:d",
-      "Pas encore notés:c",
+      "Les reliques sacrées:a,b",
+      "Pourquoi pas:d",
+      "En attente du verdict:c",
     ]);
+    // Le palier accompagne le nom, pour la pastille colorée ; pas de
+    // palier pour les non notés.
+    expect(out.map((g) => g.tier)).toEqual([5, 3, undefined]);
   });
 
   it("bgg : par tranche de note, sans note à la fin", () => {

@@ -15,6 +15,7 @@
 import Link from "next/link";
 import { BookmarkPlus, Check, Dices, Puzzle, Star } from "lucide-react";
 import { ComplexityDots } from "@/components/game/complexity-dots";
+import { RatingTierLabel } from "@/components/library/rating-tier-label";
 import { GameImage } from "@/components/game/game-image";
 import { LibraryColumnsPicker } from "@/components/game/library-columns-picker";
 import { LibraryTableRow } from "@/components/game/library-table-row";
@@ -116,7 +117,11 @@ export function LibraryTable({ groups, columns, playStats }: Props) {
                     groupKey={group.key}
                     className="sticky left-0 inline-flex min-h-8 items-baseline gap-2 px-3 font-heading text-sm font-bold"
                   >
-                    {group.label}
+                    {group.tier != null ? (
+                      <RatingTierLabel tier={group.tier} label={group.label} />
+                    ) : (
+                      group.label
+                    )}
                     <span className="font-sans text-xs font-normal text-muted-foreground tabular-nums">
                       {group.games.length}
                     </span>

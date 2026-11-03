@@ -49,7 +49,7 @@ type Props = {
   neverPlayed: boolean;
   /**
    * Étiquette posée sur la couverture à la place de « À jouer », par
-   * exemple « 8 mois » sur l'étagère « À ressortir ».
+   * exemple « 8 mois » sur l'étagère « À tester ».
    */
   badge?: string | null;
   className?: string;
@@ -106,7 +106,7 @@ export function GameCover({
             imageUrl={game.imageUrl}
             thumbnailUrl={game.thumbnailUrl}
             // Largeur d'une boîte selon la grille de l'accueil (3 à 6
-            // colonnes) ; l'étagère « À ressortir » est plus étroite.
+            // colonnes) ; l'étagère « À tester » est plus étroite.
             sizes="(min-width: 1024px) 180px, (min-width: 768px) 20vw, (min-width: 640px) 25vw, 34vw"
             // Les boîtes en largeur gardaient leur titre rogné.
             fit="contain"
@@ -166,7 +166,7 @@ export function GameCover({
 
         {/* Coup de cœur (5★), en bas à droite : le haut à droite est la
             case de la sélection multiple. On le repère d'un coup d'œil sur
-            « À ressortir » et dans les tris autres que « Mes préférés ». */}
+            « À tester » et dans les tris autres que « Mes préférés ». */}
         {!game.wishlist && game.personalNote?.rating === 5 ? (
           <Badge
             variant="favorite"

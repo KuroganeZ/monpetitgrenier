@@ -95,7 +95,7 @@ const DAY_MS = 86_400_000;
  * Temps écoulé, en étiquette courte posée sur une couverture :
  * « 5 j », « 3 sem. », « 8 mois », « 2 ans ».
  *
- * Volontairement grossier : sur l'étagère « À ressortir », on veut sentir
+ * Volontairement grossier : sur l'étagère « À tester », on veut sentir
  * qu'un jeu dort depuis longtemps, pas lire une date.
  */
 export function formatSinceShort(date: Date, now: Date = new Date()): string {

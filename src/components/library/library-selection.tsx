@@ -197,7 +197,7 @@ export function LibrarySelection({
 
   return (
     <div
-      // Borne des styles de sélection : l'étagère « À ressortir », hors de
+      // Borne des styles de sélection : l'étagère « À tester », hors de
       // ce bloc, ne montre pas de pastilles.
       data-selection-root
       onClickCapture={onClickCapture}

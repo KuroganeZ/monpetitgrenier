@@ -109,6 +109,10 @@ test("clavier : lien d'évitement et menu ⋯", async ({ page }) => {
   await loginAsOwner(page);
 
   await page.goto(`/library/${gameId}`);
+  // Attendre la fin du chargement (hydratation comprise) : un Entrée sur
+  // le menu ⋯ envoyé trop tôt était parfois perdu, et le test échouait
+  // une fois sur deux en CI.
+  await page.waitForLoadState("networkidle");
   // Premier Tab : le lien d'évitement, qui envoie le focus sur le contenu.
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Aller au contenu" });

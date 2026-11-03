@@ -7,7 +7,7 @@
 //   1. la prochaine soirée, en billet (s'il y en a une) ;
 //   2. « On joue à quoi ce soir ? » : trois questions, et la ludothèque
 //      se trie pour ce soir (?soir=1…) — l'ancienne page « Ce soir ? » ;
-//   3. l'étagère « À ressortir » (l'ancienne page « Les oubliés ») ;
+//   3. l'étagère « À tester » (l'ancienne page « Les oubliés ») ;
 //   4. toute la collection, en couvertures, avec recherche et filtres.
 // Sous le titre, la première observation du bilan, quand il y en a une.
 //
@@ -46,6 +46,7 @@ import {
   LibraryFold,
 } from "@/components/library/library-fold";
 import { LibrarySelection } from "@/components/library/library-selection";
+import { RatingTierLabel } from "@/components/library/rating-tier-label";
 import { NextNightTicket } from "@/components/library/next-night-ticket";
 import { TonightResults } from "@/components/library/tonight-results";
 import { TonightSheet } from "@/components/library/tonight-sheet";
@@ -90,7 +91,7 @@ export const metadata = {
   title: "Ma ludothèque — Mon Petit Grenier",
 };
 
-/** Boîtes sur l'étagère « À ressortir ». */
+/** Boîtes sur l'étagère « À tester ». */
 const REVIVE_COUNT = 8;
 
 type Props = {
@@ -152,7 +153,7 @@ export default async function LudothequePage({ searchParams }: Props) {
   let totalPlays = 0;
   for (const s of playStats.values()) totalPlays += s.playCount;
 
-  // « À ressortir » : le tri « Les oubliés d'abord » de la bibliothèque,
+  // « À tester » : le tri « Les oubliés d'abord » de la bibliothèque,
   // limité aux jeux de base possédés qui ne sont pas sortis récemment.
   // Une seule définition de « dormant » pour l'étagère et pour le tri.
   const revive = sortLibraryGames(
@@ -351,7 +352,7 @@ export default async function LudothequePage({ searchParams }: Props) {
             // la collection. Son intertitre dit combien de jeux attendent.
             <details className="group/ressortir space-y-3">
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 select-none [&::-webkit-details-marker]:hidden">
-                <h2 className="font-heading text-lg font-bold">À ressortir</h2>
+                <h2 className="font-heading text-lg font-bold">À tester</h2>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {revive.length}
                 </span>
@@ -552,7 +553,11 @@ export default async function LudothequePage({ searchParams }: Props) {
                               groupKey={group.key}
                               className="flex min-h-10 w-full items-baseline gap-2 px-4 py-1.5"
                             >
-                              {group.label}
+                              {group.tier != null ? (
+                                <RatingTierLabel tier={group.tier} label={group.label} />
+                              ) : (
+                                group.label
+                              )}
                               <span className="font-sans text-xs font-normal text-muted-foreground tabular-nums">
                                 {group.games.length}
                               </span>

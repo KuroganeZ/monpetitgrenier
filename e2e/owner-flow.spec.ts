@@ -17,7 +17,7 @@ test("l'owner se connecte et ajoute un jeu manuellement", async ({ page }) => {
   const gameName = `Jeu E2E ${Date.now().toString(36).slice(-5)}`;
   await page.goto("/library/new/manual");
   await page.getByLabel(/nom/i).first().fill(gameName);
-  await page.getByRole("button", { name: /enregistrer|créer|ajouter/i }).first().click();
+  await page.getByRole("button", { name: "Ranger dans le grenier" }).first().click();
 
   // Redirigé vers la fiche du jeu créé.
   await expect(

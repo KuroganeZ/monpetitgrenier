@@ -22,7 +22,7 @@ test("sélection multiple : deux jeux marqués déjà joués d'un coup", async (
     await page.goto("/library/new/manual");
     await page.getByLabel(/nom/i).first().fill(`${prefix} ${suffix}`);
     await page
-      .getByRole("button", { name: /enregistrer|créer|ajouter/i })
+      .getByRole("button", { name: "Ranger dans le grenier" })
       .first()
       .click();
     await expect(

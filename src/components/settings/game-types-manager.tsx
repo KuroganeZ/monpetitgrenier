@@ -322,6 +322,7 @@ export function GameTypesManager({
                             disabled={
                               isPending || editingName.trim() === ""
                             }
+                            aria-label={`Enregistrer le tag « ${t.name} »`}
                           >
                             {pendingId === t.id ? (
                               <Loader2 className="animate-spin" />
@@ -335,6 +336,7 @@ export function GameTypesManager({
                             size="sm"
                             onClick={cancelEdit}
                             disabled={isPending}
+                            aria-label="Annuler"
                           >
                             <X />
                           </Button>
@@ -357,6 +359,7 @@ export function GameTypesManager({
                             size="sm"
                             onClick={() => startEdit(t)}
                             disabled={isPending}
+                            aria-label={`Modifier le tag « ${t.name} »`}
                           >
                             <Edit />
                           </Button>
@@ -366,6 +369,7 @@ export function GameTypesManager({
                             size="sm"
                             onClick={() => handleDelete(t)}
                             disabled={isPending}
+                            aria-label={`Supprimer le tag « ${t.name} »`}
                           >
                             {pendingId === t.id ? (
                               <Loader2 className="animate-spin" />

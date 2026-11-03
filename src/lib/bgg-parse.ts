@@ -45,6 +45,12 @@ export type BggSearchResult = {
   maxPlayTime?: number | null;
   /** Nombre de notes BGG : notre mesure de popularité pour trier. */
   usersRated?: number | null;
+  /**
+   * Le jeu est déjà dans le grenier (ou la wishlist). Rempli par la route
+   * /api/bgg/search à chaque requête, jamais mis en cache : la base change
+   * plus vite que BGG.
+   */
+  existing?: { id: string; wishlist: boolean } | null;
 };
 
 export type BggGameDetails = {

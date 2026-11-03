@@ -21,7 +21,7 @@ import {
 import {
   createGame,
   createGameFromBgg,
-  findExistingBggIds,
+  findGamesByBggIds,
   findGameByBggId,
 } from "@/server/games";
 import { bggUsernameSchema, gameFormSchema } from "@/lib/validation/game";
@@ -152,7 +152,7 @@ export async function importBggCollectionAction(
 
     // Dédup : exclure les jeux déjà présents (par bggId). La dédup
     // intra-collection (doublons de collid) est faite par parseCollectionXml.
-    const existingIds = await findExistingBggIds(wanted.map((c) => c.bggId));
+    const existingIds = await findGamesByBggIds(wanted.map((c) => c.bggId));
     const toImport = wanted.filter((c) => !existingIds.has(c.bggId));
     const skipped = wanted.length - toImport.length;
 

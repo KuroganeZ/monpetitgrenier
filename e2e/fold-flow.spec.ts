@@ -21,7 +21,7 @@ test("replier une section, s'en souvenir, et ne sélectionner que ce qu'on voit"
     await page.goto("/library/new/manual");
     await page.getByLabel(/nom/i).first().fill(`${letter} ${tag}`);
     await page
-      .getByRole("button", { name: /enregistrer|créer|ajouter/i })
+      .getByRole("button", { name: "Ranger dans le grenier" })
       .first()
       .click();
     await expect(

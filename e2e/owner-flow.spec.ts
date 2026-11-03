@@ -27,9 +27,12 @@ test("l'owner se connecte et ajoute un jeu manuellement", async ({ page }) => {
     page.getByRole("heading", { name: gameName }).first(),
   ).toBeVisible({ timeout: 15_000 });
 
-  // Et le jeu apparaît dans la bibliothèque.
+  // Et le jeu apparaît dans la bibliothèque. Dans la collection elle-même :
+  // un jeu neuf figure aussi dans « À ressortir », repliée par défaut.
   await page.goto("/library");
-  await expect(page.getByText(gameName).first()).toBeVisible();
+  await expect(
+    page.locator("[data-selection-root]").getByText(gameName).first(),
+  ).toBeVisible();
 });
 
 test("après un ajout, « Ajouter une extension » lie le jeu suivant", async ({

@@ -21,7 +21,7 @@ test("déjà joué sans date, puis tableau aux colonnes choisies", async ({
   const gameName = `Vieux jeu ${Date.now().toString(36).slice(-5)}`;
   await page.goto("/library/new/manual");
   await page.getByLabel(/nom/i).first().fill(gameName);
-  await page.getByRole("button", { name: /enregistrer|créer|ajouter/i }).first().click();
+  await page.getByRole("button", { name: "Ranger dans le grenier" }).first().click();
   await expect(page.getByRole("heading", { name: gameName }).first()).toBeVisible({
     timeout: 15_000,
   });

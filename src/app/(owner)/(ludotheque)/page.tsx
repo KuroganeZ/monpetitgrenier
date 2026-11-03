@@ -404,7 +404,7 @@ export default async function LudothequePage({ searchParams }: Props) {
                     Chercher sur BoardGameGeek
                   </Link>
                   <Link
-                    href="/library/new#importer-collection"
+                    href="/library/new?collection=1#importer-collection"
                     className={buttonVariants({ variant: "outline" })}
                   >
                     <Download />

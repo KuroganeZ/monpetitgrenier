@@ -8,6 +8,7 @@ import { auth } from "@/auth";
 import { BggAuthError, searchGames } from "@/lib/bgg";
 import { parseBggIdInput } from "@/lib/bgg-search-rank";
 import { logger } from "@/lib/logger";
+import { findGamesByBggIds } from "@/server/games";
 
 export async function GET(request: Request) {
   const session = await auth();
@@ -24,7 +25,14 @@ export async function GET(request: Request) {
   }
 
   try {
-    const results = await searchGames(q);
+    const found = await searchGames(q);
+    // Les jeux déjà en base, pour le badge « Déjà dans ton grenier ». On
+    // copie chaque résultat : ceux de searchGames vivent dans son cache.
+    const existing = await findGamesByBggIds(found.map((r) => r.bggId));
+    const results = found.map((r) => ({
+      ...r,
+      existing: existing.get(r.bggId) ?? null,
+    }));
     return NextResponse.json({ results });
   } catch (err) {
     if (err instanceof BggAuthError) {

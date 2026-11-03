@@ -25,8 +25,9 @@ test("sélection multiple : deux jeux marqués déjà joués d'un coup", async (
       .getByRole("button", { name: "Ranger dans le grenier" })
       .first()
       .click();
+    // Rangé : retour sur la recherche, avec le message « X est rangé ».
     await expect(
-      page.getByRole("heading", { name: `${prefix} ${suffix}` }).first(),
+      page.getByRole("link", { name: `${prefix} ${suffix}` }),
     ).toBeVisible({ timeout: 15_000 });
   }
 

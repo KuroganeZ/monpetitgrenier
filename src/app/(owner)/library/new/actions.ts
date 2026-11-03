@@ -5,8 +5,13 @@
 //   1. Auth check (refus si pas de session)
 //   2. Validation Zod (défense en profondeur — le client valide aussi)
 //   3. Insertion en DB via server/games.createGame()
-//   4. Invalidation du cache /library
-//   5. Retour structuré { ok, id } | { ok, error }
+//   4. Avec ?extensionOf= : liaison au jeu de base (linkAsExtension)
+//   5. Invalidation du cache /library
+//   6. Retour structuré { ok, id } | { ok, error }
+//
+// Les deux actions d'ajout reçoivent le jeu de base en premier argument,
+// lié côté page par `.bind(null, …)`. Un argument lié reste modifiable
+// par le client : il est validé comme le reste.
 
 "use server";
 
@@ -24,16 +29,42 @@ import {
   createGameFromBgg,
   findGamesByBggIds,
   findGameByBggId,
+  linkExtensionToGame,
 } from "@/server/games";
-import { bggUsernameSchema, gameFormSchema } from "@/lib/validation/game";
+import {
+  bggUsernameSchema,
+  extensionOfSchema,
+  gameFormSchema,
+} from "@/lib/validation/game";
 import { logger } from "@/lib/logger";
 
+/**
+ * Lie le jeu tout juste créé à son jeu de base. Un refus (jeu de base
+ * supprimé entre-temps…) n'annule pas l'ajout : le jeu reste rangé, seul
+ * le lien manque, et il se pose aussi depuis la fiche.
+ */
+async function linkAsExtension(parentId: string, gameId: string) {
+  const result = await linkExtensionToGame(parentId, gameId);
+  if (!result.ok) {
+    logger.warn("linkAsExtension", { parentId, gameId, reason: result.reason });
+    return;
+  }
+  revalidatePath(`/library/${parentId}`);
+  revalidatePath(`/wishlist/${parentId}`);
+}
+
 export async function createGameAction(
+  extensionOf: string | null,
   input: unknown,
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const session = await auth();
   if (!session?.user?.id) {
     return { ok: false, error: "Non authentifié" };
+  }
+
+  const parent = extensionOfSchema.safeParse(extensionOf);
+  if (!parent.success) {
+    return { ok: false, error: "Jeu de base invalide" };
   }
 
   const parsed = gameFormSchema.safeParse(input);
@@ -47,6 +78,7 @@ export async function createGameAction(
 
   try {
     const { id } = await createGame(parsed.data, session.user.id);
+    if (parent.data) await linkAsExtension(parent.data, id);
     revalidatePath("/");
     revalidatePath("/wishlist");
     return { ok: true, id };
@@ -67,10 +99,11 @@ export async function createGameAction(
  * 24 h, pas de second appel réseau en pratique) ne fournissent que ce qu'il
  * ne voit pas : note BGG et vignette.
  *
- * Lié à l'id BGG côté page : `importFromBggAction.bind(null, bggId)`.
+ * Lié côté page : `importFromBggAction.bind(null, bggId, extensionOf)`.
  */
 export async function importFromBggAction(
   bggId: number,
+  extensionOf: string | null,
   input: unknown,
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const session = await auth();
@@ -80,6 +113,11 @@ export async function importFromBggAction(
 
   if (!Number.isInteger(bggId) || bggId <= 0) {
     return { ok: false, error: "ID BGG invalide" };
+  }
+
+  const parent = extensionOfSchema.safeParse(extensionOf);
+  if (!parent.success) {
+    return { ok: false, error: "Jeu de base invalide" };
   }
 
   const parsed = gameFormSchema.safeParse(input);
@@ -111,6 +149,7 @@ export async function importFromBggAction(
       bggRating: details.bggRating,
       thumbnailUrl: keepsBggImage ? details.thumbnailUrl : null,
     });
+    if (parent.data) await linkAsExtension(parent.data, id);
     revalidatePath("/");
     revalidatePath("/wishlist");
     return { ok: true, id };

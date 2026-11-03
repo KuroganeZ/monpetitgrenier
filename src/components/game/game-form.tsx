@@ -6,6 +6,11 @@
 //   replié dans « Plus de détails ». La case wishlist disparaît : c'est
 //   la page (?wishlist=1) qui décide.
 //
+// Après un ajout (prop `afterAdd`), on revient sur la recherche pour
+// enchaîner, avec un message « X est rangé » qui mène à la fiche et
+// propose d'ajouter une extension. Sans `afterAdd` (édition), on va sur
+// la fiche.
+//
 // - RHF + zodResolver pour la validation client
 // - L'action serveur passée en prop est appelée après validation client
 // - Toast + redirection en cas de succès, toast d'erreur sinon
@@ -13,6 +18,7 @@
 "use client";
 
 import { useRef, useTransition } from "react";
+import Link from "next/link";
 import { useForm, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
@@ -73,7 +79,8 @@ type Props = {
   availableTypes: GameTypeOption[];
   action: GameFormAction;
   submitLabel: string;
-  successMessage: string;
+  /** Message après succès, sans `afterAdd` (qui a le sien). */
+  successMessage?: string;
   /**
    * Destination après succès. Si une fonction est passée, elle reçoit l'id
    * du jeu créé/édité et le statut wishlist choisi dans le formulaire (utile
@@ -83,6 +90,19 @@ type Props = {
   successRedirect?: string | ((id: string, wishlist: boolean) => string);
   /** Mise en page : tout à plat ("full", défaut) ou l'essentiel d'abord. */
   layout?: "full" | "essentials";
+  /**
+   * Pages d'ajout : après succès, retour sur la recherche (`searchHref`)
+   * au lieu de `successRedirect`, avec le message « X est rangé ».
+   * - `extensionOf` : le jeu ajouté est une extension de ce jeu de base ;
+   *   le message propose d'en ajouter une autre.
+   * - `offerExtension` : sinon, proposer « Ajouter une extension » (faux
+   *   pour une extension BGG, qui n'en a pas).
+   */
+  afterAdd?: {
+    searchHref: string;
+    extensionOf: { id: string; name: string } | null;
+    offerExtension: boolean;
+  };
 };
 
 export function GameForm({
@@ -94,6 +114,7 @@ export function GameForm({
   successRedirect = (id, wishlist) =>
     wishlist ? `/wishlist/${id}` : `/library/${id}`,
   layout = "full",
+  afterAdd,
 }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -111,7 +132,13 @@ export function GameForm({
         toast.error(result.error);
         return;
       }
-      toast.success(successMessage);
+      if (afterAdd) {
+        showAddedToast(result.id, values, afterAdd, (href) => router.push(href));
+        router.push(afterAdd.searchHref);
+        router.refresh();
+        return;
+      }
+      toast.success(successMessage ?? "Jeu enregistré");
       const dest =
         typeof successRedirect === "function"
           ? successRedirect(result.id, values.wishlist)
@@ -882,5 +909,50 @@ export function GameForm({
         </div>
       </form>
     </Form>
+  );
+}
+
+/**
+ * « Catan est rangé » (le nom mène à la fiche), avec l'action « Ajouter
+ * une extension » qui rouvre la recherche en mode extension
+ * (/library/new?extensionOf=…). Pour une extension tout juste ajoutée :
+ * « Une autre extension » du même jeu de base.
+ */
+function showAddedToast(
+  id: string,
+  values: GameFormValues,
+  afterAdd: NonNullable<Props["afterAdd"]>,
+  navigate: (href: string) => void,
+) {
+  const ficheHref = values.wishlist ? `/wishlist/${id}` : `/library/${id}`;
+  const extensionParentId = afterAdd.extensionOf?.id ?? id;
+  const offer = afterAdd.extensionOf !== null || afterAdd.offerExtension;
+
+  toast.success(
+    <span>
+      <Link
+        href={ficheHref}
+        className="font-semibold underline underline-offset-2"
+      >
+        {values.name}
+      </Link>{" "}
+      {values.wishlist ? "est dans tes envies" : "est rangé"}
+    </span>,
+    {
+      description: afterAdd.extensionOf
+        ? `Extension de ${afterAdd.extensionOf.name}`
+        : undefined,
+      // Plus long que les 4 s par défaut : le temps de lire et d'agir.
+      duration: 8000,
+      action: offer
+        ? {
+            label: afterAdd.extensionOf
+              ? "Une autre extension"
+              : "Ajouter une extension",
+            onClick: () =>
+              navigate(`/library/new?extensionOf=${extensionParentId}`),
+          }
+        : undefined,
+    },
   );
 }

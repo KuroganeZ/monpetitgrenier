@@ -39,6 +39,12 @@ import {
   type QuickGame,
 } from "@/components/library/cover-quick-actions";
 import { GameCover } from "@/components/library/game-cover";
+import {
+  FoldAllButton,
+  FoldBody,
+  FoldToggle,
+  LibraryFold,
+} from "@/components/library/library-fold";
 import { LibrarySelection } from "@/components/library/library-selection";
 import { NextNightTicket } from "@/components/library/next-night-ticket";
 import { TonightResults } from "@/components/library/tonight-results";
@@ -490,71 +496,90 @@ export default async function LudothequePage({ searchParams }: Props) {
                   Résultats
                 </h2>
               )}
-              {/* Sélection multiple : un même geste sur plusieurs jeux. Elle
-                  porte sur les résultats affichés (filtres compris). */}
-              <LibrarySelection
-                gameIds={groups.flatMap((group) => group.games.map((g) => g.id))}
-                nextNight={quickNight}
-                setPlayedBeforeAction={setGamesPlayedBeforeAction}
-                setWishlistAction={setGamesWishlistAction}
-                proposeAction={proposeGamesAction}
-                tags={allTypes}
-                places={[
-                  ...new Set(
-                    allGames.flatMap((g) =>
-                      g.storageLocation ? [g.storageLocation] : [],
-                    ),
-                  ),
-                ].sort((a, b) => a.localeCompare(b, "fr"))}
-                setTagAction={setTagOnGamesAction}
-                setStorageAction={setGamesStorageAction}
-                setRatingAction={setGamesRatingAction}
-                deleteAction={deleteGamesAction}
+              {/* Sections repliables (intertitres) ; la sélection multiple
+                  porte sur les jeux affichés, filtres compris, et ignore ceux
+                  des sections repliées : on n'agit que sur ce qu'on voit. */}
+              <LibraryFold
+                sort={filters.sort}
+                groups={groups.map((group) => ({
+                  key: group.key,
+                  gameIds: group.games.map((g) => g.id),
+                }))}
               >
-                {filters.view === "table" ? (
-                  <LibraryTable
-                    groups={groups}
-                    columns={tableColumns}
-                    playStats={playStats}
-                  />
-                ) : (
-                  <CoverQuickActions
-                    games={quickGames}
-                    nextNight={quickNight}
-                    proposeAction={proposeGameAction}
-                    className="space-y-5"
-                  >
-                    {groups.map((group) => (
-                      <section
-                        key={group.key}
-                        aria-label={group.label}
-                        className="space-y-2.5"
-                      >
-                        {/* Intertitre collé en haut de l'écran pendant qu'on
-                            parcourt sa section (sous l'encoche en mode app). */}
-                        <h3 className="sticky top-[env(safe-area-inset-top)] z-10 -mx-4 flex items-baseline gap-2 bg-ground/95 px-4 py-1.5 font-heading text-base font-bold">
-                          {group.label}
-                          <span className="font-sans text-xs font-normal text-muted-foreground tabular-nums">
-                            {group.games.length}
-                          </span>
-                        </h3>
-                        {/* 12 px entre les boîtes au téléphone, 20 dès la tablette : sur
-                            grand écran, les jaquettes serrées formaient un mur. */}
-                        <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5 md:gap-x-5 md:gap-y-6 lg:grid-cols-6">
-                          {group.games.map((g) => (
-                            <GameCover
-                              key={g.id}
-                              game={g}
-                              playCount={playCount(g.id)}
-                              neverPlayed={!g.wishlist && neverPlayed(g.id)}
-                            />
-                          ))}
-                        </div>
-                      </section>
-                    ))}
-                  </CoverQuickActions>
-                )}
-              </LibrarySelection>
+                <LibrarySelection
+                  gameIds={groups.flatMap((group) => group.games.map((g) => g.id))}
+                  toolbarStart={<FoldAllButton />}
+                  nextNight={quickNight}
+                  setPlayedBeforeAction={setGamesPlayedBeforeAction}
+                  setWishlistAction={setGamesWishlistAction}
+                  proposeAction={proposeGamesAction}
+                  tags={allTypes}
+                  places={[
+                    ...new Set(
+                      allGames.flatMap((g) =>
+                        g.storageLocation ? [g.storageLocation] : [],
+                      ),
+                    ),
+                  ].sort((a, b) => a.localeCompare(b, "fr"))}
+                  setTagAction={setTagOnGamesAction}
+                  setStorageAction={setGamesStorageAction}
+                  setRatingAction={setGamesRatingAction}
+                  deleteAction={deleteGamesAction}
+                >
+                  {filters.view === "table" ? (
+                    <LibraryTable
+                      groups={groups}
+                      columns={tableColumns}
+                      playStats={playStats}
+                    />
+                  ) : (
+                    <CoverQuickActions
+                      games={quickGames}
+                      nextNight={quickNight}
+                      proposeAction={proposeGameAction}
+                      className="space-y-5"
+                    >
+                      {groups.map((group) => (
+                        <section
+                          key={group.key}
+                          aria-label={group.label}
+                          data-fold-section
+                          className="space-y-2.5"
+                        >
+                          {/* Intertitre collé en haut de l'écran pendant qu'on
+                              parcourt sa section (sous l'encoche en mode app).
+                              Le toucher replie ou déplie la section. */}
+                          <h3 className="sticky top-[env(safe-area-inset-top)] z-10 -mx-4 bg-ground/95 font-heading text-base font-bold">
+                            <FoldToggle
+                              groupKey={group.key}
+                              className="flex min-h-10 w-full items-baseline gap-2 px-4 py-1.5"
+                            >
+                              {group.label}
+                              <span className="font-sans text-xs font-normal text-muted-foreground tabular-nums">
+                                {group.games.length}
+                              </span>
+                            </FoldToggle>
+                          </h3>
+                          <FoldBody groupKey={group.key}>
+                            {/* 12 px entre les boîtes au téléphone, 20 dès la tablette : sur
+                                grand écran, les jaquettes serrées formaient un mur. */}
+                            <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5 md:gap-x-5 md:gap-y-6 lg:grid-cols-6">
+                              {group.games.map((g) => (
+                                <GameCover
+                                  key={g.id}
+                                  game={g}
+                                  playCount={playCount(g.id)}
+                                  neverPlayed={!g.wishlist && neverPlayed(g.id)}
+                                />
+                              ))}
+                            </div>
+                          </FoldBody>
+                        </section>
+                      ))}
+                    </CoverQuickActions>
+                  )}
+                </LibrarySelection>
+              </LibraryFold>
             </section>
           )}
         </>

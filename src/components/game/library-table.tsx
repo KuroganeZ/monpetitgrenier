@@ -9,8 +9,8 @@
 // choisies dépassent la largeur de l'écran, le tableau défile de côté
 // dans son cadre, et la colonne du nom reste collée à gauche.
 //
-// Server Component : seule la ligne (clic) et le bouton « Colonnes » sont
-// des composants client.
+// Server Component : seuls la ligne (clic), le bouton « Colonnes » et le
+// repli des sections (cf. library-fold) sont des composants client.
 
 import Link from "next/link";
 import { BookmarkPlus, Check, Dices, Puzzle, Star } from "lucide-react";
@@ -18,6 +18,7 @@ import { ComplexityDots } from "@/components/game/complexity-dots";
 import { GameImage } from "@/components/game/game-image";
 import { LibraryColumnsPicker } from "@/components/game/library-columns-picker";
 import { LibraryTableRow } from "@/components/game/library-table-row";
+import { FoldBody, FoldToggle } from "@/components/library/library-fold";
 import { TagList } from "@/components/game/tag-list";
 import { Badge } from "@/components/ui/badge";
 import { formatRelativeTime } from "@/lib/format-date";
@@ -98,31 +99,40 @@ export function LibraryTable({ groups, columns, playStats }: Props) {
           </thead>
           {/* Un <tbody> par section : son intertitre est une ligne d'en-tête
               sur toute la largeur. Le libellé reste collé à gauche quand le
-              tableau défile de côté. */}
+              tableau défile de côté ; le toucher replie la section. */}
           {groups.map((group) => (
-            <tbody key={group.key} className="divide-y border-b last:border-b-0">
+            <tbody
+              key={group.key}
+              data-fold-section
+              className="divide-y border-b last:border-b-0"
+            >
               <tr>
                 <th
                   scope="colgroup"
                   colSpan={shown.length + 1}
                   className="bg-[color-mix(in_oklab,var(--muted)_25%,var(--card))] px-0 py-1.5 text-left"
                 >
-                  <span className="sticky left-0 inline-flex items-baseline gap-2 px-3 font-heading text-sm font-bold">
+                  <FoldToggle
+                    groupKey={group.key}
+                    className="sticky left-0 inline-flex min-h-8 items-baseline gap-2 px-3 font-heading text-sm font-bold"
+                  >
                     {group.label}
                     <span className="font-sans text-xs font-normal text-muted-foreground tabular-nums">
                       {group.games.length}
                     </span>
-                  </span>
+                  </FoldToggle>
                 </th>
               </tr>
-              {group.games.map((g) => (
-                <GameRow
-                  key={g.id}
-                  game={g}
-                  columns={shown.map((c) => c.id)}
-                  stats={playStats.get(g.id) ?? null}
-                />
-              ))}
+              <FoldBody groupKey={group.key}>
+                {group.games.map((g) => (
+                  <GameRow
+                    key={g.id}
+                    game={g}
+                    columns={shown.map((c) => c.id)}
+                    stats={playStats.get(g.id) ?? null}
+                  />
+                ))}
+              </FoldBody>
             </tbody>
           ))}
         </table>

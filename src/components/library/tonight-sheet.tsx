@@ -86,23 +86,28 @@ export function TonightSheet({
   return (
     <>
       {variant === "cta" ? (
+        // Compact : il partage sa ligne avec le billet de la prochaine
+        // soirée.
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="group flex w-full items-center gap-3 rounded-xl border-2 border-ink bg-card px-4 py-3 text-left transition-transform motion-safe:active:scale-[0.98] dark:border-foreground/20"
+          className="group flex min-h-14 w-full min-w-0 items-center gap-2.5 rounded-xl border-2 border-ink bg-card px-2.5 py-2 text-left transition-transform motion-safe:active:scale-[0.98] dark:border-foreground/20"
         >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-            <Sparkles className="size-5" />
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Sparkles className="size-4" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block font-heading text-base font-bold">
-              On joue à quoi ce soir ?
+            <span className="block truncate font-heading text-sm font-bold">
+              Ce soir ?
             </span>
-            <span className="block text-xs text-muted-foreground">
-              Combien vous êtes, le temps, l&apos;envie : je trie tes jeux.
+            <span className="block truncate text-xs text-muted-foreground">
+              Trier mes jeux
             </span>
           </span>
-          <ArrowRight className="size-5 shrink-0 text-muted-foreground transition md:group-hover:translate-x-1" />
+          <ArrowRight
+            className="size-4 shrink-0 text-muted-foreground transition md:group-hover:translate-x-1"
+            aria-hidden
+          />
         </button>
       ) : (
         <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>

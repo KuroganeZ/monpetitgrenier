@@ -21,7 +21,7 @@ import {
   BookmarkPlus,
   Download,
   Library,
-  Lightbulb,
+  ChevronDown,
   PackagePlus,
   Search,
   SearchX,
@@ -62,8 +62,8 @@ import {
   withoutPanelFilters,
 } from "@/lib/library-filters";
 import { findOrphanExtensions } from "@/lib/extensions";
-import { computeInsights } from "@/lib/insights";
 import { parseTonightParams, pickTonight } from "@/lib/tonight";
+import { isNightSoon } from "@/lib/night-window";
 import { formatSinceShort } from "@/lib/format-date";
 import { formatDuration, formatPlayersLong } from "@/lib/format-game";
 import { listGames } from "@/server/games";
@@ -82,11 +82,7 @@ import {
   setGamesWishlistAction,
   setTagOnGamesAction,
 } from "./selection-actions";
-import {
-  getPlayAggregates,
-  getTypicalPlayersCount,
-  listPlayDates,
-} from "@/server/plays";
+import { getPlayAggregates, getTypicalPlayersCount } from "@/server/plays";
 import { getRecommendationContext } from "@/server/recommendation-context";
 import { cn } from "@/lib/utils";
 
@@ -113,7 +109,6 @@ export default async function LudothequePage({ searchParams }: Props) {
     playStats,
     nextNight,
     typicalPlayers,
-    playDates,
     aids,
     tableColumns,
   ] = await Promise.all([
@@ -123,7 +118,6 @@ export default async function LudothequePage({ searchParams }: Props) {
     getPlayAggregates(),
     getNextNightSummary(),
     getTypicalPlayersCount(),
-    listPlayDates(),
     listAidSummaries(),
     getLibraryColumns(),
   ]);
@@ -243,21 +237,14 @@ export default async function LudothequePage({ searchParams }: Props) {
       )
     : [];
 
-  // Le bilan en une ligne : sa première observation, s'il en a une. La
-  // page entière reste à un toucher.
-  const insight = computeInsights(
-    owned
-      .filter((g) => g.parentGameId == null)
-      .map((g) => ({
-        id: g.id,
-        name: g.name,
-        priceCents: g.personalNote?.priceCents ?? null,
-        typeNames: g.types.map((t) => t.name),
-        playCount: playCount(g.id),
-        playedBefore: g.playedBefore,
-      })),
-    playDates,
-  )[0];
+  // Billet de la prochaine soirée : seulement si elle est proche (7 jours).
+  // Plus loin, la page Soirées suffit ; ici il prendrait la place des jeux.
+  // Server Component : rendu par requête, lire l'heure ici est correct.
+  const soonNight =
+    nextNight && isNightSoon(nextNight.date, new Date()) ? nextNight : null;
+  // L'astuce de l'appui long, tant qu'aucun jeu n'est noté : après, le
+  // geste est connu, et la ligne n'apporte plus rien.
+  const showPressHint = !owned.some((g) => g.personalNote?.rating != null);
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
@@ -271,15 +258,6 @@ export default async function LudothequePage({ searchParams }: Props) {
               ? `${filtered.length} sur ${allGames.length} jeu${allGames.length > 1 ? "x" : ""}`
               : `${owned.length} jeu${owned.length > 1 ? "x" : ""} · ${totalPlays} partie${totalPlays > 1 ? "s" : ""}`}
           </p>
-          {discovery && !tonight.query && insight ? (
-            <Link
-              href="/bilan"
-              className="mt-1.5 inline-flex max-w-full items-center gap-1.5 text-sm font-medium underline-offset-4 hover:underline"
-            >
-              <Lightbulb className="size-4 shrink-0 text-mustard-600 dark:text-mustard-400" />
-              <span className="truncate">{insight.title}</span>
-            </Link>
-          ) : null}
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
@@ -313,17 +291,25 @@ export default async function LudothequePage({ searchParams }: Props) {
         />
       ) : (
         <>
-          {discovery && nextNight ? (
-            <NextNightTicket night={nextNight} />
-          ) : null}
-
-          {discovery && owned.length > 0 ? (
-            <TonightSheet
-              initial={null}
-              defaultPlayers={typicalPlayers}
-              defaultOpen={tonight.open}
-              variant="cta"
-            />
+          {/* Raccourcis : la prochaine soirée et « Ce soir ? » sur une
+              seule ligne, au lieu de deux grandes cartes avant les jeux. */}
+          {discovery && (soonNight || owned.length > 0) ? (
+            <div
+              className={cn(
+                "grid gap-2",
+                soonNight && owned.length > 0 ? "grid-cols-2" : "grid-cols-1",
+              )}
+            >
+              {soonNight ? <NextNightTicket night={soonNight} /> : null}
+              {owned.length > 0 ? (
+                <TonightSheet
+                  initial={null}
+                  defaultPlayers={typicalPlayers}
+                  defaultOpen={tonight.open}
+                  variant="cta"
+                />
+              ) : null}
+            </div>
           ) : null}
 
           {orphans.length > 0 ? (
@@ -361,18 +347,25 @@ export default async function LudothequePage({ searchParams }: Props) {
           ) : null}
 
           {discovery && revive.length > 0 ? (
-            <section className="space-y-3" aria-labelledby="a-ressortir">
-              <div className="flex items-baseline justify-between gap-3">
-                <h2 id="a-ressortir" className="font-heading text-lg font-bold">
-                  À ressortir
-                </h2>
-                <Link
-                  href="/?sort=dormance"
-                  className="text-sm font-medium text-muted-foreground underline-offset-4 hover:underline"
-                >
-                  Tout voir
-                </Link>
-              </div>
+            // Repliée par défaut : l'étagère prenait un écran entier avant
+            // la collection. Son intertitre dit combien de jeux attendent.
+            <details className="group/ressortir space-y-3">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 select-none [&::-webkit-details-marker]:hidden">
+                <h2 className="font-heading text-lg font-bold">À ressortir</h2>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {revive.length}
+                </span>
+                <ChevronDown
+                  className="ml-auto size-4 text-muted-foreground transition group-open/ressortir:rotate-180"
+                  aria-hidden
+                />
+              </summary>
+              <Link
+                href="/?sort=dormance"
+                className="block text-sm font-medium text-muted-foreground underline-offset-4 hover:underline"
+              >
+                Voir tous les oubliés, du plus ancien au plus récent
+              </Link>
               {/* Étagère horizontale, bord à bord : on fait défiler du pouce
               comme on parcourt une rangée de boîtes. */}
               <CoverQuickActions
@@ -395,7 +388,7 @@ export default async function LudothequePage({ searchParams }: Props) {
                   );
                 })}
               </CoverQuickActions>
-            </section>
+            </details>
           ) : null}
 
           {allGames.length === 0 ? (
@@ -481,15 +474,20 @@ export default async function LudothequePage({ searchParams }: Props) {
                   >
                     Toute la collection
                   </h2>
-                  {/* Le geste ne se devine pas : on le dit une fois, ici. */}
-                  <p className="text-xs text-muted-foreground md:hidden">
-                    Garde le doigt sur une boîte pour la noter ou pour ses
-                    actions rapides.
-                  </p>
-                  <p className="hidden text-xs text-muted-foreground md:block">
-                    Clic droit sur une boîte pour la noter ou pour ses
-                    actions rapides.
-                  </p>
+                  {/* Le geste ne se devine pas : on le dit, tant qu'aucun
+                      jeu n'est noté (cf. showPressHint). */}
+                  {showPressHint ? (
+                    <>
+                      <p className="text-xs text-muted-foreground md:hidden">
+                        Garde le doigt sur une boîte pour la noter ou pour
+                        ses actions rapides.
+                      </p>
+                      <p className="hidden text-xs text-muted-foreground md:block">
+                        Clic droit sur une boîte pour la noter ou pour ses
+                        actions rapides.
+                      </p>
+                    </>
+                  ) : null}
                 </div>
               ) : (
                 <h2 id="collection" className="sr-only">

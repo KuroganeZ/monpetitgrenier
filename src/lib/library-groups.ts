@@ -16,22 +16,30 @@ export type LibraryGroup = {
   key: string;
   /** Intertitre affiché. */
   label: string;
+  /**
+   * Tri « Mes préférés » : le palier (1 à 5 étoiles), que l'intertitre
+   * dessine en pastille colorée. Absent ailleurs et pour les non notés.
+   */
+  tier?: number;
   games: GameWithNote[];
 };
 
-type Slot = { rank: number; label: string };
+type Slot = { rank: number; label: string; tier?: number };
 
 /**
  * Les paliers de la tier list, du 5★ au 1★ : les étoiles restent la
  * donnée (PersonalGameNote.rating), le mot dit ce qu'elles veulent dire.
  */
-const RATING_TIERS: Record<number, string> = {
-  5: "Coups de cœur",
-  4: "On adore",
-  3: "Sympas",
-  2: "Bof",
-  1: "Pas pour nous",
+export const RATING_TIERS: Record<number, string> = {
+  5: "Les reliques sacrées",
+  4: "Toujours partant",
+  3: "Pourquoi pas",
+  2: "Faut me motiver",
+  1: "Bon pour la brocante",
 };
+
+/** Intertitre des jeux pas encore notés, en tri « Mes préférés ». */
+export const UNRATED_LABEL = "En attente du verdict";
 
 const DAY_MS = 86_400_000;
 
@@ -77,8 +85,8 @@ function slotFor(
 
     case "note": {
       const r = game.personalNote?.rating ?? null;
-      if (r == null) return { rank: 9, label: "Pas encore notés" };
-      return { rank: 5 - r, label: `${"★".repeat(r)} ${RATING_TIERS[r]}` };
+      if (r == null) return { rank: 9, label: UNRATED_LABEL };
+      return { rank: 5 - r, label: RATING_TIERS[r], tier: r };
     }
 
     case "bgg": {
@@ -116,10 +124,10 @@ export function groupLibraryGames(
 ): LibraryGroup[] {
   const groups = new Map<string, LibraryGroup & { rank: number }>();
   for (const game of games) {
-    const { rank, label } = slotFor(game, sort, stats, now);
+    const { rank, label, tier } = slotFor(game, sort, stats, now);
     let group = groups.get(label);
     if (!group) {
-      group = { key: `${sort}-${rank}`, label, games: [], rank };
+      group = { key: `${sort}-${rank}`, label, tier, games: [], rank };
       groups.set(label, group);
     }
     group.games.push(game);
@@ -132,5 +140,7 @@ export function groupLibraryGames(
       g.games.sort((a, b) => a.name.localeCompare(b.name, "fr"));
     }
   }
-  return ordered.map(({ key, label, games: g }) => ({ key, label, games: g }));
+  return ordered.map(({ key, label, tier, games: g }) =>
+    tier == null ? { key, label, games: g } : { key, label, tier, games: g },
+  );
 }

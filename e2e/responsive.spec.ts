@@ -2,7 +2,7 @@
 // téléphones Android courants), aucun écran principal ne doit défiler à
 // l'horizontale. Un débordement fait glisser toute la page sous le pouce.
 //
-// Les rangées qui défilent exprès (« À ressortir », tableau de la liste)
+// Les rangées qui défilent exprès (« À tester », tableau de la liste)
 // défilent dans leur propre conteneur : elles ne comptent pas ici.
 
 import { expect, test, type Page } from "@playwright/test";

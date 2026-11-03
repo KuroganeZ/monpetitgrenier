@@ -29,7 +29,7 @@ const badgeVariants = cva(
         lent: "rounded-sm bg-ardoise-100 font-semibold text-ardoise-800 dark:bg-ardoise-950 dark:text-ardoise-200",
         extension:
           "rounded-sm bg-secondary font-semibold text-secondary-foreground",
-        // « Jamais sorti », « À ressortir » : l'aplat moutarde cerné
+        // « Jamais sorti », « À tester » : l'aplat moutarde cerné
         // d'encre, le seul statut qui doit sauter aux yeux.
         toPlay:
           "rounded-sm border-ink bg-mustard-300 font-semibold text-ink dark:border-mustard-300",

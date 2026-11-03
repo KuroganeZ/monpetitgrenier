@@ -95,7 +95,7 @@ test("le panneau Filtres n'applique ses choix qu'à la fermeture", async ({
   ).toBeVisible();
 });
 
-test("une pastille ouvre le panneau sur sa section, dépliée", async ({
+test("la pastille d'un filtre actif rouvre le panneau sur sa section", async ({
   page,
 }) => {
   await page.goto("/login");
@@ -104,11 +104,15 @@ test("une pastille ouvre le panneau sur sa section, dépliée", async ({
   await page.getByRole("button", { name: "Se connecter" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
 
+  // Seuls les filtres actifs ont une pastille : rien sans filtre.
   await page.goto("/");
-  await page.getByRole("button", { name: "Joueurs", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Retirer le filtre/ })).toHaveCount(0);
+
+  await page.goto("/?players=3");
+  await page.getByRole("button", { name: "3 joueurs", exact: true }).click();
   const dialog = page.getByRole("dialog");
   const players = dialog.locator("#filtre-players");
-  // Sa section seule est dépliée : les autres attendent, repliées.
+  // Sa section est dépliée, les autres attendent, repliées.
   await expect(players).toHaveAttribute("open", "");
   await expect(dialog.locator("#filtre-duration")).not.toHaveAttribute(
     "open",

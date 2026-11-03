@@ -431,20 +431,23 @@ export async function findGameByBggId(
 }
 
 /**
- * Parmi une liste d'ids BGG, retourne ceux déjà présents en base.
- * Sert à la dédup de l'import de collection.
+ * Parmi une liste d'ids BGG, retourne les jeux déjà présents en base,
+ * indexés par id BGG. Sert à la dédup de l'import de collection et au
+ * badge « Déjà dans ton grenier » de la recherche.
  */
-export async function findExistingBggIds(
+export async function findGamesByBggIds(
   bggIds: number[],
-): Promise<Set<number>> {
-  if (bggIds.length === 0) return new Set();
+): Promise<Map<number, { id: string; wishlist: boolean }>> {
+  if (bggIds.length === 0) return new Map();
   const rows = await db.game.findMany({
     where: { bggId: { in: bggIds } },
-    select: { bggId: true },
+    select: { id: true, bggId: true, wishlist: true },
   });
-  return new Set(
-    rows.map((r) => r.bggId).filter((id): id is number => id !== null),
-  );
+  const byBggId = new Map<number, { id: string; wishlist: boolean }>();
+  for (const r of rows) {
+    if (r.bggId !== null) byBggId.set(r.bggId, { id: r.id, wishlist: r.wishlist });
+  }
+  return byBggId;
 }
 
 /**

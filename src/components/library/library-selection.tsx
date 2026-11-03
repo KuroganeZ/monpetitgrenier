@@ -17,10 +17,14 @@
 //
 // La sélection vit dans ce composant (pas dans l'URL) : elle se perd en
 // quittant la page, et c'est voulu.
+//
+// On n'agit que sur ce qu'on voit : les jeux d'une section repliée (cf.
+// library-fold) sortent de « Tout » et des actions. Cochés avant le
+// repli, ils le redeviennent au dépliage.
 
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   BookmarkPlus,
@@ -46,6 +50,7 @@ import {
   BulkTagDialog,
   type BulkTag,
 } from "@/components/library/bulk-tag-dialog";
+import { useLibraryFold } from "@/components/library/library-fold";
 import { countGames, describeBulkResult, plural } from "@/lib/bulk";
 import { cn } from "@/lib/utils";
 
@@ -74,6 +79,8 @@ type Props = {
     rating: number | null,
   ) => Promise<BulkResult>;
   deleteAction: (ids: string[]) => Promise<BulkResult>;
+  /** Posé à gauche du bandeau hors sélection (« Tout replier »). */
+  toolbarStart?: React.ReactNode;
   children: React.ReactNode;
 };
 
@@ -92,6 +99,7 @@ export function LibrarySelection({
   setStorageAction,
   setRatingAction,
   deleteAction,
+  toolbarStart,
   children,
 }: Props) {
   const router = useRouter();
@@ -107,11 +115,15 @@ export function LibrarySelection({
   const [announce, setAnnounce] = useState("");
 
   // Après une action, un jeu peut quitter l'affichage (passé en wishlist
-  // avec le filtre Collection, par exemple) : on ne garde que les jeux
-  // encore visibles.
-  const visible = useMemo(() => new Set(gameIds), [gameIds]);
+  // avec le filtre Collection, par exemple), ou sa section se replier : on
+  // ne garde que les jeux encore visibles.
+  const fold = useLibraryFold();
+  const shownIds = fold
+    ? gameIds.filter((id) => !fold.hiddenGameIds.has(id))
+    : gameIds;
+  const visible = new Set(shownIds);
   const selected = picked.filter((id) => visible.has(id));
-  const allSelected = selected.length > 0 && selected.length === gameIds.length;
+  const allSelected = selected.length > 0 && selected.length === shownIds.length;
 
   function exit() {
     setSelecting(false);
@@ -212,16 +224,16 @@ export function LibrarySelection({
               variant="ghost"
               size="sm"
               onClick={() => {
-                setPicked(allSelected ? [] : gameIds);
+                setPicked(allSelected ? [] : shownIds);
                 setAnnounce(
                   allSelected
                     ? "Sélection vidée"
-                    : `${countGames(gameIds.length)} sélectionnés`,
+                    : `${countGames(shownIds.length)} sélectionnés`,
                 );
               }}
             >
               <CheckCheck />
-              {allSelected ? "Aucun" : `Tout (${gameIds.length})`}
+              {allSelected ? "Aucun" : `Tout (${shownIds.length})`}
             </Button>
             <Button type="button" variant="outline" size="sm" onClick={exit}>
               <X />
@@ -229,18 +241,21 @@ export function LibrarySelection({
             </Button>
           </>
         ) : (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setSelecting(true);
-              setAnnounce("Mode sélection : touche les jeux à choisir");
-            }}
-          >
-            <ListChecks />
-            Sélectionner
-          </Button>
+          <>
+            {toolbarStart ? <div className="mr-auto">{toolbarStart}</div> : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSelecting(true);
+                setAnnounce("Mode sélection : touche les jeux à choisir");
+              }}
+            >
+              <ListChecks />
+              Sélectionner
+            </Button>
+          </>
         )}
       </div>
 

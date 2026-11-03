@@ -11,6 +11,7 @@
 // est dans src/server/export.ts, le téléchargement dans
 // src/app/api/export/route.ts.
 
+import { ratingToStars } from "@/lib/rating";
 import type { WishPriority } from "@prisma/client";
 import { WISH_PRIORITY_LABELS } from "@/lib/wishes";
 
@@ -81,7 +82,10 @@ const CSV_COLUMNS: { header: string; value: (g: ExportGame) => CsvCell }[] = [
   { header: "Durée max (min)", value: (g) => g.durationMax },
   { header: "Complexité (sur 5)", value: (g) => g.complexity },
   { header: "Âge min", value: (g) => g.minAge },
-  { header: "Ma note (sur 5)", value: (g) => g.rating },
+  {
+    header: "Ma note (sur 5)",
+    value: (g) => (g.rating == null ? null : ratingToStars(g.rating)),
+  },
   { header: "Mon commentaire", value: (g) => g.comment },
   { header: "Note BGG (sur 10)", value: (g) => g.bggRating },
   { header: "Tags", value: (g) => g.tags.join(", ") || null },
@@ -157,7 +161,8 @@ export function toJson(games: ExportGame[], exportedAt: Date): string {
         durationMinutes: { min: g.durationMin, max: g.durationMax },
         complexity: g.complexity,
         minAge: g.minAge,
-        rating: g.rating,
+        // En étoiles (4.5), pas en demi-étoiles stockées (9).
+        rating: g.rating == null ? null : ratingToStars(g.rating),
         comment: g.comment,
         bggRating: g.bggRating,
         tags: g.tags,

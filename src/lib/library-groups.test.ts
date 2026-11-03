@@ -89,10 +89,11 @@ describe("groupLibraryGames", () => {
       ({ rating }) as GameWithNote["personalNote"];
     const out = groupLibraryGames(
       [
-        game("a", { personalNote: note(5) }),
-        game("b", { personalNote: note(5) }),
+        game("a", { personalNote: note(10) }),
+        game("b", { personalNote: note(10) }),
         game("c"),
-        game("d", { personalNote: note(3) }),
+        // 3,5 étoiles : rejoint le palier « 3 ».
+        game("d", { personalNote: note(7) }),
       ],
       "note",
       new Map(),

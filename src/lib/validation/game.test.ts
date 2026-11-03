@@ -10,8 +10,8 @@ import {
 } from "./game";
 
 describe("gameRatingSchema", () => {
-  it("accepte une note de 1 à 5", () => {
-    for (const rating of [1, 2, 3, 4, 5]) {
+  it("accepte une note de 1 à 10 (demi-étoiles)", () => {
+    for (const rating of [1, 2, 5, 9, 10]) {
       expect(gameRatingSchema.safeParse({ gameId: "g1", rating }).success).toBe(
         true,
       );
@@ -24,8 +24,8 @@ describe("gameRatingSchema", () => {
     ).toBe(true);
   });
 
-  it("rejette 0, 6 et les demi-étoiles", () => {
-    for (const rating of [0, 6, 3.5]) {
+  it("rejette 0, 11 et les décimales", () => {
+    for (const rating of [0, 11, 3.5]) {
       expect(gameRatingSchema.safeParse({ gameId: "g1", rating }).success).toBe(
         false,
       );

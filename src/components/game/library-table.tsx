@@ -12,6 +12,7 @@
 // Server Component : seuls la ligne (clic), le bouton « Colonnes » et le
 // repli des sections (cf. library-fold) sont des composants client.
 
+import { formatStars } from "@/lib/rating";
 import Link from "next/link";
 import { BookmarkPlus, Check, Dices, Puzzle, Star } from "lucide-react";
 import { ComplexityDots } from "@/components/game/complexity-dots";
@@ -289,10 +290,13 @@ function Cell({
       return rating ? (
         <span
           className="inline-flex items-center gap-0.5 text-mustard-600"
-          aria-label={`Note perso ${rating} sur 5`}
+          aria-label={`Note perso ${formatStars(rating)} sur 5`}
         >
           <Star className="size-3.5 fill-mustard-500 text-mustard-500" />
-          <span className="text-xs font-medium">{rating}</span>
+          {/* Moutarde foncé : le 600 restait sous 4,5:1 sur la carte. */}
+          <span className="text-xs font-medium text-mustard-800 dark:text-mustard-300">
+            {formatStars(rating)}
+          </span>
         </span>
       ) : (
         DASH

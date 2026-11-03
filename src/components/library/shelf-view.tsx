@@ -20,6 +20,7 @@
 
 "use client";
 
+import { formatStars } from "@/lib/rating";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, BookOpen, Dices, Eye } from "lucide-react";
@@ -592,11 +593,12 @@ export function ShelfView({
           }}
         >
           <span aria-hidden style={{ width: "56%", height: g.isExtension ? 2 : 3, background: v.acc, borderRadius: 2, opacity: 0.9 }} />
-          {/* Tranches parlantes : ★ dorée (note ≥ 4), point clair (jamais
+          {/* Tranches parlantes : ★ dorée (note ≥ 4 étoiles, 8 en
+              demi-étoiles), point clair (jamais
               sorti). Discret — 4-5 px. */}
-          {(g.rating ?? 0) >= 4 || g.neverPlayed ? (
+          {(g.rating ?? 0) >= 8 || g.neverPlayed ? (
             <span aria-hidden style={{ position: "absolute", top: g.isExtension ? 12 : 18, display: "flex", gap: 3 }}>
-              {(g.rating ?? 0) >= 4 ? (
+              {(g.rating ?? 0) >= 8 ? (
                 <span style={{ width: 5, height: 5, borderRadius: "50%", background: "#f2c24e", boxShadow: "0 0 4px rgba(242,194,78,.8)" }} />
               ) : null}
               {g.neverPlayed ? (
@@ -975,7 +977,7 @@ export function ShelfView({
               </span>
               {S.rating != null ? (
                 <span style={{ font: `800 14px ${FONT_SANS}`, color: "#f0dfc0" }}>
-                  ★ {S.rating}{" "}
+                  ★ {formatStars(S.rating)}{" "}
                   <span style={{ fontWeight: 600, color: "#a98d68" }}>/ 5</span>
                 </span>
               ) : null}

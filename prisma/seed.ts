@@ -152,19 +152,20 @@ const GAMES_DATA = [
   },
 ];
 
+// Notes en demi-étoiles (1..10) : 9 = 4,5 étoiles. Cf. src/lib/rating.ts.
 const PERSONAL_NOTES = [
   {
     gameName: "Codenames",
-    rating: 5,
+    rating: 10,
     comment: "Mon chouchou pour les apéros à 6+.",
   },
   {
     gameName: "Wingspan",
-    rating: 4,
+    rating: 8,
     comment: "Magnifique, mais à éviter si on est plus de 4.",
   },
-  { gameName: "Skyjo", rating: 4, comment: "Top pour finir une soirée." },
-  { gameName: "Catan", rating: 3, comment: "Solide mais long à 4 joueurs." },
+  { gameName: "Skyjo", rating: 9, comment: "Top pour finir une soirée." },
+  { gameName: "Catan", rating: 6, comment: "Solide mais long à 4 joueurs." },
 ];
 
 async function cleanDatabase() {

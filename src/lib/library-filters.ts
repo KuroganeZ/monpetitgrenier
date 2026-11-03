@@ -50,7 +50,10 @@ export type LibraryFilterValues = {
   maxDuration: number | null;
   /** Complexité max — match si complexity ≤ N. */
   maxComplexity: number | null;
-  /** Note perso minimale (1..5) — match si personalNote.rating ≥ N. */
+  /**
+   * Note perso minimale, en étoiles entières (1..5) — match si la note,
+   * stockée en demi-étoiles, vaut au moins N étoiles (rating ≥ 2N).
+   */
   minRating: number | null;
   /**
    * Tags requis (AND). Un jeu match si TOUS les tags cochés sont présents
@@ -205,7 +208,7 @@ export function applyLibraryFilters<G extends FilterableGame>(
       // filtres de compatibilité où l'absence d'info n'exclut pas) :
       // demander « mes 4★+ » veut dire « ceux que j'ai notés 4 ou 5 ».
       const rating = g.personalNote?.rating;
-      if (rating == null || rating < f.minRating) return false;
+      if (rating == null || rating < f.minRating * 2) return false;
     }
     if (f.typeIds.length > 0) {
       // AND : tous les tags requis doivent être présents sur le jeu.

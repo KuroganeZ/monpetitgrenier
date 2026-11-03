@@ -88,7 +88,7 @@ export function RecommendationCard({ recommendation, cover = null }: Props) {
         <div className="flex flex-wrap items-center gap-2">
           <Badge
             variant="secondary"
-            className="gap-1 font-normal text-vermillon-700"
+            className="gap-1 font-normal text-vermillon-700 dark:text-vermillon-300"
           >
             <Heart className="size-3 fill-vermillon-500 text-vermillon-500" />
             {chosen.voteCount} vote{chosen.voteCount > 1 ? "s" : ""}

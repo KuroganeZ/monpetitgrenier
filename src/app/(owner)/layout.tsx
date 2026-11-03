@@ -50,6 +50,14 @@ export default async function OwnerLayout({
 
   return (
     <div className="min-h-dvh bg-ground">
+      {/* Lien d'évitement : premier arrêt de la touche Tab, invisible tant
+          qu'il n'a pas le focus. Il saute l'en-tête et ses liens. */}
+      <a
+        href="#contenu"
+        className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:left-3 focus-visible:top-[calc(0.75rem+env(safe-area-inset-top))] focus-visible:z-50 focus-visible:rounded-lg focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-sm focus-visible:font-semibold focus-visible:text-primary-foreground focus-visible:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      >
+        Aller au contenu
+      </a>
       <header className="border-b bg-background">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
           <Link
@@ -154,8 +162,13 @@ export default async function OwnerLayout({
       {/* Réserve la place de la BottomNav fixe sur mobile, zone de
           l'indicateur d'accueil de l'iPhone comprise : la barre grandit
           d'autant, le dernier élément de la page ne doit pas passer
-          dessous. */}
-      <main className="mx-auto max-w-5xl px-4 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6">
+          dessous. tabIndex -1 : le lien d'évitement y pose vraiment le
+          focus, le Tab suivant part donc du contenu. */}
+      <main
+        id="contenu"
+        tabIndex={-1}
+        className="mx-auto max-w-5xl px-4 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none md:pb-6"
+      >
         {children}
       </main>
 

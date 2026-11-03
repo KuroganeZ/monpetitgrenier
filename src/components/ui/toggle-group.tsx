@@ -41,6 +41,10 @@ function ToggleGroup({
       data-spacing={spacing}
       data-orientation={orientation}
       style={{ "--gap": spacing } as React.CSSProperties}
+      // Base UI pose aria-orientation sur un role="group", qui ne l'accepte
+      // pas (règle axe aria-allowed-attr). Le passer à undefined le retire ;
+      // la navigation aux flèches, elle, reste.
+      aria-orientation={undefined}
       className={cn(
         "group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] rounded-lg data-[size=sm]:rounded-[min(var(--radius-md),10px)] data-vertical:flex-col data-vertical:items-stretch",
         className

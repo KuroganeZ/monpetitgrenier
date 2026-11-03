@@ -24,8 +24,10 @@ test("replier une section, s'en souvenir, et ne sélectionner que ce qu'on voit"
       .getByRole("button", { name: "Ranger dans le grenier" })
       .first()
       .click();
+    // Rangé : retour sur la recherche, avec le message « X est rangé »
+    // (depuis la PR 34, on ne part plus sur la fiche).
     await expect(
-      page.getByRole("heading", { name: `${letter} ${tag}` }).first(),
+      page.getByRole("link", { name: `${letter} ${tag}` }),
     ).toBeVisible({ timeout: 15_000 });
   }
 

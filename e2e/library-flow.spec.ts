@@ -74,6 +74,8 @@ test("le panneau Filtres n'applique ses choix qu'à la fermeture", async ({
 
   await page.goto("/");
   await page.getByRole("button", { name: /^Filtres/ }).click();
+  // Les sections non réglées sont repliées : on déplie « Type ».
+  await page.getByRole("dialog").getByText("Type", { exact: true }).click();
   const box = page.getByRole("dialog").getByLabel("Masquer les extensions");
   await box.check();
   // Cochée tout de suite, sans aller-retour serveur : l'URL n'a pas bougé.
@@ -89,4 +91,39 @@ test("le panneau Filtres n'applique ses choix qu'à la fermeture", async ({
   await expect(
     page.getByRole("button", { name: "Retirer le filtre Sans extensions" }),
   ).toBeVisible();
+});
+
+test("une pastille ouvre le panneau sur sa section, dépliée", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(E2E_OWNER.email);
+  await page.getByLabel("Mot de passe").fill(E2E_OWNER.password);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Joueurs", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const players = dialog.locator("#filtre-players");
+  // Sa section seule est dépliée : les autres attendent, repliées.
+  await expect(players).toHaveAttribute("open", "");
+  await expect(dialog.locator("#filtre-duration")).not.toHaveAttribute(
+    "open",
+  );
+
+  // Le titre de la section dit la valeur choisie, tout de suite.
+  await players.getByRole("button", { name: "4 joueurs" }).click();
+  await expect(players.locator("summary")).toHaveText(/^Joueurs\s*· 4$/);
+
+  // Une fois appliquée, la section réglée reste dépliée à la réouverture.
+  await dialog
+    .getByRole("button", { name: /^(Voir \d+ jeux?|Aucun jeu)$/ })
+    .click();
+  await page.waitForURL(/players=4/);
+  await page.getByRole("button", { name: /^Filtres/ }).click();
+  await expect(page.getByRole("dialog").locator("#filtre-players")).toHaveAttribute(
+    "open",
+    "",
+  );
 });

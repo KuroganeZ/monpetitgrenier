@@ -9,7 +9,9 @@
 //   - Ligne 3 : Tout / Collection / Wishlist + vue grille / liste /
 //     étagère (la page /shelf, qui reçoit les mêmes filtres)
 //   - Panneau « Filtres » : joueurs, durée, complexité, note, tags,
-//     extensions, tri (téléphone) — monte du bas de l'écran sur mobile
+//     extensions, tri (téléphone) — monte du bas de l'écran sur mobile.
+//     Chaque section s'y replie (<details>) et son titre dit la valeur
+//     choisie (« Joueurs · 4 ») : on voit tout le réglage d'un coup d'œil.
 //
 // State : tout dans l'URL via router.replace (no scroll). Re-render
 // Server Component à chaque change → applyLibraryFilters côté serveur.
@@ -29,6 +31,9 @@
 //     que côté serveur tourne sur le brouillon.
 //   - Des boutons plutôt que des listes déroulantes : on choisit « 4
 //     joueurs » d'un toucher, sans ouvrir de menu.
+//   - Sections repliées par défaut, sauf celles déjà réglées et celle de
+//     la pastille touchée. Calculé depuis l'état À L'OUVERTURE, pas depuis
+//     le brouillon : toucher « Tous » ne referme pas la section sous le doigt.
 //   - Logique AND sur les tags : un jeu doit avoir TOUS les tags cochés
 //     (cf. lib/library-filters.ts).
 
@@ -207,6 +212,12 @@ export function LibraryFilters({
   const [panelOpen, setPanelOpen] = useState(false);
   // Section vers laquelle défiler à l'ouverture (pastille touchée).
   const [focusSection, setFocusSection] = useState<PanelSection | null>(null);
+  // Réglage à l'ouverture du panneau : décide des sections dépliées. Le
+  // Dialog démonte son contenu à la fermeture, chaque ouverture repart donc
+  // de là.
+  const [panelStart, setPanelStart] = useState<PanelDraft>(() =>
+    draftFrom(initial),
+  );
   // Brouillon du panneau : copié depuis l'URL à l'ouverture, appliqué à la
   // fermeture (cf. en-tête).
   const [draft, setDraft] = useState<PanelDraft>(() => draftFrom(initial));
@@ -222,23 +233,27 @@ export function LibraryFilters({
 
   function openPanel(section: PanelSection | null = null) {
     setDraft(draftFrom(initial));
+    setPanelStart(draftFrom(initial));
     setFocusSection(section);
     setPanelOpen(true);
   }
 
-  // Le panneau s'ouvre sur la section de la pastille touchée : sans ça,
-  // « Tags » ouvrait le panneau en haut et il fallait la chercher. On
+  /** Section dépliée à l'ouverture : déjà réglée, ou visée par la pastille. */
+  function startsOpen(section: PanelSection, isSet: boolean): boolean {
+    return isSet || focusSection === section;
+  }
+
+  // Le panneau s'ouvre sur la section de la pastille touchée, dépliée.
+  // D'autres sections réglées peuvent l'être au-dessus : on y défile. On
   // attend la fin de l'ouverture : défiler plus tôt ne servait à rien, le
-  // Dialog remontait en haut en posant son propre focus. Le premier
-  // bouton de la section prend alors le focus, utile aussi au clavier.
+  // Dialog remontait en haut en posant son propre focus. Le titre de la
+  // section prend alors le focus, utile aussi au clavier.
   function showFocusSection(open: boolean) {
     if (!open || !focusSection) return;
     const section = document.getElementById(`filtre-${focusSection}`);
     if (!section) return;
     section.scrollIntoView({ block: "start" });
-    section
-      .querySelector<HTMLElement>("button, input")
-      ?.focus({ preventScroll: true });
+    section.querySelector("summary")?.focus({ preventScroll: true });
   }
 
   function closePanel() {
@@ -640,12 +655,14 @@ export function LibraryFilters({
             <DialogTitle>Filtres</DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-6 overflow-y-auto px-4 py-4">
+          <div className="divide-y overflow-y-auto px-4">
             {/* Dans l'ordre des pastilles : ce qu'on règle le plus
                 souvent (combien on est, combien de temps) d'abord. */}
             <NumberChoice
               id="filtre-players"
+              title="Joueurs"
               legend="Nombre de joueurs"
+              defaultOpen={startsOpen("players", panelStart.players != null)}
               value={draft.players}
               options={PLAYER_OPTIONS}
               format={(n) => String(n)}
@@ -654,7 +671,9 @@ export function LibraryFilters({
             />
             <NumberChoice
               id="filtre-duration"
+              title="Durée"
               legend="Durée maximale"
+              defaultOpen={startsOpen("duration", panelStart.maxDuration != null)}
               value={draft.maxDuration}
               options={DURATION_OPTIONS}
               format={(n) => `≤ ${n} min`}
@@ -662,7 +681,13 @@ export function LibraryFilters({
             />
             <NumberChoice
               id="filtre-complexity"
-              legend="Complexité maximale (échelle BGG, de 1 à 5)"
+              title="Complexité"
+              legend="Complexité maximale"
+              hint="Échelle BGG, de 1 (léger) à 5 (expert)."
+              defaultOpen={startsOpen(
+                "complexity",
+                panelStart.maxComplexity != null,
+              )}
               value={draft.maxComplexity}
               options={COMPLEXITY_OPTIONS}
               format={(n) => `≤ ${formatComplexity(n)}`}
@@ -670,7 +695,9 @@ export function LibraryFilters({
             />
             <NumberChoice
               id="filtre-rating"
-              legend="Ma note"
+              title="Ma note"
+              legend="Ma note minimale"
+              defaultOpen={startsOpen("rating", panelStart.minRating != null)}
               value={draft.minRating}
               options={RATING_OPTIONS}
               format={(n) => `${"★".repeat(n)} et +`}
@@ -678,49 +705,87 @@ export function LibraryFilters({
               onChange={(v) => editDraft({ minRating: v })}
             />
 
-            {/* Tags groupés par catégorie */}
+            {/* Tags groupés par catégorie, chacune repliable à son tour :
+                ouverte d'office si elle a un tag coché. */}
             {availableTypes.length > 0 ? (
-              <fieldset id="filtre-tags" className="scroll-mt-4 space-y-3">
-                <legend className={LEGEND}>
-                  Tags (un jeu doit avoir tous les tags cochés)
-                </legend>
-                {CATEGORY_ORDER.map((cat) => {
-                  const tagsInCat = availableTypes.filter(
-                    (t) => t.category === cat,
-                  );
-                  if (tagsInCat.length === 0) return null;
-                  return (
-                    <div key={cat} className="space-y-1.5">
-                      <p className="text-xs text-muted-foreground">
-                        {CATEGORY_EMOJIS[cat]} {CATEGORY_LABELS[cat]}
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {tagsInCat.map((t) => {
-                          const isChecked = draft.typeIds.includes(t.id);
-                          return (
-                            <button
-                              key={t.id}
-                              type="button"
-                              onClick={() => toggleTag(t.id)}
-                              aria-pressed={isChecked}
-                              className={cn(OPTION, isChecked ? OPTION_ON : OPTION_OFF)}
-                            >
-                              {t.emoji ? `${t.emoji} ` : ""}
-                              {t.name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </fieldset>
+              <FilterSection
+                id="filtre-tags"
+                title="Tags"
+                value={
+                  draft.typeIds.length > 0 ? String(draft.typeIds.length) : null
+                }
+                defaultOpen={startsOpen("tags", panelStart.typeIds.length > 0)}
+              >
+                <p className="text-xs text-muted-foreground">
+                  Un jeu doit avoir tous les tags cochés.
+                </p>
+                {/* Un filet à gauche : les catégories sont DANS « Tags ». */}
+                <div className="border-l pl-3">
+                  {CATEGORY_ORDER.map((cat) => {
+                    const tagsInCat = availableTypes.filter(
+                      (t) => t.category === cat,
+                    );
+                    if (tagsInCat.length === 0) return null;
+                    const checked = tagsInCat.filter((t) =>
+                      draft.typeIds.includes(t.id),
+                    ).length;
+                    return (
+                      <details
+                        key={cat}
+                        open={tagsInCat.some((t) =>
+                          panelStart.typeIds.includes(t.id),
+                        )}
+                        className="group/cat"
+                      >
+                        <summary className={cn(SUMMARY, "min-h-10 text-sm")}>
+                          <span>
+                            {CATEGORY_EMOJIS[cat]} {CATEGORY_LABELS[cat]}
+                          </span>
+                          {checked > 0 ? (
+                            <span className="text-muted-foreground tabular-nums">
+                              · {checked}
+                            </span>
+                          ) : null}
+                          <ChevronDown
+                            className="ml-auto size-4 shrink-0 text-muted-foreground transition group-open/cat:rotate-180"
+                            aria-hidden
+                          />
+                        </summary>
+                        <div
+                          role="group"
+                          aria-label={CATEGORY_LABELS[cat]}
+                          className="flex flex-wrap gap-1.5 pb-2"
+                        >
+                          {tagsInCat.map((t) => {
+                            const isChecked = draft.typeIds.includes(t.id);
+                            return (
+                              <button
+                                key={t.id}
+                                type="button"
+                                onClick={() => toggleTag(t.id)}
+                                aria-pressed={isChecked}
+                                className={cn(OPTION, isChecked ? OPTION_ON : OPTION_OFF)}
+                              >
+                                {t.emoji ? `${t.emoji} ` : ""}
+                                {t.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </details>
+                    );
+                  })}
+                </div>
+              </FilterSection>
             ) : null}
 
             {/* Section "Type" : extensions ou non. Au futur on pourra y ajouter
                 d'autres flags binaires (wishlist mixte, expansions, etc.). */}
-            <fieldset className="space-y-2">
-              <legend className={LEGEND}>Type</legend>
+            <FilterSection
+              title="Type"
+              value={draft.hideExtensions ? "Sans extensions" : null}
+              defaultOpen={panelStart.hideExtensions}
+            >
               <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -732,12 +797,22 @@ export function LibraryFilters({
                 />
                 <span>Masquer les extensions</span>
               </label>
-            </fieldset>
+            </FilterSection>
 
-            <fieldset id="filtre-sort" className="scroll-mt-4 space-y-2 md:hidden">
-              <legend className={LEGEND}>Trier par</legend>
+            <FilterSection
+              id="filtre-sort"
+              title="Trier"
+              value={
+                draft.sort !== DEFAULT_LIBRARY_SORT ? SORT_LABELS[draft.sort] : null
+              }
+              defaultOpen={startsOpen(
+                "sort",
+                panelStart.sort !== DEFAULT_LIBRARY_SORT,
+              )}
+              className="md:hidden"
+            >
               {sortSelect(draft.sort, (sort) => editDraft({ sort }))}
-            </fieldset>
+            </FilterSection>
           </div>
 
           <div className="flex items-center justify-between gap-2 border-t px-4 py-3">
@@ -768,8 +843,9 @@ export function LibraryFilters({
 const CHIP =
   "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-medium transition motion-safe:active:scale-97";
 
-/** Intitulé de section du panneau. */
-const LEGEND = "text-xs font-medium uppercase tracking-wide text-muted-foreground";
+/** Titre d'une section repliable du panneau (et d'une catégorie de tags). */
+const SUMMARY =
+  "flex cursor-pointer list-none items-center gap-1.5 select-none [&::-webkit-details-marker]:hidden";
 
 /** Une option du panneau (nombre ou tag) : 40 px de haut, pour le pouce. */
 const OPTION =
@@ -804,13 +880,65 @@ function ViewButton({ active, label, onClick, children }: ViewButtonProps) {
   );
 }
 
-type NumberChoiceProps<T extends number> = {
+type FilterSectionProps = {
   /** Ancre visée par la pastille correspondante. */
+  id?: string;
+  title: string;
+  /** Valeur choisie, affichée après le titre (« Joueurs · 4 »). */
+  value: string | null;
+  defaultOpen: boolean;
+  className?: string;
+  children: React.ReactNode;
+};
+
+/**
+ * Une section du panneau, repliable : <details> natif, sans état. `open`
+ * ne change pas tant que le panneau reste ouvert (cf. panelStart), React
+ * ne vient donc jamais contredire le toucher.
+ */
+function FilterSection({
+  id,
+  title,
+  value,
+  defaultOpen,
+  className,
+  children,
+}: FilterSectionProps) {
+  return (
+    <details
+      id={id}
+      open={defaultOpen}
+      className={cn("group/section scroll-mt-4", className)}
+    >
+      <summary className={cn(SUMMARY, "min-h-12 font-medium")}>
+        <span>{title}</span>
+        {value ? (
+          <span className="min-w-0 truncate font-normal text-muted-foreground tabular-nums">
+            · {value}
+          </span>
+        ) : null}
+        <ChevronDown
+          className="ml-auto size-4 shrink-0 text-muted-foreground transition group-open/section:rotate-180"
+          aria-hidden
+        />
+      </summary>
+      <div className="space-y-2 pb-4">{children}</div>
+    </details>
+  );
+}
+
+type NumberChoiceProps<T extends number> = {
   id: string;
+  /** Titre court de la section (« Joueurs »). */
+  title: string;
+  /** Nom du groupe de boutons, lu par les lecteurs d'écran. */
   legend: string;
+  /** Précision sous le titre, quand l'échelle ne va pas de soi. */
+  hint?: string;
+  defaultOpen: boolean;
   value: T | null;
   options: T[];
-  /** Texte du bouton. */
+  /** Texte du bouton (et de la valeur dans le titre). */
   format: (v: T) => string;
   /** Texte lu par les lecteurs d'écran, quand le bouton est trop court. */
   describe?: (v: T) => string;
@@ -823,7 +951,10 @@ type NumberChoiceProps<T extends number> = {
  */
 function NumberChoice<T extends number>({
   id,
+  title,
   legend,
+  hint,
+  defaultOpen,
   value,
   options,
   format,
@@ -831,9 +962,14 @@ function NumberChoice<T extends number>({
   onChange,
 }: NumberChoiceProps<T>) {
   return (
-    <fieldset id={id} className="scroll-mt-4 space-y-2">
-      <legend className={LEGEND}>{legend}</legend>
-      <div className="flex flex-wrap gap-1.5">
+    <FilterSection
+      id={id}
+      title={title}
+      value={value == null ? null : format(value)}
+      defaultOpen={defaultOpen}
+    >
+      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      <div role="group" aria-label={legend} className="flex flex-wrap gap-1.5">
         <button
           type="button"
           aria-pressed={value == null}
@@ -858,6 +994,6 @@ function NumberChoice<T extends number>({
           );
         })}
       </div>
-    </fieldset>
+    </FilterSection>
   );
 }

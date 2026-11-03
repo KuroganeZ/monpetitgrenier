@@ -206,12 +206,18 @@ async function findFreeSlug(base: string): Promise<string> {
 }
 
 /**
- * Crée un jeu (manuel) et éventuellement une note personnelle associée.
- * À appeler depuis une Server Action qui a déjà fait l'auth + validation.
+ * Crée un jeu depuis le formulaire et éventuellement une note personnelle
+ * associée. À appeler depuis une Server Action qui a déjà fait l'auth +
+ * validation.
+ *
+ * `bgg` : le jeu vient de l'étape « Vérifie » d'un import BGG. Le
+ * formulaire porte ce que l'utilisateur a pu corriger ; on y ajoute ce
+ * qu'il ne voit pas (id, note BGG, vignette) pour garder le lien avec BGG.
  */
 export async function createGame(
   input: GameFormValues,
   ownerId: string,
+  bgg?: { bggId: number; bggRating: number | null; thumbnailUrl: string | null },
 ): Promise<{ id: string }> {
   const data = normalizeForDb(input);
   const slug = await findFreeSlug(slugify(data.name));
@@ -224,7 +230,10 @@ export async function createGame(
       data: {
         name: data.name,
         slug,
-        source: GameSource.MANUAL,
+        source: bgg ? GameSource.BGG : GameSource.MANUAL,
+        bggId: bgg?.bggId,
+        bggRating: bgg?.bggRating,
+        thumbnailUrl: bgg?.thumbnailUrl,
         minPlayers: data.minPlayers,
         maxPlayers: data.maxPlayers,
         durationMin: data.durationMin,
@@ -451,11 +460,12 @@ export async function findGamesByBggIds(
 }
 
 /**
- * Crée un jeu à partir des détails BGG.
+ * Crée un jeu à partir des détails BGG, sans étape de vérification.
+ * Sert à l'import de collection ; l'ajout d'un jeu seul passe par
+ * createGame (formulaire « Vérifie »).
  * Le caller doit avoir déjà vérifié qu'aucun Game avec ce bggId n'existe.
  *
- * `wishlist` permet de pré-classer le jeu dans la wishlist au moment de
- * l'import — utile quand l'import est déclenché depuis la page /wishlist.
+ * `wishlist` pré-classe le jeu dans la wishlist (envie sur BGG).
  */
 export async function createGameFromBgg(
   details: BggGameDetails,

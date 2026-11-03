@@ -1,14 +1,21 @@
-// Dessin des images de l'app installée : le dé « Grenier éclairé »
-// (vermillon, points papier) et la liste des écrans d'iPhone.
+// Dessin des images de l'app installée et de l'image de partage d'une
+// soirée : le dé « Grenier éclairé » (vermillon, points papier), la
+// palette en clair et la liste des écrans d'iPhone.
 //
 // Servi par ImageResponse (satori) : seulement des <div> en flex et des
 // styles en ligne. Mêmes proportions que src/app/icon.svg.
 //
-// Utilisé par app/apple-icon.tsx et app/pwa/[file]/route.tsx.
+// Utilisé par app/apple-icon.tsx, app/pwa/[file]/route.tsx et
+// app/n/[shareCode]/opengraph-image.tsx ; la palette aussi par
+// app/global-error.tsx (qui n'a pas globals.css).
 
 /** Les couleurs de globals.css, en clair pour satori (pas de variables). */
 export const PWA_COLORS = {
   paper: "#fbf6ec", // --background clair
+  card: "#fffdf8", // --card clair, --primary-foreground
+  accent: "#f3e8d2", // --accent clair
+  text: "#2a211b", // --foreground clair
+  muted: "#6e6157", // --muted-foreground clair
   ink: "#17120f", // --background sombre
   vermillon: "#b8402f", // --primary clair
   vermillonDark: "#f07563", // --primary sombre

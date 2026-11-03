@@ -9,6 +9,7 @@
 
 import { useEffect } from "react";
 import { logger } from "@/lib/logger";
+import { PWA_COLORS } from "@/lib/pwa-art";
 
 export default function GlobalError({
   error,
@@ -31,8 +32,10 @@ export default function GlobalError({
           alignItems: "center",
           justifyContent: "center",
           fontFamily: "system-ui, sans-serif",
-          background: "#f8fafc",
-          color: "#0f172a",
+          // Palette « Grenier éclairé » en clair (globals.css n'est pas
+          // chargé ici).
+          background: PWA_COLORS.paper,
+          color: PWA_COLORS.text,
           padding: "1.5rem",
         }}
       >
@@ -41,7 +44,7 @@ export default function GlobalError({
           <h1 style={{ fontSize: "1.25rem", fontWeight: 600, marginTop: "1rem" }}>
             Une erreur inattendue est survenue
           </h1>
-          <p style={{ marginTop: "0.5rem", color: "#64748b", fontSize: "0.9rem" }}>
+          <p style={{ marginTop: "0.5rem", color: PWA_COLORS.muted, fontSize: "0.9rem" }}>
             Désolé, quelque chose a planté. Tu peux réessayer.
           </p>
           <button
@@ -52,8 +55,8 @@ export default function GlobalError({
               padding: "0.5rem 1rem",
               borderRadius: "0.5rem",
               border: "none",
-              background: "#d97706",
-              color: "white",
+              background: PWA_COLORS.vermillon,
+              color: PWA_COLORS.card,
               fontWeight: 500,
               cursor: "pointer",
             }}

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Toaster } from "@/components/ui/sonner";
+import { IPHONE_SCREENS, splashFile, type SplashTheme } from "@/lib/pwa-art";
 import { getTheme } from "@/lib/theme-cookie";
 import "./globals.css";
 
@@ -43,6 +44,19 @@ export const metadata: Metadata = {
     capable: true,
     title: "Mon Petit Grenier",
     statusBarStyle: "default",
+    // Écran de lancement de l'app installée : sans lui, iOS affiche un
+    // écran blanc, même en sombre. Une image par modèle d'iPhone (iOS
+    // exige la taille exacte), en clair et en sombre selon le réglage de
+    // l'appareil. Images générées au build (app/pwa/[file]/route.tsx).
+    startupImage: IPHONE_SCREENS.flatMap((screen) =>
+      (["light", "dark"] as SplashTheme[]).map((theme) => ({
+        url: `/pwa/${splashFile(screen, theme)}`,
+        media:
+          `(device-width: ${screen.width}px) and (device-height: ${screen.height}px)` +
+          ` and (-webkit-device-pixel-ratio: ${screen.ratio})` +
+          ` and (orientation: portrait) and (prefers-color-scheme: ${theme})`,
+      })),
+    ),
   },
 };
 

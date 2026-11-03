@@ -10,8 +10,8 @@
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
-import { E2E_NIGHT_SHARECODE, E2E_OWNER } from "./global-setup";
+import { E2E_NIGHT_SHARECODE } from "./global-setup";
+import { loginAsOwner, ownerScreens, seededIds } from "./helpers";
 
 const THEMES = ["light", "dark"] as const;
 
@@ -60,48 +60,17 @@ async function audit(page: Page, label: string): Promise<string[]> {
   );
 }
 
-// Les identifiants de la fiche et de la soirée créées par global-setup.
-async function seededIds() {
-  const db = new PrismaClient({
-    datasources: { db: { url: process.env.E2E_DATABASE_URL } },
-  });
-  try {
-    const game = await db.game.findUniqueOrThrow({ where: { slug: "e2e-catan" } });
-    const night = await db.night.findUniqueOrThrow({
-      where: { shareCode: E2E_NIGHT_SHARECODE },
-    });
-    return { gameId: game.id, nightId: night.id };
-  } finally {
-    await db.$disconnect();
-  }
-}
-
 for (const theme of THEMES) {
   test(`axe : écrans du propriétaire (${theme})`, async ({ page }) => {
     test.setTimeout(180_000);
     await setTheme(page, theme);
-    const { gameId, nightId } = await seededIds();
     const problems: string[] = [];
 
     await page.goto("/login");
     problems.push(...(await audit(page, "/login")));
 
-    await page.getByLabel("Email").fill(E2E_OWNER.email);
-    await page.getByLabel("Mot de passe").fill(E2E_OWNER.password);
-    await page.getByRole("button", { name: "Se connecter" }).click();
-    await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-
-    const screens = [
-      "/",
-      "/?view=table",
-      "/shelf",
-      `/library/${gameId}`,
-      `/nights/${nightId}`,
-      "/listes",
-      "/library/new",
-      "/settings",
-    ];
-    for (const url of screens) {
+    await loginAsOwner(page);
+    for (const url of await ownerScreens()) {
       await page.goto(url);
       problems.push(...(await audit(page, url)));
     }
@@ -137,11 +106,7 @@ for (const theme of THEMES) {
 
 test("clavier : lien d'évitement et menu ⋯", async ({ page }) => {
   const { gameId } = await seededIds();
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(E2E_OWNER.email);
-  await page.getByLabel("Mot de passe").fill(E2E_OWNER.password);
-  await page.getByRole("button", { name: "Se connecter" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await loginAsOwner(page);
 
   await page.goto(`/library/${gameId}`);
   // Premier Tab : le lien d'évitement, qui envoie le focus sur le contenu.

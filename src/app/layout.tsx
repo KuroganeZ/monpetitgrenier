@@ -1,29 +1,33 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Figtree, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { Toaster } from "@/components/ui/sonner";
 import { getTheme } from "@/lib/theme-cookie";
 import "./globals.css";
 
+// Polices hébergées dans le dépôt (src/app/fonts/, licence OFL jointe)
+// plutôt que next/font/google : le build ne dépend plus de Google Fonts,
+// qui faisait échouer la CI et le build Docker du NAS quand il ne
+// répondait pas. Fichiers variables (axe de graisse seul), sous-ensemble
+// latin : de quoi écrire le français, « » ’ € compris. Voir fonts/README.md.
+
 // Figtree plutôt que Montserrat : plus étroite, elle tient un nom de jeu
 // sur deux lignes dans la grille de trois jaquettes du téléphone, et
 // reste lisible jusqu'à 12 px.
-const figtree = Figtree({
+const figtree = localFont({
+  src: "./fonts/figtree-latin-wght-normal.woff2",
   variable: "--font-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  weight: "300 900",
 });
 
 // Display serif chaleureuse pour les titres (branchée sur --font-heading
 // dans globals.css) — le geste typographique qui sort du look template.
-const fraunces = Fraunces({
+const fraunces = localFont({
+  src: "./fonts/fraunces-latin-wght-normal.woff2",
   variable: "--font-fraunces",
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: "100 900",
+  // Police de repli aux mêmes métriques pendant le chargement : une
+  // serif, comme Fraunces (Arial par défaut).
+  adjustFontFallback: "Times New Roman",
 });
 
 export const metadata: Metadata = {
@@ -70,7 +74,7 @@ export default async function RootLayout({
   return (
     <html
       lang="fr"
-      className={`${figtree.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased ${theme}`}
+      className={`${figtree.variable} ${fraunces.variable} h-full antialiased ${theme}`}
     >
       <body className="min-h-full flex flex-col">
         {children}

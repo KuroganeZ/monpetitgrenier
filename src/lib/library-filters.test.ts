@@ -295,8 +295,14 @@ describe("applyLibraryFilters — note perso", () => {
         : ({ rating } as GameWithNote["personalNote"]),
     });
 
-  it("garde les jeux dont la note est ≥ au seuil", () => {
-    const games = [noted(5, "cinq"), noted(4, "quatre"), noted(2, "deux")];
+  it("garde les jeux dont la note est ≥ au seuil (en étoiles)", () => {
+    // Notes en demi-étoiles : 10 = 5★, 8 = 4★, 7 = 3,5★, 4 = 2★.
+    const games = [
+      noted(10, "cinq"),
+      noted(8, "quatre"),
+      noted(7, "trois et demi"),
+      noted(4, "deux"),
+    ];
     const out = applyLibraryFilters(games, { ...defaults(), minRating: 4 });
     expect(out.map((g) => g.name)).toEqual(["cinq", "quatre"]);
   });

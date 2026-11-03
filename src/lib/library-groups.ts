@@ -10,6 +10,7 @@
 
 import type { LibrarySort, PlayStatsByGame } from "@/lib/library-filters";
 import type { GameWithNote } from "@/server/games";
+import { ratingTier } from "@/lib/rating";
 
 export type LibraryGroup = {
   /** Clé stable (sert de key React et d'ancre). */
@@ -86,7 +87,9 @@ function slotFor(
     case "note": {
       const r = game.personalNote?.rating ?? null;
       if (r == null) return { rank: 9, label: UNRATED_LABEL };
-      return { rank: 5 - r, label: RATING_TIERS[r], tier: r };
+      // Demi-étoiles : 4,5 rejoint le palier « 4 ».
+      const tier = ratingTier(r);
+      return { rank: 5 - tier, label: RATING_TIERS[tier], tier };
     }
 
     case "bgg": {

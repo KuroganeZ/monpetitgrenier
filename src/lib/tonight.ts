@@ -4,6 +4,7 @@
 // Fonction pure, sans DB (même philosophie que recommendation.ts). Le
 // classement réutilise compareByScore : nouveauté > variété > simple > court.
 
+import { isFavorite } from "@/lib/rating";
 import { MAX_PLAYERS } from "@/lib/validation/game";
 import {
   compareByScore,
@@ -65,7 +66,7 @@ export type PickReason = {
 };
 
 /** Rang d'un jeu pas encore noté pour « valeur sûre » : entre 2★ et 3★. */
-const UNRATED = 2.5;
+const UNRATED = 5; // 2,5 étoiles, en demi-étoiles (cf. lib/rating.ts)
 
 /** Seuil de dormance : au-delà, on considère que le jeu dort. */
 const DORMANT_DAYS = 90;
@@ -107,7 +108,7 @@ export function explainPick(g: TonightGame, now: Date = new Date()): PickReason 
 
   // Un 5★ : c'est l'argument qui compte le plus. S'il dort, on le dit
   // dans la même phrase plutôt que d'empiler deux raisons.
-  if (g.rating === 5) {
+  if (isFavorite(g.rating)) {
     const days = g.lastPlayedAt != null ? daysSince(g.lastPlayedAt, now) : null;
     return {
       kind: "coup-de-coeur",

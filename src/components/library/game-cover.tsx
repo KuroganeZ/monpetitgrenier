@@ -8,6 +8,7 @@
 //
 // Server Component : un simple lien, aucun JavaScript.
 
+import { isFavorite } from "@/lib/rating";
 import Link from "next/link";
 import {
   BookmarkPlus,
@@ -167,7 +168,7 @@ export function GameCover({
         {/* Coup de cœur (5★), en bas à droite : le haut à droite est la
             case de la sélection multiple. On le repère d'un coup d'œil sur
             « À tester » et dans les tris autres que « Mes préférés ». */}
-        {!game.wishlist && game.personalNote?.rating === 5 ? (
+        {!game.wishlist && isFavorite(game.personalNote?.rating) ? (
           <Badge
             variant="favorite"
             // Aplat vermillon plein, comme l'aplat moutarde de « À jouer » :

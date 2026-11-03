@@ -4,6 +4,7 @@
 // du propriétaire sont des données privées. Côté propriétaire, la note
 // d'un jeu en collection se pose ici d'un toucher (GameRatingInput).
 
+import { formatStars } from "@/lib/rating";
 import { Star } from "lucide-react";
 import { ExpandableText } from "@/components/shared/expandable-text";
 import { GameRatingInput } from "@/components/game/game-rating-input";
@@ -50,21 +51,22 @@ export function GameTabOverview({ game, showPersonalNote = true }: Props) {
             ) : note?.rating ? (
               <div
                 className="inline-flex items-center gap-1 text-mustard-600"
-                aria-label={`Note perso ${note.rating} sur 5`}
+                aria-label={`Note perso ${formatStars(note.rating)} sur 5`}
               >
+                {/* Demi-étoiles : la note est stockée de 1 à 10. */}
                 {Array.from({ length: 5 }).map((_, i) => (
                   <Star
                     key={i}
                     className={
                       "size-5 " +
-                      (i < note.rating!
+                      (note.rating! >= (i + 1) * 2
                         ? "fill-mustard-500 text-mustard-500"
                         : "text-muted-foreground/30")
                     }
                   />
                 ))}
                 <span className="ml-1 text-sm font-medium text-foreground">
-                  {note.rating}/5
+                  {formatStars(note.rating)}/5
                 </span>
               </div>
             ) : (

@@ -1,10 +1,13 @@
-// Server Actions pour la page Paramètres : CRUD des tags + seed.
+// Server Actions pour la page Paramètres : CRUD des tags + seed,
+// renommage des rangements, mise à jour depuis BGG.
 
 "use server";
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { gameTypeFormSchema } from "@/lib/validation/game-type";
+import { storageRenameSchema } from "@/lib/validation/storage-location";
+import { planStorageRename } from "@/lib/storage-locations";
 import {
   createGameType,
   deleteGameType,
@@ -14,6 +17,8 @@ import {
 } from "@/server/game-types";
 import {
   listBggGames,
+  listStorageLocations,
+  renameStorageLocation,
   updateGameFromBgg,
 } from "@/server/games";
 import { BggAuthError, getGameDetailsBatch } from "@/lib/bgg";
@@ -156,6 +161,44 @@ export async function seedDefaultGameTypesAction(): Promise<
   } catch (err) {
     logger.error("seedDefaultGameTypesAction", { err });
     return { ok: false, error: "Erreur lors du chargement des défauts." };
+  }
+}
+
+/**
+ * Renomme un rangement, ou le fond dans un autre si le nouveau nom est
+ * déjà pris (à la casse près). Le composant a prévenu avant une fusion ;
+ * ici on recalcule le plan sur les rangements actuels.
+ */
+export async function renameStorageLocationAction(
+  input: unknown,
+): Promise<
+  | { ok: true; kind: "same" | "rename" | "merge"; target: string; moved: number }
+  | { ok: false; error: string }
+> {
+  const ctx = await requireAuth();
+  if (!ctx.ok) return ctx;
+
+  const parsed = storageRenameSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Données invalides.",
+    };
+  }
+  const { from, to } = parsed.data;
+
+  try {
+    const plan = planStorageRename(await listStorageLocations(), from, to);
+    if (plan.kind === "same") {
+      return { ok: true, kind: "same", target: from, moved: 0 };
+    }
+    const moved = await renameStorageLocation(from, plan.target);
+    // Le rangement s'affiche aussi sur les fiches : tout le layout.
+    revalidatePath("/", "layout");
+    return { ok: true, kind: plan.kind, target: plan.target, moved };
+  } catch (err) {
+    logger.error("renameStorageLocationAction", { err });
+    return { ok: false, error: "Erreur lors du renommage." };
   }
 }
 

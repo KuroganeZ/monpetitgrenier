@@ -1,5 +1,5 @@
-// Page Paramètres, en sections de cartes : Apparence, Ludothèque,
-// BoardGameGeek, puis une zone sensible à part, en bas, pour les actions
+// Page Paramètres, en sections de cartes : Apparence, Ludothèque
+// (colonnes, rangements, tags), BoardGameGeek, puis une zone sensible à part, en bas, pour les actions
 // qui détruisent des données.
 
 import type { ReactNode } from "react";
@@ -14,17 +14,21 @@ import {
 import { GameTypesManager } from "@/components/settings/game-types-manager";
 import { BggRefreshButton } from "@/components/settings/bgg-refresh-button";
 import { DangerZone } from "@/components/settings/danger-zone";
+import { StorageLocationsManager } from "@/components/settings/storage-locations-manager";
+import { LibraryColumnsFields } from "@/components/game/library-columns-picker";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getTheme } from "@/lib/theme-cookie";
+import { getLibraryColumns } from "@/lib/library-columns-cookie";
 import { hasBggToken } from "@/lib/bgg";
 import { formatRelativeTime } from "@/lib/format-date";
 import { listGameTypes } from "@/server/game-types";
-import { getBggSummary } from "@/server/games";
+import { getBggSummary, listStorageLocations } from "@/server/games";
 import { setThemeAction } from "@/app/theme-actions";
 import {
   refreshFromBggAction,
   createGameTypeAction,
   deleteGameTypeAction,
+  renameStorageLocationAction,
   seedDefaultGameTypesAction,
   updateGameTypeAction,
 } from "./actions";
@@ -50,10 +54,12 @@ function Section({
 }
 
 export default async function SettingsPage() {
-  const [types, theme, bgg] = await Promise.all([
+  const [types, theme, bgg, columns, storageLocations] = await Promise.all([
     listGameTypes(),
     getTheme(),
     getBggSummary(),
+    getLibraryColumns(),
+    listStorageLocations(),
   ]);
   const tokenOk = hasBggToken();
 
@@ -84,6 +90,37 @@ export default async function SettingsPage() {
       </Section>
 
       <Section id="ludotheque" title="Ludothèque">
+        <Card>
+          <CardHeader>
+            <CardTitle>Colonnes du tableau</CardTitle>
+            <CardDescription>
+              Ce que le tableau de la ludothèque affiche à côté du nom du jeu.
+              Gardé sur cet appareil : un téléphone n&apos;en montre pas
+              autant qu&apos;un ordinateur.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <LibraryColumnsFields columns={columns} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Rangements</CardTitle>
+            <CardDescription>
+              Où sont rangées tes boîtes. Renomme un rangement pour corriger
+              une faute ; donne-lui le nom d&apos;un autre pour fusionner les
+              deux.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <StorageLocationsManager
+              locations={storageLocations}
+              renameAction={renameStorageLocationAction}
+            />
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle>Tags de jeux</CardTitle>

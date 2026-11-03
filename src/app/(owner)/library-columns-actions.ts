@@ -1,5 +1,6 @@
 // Server Action du panneau « Colonnes » du tableau de la ludothèque :
-// enregistre le choix dans un cookie, puis redessine l'accueil.
+// enregistre le choix dans un cookie, puis redessine l'accueil (et les
+// Paramètres, qui proposent les mêmes cases).
 
 "use server";
 
@@ -19,5 +20,6 @@ export async function setLibraryColumnsAction(
 
   await setLibraryColumns(parsed.data);
   revalidatePath("/");
+  revalidatePath("/settings");
   return { ok: true };
 }

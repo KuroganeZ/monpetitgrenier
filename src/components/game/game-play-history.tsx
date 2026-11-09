@@ -20,6 +20,7 @@ import {
   History,
   House,
   MapPin,
+  RotateCcw,
   Sparkles,
   Star,
   Trophy,
@@ -27,6 +28,7 @@ import {
   Users,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import {
   DeletePlayButton,
   LogPlayButton,
@@ -88,7 +90,20 @@ export function GamePlayHistory({
           Historique des parties
         </h2>
         {canLog ? (
-          <LogPlayButton gameId={gameId} action={logPlayAction} />
+          <div className="flex flex-wrap justify-end gap-2">
+            {plays.length > 0 ? (
+              // La page de partie reprend d'elle-même les joueurs de la
+              // dernière fois : la revanche n'a besoin de rien de plus.
+              <Link
+                href={`/parties/en-cours?jeu=${gameId}`}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <RotateCcw />
+                Revanche
+              </Link>
+            ) : null}
+            <LogPlayButton gameId={gameId} action={logPlayAction} />
+          </div>
         ) : null}
       </div>
 

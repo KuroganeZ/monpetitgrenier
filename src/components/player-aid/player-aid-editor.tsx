@@ -6,13 +6,33 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Controller, useFieldArray, useForm } from "react-hook-form";
-import { Plus, Trash2, Upload } from "lucide-react";
+import {
+  Controller,
+  useFieldArray,
+  useForm,
+  useWatch,
+} from "react-hook-form";
+import {
+  AlertTriangle,
+  BookOpen,
+  Boxes,
+  ChevronDown,
+  HelpCircle,
+  Lightbulb,
+  ListOrdered,
+  Plus,
+  Shapes,
+  Trash2,
+  Trophy,
+  Upload,
+  Zap,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -32,6 +52,10 @@ type SaveResult = { ok: true } | { ok: false; error: string };
 type FormValues = {
   pitch: string;
   objective: string;
+  explainWin: string;
+  explainTurn: string;
+  explainEnd: string;
+  explainPitfalls: string;
   tableNotes: string; // une note par ligne
   setup: { title: string; detail: string; perPlayerCount: string }[];
   turnOrder: { title: string; summary: string; detail: string }[];
@@ -62,10 +86,47 @@ const CATEGORIES: { value: ActionCategory; label: string }[] = [
   { value: "finDeTour", label: "Fin de tour" },
 ];
 
+const EXPLAIN_FIELDS = [
+  {
+    name: "objective",
+    label: "Le but",
+    placeholder: "Ce qu'on cherche à faire",
+  },
+  {
+    name: "explainWin",
+    label: "Comment on gagne",
+    placeholder: "Ce qui rapporte, qui l'emporte",
+  },
+  {
+    name: "explainTurn",
+    label: "Un tour",
+    placeholder: "Ce qu'on fait quand vient son tour",
+  },
+  {
+    name: "explainEnd",
+    label: "La fin",
+    placeholder: "Ce qui déclenche la fin de partie",
+  },
+  {
+    name: "explainPitfalls",
+    label: "Les pièges",
+    placeholder: "Ce que tout le monde oublie la première fois",
+  },
+] as const;
+
+/** « 3 étapes », « 1 étape », ou « vide ». */
+function countLabel(count: number, noun: string): string {
+  return count === 0 ? "vide" : `${count} ${noun}${count > 1 ? "s" : ""}`;
+}
+
 function toDefaults(aid: PlayerAid | null): FormValues {
   return {
     pitch: aid?.pitch ?? "",
     objective: aid?.objective ?? "",
+    explainWin: aid?.explain?.win ?? "",
+    explainTurn: aid?.explain?.turn ?? "",
+    explainEnd: aid?.explain?.end ?? "",
+    explainPitfalls: aid?.explain?.pitfalls ?? "",
     tableNotes: (aid?.tableNotes ?? []).join("\n"),
     setup: (aid?.setup ?? []).map((s) => ({
       title: s.title,
@@ -135,6 +196,12 @@ function toPayload(v: FormValues, original: PlayerAid | null): PlayerAid {
     ...original,
     pitch: opt(v.pitch),
     objective: opt(v.objective),
+    explain: {
+      win: opt(v.explainWin),
+      turn: opt(v.explainTurn),
+      end: opt(v.explainEnd),
+      pitfalls: opt(v.explainPitfalls),
+    },
     setup: v.setup
       .map((s2) => ({
         title: s(s2.title),
@@ -198,6 +265,10 @@ export function PlayerAidEditor({
   const [base, setBase] = useState<PlayerAid | null>(aid);
   const fileInput = useRef<HTMLInputElement>(null);
   const form = useForm<FormValues>({ defaultValues: toDefaults(aid) });
+  // Une fiche ouverte à la fois. Une nouvelle aide démarre sur la première.
+  const [openCard, setOpenCard] = useState<string | null>(
+    aid ? null : "explain",
+  );
   const { register, control, handleSubmit } = form;
 
   async function onImportFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -234,20 +305,39 @@ export function PlayerAidEditor({
     });
   }
 
-  const rowCls = "rounded-lg bg-card shadow-xs p-3 space-y-2";
-  const sectionCls = "space-y-3";
-  const headCls =
-    "text-sm font-medium uppercase tracking-wide text-muted-foreground";
+  const rowCls = "rounded-lg bg-muted/50 p-3 space-y-2";
+
+  // Le résumé de chaque fiche suit la saisie.
+  const values = useWatch({ control }) as FormValues;
+  const explainFilled = [
+    values.pitch,
+    ...EXPLAIN_FIELDS.map((f) => values[f.name]),
+  ].filter((text) => text.trim()).length;
+  const explainSummary = explainFilled
+    ? `${explainFilled} sur ${EXPLAIN_FIELDS.length + 1}`
+    : "vide";
+  const scoreSummary =
+    values.scoringMain.trim() || values.scoringEnd.trim() ? "remplie" : "vide";
+
+  function toggleCard(id: string) {
+    setOpenCard((current) => (current === id ? null : id));
+  }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-8">
-      <div>
+    // noValidate : un champ requis dans une fiche repliée bloquerait
+    // l'enregistrement sans rien dire. Les lignes vides sont ignorées.
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      noValidate
+      className="flex flex-col gap-3"
+    >
+      <div className="mb-3">
         <h1 className="text-2xl font-semibold tracking-tight">
           Aide de jeu — {gameName}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Un rappel rapide pour la table. Laisse une section vide si tu n&apos;en
-          as pas besoin.
+          Ouvre une fiche, remplis-la, passe à la suivante. Celles que tu laisses
+          vides n&apos;apparaîtront pas à la table.
         </p>
 
         <div className="mt-3">
@@ -271,7 +361,9 @@ export function PlayerAidEditor({
             <summary className="cursor-pointer">Format attendu (JSON)</summary>
             <p className="mt-1">
               Un fichier <code>.json</code> décrivant l&apos;aide :{" "}
-              <code>pitch</code>, <code>objective</code>, et les listes{" "}
+              <code>pitch</code>, <code>objective</code>, <code>explain</code>{" "}
+              (<code>win</code>, <code>turn</code>, <code>end</code>,{" "}
+              <code>pitfalls</code>), et les listes{" "}
               <code>setup</code>, <code>turnOrder</code>, <code>actions</code>,{" "}
               <code>lexicon</code>, <code>icons</code>, <code>faq</code>,{" "}
               <code>scoring</code>. L&apos;import remplit ce formulaire sans
@@ -282,21 +374,40 @@ export function PlayerAidEditor({
         </div>
       </div>
 
-      {/* Pitch / but */}
-      <div className="space-y-3">
+      <EditorCard
+        id="explain"
+        title="Expliquer le jeu"
+        icon={<Lightbulb className="size-4" aria-hidden />}
+        summary={explainSummary}
+        open={openCard === "explain"}
+        onToggle={toggleCard}
+      >
         <div className="space-y-1.5">
-          <Label htmlFor="pitch">Pitch</Label>
-          <Input id="pitch" placeholder="En une phrase" {...register("pitch")} />
+          <Label htmlFor="pitch">En une phrase</Label>
+          <Input id="pitch" {...register("pitch")} />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="objective">But du jeu</Label>
-          <Input id="objective" {...register("objective")} />
-        </div>
-      </div>
+        {EXPLAIN_FIELDS.map((field) => (
+          <div key={field.name} className="space-y-1.5">
+            <Label htmlFor={field.name}>{field.label}</Label>
+            <Textarea
+              id={field.name}
+              rows={2}
+              placeholder={field.placeholder}
+              {...register(field.name)}
+            />
+          </div>
+        ))}
+      </EditorCard>
 
       {/* Setup */}
-      <div className={sectionCls}>
-        <h2 className={headCls}>Setup / mise en place</h2>
+      <EditorCard
+        id="setup"
+        title="Mise en place"
+        icon={<Boxes className="size-4" aria-hidden />}
+        summary={countLabel(values.setup.length, "étape")}
+        open={openCard === "setup"}
+        onToggle={toggleCard}
+      >
         {setup.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
             <Input placeholder="Étape de mise en place" required {...register(`setup.${i}.title`)} />
@@ -306,11 +417,17 @@ export function PlayerAidEditor({
           </div>
         ))}
         <AddButton label="Ajouter une étape" onClick={() => setup.append({ title: "", detail: "", perPlayerCount: "" })} />
-      </div>
+      </EditorCard>
 
       {/* Ordre du tour */}
-      <div className={sectionCls}>
-        <h2 className={headCls}>Ordre du tour</h2>
+      <EditorCard
+        id="turn"
+        title="Tour de jeu"
+        icon={<ListOrdered className="size-4" aria-hidden />}
+        summary={countLabel(values.turnOrder.length, "étape")}
+        open={openCard === "turn"}
+        onToggle={toggleCard}
+      >
         {turn.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
             <Input placeholder="Titre de l'étape" required {...register(`turnOrder.${i}.title`)} />
@@ -320,11 +437,17 @@ export function PlayerAidEditor({
           </div>
         ))}
         <AddButton label="Ajouter une étape" onClick={() => turn.append({ title: "", summary: "", detail: "" })} />
-      </div>
+      </EditorCard>
 
       {/* Actions */}
-      <div className={sectionCls}>
-        <h2 className={headCls}>Actions</h2>
+      <EditorCard
+        id="actions"
+        title="Actions"
+        icon={<Zap className="size-4" aria-hidden />}
+        summary={countLabel(values.actions.length, "action")}
+        open={openCard === "actions"}
+        onToggle={toggleCard}
+      >
         {acts.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
             <Input placeholder="Nom de l'action" required {...register(`actions.${i}.name`)} />
@@ -369,11 +492,17 @@ export function PlayerAidEditor({
           </div>
         ))}
         <AddButton label="Ajouter une action" onClick={() => acts.append({ name: "", category: "principale", effect: "", cost: "", prereq: "", limit: "", commonMistake: "" })} />
-      </div>
+      </EditorCard>
 
       {/* Lexique */}
-      <div className={sectionCls}>
-        <h2 className={headCls}>Lexique</h2>
+      <EditorCard
+        id="lexicon"
+        title="Lexique"
+        icon={<BookOpen className="size-4" aria-hidden />}
+        summary={countLabel(values.lexicon.length, "terme")}
+        open={openCard === "lexicon"}
+        onToggle={toggleCard}
+      >
         {lex.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
             <Input placeholder="Terme" required {...register(`lexicon.${i}.term`)} />
@@ -383,11 +512,17 @@ export function PlayerAidEditor({
           </div>
         ))}
         <AddButton label="Ajouter un terme" onClick={() => lex.append({ term: "", definition: "", example: "" })} />
-      </div>
+      </EditorCard>
 
       {/* Icônes */}
-      <div className={sectionCls}>
-        <h2 className={headCls}>Icônes</h2>
+      <EditorCard
+        id="icons"
+        title="Icônes"
+        icon={<Shapes className="size-4" aria-hidden />}
+        summary={countLabel(values.icons.length, "icône")}
+        open={openCard === "icons"}
+        onToggle={toggleCard}
+      >
         {icons.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
             <div className="grid gap-2 sm:grid-cols-[5rem_1fr]">
@@ -400,11 +535,17 @@ export function PlayerAidEditor({
           </div>
         ))}
         <AddButton label="Ajouter une icône" onClick={() => icons.append({ glyph: "", label: "", category: "", meaning: "" })} />
-      </div>
+      </EditorCard>
 
       {/* Scoring */}
-      <div className={sectionCls}>
-        <h2 className={headCls}>Score / fin de partie</h2>
+      <EditorCard
+        id="score"
+        title="Score"
+        icon={<Trophy className="size-4" aria-hidden />}
+        summary={scoreSummary}
+        open={openCard === "score"}
+        onToggle={toggleCard}
+      >
         <div className="space-y-2 rounded-lg bg-card shadow-xs p-3">
           <div className="space-y-1.5">
             <Label htmlFor="scoringEnd">Conditions de fin (une par ligne)</Label>
@@ -423,11 +564,17 @@ export function PlayerAidEditor({
             <Input id="scoringTiebreak" {...register("scoringTiebreak")} />
           </div>
         </div>
-      </div>
+      </EditorCard>
 
       {/* FAQ */}
-      <div className={sectionCls}>
-        <h2 className={headCls}>FAQ / erreurs fréquentes</h2>
+      <EditorCard
+        id="faq"
+        title="Questions"
+        icon={<HelpCircle className="size-4" aria-hidden />}
+        summary={countLabel(values.faq.length, "question")}
+        open={openCard === "faq"}
+        onToggle={toggleCard}
+      >
         {faq.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
             <Input placeholder="Question" required {...register(`faq.${i}.q`)} />
@@ -436,15 +583,23 @@ export function PlayerAidEditor({
           </div>
         ))}
         <AddButton label="Ajouter une question" onClick={() => faq.append({ q: "", a: "" })} />
-      </div>
+      </EditorCard>
 
-      {/* Rappels mode table */}
-      <div className="space-y-1.5">
-        <Label htmlFor="tableNotes">Rappels « mode table » (une par ligne)</Label>
-        <Textarea id="tableNotes" rows={3} {...register("tableNotes")} />
-      </div>
+      <EditorCard
+        id="notes"
+        title="À ne pas oublier"
+        icon={<AlertTriangle className="size-4" aria-hidden />}
+        summary={countLabel(linesOf(values.tableNotes).length, "rappel")}
+        open={openCard === "notes"}
+        onToggle={toggleCard}
+      >
+        <div className="space-y-1.5">
+          <Label htmlFor="tableNotes">Un rappel par ligne</Label>
+          <Textarea id="tableNotes" rows={3} {...register("tableNotes")} />
+        </div>
+      </EditorCard>
 
-      <div className="flex gap-3">
+      <div className="mt-3 flex gap-3">
         <Button type="submit" disabled={isPending}>
           {isPending ? "Enregistrement…" : "Enregistrer"}
         </Button>
@@ -458,6 +613,70 @@ export function PlayerAidEditor({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Une fiche de l'éditeur. Repliée, son contenu reste monté : la saisie
+ *  en cours n'est pas perdue quand on passe à une autre. */
+function EditorCard({
+  id,
+  title,
+  icon,
+  summary,
+  open,
+  onToggle,
+  children,
+}: {
+  id: string;
+  title: string;
+  icon: React.ReactNode;
+  summary: string;
+  open: boolean;
+  onToggle: (id: string) => void;
+  children: React.ReactNode;
+}) {
+  const bodyId = `fiche-${id}`;
+  return (
+    <section
+      className={cn(
+        "rounded-xl border bg-card shadow-xs",
+        open && "border-mustard-500",
+      )}
+    >
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={bodyId}
+        onClick={() => onToggle(id)}
+        className="flex min-h-14 w-full items-center gap-3 px-4 text-left"
+      >
+        {icon}
+        <span className="min-w-0 flex-1 font-medium">{title}</span>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {summary}
+        </span>
+        <ChevronDown
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground transition-transform",
+            open && "rotate-180",
+          )}
+          aria-hidden
+        />
+      </button>
+      <div id={bodyId} hidden={!open} className="space-y-3 border-t p-4">
+        {children}
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onToggle(id)}
+          >
+            Terminer cette fiche
+          </Button>
+        </div>
+      </div>
+    </section>
   );
 }
 

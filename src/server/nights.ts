@@ -177,8 +177,8 @@ export async function getNightForGuest(
  *
  * Capture : changements de la soirée (recap/titre via updatedAt), des
  * participants (RSVP/contributions via updatedAt, inscriptions via count),
- * des jeux proposés (count + max createdAt) et des votes (count + max
- * createdAt). Retourne null si la soirée n'existe pas.
+ * des jeux proposés (count + max createdAt), des votes (count + max
+ * createdAt) et des réponses au sondage de date (count + max updatedAt). Retourne null si la soirée n'existe pas.
  */
 export async function getNightRevision(
   shareCode: string,
@@ -189,7 +189,7 @@ export async function getNightRevision(
   });
   if (!night) return null;
 
-  const [participants, nightGames, votes] = await Promise.all([
+  const [participants, nightGames, votes, dateVotes] = await Promise.all([
     db.participant.aggregate({
       where: { nightId: night.id },
       _count: { _all: true },
@@ -205,6 +205,11 @@ export async function getNightRevision(
       _count: { _all: true },
       _max: { createdAt: true },
     }),
+    db.nightDateVote.aggregate({
+      where: { option: { nightId: night.id } },
+      _count: { _all: true },
+      _max: { updatedAt: true },
+    }),
   ]);
 
   const ts = (d: Date | null | undefined) => (d ? d.getTime() : 0);
@@ -213,6 +218,7 @@ export async function getNightRevision(
     `${participants._count._all}:${ts(participants._max.updatedAt)}`,
     `${nightGames._count._all}:${ts(nightGames._max.createdAt)}`,
     `${votes._count._all}:${ts(votes._max.createdAt)}`,
+    `${dateVotes._count._all}:${ts(dateVotes._max.updatedAt)}`,
   ].join("|");
 }
 

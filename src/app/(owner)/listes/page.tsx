@@ -1,5 +1,5 @@
 // Mes listes — ce qui n'est pas (ou pas seulement) sur l'étagère : les
-// envies, les jeux prêtés et les extensions.
+// envies, les jeux prêtés, les extensions et les jeux partis.
 //
 // « Possédés » n'a pas d'onglet : c'est la ludothèque, filtrée sur
 // Collection. Un onglet de plus n'y ajouterait rien.
@@ -13,10 +13,16 @@ import { cn } from "@/lib/utils";
 import { WishList } from "@/components/lists/wish-list";
 import { ExtensionGroups } from "@/components/lists/extension-groups";
 import { LoanList } from "@/components/lists/loan-list";
+import { PartedList } from "@/components/lists/parted-list";
 import { LIST_KEYS, LIST_LABELS, listHref, parseListParam } from "@/lib/lists";
-import { listExtensionGroups, listWishes } from "@/server/lists";
+import {
+  listExtensionGroups,
+  listPartedGames,
+  listWishes,
+} from "@/server/lists";
 import { listActiveLoans } from "@/server/loans";
 import {
+  bringGameBackAction,
   returnLoanAction,
   toggleWishlistAction,
 } from "@/app/(owner)/library/[id]/actions";
@@ -32,17 +38,19 @@ type Props = {
 
 export default async function ListsPage({ searchParams }: Props) {
   const active = parseListParam((await searchParams).liste);
-  // Les trois listes à chaque fois : leurs compteurs s'affichent sur les
-  // onglets. Trois requêtes légères, en parallèle.
-  const [wishes, loans, groups] = await Promise.all([
+  // Toutes les listes à chaque fois : leurs compteurs s'affichent sur les
+  // onglets. Des requêtes légères, en parallèle.
+  const [wishes, loans, groups, parted] = await Promise.all([
     listWishes(),
     listActiveLoans(),
     listExtensionGroups(),
+    listPartedGames(),
   ]);
   const counts = {
     envies: wishes.length,
     prets: loans.length,
     extensions: groups.reduce((n, g) => n + g.extensions.length, 0),
+    partis: parted.length,
   };
 
   return (
@@ -50,8 +58,8 @@ export default async function ListsPage({ searchParams }: Props) {
       <header className="space-y-1">
         <h1 className="text-title font-semibold tracking-tight">Mes listes</h1>
         <p className="text-sm text-muted-foreground">
-          Les jeux qui te font envie, ceux que tu as prêtés, et les
-          extensions de ceux que tu as.
+          Les jeux qui te font envie, ceux que tu as prêtés, les extensions
+          de ceux que tu as, et ceux qui sont partis.
         </p>
       </header>
 
@@ -66,7 +74,7 @@ export default async function ListsPage({ searchParams }: Props) {
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
                     // 44 px : seuil de confort tactile.
-                    "flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-medium transition",
+                    "flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 text-sm font-medium transition sm:gap-1.5 sm:px-3",
                     isActive
                       ? "bg-mustard-100 text-mustard-900 dark:bg-mustard-900/40 dark:text-mustard-100"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground active:bg-muted",
@@ -98,6 +106,8 @@ export default async function ListsPage({ searchParams }: Props) {
         />
       ) : active === "prets" ? (
         <LoanList loans={loans} returnAction={returnLoanAction} />
+      ) : active === "partis" ? (
+        <PartedList games={parted} bringBackAction={bringGameBackAction} />
       ) : (
         <ExtensionGroups groups={groups} />
       )}

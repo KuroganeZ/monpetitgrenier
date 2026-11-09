@@ -32,6 +32,7 @@ function game(overrides: Partial<ExportGame> = {}): ExportGame {
     designer: "Michael Kiesling",
     bggId: 230802,
     createdAt: new Date("2026-01-15T10:00:00Z"),
+    partedAt: null,
     ...overrides,
   };
 }
@@ -106,6 +107,7 @@ describe("toCsv", () => {
       "N° BGG",
       "Lien BGG",
       "Ajouté le",
+      "Parti le",
     ]);
     expect(row.split(";")).toEqual([
       "Azul",
@@ -132,7 +134,17 @@ describe("toCsv", () => {
       "230802",
       "https://boardgamegeek.com/boardgame/230802",
       "2026-01-15",
+      "",
     ]);
+  });
+
+  it("dit qu'un jeu est parti, et quand", () => {
+    const [, row] = lines(
+      toCsv([game({ partedAt: new Date("2026-11-09T18:00:00Z") })]),
+    );
+    const cells = row.split(";");
+    expect(cells[1]).toBe("Parti");
+    expect(cells.at(-1)).toBe("2026-11-09");
   });
 
   it("écrit une envie avec sa priorité et un jeu manuel sans lien BGG", () => {
@@ -174,9 +186,7 @@ describe("toCsv", () => {
 
 describe("toJson", () => {
   it("garde des valeurs brutes : nombres, dates ISO, tags en tableau", () => {
-    const data = JSON.parse(
-      toJson([game()], new Date("2026-11-03T08:00:00Z")),
-    );
+    const data = JSON.parse(toJson([game()], new Date("2026-11-03T08:00:00Z")));
     expect(data.exportedAt).toBe("2026-11-03T08:00:00.000Z");
     expect(data.count).toBe(1);
     expect(data.games[0]).toMatchObject({

@@ -68,6 +68,9 @@ export function normalizeNightForDb(input: NightFormValues) {
   };
 }
 
+/** « Fixer cette date » : l'identifiant de la date retenue. */
+export const fixNightDateSchema = z.object({ optionId: z.string().min(1) });
+
 // ─── Score de partie (sur NightGame, après wasPlayed=true) ───
 //
 // Tous les champs sont optionnels : l'owner peut saisir progressivement

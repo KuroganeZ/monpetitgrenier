@@ -112,12 +112,14 @@ export function DatePollForm({ shareCode, options, disabled, action }: Props) {
                   <Button
                     key={item.value}
                     type="button"
-                    variant="outline"
+                    // « default » quand c'est choisi : la variante outline impose
+                    // son propre fond en sombre, et le choix ne se voyait plus.
+                    variant={selected ? "default" : "outline"}
                     disabled={disabled}
                     aria-pressed={selected}
                     className={cn(
-                      "min-h-11 w-full bg-card",
-                      selected && item.selectedClass,
+                      "min-h-11 w-full",
+                      selected ? item.selectedClass : "bg-card",
                     )}
                     onClick={() => answer(option.id, item.value, current)}
                   >

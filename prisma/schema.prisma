@@ -104,6 +104,10 @@ model Game {
   // Paramètres → « Mettre à jour depuis BGG ». Null = jeu manuel ou pas
   // encore assez noté sur BGG.
   bggRating   Float?
+  // Nombres de joueurs jugés idéaux par les votants BGG (sondage
+  // suggested_numplayers), ex. [3, 4]. Vide = jeu manuel, sondage trop peu
+  // voté, ou pas encore rafraîchi depuis Paramètres.
+  bestPlayers Int[]  @default([])
   minAge      Int?
 
   // Temps « logistiques » (V2 fiche-outil) : installation et explication,

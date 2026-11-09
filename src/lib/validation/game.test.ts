@@ -48,6 +48,7 @@ describe("bggDetailsToFormValues", () => {
     isExpansion: false,
     usersRated: 1000,
     bggRating: 7.4,
+    bestPlayers: [],
     description: "Des trains.",
     imageUrl: "https://example.com/ttr.jpg",
     thumbnailUrl: "https://example.com/ttr-t.jpg",

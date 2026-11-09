@@ -4,6 +4,23 @@ export function formatPlayers(min: number, max: number): string {
   return min === max ? `${min}` : `${min}–${max}`;
 }
 
+/**
+ * Les nombres idéaux, lisibles à la suite de « Idéal à » : [3, 4] → « 3–4 »,
+ * [3, 5] → « 3 ou 5 ». null s'il n'y en a pas.
+ */
+export function formatBestPlayers(best: number[]): string | null {
+  if (best.length === 0) return null;
+  const runs: [number, number][] = [];
+  for (const n of best) {
+    const last = runs.at(-1);
+    if (last && n === last[1] + 1) last[1] = n;
+    else runs.push([n, n]);
+  }
+  const labels = runs.map(([from, to]) => formatPlayers(from, to));
+  const end = labels.pop();
+  return labels.length > 0 ? `${labels.join(", ")} ou ${end}` : (end ?? null);
+}
+
 export function formatPlayersLong(min: number, max: number): string {
   return min === max ? `${min} joueur` : `${min} à ${max} joueurs`;
 }

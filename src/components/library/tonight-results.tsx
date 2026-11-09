@@ -17,6 +17,7 @@ import { TonightSheet } from "@/components/library/tonight-sheet";
 import { formatPlayers } from "@/lib/format-game";
 import {
   explainPick,
+  isIdealTonight,
   tonightSummary,
   tonightTimeLabel,
   type PickReason,
@@ -186,6 +187,11 @@ export function TonightResults({
                         >
                           {reason.label}
                         </span>
+                        {isIdealTonight(g, query.players) ? (
+                          <span className="rounded-sm bg-sapin-100 px-1.5 py-0.5 font-semibold text-sapin-800 dark:bg-sapin-950 dark:text-sapin-200">
+                            Idéal à {query.players}
+                          </span>
+                        ) : null}
                       </span>
                     </span>
                   </Link>

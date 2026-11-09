@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { computeCostPerPlay, formatPrice } from "./format-game";
+import {
+  computeCostPerPlay,
+  formatBestPlayers,
+  formatPrice,
+} from "./format-game";
 
 // Intl insère une espace insécable avant € (et comme séparateur de
 // milliers) : on normalise pour des assertions lisibles.
@@ -59,5 +63,25 @@ describe("computeCostPerPlay", () => {
     if (result.kind === "value") {
       expect(norm(result.perPlay)).toBe("34,90 €");
     }
+  });
+});
+
+describe("formatBestPlayers", () => {
+  it("ne dit rien sans nombre idéal", () => {
+    expect(formatBestPlayers([])).toBeNull();
+  });
+
+  it("écrit un nombre seul", () => {
+    expect(formatBestPlayers([4])).toBe("4");
+  });
+
+  it("resserre les nombres qui se suivent", () => {
+    expect(formatBestPlayers([3, 4])).toBe("3–4");
+    expect(formatBestPlayers([2, 3, 4])).toBe("2–4");
+  });
+
+  it("sépare les nombres isolés", () => {
+    expect(formatBestPlayers([3, 5])).toBe("3 ou 5");
+    expect(formatBestPlayers([2, 4, 5, 7])).toBe("2, 4–5 ou 7");
   });
 });

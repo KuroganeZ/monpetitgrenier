@@ -396,3 +396,36 @@ describe("drawAnother", () => {
     expect(drawAnother(1, 0, () => 0.9)).toBe(0);
   });
 });
+
+describe("nombre de joueurs idéal", () => {
+  const query = {
+    players: 4,
+    maxMinutes: null,
+    mood: "tous",
+    envie: "tous",
+  } as const;
+
+  it("fait remonter un jeu idéal à ce nombre, sans exclure les autres", () => {
+    const ids = pickTonight(
+      [
+        game({ id: "autre", bestPlayers: [2] }),
+        game({ id: "sans-sondage" }),
+        game({ id: "ideal", bestPlayers: [3, 4] }),
+      ],
+      query,
+    ).map((g) => g.id);
+    expect(ids[0]).toBe("ideal");
+    expect(ids).toHaveLength(3);
+  });
+
+  it("laisse passer l'envie du soir avant", () => {
+    const ids = pickTonight(
+      [
+        game({ id: "ideal-connu", bestPlayers: [4] }),
+        game({ id: "neuf", neverPlayed: true }),
+      ],
+      { ...query, envie: "nouveaute" },
+    ).map((g) => g.id);
+    expect(ids).toEqual(["neuf", "ideal-connu"]);
+  });
+});

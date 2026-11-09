@@ -14,6 +14,7 @@ import {
   BookmarkPlus,
   Clock,
   Dices,
+  ThumbsUp,
   ExternalLink,
   Handshake,
   Puzzle,
@@ -24,7 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { TagBadge } from "@/components/game/tag-badge";
-import { formatPrice } from "@/lib/format-game";
+import { formatBestPlayers, formatPrice } from "@/lib/format-game";
 import { formatLoanAge, loanAge } from "@/lib/loans";
 import { WISH_PRIORITY_LABELS } from "@/lib/wishes";
 import type { GameWithNote } from "@/server/games";
@@ -68,6 +69,7 @@ export function GameDetailHero({
   primaryActions,
   showLibraryLinks = true,
 }: Props) {
+  const idealAt = formatBestPlayers(game.bestPlayers);
   // Jamais sorti : ni partie au journal, ni « déjà joué avant ». Sans
   // objet pour un jeu de la wishlist, qu'on n'a pas encore.
   const neverPlayed = !game.wishlist && totalPlayed === 0 && !game.playedBefore;
@@ -263,6 +265,12 @@ export function GameDetailHero({
                   <Users className="size-3" />
                   Jouable à {game.maxPlayers}
                 </Link>
+                {idealAt ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-input bg-background px-2.5 py-0.5 text-xs font-normal text-muted-foreground">
+                    <ThumbsUp className="size-3" aria-hidden />
+                    Idéal à {idealAt}
+                  </span>
+                ) : null}
                 {game.durationMax != null || game.durationMin != null
                   ? (() => {
                       const d = game.durationMax ?? game.durationMin!;

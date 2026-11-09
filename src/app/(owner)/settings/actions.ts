@@ -236,6 +236,7 @@ export async function refreshFromBggAction(): Promise<
       const newThumb = g.thumbnailUrl == null && d.thumbnailUrl ? d.thumbnailUrl : undefined;
       await updateGameFromBgg(g.id, {
         bggRating: d.bggRating,
+        bestPlayers: d.bestPlayers,
         thumbnailUrl: newThumb,
       });
       if (d.bggRating != null) rated++;

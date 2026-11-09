@@ -227,7 +227,12 @@ async function findFreeSlug(base: string): Promise<string> {
 export async function createGame(
   input: GameFormValues,
   ownerId: string,
-  bgg?: { bggId: number; bggRating: number | null; thumbnailUrl: string | null },
+  bgg?: {
+    bggId: number;
+    bggRating: number | null;
+    bestPlayers: number[];
+    thumbnailUrl: string | null;
+  },
 ): Promise<{ id: string }> {
   const data = normalizeForDb(input);
   const slug = await findFreeSlug(slugify(data.name));
@@ -243,6 +248,7 @@ export async function createGame(
         source: bgg ? GameSource.BGG : GameSource.MANUAL,
         bggId: bgg?.bggId,
         bggRating: bgg?.bggRating,
+        bestPlayers: bgg?.bestPlayers,
         thumbnailUrl: bgg?.thumbnailUrl,
         minPlayers: data.minPlayers,
         maxPlayers: data.maxPlayers,
@@ -429,12 +435,16 @@ export async function listBggGames(): Promise<
 
 /**
  * Rafraîchit ce qui vient de BGG sans toucher aux saisies perso : la note
- * BGG, et la vignette seulement si elle manquait (jeux importés avant la
+ * BGG, les nombres de joueurs idéaux, et la vignette seulement si elle manquait (jeux importés avant la
  * colonne thumbnailUrl).
  */
 export async function updateGameFromBgg(
   id: string,
-  data: { bggRating: number | null; thumbnailUrl?: string },
+  data: {
+    bggRating: number | null;
+    bestPlayers: number[];
+    thumbnailUrl?: string;
+  },
 ): Promise<void> {
   await db.game.update({ where: { id }, data });
 }
@@ -511,6 +521,7 @@ export async function createGameFromBgg(
       durationMax: details.maxPlayTime,
       complexity: details.complexity,
       bggRating: details.bggRating,
+      bestPlayers: details.bestPlayers,
       minAge: details.minAge,
       description: details.description,
       imageUrl: details.imageUrl,

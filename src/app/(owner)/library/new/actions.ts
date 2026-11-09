@@ -147,6 +147,7 @@ export async function importFromBggAction(
     const { id } = await createGame(parsed.data, session.user.id, {
       bggId,
       bggRating: details.bggRating,
+      bestPlayers: details.bestPlayers,
       thumbnailUrl: keepsBggImage ? details.thumbnailUrl : null,
     });
     if (parent.data) await linkAsExtension(parent.data, id);

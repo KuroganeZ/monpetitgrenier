@@ -31,6 +31,8 @@ export type TonightGame = {
   complexity: number | null;
   durationMin: number | null;
   durationMax: number | null;
+  /** Nombres de joueurs jugés idéaux par les votants BGG. */
+  bestPlayers?: number[];
   /** Temps d'installation saisi sur la fiche, en minutes. */
   setupMinutes?: number | null;
   /** Temps d'explication saisi sur la fiche, en minutes. */
@@ -220,6 +222,11 @@ export function tonightTimeLabel(g: TonightGame): string | null {
   return `${play} min`;
 }
 
+/** Le jeu est-il jugé idéal à ce nombre de joueurs ? Ça remonte, sans exclure. */
+export function isIdealTonight(g: TonightGame, players: number): boolean {
+  return g.bestPlayers?.includes(players) ?? false;
+}
+
 /**
  * Tire un indice parmi `count`, sans retomber sur le précédent : « Relancer »
  * doit toujours changer de jeu quand il y en a au moins deux.
@@ -266,6 +273,8 @@ export function pickTonight<G extends TonightGame>(
         ? !g.neverPlayed
         : true;
 
+  const ideal = (g: TonightGame) => isIdealTonight(g, q.players);
+
   const toEvaluation = (g: TonightGame): GameEvaluation => ({
     ...g,
     nightGameId: g.id,
@@ -279,6 +288,7 @@ export function pickTonight<G extends TonightGame>(
     const pa = preferred(a);
     const pb = preferred(b);
     if (pa !== pb) return pa ? -1 : 1;
+    if (ideal(a) !== ideal(b)) return ideal(a) ? -1 : 1;
     if (q.envie === "sur") {
       const diff = (b.rating ?? UNRATED) - (a.rating ?? UNRATED);
       if (diff !== 0) return diff;

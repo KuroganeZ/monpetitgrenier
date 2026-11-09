@@ -224,6 +224,8 @@ export default async function LudothequePage({ searchParams }: Props) {
               complexity: g.complexity,
               durationMin: g.durationMin,
               durationMax: g.durationMax,
+              setupMinutes: g.setupMinutes,
+              explainMinutes: g.explainMinutes,
               neverPlayed: neverPlayed(g.id),
               isRecentlyPlayed: playContext.recentlyPlayedGameIds.has(g.id),
               lastPlayedAt: agg?.lastPlayedAt ?? null,

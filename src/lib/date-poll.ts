@@ -23,3 +23,22 @@ export function tallyAnswers(answers: Rsvp[]): {
   const count = (value: Rsvp) => answers.filter((a) => a === value).length;
   return { yes: count("YES"), maybe: count("MAYBE"), no: count("NO") };
 }
+
+/**
+ * La date qui rassemble le plus : le plus de oui, puis le plus de si besoin,
+ * puis la plus proche (les dates arrivent triées). null sans aucune réponse
+ * positive : mettre une date en avant n'aurait alors aucun sens.
+ */
+export function bestDateOptionId(
+  options: { id: string; answers: Rsvp[] }[],
+): string | null {
+  let best: { id: string; yes: number; maybe: number } | null = null;
+  for (const option of options) {
+    const { yes, maybe } = tallyAnswers(option.answers);
+    if (yes + maybe === 0) continue;
+    if (!best || yes > best.yes || (yes === best.yes && maybe > best.maybe)) {
+      best = { id: option.id, yes, maybe };
+    }
+  }
+  return best?.id ?? null;
+}

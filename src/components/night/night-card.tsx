@@ -30,6 +30,8 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
   const maybeCount = night.participants.filter(
     (p) => p.rsvp === "MAYBE",
   ).length;
+  // Pendant le sondage, « oui » ne dirait pas à quelle date.
+  const answered = night.participants.filter((p) => p.rsvp != null).length;
   const gamesCount = night._count.nightGames;
   const moreGames = gamesCount - night.nightGames.length;
   const isNext = variant === "next";
@@ -90,12 +92,13 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
           {/* Qui vient : les personnages, puis le compte en toutes lettres
               (la pile seule ne dit rien à un lecteur d'écran). */}
           <span className="flex items-center gap-2 text-sm">
-            {yesNames.length > 0 ? (
+            {yesNames.length > 0 && !night.datePending ? (
               <PlayerAvatarStack names={yesNames} size={26} max={4} />
             ) : null}
             <span className="tabular-nums">
-              {yesNames.length} oui
-              {maybeCount > 0 ? ` · ${maybeCount} peut-être` : ""}
+              {night.datePending
+                ? `${answered} réponse${answered > 1 ? "s" : ""}`
+                : `${yesNames.length} oui${maybeCount > 0 ? ` · ${maybeCount} peut-être` : ""}`}
             </span>
           </span>
 

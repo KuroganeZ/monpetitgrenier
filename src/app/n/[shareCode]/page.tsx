@@ -187,24 +187,27 @@ export default async function GuestNightPage({ params }: Props) {
             ) : null}
           </div>
         </div>
-        <div className="space-y-3 px-5 py-4">
-          {night.description ? (
-            <p className="text-sm text-foreground">{night.description}</p>
-          ) : null}
-          {night.datePending ? null : !isOver ? (
-            <a
-              href={`/n/${shareCode}/calendar`}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              <CalendarPlus />
-              Ajouter à mon calendrier
-            </a>
-          ) : (
-            <p className="text-xs italic text-muted-foreground">
-              Cette soirée est terminée — tu ne peux plus modifier ta réponse.
-            </p>
-          )}
-        </div>
+        {/* Sans mot d'accueil, un sondage n'a rien à mettre ici. */}
+        {night.description || !night.datePending ? (
+          <div className="space-y-3 px-5 py-4">
+            {night.description ? (
+              <p className="text-sm text-foreground">{night.description}</p>
+            ) : null}
+            {night.datePending ? null : !isOver ? (
+              <a
+                href={`/n/${shareCode}/calendar`}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <CalendarPlus />
+                Ajouter à mon calendrier
+              </a>
+            ) : (
+              <p className="text-xs italic text-muted-foreground">
+                Cette soirée est terminée — tu ne peux plus modifier ta réponse.
+              </p>
+            )}
+          </div>
+        ) : null}
       </header>
 
       {/* 1. Ta présence — toujours en premier, c'est la porte d'entrée. */}
@@ -228,9 +231,7 @@ export default async function GuestNightPage({ params }: Props) {
                 disabled={isOver}
                 action={setDateAnswerAction}
                 options={poll.map((option) => {
-                  const tally = tallyAnswers(
-                    option.votes.map((v) => v.answer),
-                  );
+                  const tally = tallyAnswers(option.votes.map((v) => v.answer));
                   return {
                     id: option.id,
                     label: formatNightDate(option.date),
@@ -368,7 +369,8 @@ export default async function GuestNightPage({ params }: Props) {
                 );
                 return totalDuration != null ? (
                   <span className="text-xs font-normal normal-case tracking-normal text-muted-foreground">
-                    · ~{formatMinutesAsDuration(totalDuration)} si on joue à tout
+                    · ~{formatMinutesAsDuration(totalDuration)} si on joue à
+                    tout
                   </span>
                 ) : null;
               })()}
@@ -386,31 +388,33 @@ export default async function GuestNightPage({ params }: Props) {
             {/* CTA "Propose un jeu de la biblio" — visible si l'invité peut
                 (RSVP YES/MAYBE + soirée non terminée). Une fois proposé, le
                 CTA est remplacé par un bandeau "Tu as proposé X — Retirer". */}
-            {!isOver ? (() => {
-              const myProposedNightGame = night.nightGames.find(
-                (ng) => ng.proposedByParticipant?.id === me.id,
-              );
-              const myProposal = myProposedNightGame
-                ? {
-                    nightGameId: myProposedNightGame.id,
-                    gameName: myProposedNightGame.game.name,
-                  }
-                : null;
-              const canPropose = me.rsvp === "YES" || me.rsvp === "MAYBE";
-              const cannotProposeReason =
-                "Réponds oui ou peut-être ci-dessus pour proposer un jeu.";
-              return (
-                <GuestProposeGameDialog
-                  shareCode={shareCode}
-                  availableGames={availableGames}
-                  myProposal={myProposal}
-                  canPropose={canPropose}
-                  cannotProposeReason={cannotProposeReason}
-                  proposeAction={guestProposeGameAction}
-                  unproposeAction={guestUnproposeGameAction}
-                />
-              );
-            })() : null}
+            {!isOver
+              ? (() => {
+                  const myProposedNightGame = night.nightGames.find(
+                    (ng) => ng.proposedByParticipant?.id === me.id,
+                  );
+                  const myProposal = myProposedNightGame
+                    ? {
+                        nightGameId: myProposedNightGame.id,
+                        gameName: myProposedNightGame.game.name,
+                      }
+                    : null;
+                  const canPropose = me.rsvp === "YES" || me.rsvp === "MAYBE";
+                  const cannotProposeReason =
+                    "Réponds oui ou peut-être ci-dessus pour proposer un jeu.";
+                  return (
+                    <GuestProposeGameDialog
+                      shareCode={shareCode}
+                      availableGames={availableGames}
+                      myProposal={myProposal}
+                      canPropose={canPropose}
+                      cannotProposeReason={cannotProposeReason}
+                      proposeAction={guestProposeGameAction}
+                      unproposeAction={guestUnproposeGameAction}
+                    />
+                  );
+                })()
+              : null}
 
             {night.nightGames.length > 0 &&
             !isOver &&
@@ -442,8 +446,7 @@ export default async function GuestNightPage({ params }: Props) {
                   const cannotVoteReason = isOver
                     ? "Cette soirée est terminée."
                     : "Réponds oui ou peut-être pour voter.";
-                  const isMyProposal =
-                    ng.proposedByParticipant?.id === me.id;
+                  const isMyProposal = ng.proposedByParticipant?.id === me.id;
                   return (
                     <ProposedGameCard
                       key={ng.id}

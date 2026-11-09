@@ -94,4 +94,26 @@ test("un invité répond à chaque date", async ({ page, browser }) => {
       .getByRole("button", { name: "Oui" }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(guest.getByRole("link", { name: /calendrier/ })).toHaveCount(0);
+
+  // L'organisateur voit qui peut venir, et fixe la date.
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("Choisir la date")).toBeVisible();
+  await expect(page.getByText("En tête")).toHaveCount(1);
+  await page
+    .getByRole("button", { name: /Fixer cette date : .*3 avril/ })
+    .click();
+  await page.getByRole("button", { name: "Oui, fixer" }).click();
+  await expect(page.getByText("Choisir la date")).toHaveCount(0);
+  await expect(page.getByText("à choisir")).toHaveCount(0);
+
+  // Pour l'invité, sa réponse à cette date est devenue sa présence.
+  await guest.reload();
+  await expect(
+    guest.getByText("Tu viens à cette soirée ?").first(),
+  ).toBeVisible();
+  await expect(guest.getByRole("button", { name: "Oui" })).toHaveClass(
+    /bg-sapin-600/,
+  );
+  await expect(guest.getByRole("link", { name: /calendrier/ })).toBeVisible();
 });

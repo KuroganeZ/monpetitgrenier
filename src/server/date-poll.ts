@@ -61,3 +61,51 @@ export async function answerDateOption(input: {
   );
   return true;
 }
+
+/**
+ * Fixe la date : la soirée prend cette date, chaque réponse devient une
+ * présence, et le sondage disparaît. Qui n'a pas répondu à cette date-là
+ * repart sans présence, et se verra poser la question. Comme pour un RSVP
+ * classique, un non efface les votes de jeux. false si la date n'existe plus.
+ */
+export async function fixNightDate(
+  nightId: string,
+  optionId: string,
+): Promise<boolean> {
+  const option = await db.nightDateOption.findFirst({
+    where: { id: optionId, nightId },
+    select: {
+      date: true,
+      votes: { select: { participantId: true, answer: true } },
+    },
+  });
+  if (!option) return false;
+
+  const idsFor = (answer: Rsvp) =>
+    option.votes.filter((v) => v.answer === answer).map((v) => v.participantId);
+  const setPresence = (answer: Rsvp) =>
+    db.participant.updateMany({
+      where: { id: { in: idsFor(answer) } },
+      data: { rsvp: answer },
+    });
+
+  await db.$transaction([
+    db.night.update({
+      where: { id: nightId },
+      data: { date: option.date, datePending: false },
+    }),
+    db.participant.updateMany({
+      where: {
+        nightId,
+        id: { notIn: option.votes.map((v) => v.participantId) },
+      },
+      data: { rsvp: null },
+    }),
+    setPresence("YES"),
+    setPresence("MAYBE"),
+    setPresence("NO"),
+    db.vote.deleteMany({ where: { participantId: { in: idsFor("NO") } } }),
+    db.nightDateOption.deleteMany({ where: { nightId } }),
+  ]);
+  return true;
+}

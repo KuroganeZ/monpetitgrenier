@@ -38,10 +38,13 @@ import { hasNightStarted, isNightOver } from "@/lib/night-window";
 import { computeRecommendation } from "@/lib/recommendation";
 import { cn } from "@/lib/utils";
 import { getNightForOwner, listGamesNotInNight } from "@/server/nights";
+import { getDatePoll } from "@/server/date-poll";
+import { DatePollRecap } from "@/components/night/date-poll-recap";
 import { getRecommendationContext } from "@/server/recommendation-context";
 import {
   cloneNightAction,
   deleteNightAction,
+  fixNightDateAction,
   proposeGameAction,
   renameParticipantAction,
   setNightGamePlayedAction,
@@ -82,8 +85,9 @@ export default async function OwnerNightDetailPage({ params }: Props) {
   const { id } = await params;
   // Parallélisé : night.id === id, donc listGamesNotInNight(id) n'a pas
   // besoin d'attendre la résolution de night. Auth() aussi en parallèle.
-  const [night, availableGames, session, recoContext] = await Promise.all([
+  const [night, poll, availableGames, session, recoContext] = await Promise.all([
     getNightForOwner(id),
+    getDatePoll(id),
     listGamesNotInNight(id),
     auth(),
     getRecommendationContext(),
@@ -161,6 +165,19 @@ export default async function OwnerNightDetailPage({ params }: Props) {
     </section>
   );
 
+  const pollSection =
+    night.datePending && poll.length > 0 ? (
+      <section key="poll" className="space-y-3">
+        <PhaseTitle step={null} label="Choisir la date" />
+        <DatePollRecap
+          nightId={night.id}
+          options={poll}
+          participants={night.participants}
+          fixAction={fixNightDateAction}
+        />
+      </section>
+    ) : null;
+
   const participantsSection = (
     <section key="participants" className="space-y-3">
       <PhaseTitle
@@ -173,7 +190,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           </span>
         }
         detail={
-          night.participants.length > 0 ? (
+          night.participants.length > 0 && !night.datePending ? (
             <span className="text-xs font-normal normal-case tracking-normal text-muted-foreground">
               {yesCount} oui · {maybeCount} peut-être
             </span>
@@ -201,7 +218,8 @@ export default async function OwnerNightDetailPage({ params }: Props) {
                       action={renameParticipantAction.bind(null, night.id, p.id)}
                     />
                   </span>
-                  <RsvpBadge rsvp={p.rsvp} />
+                  {/* Pendant le sondage, le détail par date est au-dessus. */}
+                  {night.datePending ? null : <RsvpBadge rsvp={p.rsvp} />}
                   {p.lastSeenAt ? (
                     <span className="text-xs text-muted-foreground">
                       · {formatRelativeTime(p.lastSeenAt)}
@@ -370,8 +388,14 @@ export default async function OwnerNightDetailPage({ params }: Props) {
       </header>
 
       {hasStarted
-        ? [recapSection, prepareSection, participantsSection, shareSection]
-        : [shareSection, participantsSection, prepareSection]}
+        ? [
+            pollSection,
+            recapSection,
+            prepareSection,
+            participantsSection,
+            shareSection,
+          ]
+        : [shareSection, pollSection, participantsSection, prepareSection]}
     </div>
   );
 }

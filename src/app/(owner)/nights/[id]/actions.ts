@@ -16,12 +16,14 @@ import {
   setNightRecap,
 } from "@/server/nights";
 import {
+  fixNightDateSchema,
   nightGameScoreSchema,
   normalizeNightGameScoreForDb,
 } from "@/lib/validation/night";
 import { joinNightSchema } from "@/lib/validation/participant";
 import { gameIdsSchema } from "@/lib/validation/bulk";
 import { renameParticipant } from "@/server/participants";
+import { fixNightDate } from "@/server/date-poll";
 import { logger } from "@/lib/logger";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
@@ -99,6 +101,29 @@ export async function renameParticipantAction(
  * Retourne l'id de la nouvelle soirée pour que le client puisse y
  * naviguer.
  */
+export async function fixNightDateAction(
+  nightId: string,
+  optionId: string,
+): Promise<ActionResult> {
+  const ctx = await requireOwnership(nightId);
+  if (!ctx.ok) return ctx;
+
+  const parsed = fixNightDateSchema.safeParse({ optionId });
+  if (!parsed.success) return { ok: false, error: "Date invalide." };
+
+  try {
+    const fixed = await fixNightDate(nightId, parsed.data.optionId);
+    if (!fixed) return { ok: false, error: "Cette date n'est plus proposée." };
+    revalidatePath("/");
+    revalidatePath("/nights");
+    revalidatePath(`/nights/${nightId}`);
+    return { ok: true };
+  } catch (err) {
+    logger.error("fixNightDateAction", { err });
+    return { ok: false, error: "Erreur lors de l'enregistrement. Réessaie." };
+  }
+}
+
 export async function cloneNightAction(
   sourceNightId: string,
   newDateIso: string,

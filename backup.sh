@@ -64,6 +64,16 @@ if ! scp -O -q -P "$NAS_PORT" "$NAS_HOST:$file" "$LOCAL_DIR/"; then
 fi
 printf '\033[32m   OK  %s\033[0m\n' "$LOCAL_DIR/$(basename "$file")"
 
+# Les livrets PDF ne sont pas dans la base. rsync ne recopie que les
+# nouveaux, et ne supprime rien ici : un livret retiré par erreur reste
+# récupérable. Un échec n'annule pas la sauvegarde de la base, qui a réussi.
+echo "-> Copie des livrets de règles..."
+if rsync -a -e "ssh -p $NAS_PORT" "$NAS_HOST:$REMOTE_DIR/rulebooks/" "$LOCAL_DIR/livrets/" 2>/dev/null; then
+  printf '\033[32m   OK  %s\033[0m\n' "$LOCAL_DIR/livrets"
+else
+  printf '\033[33m   !   livrets non copiés (dossier absent ou rsync en échec)\033[0m\n'
+fi
+
 # Rotation locale : les $KEEP plus récentes suffisent. Les noms de dump
 # n'ont pas d'espace (monpetitgrenier-AAAAMMJJ-HHMMSS.sql.gz).
 ls -t "$LOCAL_DIR"/monpetitgrenier-*.sql.gz 2>/dev/null |

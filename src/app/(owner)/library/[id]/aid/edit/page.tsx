@@ -7,7 +7,9 @@ import { ArrowLeft } from "lucide-react";
 import { getGameById } from "@/server/games";
 import { getPlayerAid } from "@/server/player-aid";
 import { PlayerAidEditor } from "@/components/player-aid/player-aid-editor";
-import { savePlayerAidAction } from "./actions";
+import { RulebookManager } from "@/components/player-aid/rulebook-manager";
+import { listRulebooks } from "@/server/rulebooks";
+import { deleteRulebookAction, savePlayerAidAction } from "./actions";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -34,6 +36,12 @@ export default async function EditPlayerAidPage({ params }: Props) {
         gameName={game.name}
         aid={aid}
         action={savePlayerAidAction}
+      />
+
+      <RulebookManager
+        gameId={game.id}
+        rulebooks={await listRulebooks(game.id)}
+        deleteAction={deleteRulebookAction}
       />
     </div>
   );

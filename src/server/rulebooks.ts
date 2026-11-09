@@ -1,0 +1,140 @@
+// Livrets de règles en PDF. SEUL module autorisé à toucher à leurs fichiers
+// et à leur table (cf. CLAUDE.md, couches).
+//
+// Le fichier vit sur le disque, sous un nom aléatoire : jamais celui envoyé
+// par le navigateur, qui ne sert qu'au téléchargement. En base, sa fiche.
+// Sur le NAS, le dossier est monté dans le conteneur (docker-compose.yml).
+
+import "server-only";
+import { createReadStream } from "node:fs";
+import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+import { Readable } from "node:stream";
+import { db } from "@/lib/db";
+import { MAX_RULEBOOKS_PER_GAME } from "@/lib/validation/rulebook";
+
+function rulebooksDir(): string {
+  return process.env.RULEBOOKS_DIR ?? path.join(process.cwd(), ".rulebooks");
+}
+
+function filePath(storedName: string): string {
+  return path.join(rulebooksDir(), storedName);
+}
+
+export async function listRulebooks(gameId: string) {
+  return db.gameRulebook.findMany({
+    where: { gameId },
+    orderBy: { uploadedAt: "asc" },
+    select: { id: true, title: true, sizeBytes: true },
+  });
+}
+
+export type RulebookSummary = Awaited<ReturnType<typeof listRulebooks>>[number];
+
+export async function addRulebook(input: {
+  gameId: string;
+  title: string;
+  fileName: string;
+  bytes: Uint8Array;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { gameId, title, fileName, bytes } = input;
+  const game = await db.game.findUnique({
+    where: { id: gameId },
+    select: { _count: { select: { rulebooks: true } } },
+  });
+  if (!game) return { ok: false, error: "Jeu introuvable." };
+  if (game._count.rulebooks >= MAX_RULEBOOKS_PER_GAME) {
+    return {
+      ok: false,
+      error: `${MAX_RULEBOOKS_PER_GAME} livrets maximum par jeu.`,
+    };
+  }
+
+  const storedName = `${randomUUID()}.pdf`;
+  await mkdir(rulebooksDir(), { recursive: true });
+  await writeFile(filePath(storedName), bytes);
+  try {
+    await db.gameRulebook.create({
+      data: {
+        gameId,
+        title,
+        fileName,
+        storedName,
+        sizeBytes: bytes.byteLength,
+      },
+    });
+  } catch (err) {
+    await rm(filePath(storedName), { force: true });
+    throw err;
+  }
+  return { ok: true };
+}
+
+/** Le jeu du livret retiré, ou null s'il n'existe plus. */
+export async function deleteRulebook(
+  id: string,
+): Promise<{ gameId: string } | null> {
+  const row = await db.gameRulebook.findUnique({
+    where: { id },
+    select: { gameId: true, storedName: true },
+  });
+  if (!row) return null;
+  await db.gameRulebook.delete({ where: { id } });
+  await rm(filePath(row.storedName), { force: true });
+  return { gameId: row.gameId };
+}
+
+/** Les fichiers de ces jeux, à relever AVANT de les supprimer de la base. */
+export async function listRulebookFiles(gameIds: string[]): Promise<string[]> {
+  const rows = await db.gameRulebook.findMany({
+    where: { gameId: { in: gameIds } },
+    select: { storedName: true },
+  });
+  return rows.map((r) => r.storedName);
+}
+
+export async function removeRulebookFiles(
+  storedNames: string[],
+): Promise<void> {
+  await Promise.all(
+    storedNames.map((name) => rm(filePath(name), { force: true })),
+  );
+}
+
+const FILE_SELECT = { fileName: true, storedName: true } as const;
+
+export async function getRulebookFile(id: string) {
+  return db.gameRulebook.findUnique({ where: { id }, select: FILE_SELECT });
+}
+
+/** Un livret, seulement si son jeu est proposé à cette soirée. */
+export async function getRulebookFileForGuest(id: string, shareCode: string) {
+  return db.gameRulebook.findFirst({
+    where: { id, game: { nightGames: { some: { night: { shareCode } } } } },
+    select: FILE_SELECT,
+  });
+}
+
+/** Sert le PDF au navigateur, qui l'ouvre dans sa propre visionneuse. */
+export async function rulebookResponse(file: {
+  fileName: string;
+  storedName: string;
+}): Promise<Response> {
+  const target = filePath(file.storedName);
+  const info = await stat(target).catch(() => null);
+  if (!info) return new Response("Fichier introuvable", { status: 404 });
+
+  return new Response(
+    Readable.toWeb(createReadStream(target)) as ReadableStream,
+    {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Length": String(info.size),
+        "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+        "Cache-Control": "private, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
+      },
+    },
+  );
+}

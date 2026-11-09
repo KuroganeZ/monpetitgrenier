@@ -333,7 +333,9 @@ export async function suggestPlayersForGame(
 ): Promise<{ id: string; name: string }[]> {
   const lastPlay = await db.play.findFirst({
     where: { gameId, scores: { some: {} } },
-    orderBy: { playedAt: "desc" },
+    // Une partie saisie après coup n'a qu'une date : à égalité le même soir,
+    // c'est la dernière enregistrée qui compte (la revanche en dépend).
+    orderBy: [{ playedAt: "desc" }, { createdAt: "desc" }],
     select: {
       scores: {
         select: { player: { select: { id: true, name: true } } },

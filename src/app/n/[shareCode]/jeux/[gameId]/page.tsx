@@ -35,6 +35,8 @@ import { GUEST_TAB_KEYS, parseGameTab } from "@/lib/game-detail-tabs";
 import { formatDuration, formatPlayersLong } from "@/lib/format-game";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { RateLimited } from "@/components/shared/rate-limited";
+import { RulebookLinks } from "@/components/player-aid/rulebook-links";
+import { listRulebooks } from "@/server/rulebooks";
 import { getGameForGuest } from "@/server/games";
 import { getNightForGuest } from "@/server/nights";
 
@@ -82,6 +84,7 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
     getGameForGuest(shareCode, gameId),
   ]);
   if (!night || !game) notFound();
+  const rulebooks = await listRulebooks(game.id);
 
   const activeTab = parseGameTab(sp.onglet, GUEST_TAB_KEYS);
   const pathname = `/n/${shareCode}/jeux/${gameId}`;
@@ -296,6 +299,13 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
                   Ouvrir l&apos;aide
                 </Link>
               </section>
+            ) : null}
+
+            {rulebooks.length > 0 ? (
+              <RulebookLinks
+                rulebooks={rulebooks}
+                hrefFor={(bookId) => `/n/${shareCode}/livrets/${bookId}`}
+              />
             ) : null}
 
             {!game.rules && !game.aidShareCode ? (

@@ -7,7 +7,10 @@
 // encore possible, sans changer les requêtes qui trient par date.
 
 import "server-only";
+import type { Rsvp } from "@prisma/client";
 import { db } from "@/lib/db";
+import { bestAnswer } from "@/lib/date-poll";
+import { setParticipantRsvp } from "@/server/participants";
 
 /** Les dates proposées, de la plus proche à la plus lointaine. Vide = pas de sondage. */
 export async function getDatePoll(nightId: string) {
@@ -23,3 +26,38 @@ export async function getDatePoll(nightId: string) {
 }
 
 export type DatePollOption = Awaited<ReturnType<typeof getDatePoll>>[number];
+
+/**
+ * Enregistre la réponse d'un invité à une date, et sa présence provisoire
+ * (cf. bestAnswer). false si la date n'existe plus : retirée, ou sondage
+ * clos entre-temps.
+ */
+export async function answerDateOption(input: {
+  nightId: string;
+  participantId: string;
+  optionId: string;
+  answer: Rsvp;
+}): Promise<boolean> {
+  const { nightId, participantId, optionId, answer } = input;
+  const option = await db.nightDateOption.findFirst({
+    where: { id: optionId, nightId },
+    select: { id: true },
+  });
+  if (!option) return false;
+
+  await db.nightDateVote.upsert({
+    where: { optionId_participantId: { optionId, participantId } },
+    create: { optionId, participantId, answer },
+    update: { answer },
+  });
+
+  const votes = await db.nightDateVote.findMany({
+    where: { participantId, option: { nightId } },
+    select: { answer: true },
+  });
+  await setParticipantRsvp(
+    participantId,
+    bestAnswer(votes.map((v) => v.answer)),
+  );
+  return true;
+}

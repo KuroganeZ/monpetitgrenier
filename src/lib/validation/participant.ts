@@ -18,6 +18,11 @@ export const setRsvpSchema = z.object({
 
 export type SetRsvpInput = z.infer<typeof setRsvpSchema>;
 
+export const setDateAnswerSchema = z.object({
+  optionId: z.string().min(1),
+  answer: z.enum(["YES", "NO", "MAYBE"]),
+});
+
 export const setAlternativeDateSchema = z.object({
   isoDate: z.union([z.string().min(1), z.null()]),
 });

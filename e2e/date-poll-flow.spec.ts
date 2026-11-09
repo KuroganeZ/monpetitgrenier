@@ -42,3 +42,56 @@ test("une soirée à plusieurs dates reste à choisir", async ({ page }) => {
   await page.waitForURL(/\/nights\/[^/]+$/);
   await expect(page.getByText("à choisir")).toHaveCount(0);
 });
+
+test("un invité répond à chaque date", async ({ page, browser }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(E2E_OWNER.email);
+  await page.getByLabel("Mot de passe").fill(E2E_OWNER.password);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+
+  const title = `Réponses ${Date.now().toString(36).slice(-5)}`;
+  await page.goto("/nights/new");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Titre *").fill(title);
+  await page.getByLabel("Date et heure *").fill("2027-04-03T19:30");
+  await page
+    .getByRole("button", { name: "Hésiter entre plusieurs dates" })
+    .click();
+  await page.getByLabel("Autre date 2").fill("2027-04-10T20:00");
+  await page.getByRole("button", { name: "Créer la soirée" }).click();
+  await page.waitForURL(/\/nights\/[^/]+$/);
+  const invite = await page
+    .getByText(/^\/n\//)
+    .first()
+    .innerText();
+
+  const guest = await (
+    await browser.newContext({ baseURL: new URL(page.url()).origin })
+  ).newPage();
+  await guest.goto(invite.trim());
+  await guest.getByPlaceholder("Ton prénom").fill("Camille");
+  await guest.getByRole("button", { name: "Rejoindre la soirée" }).click();
+
+  // Tant qu'aucune date n'a de réponse, le reste de la page attend.
+  const first = guest.getByRole("group", { name: /3 avril/ });
+  await expect(first).toBeVisible();
+  await expect(guest.getByText(/Invités \(/)).toHaveCount(0);
+
+  await first.getByRole("button", { name: "Oui" }).click();
+  await expect(guest.getByText(/Invités \(/)).toBeVisible();
+  await guest
+    .getByRole("group", { name: /10 avril/ })
+    .getByRole("button", { name: "Si besoin" })
+    .click();
+  await expect(guest.getByText("0 oui · 1 si besoin")).toBeVisible();
+
+  // Après rechargement, les réponses sont toujours là.
+  await guest.reload();
+  await expect(
+    guest
+      .getByRole("group", { name: /3 avril/ })
+      .getByRole("button", { name: "Oui" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(guest.getByRole("link", { name: /calendrier/ })).toHaveCount(0);
+});

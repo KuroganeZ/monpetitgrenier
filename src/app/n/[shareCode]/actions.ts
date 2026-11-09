@@ -8,6 +8,7 @@ import {
   joinNightSchema,
   setAlternativeDateSchema,
   setContributionsSchema,
+  setDateAnswerSchema,
   setRsvpSchema,
 } from "@/lib/validation/participant";
 import { setParticipantCookieValue } from "@/lib/participant-cookie";
@@ -24,6 +25,7 @@ import {
   setParticipantRsvp,
 } from "@/server/participants";
 import { toggleVote } from "@/server/votes";
+import { answerDateOption } from "@/server/date-poll";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isNightOver } from "@/lib/night-window";
@@ -103,6 +105,35 @@ export async function joinNightAction(
   } catch (err) {
     logger.error("joinNightAction", { err });
     return { ok: false, error: "Erreur lors de la connexion. Réessaie." };
+  }
+}
+
+/** Sondage de date : Oui / Si besoin / Non pour une des dates proposées. */
+export async function setDateAnswerAction(
+  shareCode: string,
+  input: unknown,
+): Promise<ActionResult> {
+  const ctx = await requireGuestContext(shareCode);
+  if (!ctx.ok) return ctx;
+
+  const parsed = setDateAnswerSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Valeur invalide." };
+
+  try {
+    const saved = await answerDateOption({
+      nightId: ctx.nightId,
+      participantId: ctx.participant.id,
+      ...parsed.data,
+    });
+    if (!saved) {
+      return { ok: false, error: "Cette date n'est plus proposée." };
+    }
+    revalidatePath(`/n/${shareCode}`);
+    revalidatePath(`/nights/${ctx.nightId}`);
+    return { ok: true };
+  } catch (err) {
+    logger.error("setDateAnswerAction", { err });
+    return { ok: false, error: "Erreur lors de l'enregistrement." };
   }
 }
 

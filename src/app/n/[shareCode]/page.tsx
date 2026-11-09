@@ -27,6 +27,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ContributionsForm } from "@/components/night/contributions-form";
+import { DatePollForm } from "@/components/night/date-poll-form";
 import { GuestProposeGameDialog } from "@/components/night/guest-propose-game-dialog";
 import { LivePoller } from "@/components/night/live-poller";
 import { NightResults } from "@/components/night/night-results";
@@ -40,6 +41,7 @@ import {
   nightDateLabel,
 } from "@/lib/format-date";
 import { isNightOver } from "@/lib/night-window";
+import { tallyAnswers } from "@/lib/date-poll";
 import {
   estimateTotalDuration,
   formatMinutesAsDuration,
@@ -50,6 +52,7 @@ import {
   listGamesNotInNight,
 } from "@/server/nights";
 import { getCurrentParticipant } from "@/server/participants";
+import { getDatePoll } from "@/server/date-poll";
 import { JoinForm } from "./join-form";
 import {
   guestProposeGameAction,
@@ -57,6 +60,7 @@ import {
   joinNightAction,
   setAlternativeDateAction,
   setContributionsAction,
+  setDateAnswerAction,
   setRsvpAction,
   toggleVoteAction,
 } from "./actions";
@@ -108,6 +112,7 @@ export default async function GuestNightPage({ params }: Props) {
   // night.id qu'on n'a qu'après le Promise.all précédent. Coût marginal
   // (une seule requête indexée).
   const availableGames = await listGamesNotInNight(night.id);
+  const poll = night.datePending ? await getDatePoll(night.id) : [];
 
   // Terminée = début + 8 h, PAS `date < now`. Sinon toute la page bascule
   // en lecture seule à l'heure pile du début, c'est-à-dire au moment où
@@ -210,17 +215,43 @@ export default async function GuestNightPage({ params }: Props) {
         <Card className="py-5">
           <CardHeader className="px-5">
             <CardTitle className="text-base">{me.name}</CardTitle>
-            <CardDescription>Tu viens à cette soirée ?</CardDescription>
+            <CardDescription>
+              {night.datePending
+                ? "Quelles dates te conviennent ?"
+                : "Tu viens à cette soirée ?"}
+            </CardDescription>
           </CardHeader>
           <CardContent className="px-5">
-            <RsvpControl
-              shareCode={shareCode}
-              isOver={isOver}
-              initialRsvp={me.rsvp}
-              initialAlternativeDate={me.alternativeDate}
-              setRsvpAction={setRsvpAction}
-              setAlternativeDateAction={setAlternativeDateAction}
-            />
+            {night.datePending ? (
+              <DatePollForm
+                shareCode={shareCode}
+                disabled={isOver}
+                action={setDateAnswerAction}
+                options={poll.map((option) => {
+                  const tally = tallyAnswers(
+                    option.votes.map((v) => v.answer),
+                  );
+                  return {
+                    id: option.id,
+                    label: formatNightDate(option.date),
+                    answer:
+                      option.votes.find((v) => v.participantId === me.id)
+                        ?.answer ?? null,
+                    yes: tally.yes,
+                    maybe: tally.maybe,
+                  };
+                })}
+              />
+            ) : (
+              <RsvpControl
+                shareCode={shareCode}
+                isOver={isOver}
+                initialRsvp={me.rsvp}
+                initialAlternativeDate={me.alternativeDate}
+                setRsvpAction={setRsvpAction}
+                setAlternativeDateAction={setAlternativeDateAction}
+              />
+            )}
           </CardContent>
         </Card>
       </section>
@@ -267,7 +298,11 @@ export default async function GuestNightPage({ params }: Props) {
         <div className="rounded-lg border border-mustard-300 bg-mustard-50 p-4 text-sm text-mustard-950 dark:border-mustard-800 dark:bg-mustard-950 dark:text-mustard-100">
           <p>
             <span aria-hidden>↑ </span>Réponds à{" "}
-            <span className="font-medium">« Tu viens à cette soirée ? »</span>{" "}
+            <span className="font-medium">
+              {night.datePending
+                ? "au moins une date"
+                : "« Tu viens à cette soirée ? »"}
+            </span>{" "}
             ci-dessus pour voir les invités, les jeux proposés et le reste.
           </p>
         </div>
@@ -296,7 +331,9 @@ export default async function GuestNightPage({ params }: Props) {
                           </span>
                         ) : null}
                       </span>
-                      <RsvpBadge rsvp={p.rsvp} />
+                      {/* Pendant le sondage, un « oui » ne dirait pas à
+                          quelle date : on attend qu'elle soit fixée. */}
+                      {night.datePending ? null : <RsvpBadge rsvp={p.rsvp} />}
                     </div>
                     {hasContrib ? (
                       <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">

@@ -42,6 +42,14 @@ test("l'owner saisit une partie et retrouve les joueurs dans le carnet", async (
 
   // L'enregistrement renvoie vers les parties du jeu.
   await page.waitForURL(/\/library\/.+onglet=parties/, { timeout: 15_000 });
+  const gamePage = page.url();
+
+  // La revanche repart du même jeu, avec les mêmes joueurs.
+  await page.getByRole("link", { name: "Revanche" }).click();
+  await page.waitForURL(/\/parties\/en-cours\?jeu=/);
+  await expect(page.getByLabel("Prénom du joueur").first()).toHaveValue(winner);
+  await expect(page.getByLabel("Prénom du joueur").last()).toHaveValue(loser);
+  await page.goto(gamePage);
 
   // Les deux joueurs sont dans le carnet, le gagnant avec sa victoire.
   await page.goto("/amis");

@@ -40,7 +40,7 @@ import {
   WishSettingsDialog,
   type WishSettingsAction,
 } from "@/components/lists/wish-settings-dialog";
-import { formatRelativeTime } from "@/lib/format-date";
+import { formatFullDate, formatRelativeTime } from "@/lib/format-date";
 import { computeCostPerPlay } from "@/lib/format-game";
 import {
   GAME_TAB_KEYS,
@@ -122,6 +122,7 @@ type Props = {
   aidPanel?: React.ReactNode;
   /** « Prêter… » ou « Rendu » pour le menu ⋯ (fiche d'un jeu possédé). */
   loanControl?: React.ReactNode;
+  partControl?: React.ReactNode;
   /** « Priorité et prix », à côté de « Je l'ai ! » (fiche wishlist). */
   wishSettingsAction?: WishSettingsAction;
 };
@@ -149,6 +150,7 @@ export function GameDetailView({
   searchParams,
   aidPanel = null,
   loanControl,
+  partControl,
   wishSettingsAction,
 }: Props) {
   const lastWinner = playHistory[0]?.winner?.name ?? null;
@@ -219,13 +221,24 @@ export function GameDetailView({
             gameId={game.id}
             gameName={game.name}
             isWishlist={game.wishlist}
+            isParted={game.partedAt != null}
             toggleWishlistAction={toggleWishlistAction}
             deleteAction={deleteAction}
             redirectAfterDelete={redirectAfterDelete}
             loanControl={loanControl}
+            partControl={partControl}
           />
         }
       />
+
+      {game.partedAt ? (
+        <p className="rounded-xl border bg-card p-3 text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">
+            Parti le {formatFullDate(game.partedAt)}.
+          </span>{" "}
+          Il n&apos;est plus dans ta ludothèque, ses parties restent.
+        </p>
+      ) : null}
 
       <GameReadyToPlayCard
         explainMinutes={game.explainMinutes}

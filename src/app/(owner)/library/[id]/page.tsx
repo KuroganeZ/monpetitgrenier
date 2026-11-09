@@ -19,9 +19,13 @@ import { listPlays } from "@/server/plays";
 import { listPlayerNames } from "@/server/players";
 import { LendGameDialog } from "@/components/game/lend-game-dialog";
 import { ReturnLoanButton } from "@/components/game/return-loan-button";
+import { BringGameBackButton } from "@/components/game/bring-game-back-button";
+import { PartGameDialog } from "@/components/game/part-game-dialog";
 import { buildHref, parseGameTab } from "@/lib/game-detail-tabs";
 import {
+  bringGameBackAction,
   deleteGameAction,
+  partGameAction,
   deletePlayAction,
   lendGameAction,
   linkExtensionAction,
@@ -114,8 +118,25 @@ export default async function LibraryGameDetailPage({
         activeTab={activeTab}
         pathname={pathname}
         searchParams={sp}
+        partControl={
+          game.partedAt ? (
+            <BringGameBackButton
+              gameId={game.id}
+              gameName={game.name}
+              action={bringGameBackAction}
+            />
+          ) : activeLoan ? null : (
+            // Un jeu prêté doit d'abord être rendu.
+            <PartGameDialog
+              gameId={game.id}
+              gameName={game.name}
+              hasExtensions={game.extensions.some((e) => !e.wishlist)}
+              action={partGameAction}
+            />
+          )
+        }
         loanControl={
-          activeLoan ? (
+          game.partedAt ? null : activeLoan ? (
             <ReturnLoanButton
               loanId={activeLoan.id}
               gameName={game.name}

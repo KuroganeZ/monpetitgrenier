@@ -52,5 +52,6 @@ export async function listGamesForExport(): Promise<ExportGame[]> {
     designer: g.designer,
     bggId: g.bggId,
     createdAt: g.createdAt,
+    partedAt: g.partedAt,
   }));
 }

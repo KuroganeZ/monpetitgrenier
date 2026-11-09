@@ -77,7 +77,11 @@ export async function setWishSettings(
 
 const EXTENSION_GROUP_SELECT = {
   ...COVER_SELECT,
-  extensions: { select: COVER_SELECT, orderBy: { name: "asc" } },
+  extensions: {
+    where: { partedAt: null },
+    select: COVER_SELECT,
+    orderBy: { name: "asc" },
+  },
 } satisfies Prisma.GameSelect;
 
 export type ExtensionGroup = Prisma.GameGetPayload<{
@@ -91,8 +95,31 @@ export type ExtensionGroup = Prisma.GameGetPayload<{
  */
 export async function listExtensionGroups(): Promise<ExtensionGroup[]> {
   return db.game.findMany({
-    where: { parentGameId: null, extensions: { some: {} } },
+    where: {
+      parentGameId: null,
+      partedAt: null,
+      extensions: { some: { partedAt: null } },
+    },
     orderBy: { name: "asc" },
     select: EXTENSION_GROUP_SELECT,
   });
 }
+
+/** Les jeux vendus ou donnés, les derniers partis d'abord. */
+export async function listPartedGames() {
+  const games = await db.game.findMany({
+    where: { partedAt: { not: null } },
+    orderBy: { partedAt: "desc" },
+    select: {
+      ...COVER_SELECT,
+      partedAt: true,
+      _count: { select: { plays: true } },
+    },
+  });
+  // Le filtre ci-dessus garantit la date, ce que le type ne sait pas.
+  return games.flatMap((g) =>
+    g.partedAt ? [{ ...g, partedAt: g.partedAt }] : [],
+  );
+}
+
+export type PartedGame = Awaited<ReturnType<typeof listPartedGames>>[number];

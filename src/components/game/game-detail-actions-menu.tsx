@@ -1,4 +1,5 @@
-// Menu « ⋯ » du hero : wishlist / prêt / éditer / étagère / supprimer.
+// Menu « ⋯ » du hero : wishlist / prêt / éditer / étagère / séparation /
+// supprimer.
 //
 // Extrait de game-detail-view pour alléger l'orchestrateur. Server
 // Component dont deux enfants sont clients (ToggleWishlistButton,
@@ -25,6 +26,8 @@ type Props = {
   gameId: string;
   gameName: string;
   isWishlist: boolean;
+  /** Un jeu parti n'a plus rien à faire dans l'envie ni sur l'étagère. */
+  isParted: boolean;
   toggleWishlistAction: ToggleWishlistAction;
   deleteAction: DeleteGameAction;
   redirectAfterDelete: string;
@@ -33,16 +36,20 @@ type Props = {
    * prénoms du carnet et le prêt en cours). Absent sur une fiche wishlist.
    */
   loanControl?: React.ReactNode;
+  /** « Je m'en suis séparé » ou « Il est revenu », préparé par la page. */
+  partControl?: React.ReactNode;
 };
 
 export function GameDetailActionsMenu({
   gameId,
   gameName,
   isWishlist,
+  isParted,
   toggleWishlistAction,
   deleteAction,
   redirectAfterDelete,
   loanControl,
+  partControl,
 }: Props) {
   return (
     <DismissibleDetails className="absolute right-3 top-3 z-20 sm:right-5 sm:top-5">
@@ -53,11 +60,13 @@ export function GameDetailActionsMenu({
         <MoreHorizontal className="size-4" />
       </summary>
       <div className="animate-fade-up absolute right-0 mt-2 flex w-56 flex-col items-stretch gap-1.5 rounded-xl bg-card p-2 shadow-lg">
-        <ToggleWishlistButton
-          gameId={gameId}
-          isWishlist={isWishlist}
-          action={toggleWishlistAction}
-        />
+        {!isParted ? (
+          <ToggleWishlistButton
+            gameId={gameId}
+            isWishlist={isWishlist}
+            action={toggleWishlistAction}
+          />
+        ) : null}
         {loanControl}
         <Link
           href={`/library/${gameId}/edit`}
@@ -66,7 +75,7 @@ export function GameDetailActionsMenu({
           <Edit />
           Éditer
         </Link>
-        {!isWishlist ? (
+        {!isWishlist && !isParted ? (
           <Link
             href={`/shelf?jeu=${gameId}`}
             className={buttonVariants({ variant: "outline", size: "default" })}
@@ -75,6 +84,7 @@ export function GameDetailActionsMenu({
             Voir en étagère
           </Link>
         ) : null}
+        {partControl}
         <DeleteGameDialog
           gameId={gameId}
           gameName={gameName}

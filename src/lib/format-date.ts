@@ -53,6 +53,16 @@ export function formatPlayDate(date: Date): string {
   );
 }
 
+/** Date complète, sans le jour de la semaine : « 3 novembre 2026 ». */
+export function formatFullDate(date: Date): string {
+  return new Intl.DateTimeFormat("fr-FR", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Europe/Paris",
+  }).format(date);
+}
+
 /**
  * Convertit une Date en chaîne `YYYY-MM-DDTHH:mm` pour un input
  * `datetime-local` (toujours interprété dans la TZ du navigateur).

@@ -43,3 +43,36 @@ test("le mode table présente l'aide en fiches", async ({ page }) => {
   await expect(score).toBeInViewport();
   await expect(page.getByRole("navigation", { name: "Fiches" })).toBeHidden();
 });
+
+test("l'aide se remplit fiche par fiche", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(E2E_OWNER.email);
+  await page.getByLabel("Mot de passe").fill(E2E_OWNER.password);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+
+  await page.goto("/parties/nouvelle");
+  const href = await page
+    .getByRole("link", { name: /E2E Catan/ })
+    .first()
+    .getAttribute("href");
+  const gameId = new URL(href ?? "", page.url()).searchParams.get("jeu");
+  await page.goto(`/library/${gameId}/aid/edit`);
+  await page.waitForLoadState("networkidle");
+
+  // Fiche repliée au départ, ouverte d'un toucher.
+  const win = page.getByLabel("Comment on gagne");
+  await expect(win).toBeHidden();
+  await page.getByRole("button", { name: /Expliquer le jeu/ }).click();
+  await win.fill("Le premier à dix points");
+
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.waitForURL(new RegExp(`/library/${gameId}$`));
+
+  await page.goto(`/library/${gameId}/table`);
+  await expect(page.locator("#fiche-expliquer")).toContainText(
+    "Le premier à dix points",
+  );
+  // Le reste de l'aide n'a pas bougé.
+  await expect(page.locator("#fiche-tour")).toContainText("Lancer les dés");
+});

@@ -31,6 +31,11 @@ export async function GET(
   if (!night) {
     return new Response("Soirée introuvable", { status: 404 });
   }
+  if (night.datePending) {
+    return new Response("La date de cette soirée n'est pas encore choisie", {
+      status: 409,
+    });
+  }
 
   const start = night.date;
   // Durée par défaut : 4 heures (soirée jeux typique).

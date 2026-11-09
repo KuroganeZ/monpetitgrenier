@@ -27,7 +27,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { formatNightDate } from "@/lib/format-date";
 import {
   joinNightSchema,
   type JoinNightInput,
@@ -36,7 +35,7 @@ import {
 type Props = {
   shareCode: string;
   nightTitle: string;
-  nightDate: Date;
+  nightDateLabel: string;
   nightLocation: string | null;
   action: (
     shareCode: string,
@@ -47,7 +46,7 @@ type Props = {
 export function JoinForm({
   shareCode,
   nightTitle,
-  nightDate,
+  nightDateLabel,
   nightLocation,
   action,
 }: Props) {
@@ -86,7 +85,7 @@ export function JoinForm({
           <CardDescription className="space-y-1 text-sm text-ink/80">
             <span className="flex items-center gap-2">
               <Calendar className="size-3.5 shrink-0" />
-              <span>{formatNightDate(nightDate)}</span>
+              <span>{nightDateLabel}</span>
             </span>
             {nightLocation ? (
               <span className="flex items-center gap-2">

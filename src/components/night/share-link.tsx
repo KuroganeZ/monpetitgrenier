@@ -35,12 +35,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { formatNightDate } from "@/lib/format-date";
 
 type Props = {
   shareCode: string;
   title: string;
-  date: Date;
+  /** « Mardi 27 octobre à 20 h 30 », ou « Date à choisir ». */
+  dateLabel: string;
   location: string | null;
 };
 
@@ -53,13 +53,13 @@ function buildShareUrl(shareCode: string): string {
 /** Compose un message court avec date + lieu + URL prêt à envoyer. */
 function buildShareMessage(
   title: string,
-  date: Date,
+  dateLabel: string,
   location: string | null,
   url: string,
 ): string {
   const lines = [
     `🎲 ${title}`,
-    `📅 ${formatNightDate(date)}`,
+    `📅 ${dateLabel}`,
     ...(location ? [`📍 ${location}`] : []),
     "",
     `Tu en es ? 👉 ${url}`,
@@ -67,7 +67,7 @@ function buildShareMessage(
   return lines.join("\n");
 }
 
-export function ShareLink({ shareCode, title, date, location }: Props) {
+export function ShareLink({ shareCode, title, dateLabel, location }: Props) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [qr, setQr] = useState<string | null>(null);
@@ -101,7 +101,7 @@ export function ShareLink({ shareCode, title, date, location }: Props) {
 
   function openWhatsApp() {
     const url = buildShareUrl(shareCode);
-    const message = buildShareMessage(title, date, location, url);
+    const message = buildShareMessage(title, dateLabel, location, url);
     // wa.me marche partout : ouvre WhatsApp Web sur desktop, l'app
     // native sur mobile (avec deep link).
     window.open(
@@ -114,7 +114,7 @@ export function ShareLink({ shareCode, title, date, location }: Props) {
 
   function openSms() {
     const url = buildShareUrl(shareCode);
-    const message = buildShareMessage(title, date, location, url);
+    const message = buildShareMessage(title, dateLabel, location, url);
     // sms: ouvre l'app SMS native sur mobile. Sur desktop, comportement
     // dépend du système (peut ouvrir Messages sur Mac, rien ailleurs).
     window.location.href = `sms:?body=${encodeURIComponent(message)}`;
@@ -154,7 +154,7 @@ export function ShareLink({ shareCode, title, date, location }: Props) {
           <DialogHeader>
             <DialogTitle>Scanne pour rejoindre</DialogTitle>
             <DialogDescription>
-              {title} · {formatNightDate(date)}
+              {title} · {dateLabel}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col items-center gap-3">
@@ -193,7 +193,12 @@ export function ShareLink({ shareCode, title, date, location }: Props) {
 
           {/* Preview du message qui sera envoyé */}
           <div className="rounded-md border bg-muted/30 p-3 text-sm whitespace-pre-line text-muted-foreground">
-            {buildShareMessage(title, date, location, buildShareUrl(shareCode))}
+            {buildShareMessage(
+              title,
+              dateLabel,
+              location,
+              buildShareUrl(shareCode),
+            )}
           </div>
 
           {/* Actions de partage */}

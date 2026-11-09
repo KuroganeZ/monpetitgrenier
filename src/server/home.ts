@@ -13,6 +13,8 @@ export type NextNightSummary = {
   id: string;
   title: string;
   date: Date;
+  /** Sondage en cours : `date` n'est pas la vraie date de la soirée. */
+  datePending: boolean;
   yesCount: number;
   maybeCount: number;
   gameCount: number;
@@ -31,6 +33,7 @@ export async function getNextNightSummary(): Promise<NextNightSummary | null> {
       id: true,
       title: true,
       date: true,
+      datePending: true,
       participants: { select: { rsvp: true } },
       nightGames: {
         select: {
@@ -51,6 +54,7 @@ export async function getNextNightSummary(): Promise<NextNightSummary | null> {
     id: next.id,
     title: next.title,
     date: next.date,
+    datePending: next.datePending,
     yesCount: next.participants.filter((p) => p.rsvp === "YES").length,
     maybeCount: next.participants.filter((p) => p.rsvp === "MAYBE").length,
     gameCount: next.nightGames.length,

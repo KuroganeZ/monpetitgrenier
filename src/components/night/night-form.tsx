@@ -1,19 +1,20 @@
 // Formulaire de création / édition d'une soirée. Réutilisé par
 // /nights/new et /nights/[id]/edit.
 //
-// Gestion de la date :
-//   - Si defaultValues.date est défini (édition), c'est une ISO 8601 (UTC).
-//     On la convertit en valeur locale pour l'input via useEffect (évite
+// Gestion des dates :
+//   - Si defaultValues.dates est défini (édition), ce sont des ISO 8601 (UTC).
+//     On les convertit en valeurs locales pour les inputs via useEffect (évite
 //     le mismatch d'hydratation entre TZ serveur et TZ navigateur).
-//   - À la soumission, on convertit la valeur locale → ISO via toISOString().
+//   - À la soumission, on convertit les valeurs locales → ISO via toISOString().
+//   - Une seule date : soirée classique. Plusieurs : sondage auprès des invités.
 
 "use client";
 
 import { useEffect, useTransition } from "react";
-import { useForm } from "react-hook-form";
+import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { CalendarPlus, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { dateToLocalInput } from "@/lib/format-date";
 import {
   defaultNightFormValues,
+  MAX_DATE_OPTIONS,
   nightFormSchema,
   type NightFormValues,
 } from "@/lib/validation/night";
@@ -59,38 +61,48 @@ export function NightForm({
     defaultValues: {
       ...defaultNightFormValues,
       ...defaultValues,
-      // On laisse vide à l'initialisation ; useEffect convertira l'ISO
-      // en local-input côté navigateur après hydratation.
-      date: "",
+      // Autant de lignes que de dates, mais vides à l'initialisation ;
+      // useEffect convertira l'ISO en local-input après hydratation.
+      dates: (defaultValues?.dates ?? [{ value: "" }]).map(() => ({
+        value: "",
+      })),
     },
   });
 
-  // Conversion ISO → local-input UNIQUEMENT côté client (évite hydratation mismatch).
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "dates",
+  });
+
+  // Conversion ISO → local-input UNIQUEMENT côté client (évite hydratation
+  // mismatch). Clé stable : l'objet defaultValues change à chaque rendu.
+  const initialDates = defaultValues?.dates?.map((d) => d.value).join(",");
   useEffect(() => {
-    if (defaultValues?.date) {
-      try {
-        const d = new Date(defaultValues.date);
-        if (!Number.isNaN(d.getTime())) {
-          form.setValue("date", dateToLocalInput(d));
-        }
-      } catch {
-        /* noop */
-      }
+    if (initialDates) {
+      form.reset({
+        ...form.getValues(),
+        dates: initialDates
+          .split(",")
+          .map((iso) => ({ value: dateToLocalInput(new Date(iso)) })),
+      });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [defaultValues?.date]);
+  }, [initialDates, form]);
 
   function onSubmit(values: NightFormValues) {
-    // Le champ "date" contient une string local-input ("YYYY-MM-DDTHH:mm").
-    // On la convertit en ISO UTC avant envoi au serveur.
-    const localDate = new Date(values.date);
-    if (Number.isNaN(localDate.getTime())) {
-      form.setError("date", { message: "Date invalide" });
+    // Les champs contiennent des strings local-input ("YYYY-MM-DDTHH:mm").
+    // On les convertit en ISO UTC avant envoi au serveur.
+    const invalid = values.dates.findIndex((d) =>
+      Number.isNaN(new Date(d.value).getTime()),
+    );
+    if (invalid !== -1) {
+      form.setError(`dates.${invalid}.value`, { message: "Date invalide" });
       return;
     }
     const payload: NightFormValues = {
       ...values,
-      date: localDate.toISOString(),
+      dates: values.dates.map((d) => ({
+        value: new Date(d.value).toISOString(),
+      })),
     };
 
     startTransition(async () => {
@@ -115,33 +127,74 @@ export function NightForm({
             <FormItem>
               <FormLabel>Titre *</FormLabel>
               <FormControl>
-                <Input
-                  placeholder="Ex : Soirée jeux du samedi"
-                  {...field}
-                />
+                <Input placeholder="Ex : Soirée jeux du samedi" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
 
-        <FormField
-          control={form.control}
-          name="date"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Date et heure *</FormLabel>
-              <FormControl>
-                <Input
-                  type="datetime-local"
-                  className="max-w-xs"
-                  {...field}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+        <div className="space-y-3">
+          {fields.map((row, index) => (
+            <FormField
+              key={row.id}
+              control={form.control}
+              name={`dates.${index}.value`}
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className={index > 0 ? "sr-only" : undefined}>
+                    {index === 0
+                      ? "Date et heure *"
+                      : `Autre date ${index + 1}`}
+                  </FormLabel>
+                  <div className="flex items-center gap-1">
+                    <FormControl>
+                      <Input
+                        type="datetime-local"
+                        className="max-w-xs"
+                        {...field}
+                      />
+                    </FormControl>
+                    {fields.length > 1 ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-11 shrink-0"
+                        aria-label={`Retirer la date ${index + 1}`}
+                        onClick={() => remove(index)}
+                      >
+                        <X />
+                      </Button>
+                    ) : null}
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          ))}
+
+          {fields.length > 1 ? (
+            <p className="text-sm text-muted-foreground">
+              Tes invités diront lesquelles leur conviennent, et tu fixeras la
+              date ensuite.
+            </p>
+          ) : null}
+
+          {fields.length < MAX_DATE_OPTIONS ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => append({ value: "" })}
+            >
+              <CalendarPlus />
+              {fields.length > 1
+                ? "Encore une date"
+                : "Hésiter entre plusieurs dates"}
+            </Button>
+          ) : null}
+        </div>
 
         <FormField
           control={form.control}

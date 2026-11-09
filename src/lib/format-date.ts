@@ -63,6 +63,17 @@ export function formatFullDate(date: Date): string {
   }).format(date);
 }
 
+/** Ce qu'on dit d'une soirée dont le sondage de date est en cours. */
+export const DATE_TO_CHOOSE = "Date à choisir";
+
+/** La date d'une soirée en toutes lettres, ou « Date à choisir ». */
+export function nightDateLabel(night: {
+  date: Date;
+  datePending: boolean;
+}): string {
+  return night.datePending ? DATE_TO_CHOOSE : formatNightDate(night.date);
+}
+
 /**
  * Convertit une Date en chaîne `YYYY-MM-DDTHH:mm` pour un input
  * `datetime-local` (toujours interprété dans la TZ du navigateur).
@@ -116,6 +127,16 @@ export function formatSinceShort(date: Date, now: Date = new Date()): string {
   if (days < 365) return `${Math.floor(days / 30)} mois`;
   const years = Math.floor(days / 365);
   return `${years} an${years > 1 ? "s" : ""}`;
+}
+
+/** Le talon d'un billet de soirée, ou un « ? » tant que la date n'est pas choisie. */
+export function nightTicketParts(night: {
+  date: Date;
+  datePending: boolean;
+}): ReturnType<typeof formatTicketParts> {
+  return night.datePending
+    ? { weekday: "Date", day: "?", month: "à choisir", time: "" }
+    : formatTicketParts(night.date);
 }
 
 /**

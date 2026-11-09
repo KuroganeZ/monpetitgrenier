@@ -8,7 +8,7 @@
 
 import { ImageResponse } from "next/og";
 import { getNightByShareCode } from "@/server/nights";
-import { formatNightDate } from "@/lib/format-date";
+import { nightDateLabel } from "@/lib/format-date";
 import { Die, PWA_COLORS } from "@/lib/pwa-art";
 
 // Prisma ne marche pas en Edge runtime → on force nodejs.
@@ -56,7 +56,7 @@ export default async function Image({ params }: Props) {
     );
   }
 
-  const dateStr = formatNightDate(night.date);
+  const dateStr = nightDateLabel(night);
 
   return new ImageResponse(
     (

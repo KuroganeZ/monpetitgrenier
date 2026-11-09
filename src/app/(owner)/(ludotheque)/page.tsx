@@ -241,11 +241,14 @@ export default async function LudothequePage({ searchParams }: Props) {
       )
     : [];
 
-  // Billet de la prochaine soirée : seulement si elle est proche (7 jours).
-  // Plus loin, la page Soirées suffit ; ici il prendrait la place des jeux.
+  // Billet de la prochaine soirée : seulement si elle est proche (7 jours)
+  // et si sa date est décidée. Plus loin, la page Soirées suffit ; ici il
+  // prendrait la place des jeux.
   // Server Component : rendu par requête, lire l'heure ici est correct.
   const soonNight =
-    nextNight && isNightSoon(nextNight.date, new Date()) ? nextNight : null;
+    nextNight && !nextNight.datePending && isNightSoon(nextNight.date, new Date())
+      ? nextNight
+      : null;
   // L'astuce de l'appui long, tant qu'aucun jeu n'est noté : après, le
   // geste est connu, et la ligne n'apporte plus rien.
   const showPressHint = !owned.some((g) => g.personalNote?.rating != null);

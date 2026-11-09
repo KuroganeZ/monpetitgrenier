@@ -31,6 +31,10 @@ export type TonightGame = {
   complexity: number | null;
   durationMin: number | null;
   durationMax: number | null;
+  /** Temps d'installation saisi sur la fiche, en minutes. */
+  setupMinutes?: number | null;
+  /** Temps d'explication saisi sur la fiche, en minutes. */
+  explainMinutes?: number | null;
   /** Jamais marqué joué (toutes soirées confondues). */
   neverPlayed: boolean;
   /** Joué dans une des dernières soirées. */
@@ -164,16 +168,77 @@ function moodMatch(complexity: number | null, mood: Mood): boolean {
   return complexity >= 3;
 }
 
+/** Minutes d'explication estimées par point de complexité BGG. */
+const EXPLAIN_MINUTES_PER_POINT = 5;
+
+/**
+ * Le temps à compter avant de jouer, et d'où il vient. L'explication ne
+ * compte que pour un jeu jamais joué. Presque aucune fiche n'a son temps
+ * d'explication : sans lui, on l'estime d'après la complexité (léger,
+ * 2 → 10 min ; expert, 4 → 20 min), et l'affichage le signale (« ~ »).
+ */
+function preparation(g: TonightGame): {
+  setup: number;
+  explain: number;
+  estimated: boolean;
+} {
+  const setup = g.setupMinutes ?? 0;
+  if (!g.neverPlayed) return { setup, explain: 0, estimated: false };
+  if (g.explainMinutes != null) {
+    return { setup, explain: g.explainMinutes, estimated: false };
+  }
+  if (g.complexity == null) return { setup, explain: 0, estimated: false };
+  return {
+    setup,
+    explain: Math.round(g.complexity) * EXPLAIN_MINUTES_PER_POINT,
+    estimated: true,
+  };
+}
+
 function durationMatch(g: TonightGame, maxMinutes: number | null): boolean {
   if (maxMinutes == null) return true;
   const d = g.durationMax ?? g.durationMin;
-  return d == null || d <= maxMinutes; // durée inconnue : on n'exclut pas
+  if (d == null) return true; // durée inconnue : on n'exclut pas
+  const { setup, explain } = preparation(g);
+  return d + setup + explain <= maxMinutes;
+}
+
+/**
+ * Le temps affiché sous une suggestion : « 45 min + ~10 min d'explication ».
+ * null si la durée de partie est inconnue.
+ */
+export function tonightTimeLabel(g: TonightGame): string | null {
+  const play = g.durationMax ?? g.durationMin;
+  if (play == null) return null;
+  const { setup, explain, estimated } = preparation(g);
+  const about = estimated ? "~" : "";
+  if (setup > 0 && explain > 0) {
+    return `${play} min + ${about}${setup + explain} min de mise en place`;
+  }
+  if (explain > 0) return `${play} min + ${about}${explain} min d'explication`;
+  if (setup > 0) return `${play} min + ${setup} min d'installation`;
+  return `${play} min`;
+}
+
+/**
+ * Tire un indice parmi `count`, sans retomber sur le précédent : « Relancer »
+ * doit toujours changer de jeu quand il y en a au moins deux.
+ */
+export function drawAnother(
+  count: number,
+  previous: number | null,
+  random: () => number = Math.random,
+): number {
+  if (previous == null || count < 2) return Math.floor(random() * count);
+  const next = Math.floor(random() * (count - 1));
+  return next >= previous ? next + 1 : next;
 }
 
 /**
  * Jeux jouables ce soir, du meilleur au moins bon.
  *
- * 1. Filtres durs : nb de joueurs dans [min,max], durée ≤ temps, humeur.
+ * 1. Filtres durs : nb de joueurs dans [min,max], durée (installation et
+ *    explication comprises) ≤ temps, humeur.
  * 2. Envie = préférence (partition stable), pas un filtre : « valeur sûre »
  *    remonte les jeux déjà joués, « nouveauté » les jamais sortis — sans
  *    jamais vider les résultats.

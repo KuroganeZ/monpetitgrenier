@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  drawAnother,
   explainPick,
   parseTonightParams,
   pickTonight,
   tonightHref,
   tonightSummary,
+  tonightTimeLabel,
   type TonightGame,
 } from "./tonight";
 
@@ -272,5 +274,125 @@ describe("tonightSummary", () => {
     expect(tonightSummary({ players: 1, maxMinutes: null, mood: "tous", envie: "tous" })).toBe(
       "1 joueur",
     );
+  });
+});
+
+describe("temps de mise en place", () => {
+  const query = {
+    players: 3,
+    maxMinutes: 60,
+    mood: "tous",
+    envie: "tous",
+  } as const;
+  const ids = (games: TonightGame[]) =>
+    pickTonight(games, query).map((g) => g.id);
+
+  it("compte l'installation dans le temps disponible", () => {
+    expect(
+      ids([
+        game({ id: "juste", durationMax: 50, setupMinutes: 10 }),
+        game({ id: "trop", durationMax: 50, setupMinutes: 15 }),
+      ]),
+    ).toEqual(["juste"]);
+  });
+
+  it("n'ajoute l'explication qu'à un jeu jamais joué", () => {
+    const base = { durationMax: 55, explainMinutes: 10 };
+    expect(
+      ids([
+        game({ id: "connu", ...base }),
+        game({ id: "neuf", neverPlayed: true, ...base }),
+      ]),
+    ).toEqual(["connu"]);
+  });
+
+  it("estime l'explication d'après la complexité si elle manque", () => {
+    expect(
+      ids([
+        game({ id: "leger", neverPlayed: true, durationMax: 50, complexity: 2 }),
+        game({ id: "expert", neverPlayed: true, durationMax: 50, complexity: 4 }),
+      ]),
+    ).toEqual(["leger"]);
+  });
+
+  it("n'exclut pas un jeu de durée inconnue", () => {
+    expect(
+      ids([
+        game({
+          id: "inconnu",
+          durationMin: null,
+          durationMax: null,
+          neverPlayed: true,
+          setupMinutes: 90,
+        }),
+      ]),
+    ).toEqual(["inconnu"]);
+  });
+});
+
+describe("tonightTimeLabel", () => {
+  it("dit seulement la durée pour un jeu connu sans installation", () => {
+    expect(tonightTimeLabel(game({ id: "a", durationMax: 45 }))).toBe("45 min");
+  });
+
+  it("signale une explication estimée", () => {
+    expect(
+      tonightTimeLabel(
+        game({ id: "a", durationMax: 45, neverPlayed: true, complexity: 2.3 }),
+      ),
+    ).toBe("45 min + ~10 min d'explication");
+  });
+
+  it("ne met pas de ~ sur une explication saisie", () => {
+    expect(
+      tonightTimeLabel(
+        game({ id: "a", durationMax: 45, neverPlayed: true, explainMinutes: 12 }),
+      ),
+    ).toBe("45 min + 12 min d'explication");
+  });
+
+  it("additionne installation et explication", () => {
+    expect(
+      tonightTimeLabel(
+        game({
+          id: "a",
+          durationMax: 45,
+          neverPlayed: true,
+          complexity: 3,
+          setupMinutes: 10,
+        }),
+      ),
+    ).toBe("45 min + ~25 min de mise en place");
+  });
+
+  it("dit l'installation seule pour un jeu déjà joué", () => {
+    expect(
+      tonightTimeLabel(game({ id: "a", durationMax: 45, setupMinutes: 10 })),
+    ).toBe("45 min + 10 min d'installation");
+  });
+
+  it("ne dit rien sans durée de partie", () => {
+    expect(
+      tonightTimeLabel(game({ id: "a", durationMin: null, durationMax: null })),
+    ).toBeNull();
+  });
+});
+
+describe("drawAnother", () => {
+  it("tire dans la liste au premier coup", () => {
+    expect(drawAnother(4, null, () => 0.5)).toBe(2);
+  });
+
+  it("ne retombe jamais sur le jeu précédent", () => {
+    for (const r of [0, 0.34, 0.5, 0.67, 0.999]) {
+      const next = drawAnother(4, 1, () => r);
+      expect(next).not.toBe(1);
+      expect(next).toBeGreaterThanOrEqual(0);
+      expect(next).toBeLessThan(4);
+    }
+  });
+
+  it("reste sur le seul jeu possible", () => {
+    expect(drawAnother(1, 0, () => 0.9)).toBe(0);
   });
 });

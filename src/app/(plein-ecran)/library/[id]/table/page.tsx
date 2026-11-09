@@ -71,7 +71,10 @@ export default async function PlayerAidTablePage({ params }: Props) {
 
       <main className="mx-auto max-w-7xl px-4 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:px-8 lg:pt-6">
         {aid ? (
-          <TableModeView aid={aid} />
+          <TableModeView
+            aid={aid}
+            stickyTop="top-[calc(3rem+env(safe-area-inset-top))]"
+          />
         ) : (
           <EmptyState
             icon={NotebookPen}

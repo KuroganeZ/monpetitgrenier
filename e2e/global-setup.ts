@@ -47,6 +47,26 @@ export default async function globalSetup() {
       update: {},
     });
 
+    // Une aide de jeu à plusieurs fiches, pour les parcours du mode table.
+    const aid = {
+      setup: [{ title: "Poser le plateau" }],
+      turnOrder: [
+        { title: "Lancer les dés", summary: "Tout le monde récolte." },
+        { title: "Construire", summary: "Dépense tes ressources." },
+      ],
+      actions: [],
+      faq: [{ q: "Peut-on échanger ?", a: "Oui, à son tour." }],
+      lexicon: [],
+      icons: [],
+      scoring: { endConditions: ["10 points"], main: "Le premier à 10 gagne." },
+      tableNotes: ["Le voleur bouge sur un 7"],
+    };
+    await db.playerAid.upsert({
+      where: { gameId: game.id },
+      create: { gameId: game.id, content: aid },
+      update: { content: aid },
+    });
+
     const inAWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     const night = await db.night.upsert({
       where: { shareCode: E2E_NIGHT_SHARECODE },

@@ -90,6 +90,11 @@ export default async function PlayerAidTablePage({ params }: Props) {
         {aid ? (
           <TableModeView
             aid={aid}
+            rulebook={
+              rulebook
+                ? { href: `/livrets/${rulebook.id}`, title: rulebook.title }
+                : undefined
+            }
             stickyTop="top-[calc(3rem+env(safe-area-inset-top))]"
           />
         ) : (

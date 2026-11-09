@@ -64,6 +64,36 @@ test("un livret PDF s'envoie, s'ouvre et se retire", async ({ page }) => {
   expect(wrongNight.status()).toBe(404);
   await stranger.close();
 
+  // Une fiche renvoie à une page du livret…
+  await page.getByRole("button", { name: /Tour de jeu/ }).click();
+  await page
+    .getByRole("spinbutton", { name: "Page du livret" })
+    .first()
+    .waitFor();
+  await page.locator("[id='page-fiche-tour']").fill("6");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.waitForURL(new RegExp(`/library/${gameId}$`));
+
+  await page.goto(`/library/${gameId}/table`);
+  await page.waitForLoadState("networkidle");
+  const pageLink = page.getByRole("link", { name: "Livret, page 6" });
+  await page
+    .getByRole("navigation", { name: "Fiches" })
+    .getByRole("button", { name: "Tour" })
+    .click();
+  await expect(pageLink).toHaveAttribute("href", `${path}#page=6`);
+
+  // … qui s'ouvre à côté des fiches sur grand écran.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await pageLink.click();
+  await expect(page.locator("iframe")).toHaveAttribute("src", `${path}#page=6`);
+  await page.getByRole("button", { name: "Fermer le livret" }).click();
+  await expect(page.locator("iframe")).toHaveCount(0);
+
+  await page.setViewportSize({ width: 412, height: 839 });
+  await page.goto(`/library/${gameId}/aid/edit`);
+  await page.waitForLoadState("networkidle");
+
   // Retrait en deux touchers.
   await page.getByRole("button", { name: "Retirer Regles Catan" }).click();
   await page

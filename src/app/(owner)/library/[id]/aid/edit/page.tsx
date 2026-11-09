@@ -20,6 +20,7 @@ export default async function EditPlayerAidPage({ params }: Props) {
 
   const result = await getPlayerAid(game.id);
   const aid = result?.aid ?? null;
+  const rulebooks = await listRulebooks(game.id);
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
@@ -36,11 +37,12 @@ export default async function EditPlayerAidPage({ params }: Props) {
         gameName={game.name}
         aid={aid}
         action={savePlayerAidAction}
+        hasRulebook={rulebooks.length > 0}
       />
 
       <RulebookManager
         gameId={game.id}
-        rulebooks={await listRulebooks(game.id)}
+        rulebooks={rulebooks}
         deleteAction={deleteRulebookAction}
       />
     </div>

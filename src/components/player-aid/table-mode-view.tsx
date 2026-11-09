@@ -8,8 +8,11 @@ import { buildAidCards } from "./aid-cards";
 export function TableModeView({
   aid,
   stickyTop,
+  rulebook,
 }: {
   aid: PlayerAid;
+  /** Le livret à ouvrir à côté des fiches. */
+  rulebook?: { href: string; title: string };
   /** Décalage des pastilles, si une barre est déjà collée en haut. */
   stickyTop?: string;
 }) {
@@ -32,7 +35,12 @@ export function TableModeView({
         </div>
       ) : null}
 
-      <AidDeck cards={buildAidCards(aid)} stickyTop={stickyTop} />
+      <AidDeck
+        cards={buildAidCards(aid)}
+        stickyTop={stickyTop}
+        rulebook={rulebook}
+        sidePanel
+      />
     </div>
   );
 }

@@ -18,6 +18,7 @@ export function PlayerAidView({
   expert = false,
   modeHrefs,
   stickyTop = "top-0",
+  rulebook,
 }: {
   aid: PlayerAid | null;
   editHref?: string;
@@ -43,6 +44,8 @@ export function PlayerAidView({
    * collés à top-0 se superposeraient.
    */
   stickyTop?: string;
+  /** Le premier livret du jeu, pour les renvois « Livret, page 6 ». */
+  rulebook?: { href: string; title: string };
 }) {
   if (!aid) return null;
 
@@ -112,7 +115,7 @@ export function PlayerAidView({
         </Link>
       </div>
 
-      <AidDeck cards={cards} stickyTop={stickyTop} />
+      <AidDeck cards={cards} stickyTop={stickyTop} rulebook={rulebook} />
     </section>
   );
 }

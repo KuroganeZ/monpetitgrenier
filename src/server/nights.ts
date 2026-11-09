@@ -260,6 +260,7 @@ export async function listGamesNotInNight(nightId: string) {
     where: {
       nightGames: { none: { nightId } },
       wishlist: false,
+      partedAt: null,
       // On ne propose que des jeux de base : une extension ne se joue pas
       // seule. Les extensions possédées sont signalées sur la fiche du jeu
       // de base dans la soirée (cf. DETAILS_INCLUDE → extensions).
@@ -325,6 +326,7 @@ export async function addGamesToNight(
     where: {
       id: { in: gameIds },
       wishlist: false,
+      partedAt: null,
       loans: { none: { returnedAt: null } },
     },
     select: { id: true },

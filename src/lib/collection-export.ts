@@ -41,6 +41,8 @@ export type ExportGame = {
   designer: string | null;
   bggId: number | null;
   createdAt: Date;
+  /** Date de départ d'un jeu vendu ou donné ; null s'il est toujours là. */
+  partedAt: Date | null;
 };
 
 export type ExportFormat = "csv" | "json";
@@ -74,7 +76,10 @@ type CsvCell = string | number | null;
 /** Les colonnes du CSV, dans l'ordre : un en-tête, une valeur. */
 const CSV_COLUMNS: { header: string; value: (g: ExportGame) => CsvCell }[] = [
   { header: "Nom", value: (g) => g.name },
-  { header: "Statut", value: (g) => (g.wishlist ? "Envie" : "Collection") },
+  {
+    header: "Statut",
+    value: (g) => (g.partedAt ? "Parti" : g.wishlist ? "Envie" : "Collection"),
+  },
   { header: "Extension de", value: (g) => g.parentName },
   { header: "Joueurs min", value: (g) => g.minPlayers },
   { header: "Joueurs max", value: (g) => g.maxPlayers },
@@ -93,11 +98,14 @@ const CSV_COLUMNS: { header: string; value: (g: ExportGame) => CsvCell }[] = [
   {
     header: "Prix (€)",
     value: (g) =>
-      g.priceCents == null ? null : frenchNumber((g.priceCents / 100).toFixed(2)),
+      g.priceCents == null
+        ? null
+        : frenchNumber((g.priceCents / 100).toFixed(2)),
   },
   {
     header: "Priorité d'envie",
-    value: (g) => (g.wishPriority ? WISH_PRIORITY_LABELS[g.wishPriority] : null),
+    value: (g) =>
+      g.wishPriority ? WISH_PRIORITY_LABELS[g.wishPriority] : null,
   },
   { header: "Parties", value: (g) => g.playCount },
   {
@@ -113,6 +121,10 @@ const CSV_COLUMNS: { header: string; value: (g: ExportGame) => CsvCell }[] = [
   { header: "N° BGG", value: (g) => g.bggId },
   { header: "Lien BGG", value: (g) => (g.bggId ? bggUrl(g.bggId) : null) },
   { header: "Ajouté le", value: (g) => isoDay(g.createdAt) },
+  {
+    header: "Parti le",
+    value: (g) => (g.partedAt ? isoDay(g.partedAt) : null),
+  },
 ];
 
 /**
@@ -139,9 +151,7 @@ export function csvCell(value: CsvCell): string {
 export function toCsv(games: ExportGame[]): string {
   const lines = [
     CSV_COLUMNS.map((c) => csvCell(c.header)).join(";"),
-    ...games.map((g) =>
-      CSV_COLUMNS.map((c) => csvCell(c.value(g))).join(";"),
-    ),
+    ...games.map((g) => CSV_COLUMNS.map((c) => csvCell(c.value(g))).join(";")),
   ];
   return "﻿" + lines.join("\r\n") + "\r\n";
 }
@@ -155,7 +165,7 @@ export function toJson(games: ExportGame[], exportedAt: Date): string {
       count: games.length,
       games: games.map((g) => ({
         name: g.name,
-        status: g.wishlist ? "wishlist" : "collection",
+        status: g.partedAt ? "parted" : g.wishlist ? "wishlist" : "collection",
         expansionOf: g.parentName,
         players: { min: g.minPlayers, max: g.maxPlayers },
         durationMinutes: { min: g.durationMin, max: g.durationMax },
@@ -177,6 +187,7 @@ export function toJson(games: ExportGame[], exportedAt: Date): string {
         bggId: g.bggId,
         bggUrl: g.bggId ? bggUrl(g.bggId) : null,
         addedAt: g.createdAt.toISOString(),
+        partedAt: g.partedAt?.toISOString() ?? null,
       })),
     },
     null,

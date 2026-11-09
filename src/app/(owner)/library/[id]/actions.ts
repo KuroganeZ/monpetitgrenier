@@ -18,6 +18,8 @@ import {
   unlinkExtensionFromGame,
 } from "@/server/games";
 import { createPlay, deletePlay } from "@/server/plays";
+import { bringGameBack, partGame } from "@/server/parted";
+import { partedGameIdSchema } from "@/lib/validation/parted";
 import {
   GameAlreadyLentError,
   GameNotLendableError,
@@ -359,6 +361,57 @@ export async function returnLoanAction(
   } catch (err) {
     logger.error("returnLoanAction", { err });
     return { ok: false, error: "Erreur lors du retour. Réessaie." };
+  }
+}
+
+/** Le jeu change de liste partout où on choisit ou compte ses jeux. */
+function revalidatePartedSurfaces(gameId: string) {
+  revalidatePath("/");
+  revalidatePath("/listes");
+  revalidatePath("/bilan");
+  revalidatePath("/shelf");
+  revalidatePath(`/library/${gameId}`);
+}
+
+/** « Je m'en suis séparé » : le jeu quitte la collection. */
+export async function partGameAction(
+  input: unknown,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { ok: false, error: "Non authentifié" };
+  }
+  const parsed = partedGameIdSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Jeu invalide." };
+
+  try {
+    const result = await partGame(parsed.data);
+    if (result.ok) revalidatePartedSurfaces(parsed.data);
+    return result;
+  } catch (err) {
+    logger.error("partGameAction", { err });
+    return { ok: false, error: "Erreur lors de l'enregistrement. Réessaie." };
+  }
+}
+
+/** « Il est revenu » : le jeu reprend sa place dans la collection. */
+export async function bringGameBackAction(
+  input: unknown,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { ok: false, error: "Non authentifié" };
+  }
+  const parsed = partedGameIdSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Jeu invalide." };
+
+  try {
+    const result = await bringGameBack(parsed.data);
+    if (result.ok) revalidatePartedSurfaces(parsed.data);
+    return result;
+  } catch (err) {
+    logger.error("bringGameBackAction", { err });
+    return { ok: false, error: "Erreur lors de l'enregistrement. Réessaie." };
   }
 }
 

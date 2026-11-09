@@ -7,6 +7,7 @@ import { getGameById } from "@/server/games";
 import { getPlayerAid } from "@/server/player-aid";
 import { isPlayerAidEmpty } from "@/lib/validation/player-aid";
 import { TableModeView } from "@/components/player-aid/table-mode-view";
+import { WhoStarts } from "@/components/play/who-starts";
 import { EmptyState } from "@/components/shared/empty-state";
 
 type Props = { params: Promise<{ id: string }> };
@@ -30,13 +31,16 @@ export default async function PlayerAidTablePage({ params }: Props) {
           <ArrowLeft className="size-4" />
           Retour à la fiche
         </Link>
-        <Link
-          href={`/library/${id}/aid/edit`}
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
-        >
-          <Pencil className="size-3.5" aria-hidden />
-          Éditer
-        </Link>
+        <div className="flex items-center gap-3">
+          <WhoStarts variant="ghost" size="sm" />
+          <Link
+            href={`/library/${id}/aid/edit`}
+            className="inline-flex items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
+          >
+            <Pencil className="size-3.5" aria-hidden />
+            Éditer
+          </Link>
+        </div>
       </div>
 
       <h1 className="text-xl font-semibold tracking-tight">

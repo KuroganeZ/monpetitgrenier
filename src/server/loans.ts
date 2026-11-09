@@ -36,9 +36,9 @@ export async function lendGame(input: {
 }): Promise<{ id: string }> {
   const game = await db.game.findUnique({
     where: { id: input.gameId },
-    select: { wishlist: true },
+    select: { wishlist: true, partedAt: true },
   });
-  if (!game || game.wishlist) throw new GameNotLendableError();
+  if (!game || game.wishlist || game.partedAt) throw new GameNotLendableError();
 
   const player = await findOrCreatePlayer(input.borrowerName);
   try {

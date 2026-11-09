@@ -54,6 +54,7 @@ const GAME_INCLUDE = {
   types: true,
   parentGame: { select: { id: true, name: true, wishlist: true } },
   extensions: {
+    where: { partedAt: null },
     include: { types: true, personalNote: true },
     orderBy: { name: "asc" as const },
   },
@@ -68,12 +69,17 @@ const GAME_INCLUDE = {
  * - `wishlist: false` → uniquement les jeux possédés (bibliothèque)
  * - `wishlist: true`  → uniquement les jeux en wishlist
  * - filtre absent     → tous les jeux confondus
+ *
+ * Jamais les jeux partis (cf. server/parted.ts) : ils ont leur liste.
  */
 export async function listGames(
   filter?: { wishlist?: boolean },
 ): Promise<GameWithNote[]> {
   return db.game.findMany({
-    where: filter?.wishlist != null ? { wishlist: filter.wishlist } : undefined,
+    where: {
+      partedAt: null,
+      ...(filter?.wishlist != null ? { wishlist: filter.wishlist } : {}),
+    },
     orderBy: { name: "asc" },
     include: GAME_INCLUDE,
   });
@@ -622,6 +628,7 @@ export async function listGamesLinkableAsExtension(
   return db.game.findMany({
     where: {
       id: { not: parentId },
+      partedAt: null,
       // Pas un jeu qui a lui-même des extensions
       extensions: { none: {} },
     },
@@ -648,6 +655,7 @@ export async function listGamesLinkableAsParent(
   return db.game.findMany({
     where: {
       id: { not: extensionId },
+      partedAt: null,
       parentGameId: null,
     },
     select: { id: true, name: true, imageUrl: true, thumbnailUrl: true, wishlist: true },
@@ -808,7 +816,7 @@ export async function deleteGames(ids: string[]): Promise<BulkResult> {
 export async function listStorageLocations(): Promise<StorageLocation[]> {
   const rows = await db.game.groupBy({
     by: ["storageLocation"],
-    where: { storageLocation: { not: null } },
+    where: { storageLocation: { not: null }, partedAt: null },
     _count: true,
   });
   return sortStorageLocations(

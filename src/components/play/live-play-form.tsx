@@ -27,6 +27,7 @@ import { Check, Loader2, Minus, Plus, RotateCcw, Trophy } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { WhoStarts } from "@/components/play/who-starts";
 import { Input } from "@/components/ui/input";
 import { PlayerAvatar } from "@/components/player/player-avatar";
 import {
@@ -202,6 +203,8 @@ export function LivePlayForm({
     return resultSentence([...winners], names, top, direction);
   }, [entries, ranked, winners, direction]);
 
+  const playerNames = lines.map((l) => l.name.trim()).filter(Boolean);
+
   function bump(key: string, delta: number) {
     setLines((prev) =>
       prev.map((l) => (l.key === key ? { ...l, score: l.score + delta } : l)),
@@ -338,6 +341,8 @@ export function LivePlayForm({
           Ajouter un joueur
         </Button>
 
+        <WhoStarts names={playerNames} />
+
         <Button
           type="button"
           size="lg"
@@ -354,6 +359,13 @@ export function LivePlayForm({
   // ─── En partie : le compteur ──────────────────────────────────────────
   return (
     <div className="flex flex-col gap-5">
+      <WhoStarts
+        names={playerNames}
+        variant="ghost"
+        size="sm"
+        className="self-end"
+      />
+
       {/* Pas de tri à l'écran : la ligne de quelqu'un ne doit pas se
           déplacer sous son doigt quand un autre marque des points. */}
       <div className="flex flex-col gap-3">

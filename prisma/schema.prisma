@@ -142,6 +142,11 @@ model Game {
   // sorti ». Sans effet dès qu'une vraie partie existe.
   playedBefore Boolean @default(false)
 
+  // Date à laquelle le jeu a quitté la collection (vendu, donné). Null =
+  // toujours là. Il sort des listes de jeux disponibles, mais sa fiche, ses
+  // parties et ses classements restent. Cf. server/parted.ts.
+  partedAt DateTime?
+
   /// Comment on gagne à ce jeu. Réglé une fois sur le jeu, servi à chaque
   /// partie — c'est une règle du jeu, pas une décision du soir.
   scoreDirection ScoreDirection @default(HIGHEST)

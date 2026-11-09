@@ -85,12 +85,6 @@ export function PlayerAidView({
         {aid.pitch ? (
           <p className="mt-0.5 text-sm text-muted-foreground">{aid.pitch}</p>
         ) : null}
-        {aid.objective ? (
-          <p className="mt-1 text-sm">
-            <span className="font-medium">But : </span>
-            {aid.objective}
-          </p>
-        ) : null}
       </div>
 
       {/* Mode d'affichage (URL: ?aidMode=expert). Débutant = plus de détails ;

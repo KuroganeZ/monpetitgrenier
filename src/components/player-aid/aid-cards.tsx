@@ -5,14 +5,20 @@ import {
   BookOpen,
   Boxes,
   HelpCircle,
+  Lightbulb,
   ListOrdered,
   Shapes,
   Trophy,
   Zap,
 } from "lucide-react";
-import { hasScoringContent, type PlayerAid } from "@/lib/validation/player-aid";
+import {
+  explainSteps,
+  hasScoringContent,
+  type PlayerAid,
+} from "@/lib/validation/player-aid";
 import type { AidCard } from "./aid-deck";
 import { ActionsSection } from "./actions-section";
+import { ExplainSection } from "./explain-section";
 import { FaqSection } from "./faq-section";
 import { IconsSection } from "./icons-section";
 import { LexiconSection } from "./lexicon-section";
@@ -24,6 +30,12 @@ const ICON = "size-4";
 
 export function buildAidCards(aid: PlayerAid, expert = false): AidCard[] {
   const cards: (AidCard | false)[] = [
+    explainSteps(aid).length > 0 && {
+      id: "fiche-expliquer",
+      label: "Expliquer",
+      icon: <Lightbulb className={ICON} aria-hidden />,
+      content: <ExplainSection aid={aid} />,
+    },
     aid.setup.length > 0 && {
       id: "fiche-mise-en-place",
       label: "Mise en place",

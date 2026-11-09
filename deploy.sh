@@ -333,6 +333,9 @@ if [ "$diffs" -ne 0 ]; then echo "   ECHEC  $diffs fichier(s) différent(s) apr�
 rm -rf "$SRC"
 echo '   OK  copie vérifiée'
 
+# Le dossier des livrets : le conteneur y écrit sous un autre utilisateur.
+mkdir -p rulebooks && chmod 777 rulebooks
+
 # Tous les services : l'app est reconstruite, et un service dont la
 # configuration a changé (la sauvegarde, par exemple) est recréé.
 # Postgres, inchangé, n'est pas touché.

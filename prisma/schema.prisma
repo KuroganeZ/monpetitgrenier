@@ -173,8 +173,25 @@ model Game {
   playerAid    PlayerAid?
   plays        Play[]
   loans        Loan[]
+  rulebooks    GameRulebook[]
 
   @@index([parentGameId])
+}
+
+/// Un livret de règles en PDF. Le fichier est sur le disque, sous storedName
+/// (cf. server/rulebooks.ts) ; fileName ne sert qu'au téléchargement.
+model GameRulebook {
+  id         String   @id @default(cuid())
+  gameId     String
+  title      String
+  fileName   String
+  storedName String   @unique
+  sizeBytes  Int
+  uploadedAt DateTime @default(now())
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@index([gameId])
 }
 
 /// Une partie jouée. Source de vérité de l'historique de jeu — qu'elle

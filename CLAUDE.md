@@ -31,7 +31,7 @@ App web personnelle : gestion d'une collection de jeux de société + organisati
 
 - Pas d'auth multi-utilisateurs (juste le propriétaire connecté + invités par lien)
 - Pas de notifications, pas de WebSocket, pas d'IA
-- Pas d'upload d'images (les visuels viendront via BGG)
+- Pas d'upload d'images (les visuels viendront via BGG). Seule exception aux envois de fichiers : les livrets de règles en PDF (`src/server/rulebooks.ts`)
 - Pas de tRPC, pas d'ORM autre que Prisma
 - Pas d'abstraction prématurée — 3 occurrences avant de factoriser
 

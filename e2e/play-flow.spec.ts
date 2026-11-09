@@ -47,8 +47,13 @@ test("l'owner saisit une partie et retrouve les joueurs dans le carnet", async (
   // La revanche repart du même jeu, avec les mêmes joueurs.
   await page.getByRole("link", { name: "Revanche" }).click();
   await page.waitForURL(/\/parties\/en-cours\?jeu=/);
-  await expect(page.getByLabel("Prénom du joueur").first()).toHaveValue(winner);
-  await expect(page.getByLabel("Prénom du joueur").last()).toHaveValue(loser);
+  const rematch = page.getByLabel("Prénom du joueur");
+  // Sur une base réutilisée, d'anciens joueurs peuvent s'y ajouter.
+  await expect(rematch.first()).toBeVisible();
+  const players = await rematch.evaluateAll((inputs) =>
+    inputs.map((i) => (i as HTMLInputElement).value),
+  );
+  expect(players).toEqual(expect.arrayContaining([winner, loser]));
   await page.goto(gamePage);
 
   // Les deux joueurs sont dans le carnet, le gagnant avec sa victoire.

@@ -5,10 +5,11 @@
 
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { NotebookPen, Pencil, X } from "lucide-react";
+import { BookMarked, NotebookPen, Pencil, X } from "lucide-react";
 import { auth } from "@/auth";
 import { getGameById } from "@/server/games";
 import { getPlayerAid } from "@/server/player-aid";
+import { listRulebooks } from "@/server/rulebooks";
 import { isPlayerAidEmpty } from "@/lib/validation/player-aid";
 import { buttonVariants } from "@/components/ui/button";
 import { TableModeView } from "@/components/player-aid/table-mode-view";
@@ -35,7 +36,11 @@ export default async function PlayerAidTablePage({ params }: Props) {
   const game = await getGameById(id);
   if (!game) notFound();
 
-  const result = await getPlayerAid(id);
+  const [result, rulebooks] = await Promise.all([
+    getPlayerAid(id),
+    listRulebooks(id),
+  ]);
+  const rulebook = rulebooks[0];
   const aid =
     result !== null && !isPlayerAidEmpty(result.aid) ? result.aid : null;
 
@@ -50,6 +55,18 @@ export default async function PlayerAidTablePage({ params }: Props) {
           </h1>
           <WhoStarts variant="ghost" size="sm" />
           <FullscreenToggle />
+          {rulebook ? (
+            <a
+              href={`/livrets/${rulebook.id}`}
+              target="_blank"
+              rel="noreferrer"
+              className={ICON_LINK}
+              aria-label={`Ouvrir le livret : ${rulebook.title}`}
+              title={rulebook.title}
+            >
+              <BookMarked />
+            </a>
+          ) : null}
           <Link
             href={`/library/${id}/aid/edit`}
             className={ICON_LINK}

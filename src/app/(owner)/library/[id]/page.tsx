@@ -21,6 +21,8 @@ import { LendGameDialog } from "@/components/game/lend-game-dialog";
 import { ReturnLoanButton } from "@/components/game/return-loan-button";
 import { BringGameBackButton } from "@/components/game/bring-game-back-button";
 import { PartGameDialog } from "@/components/game/part-game-dialog";
+import { RulebookLinks } from "@/components/player-aid/rulebook-links";
+import { listRulebooks } from "@/server/rulebooks";
 import { buildHref, parseGameTab } from "@/lib/game-detail-tabs";
 import {
   bringGameBackAction,
@@ -93,6 +95,7 @@ export default async function LibraryGameDetailPage({
   const editAidHref = `/library/${id}/aid/edit`;
   // Une aide vidée (toutes sections vides) est traitée comme absente : on
   // ré-affiche le CTA d'ajout au lieu d'un bloc invisible sans lien d'édition.
+  const rulebooks = await listRulebooks(id);
   const hasAid = playerAid !== null && !isPlayerAidEmpty(playerAid.aid);
 
   return (
@@ -156,7 +159,16 @@ export default async function LibraryGameDetailPage({
           // L'aide vit dans l'onglet « Règles ». Passée en
           // ReactNode : la wishlist n'en a pas, et GameDetailView n'a pas
           // à connaître getPlayerAid.
-          hasAid ? (
+          hasAid || rulebooks.length > 0 ? (
+            <div className="flex flex-col gap-4">
+              {rulebooks.length > 0 ? (
+                <RulebookLinks
+                  rulebooks={rulebooks}
+                  hrefFor={(bookId) => `/livrets/${bookId}`}
+                  manageHref={hasAid ? undefined : editAidHref}
+                />
+              ) : null}
+              {hasAid ? (
             <PlayerAidView
               aid={playerAid.aid}
               editHref={editAidHref}
@@ -173,6 +185,8 @@ export default async function LibraryGameDetailPage({
               // La barre d'onglets occupe déjà le haut.
               stickyTop="top-14"
             />
+              ) : null}
+            </div>
           ) : null
         }
       />

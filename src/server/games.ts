@@ -11,6 +11,7 @@ import { GameSource } from "@prisma/client";
 import type { ScoreDirection } from "@prisma/client";
 import type { GameTypeCategory } from "@prisma/client";
 import { db } from "@/lib/db";
+import { listRulebookFiles, removeRulebookFiles } from "@/server/rulebooks";
 import type { BggGameDetails } from "@/lib/bgg";
 import { slugify } from "@/lib/slug";
 import {
@@ -912,7 +913,10 @@ export async function deleteGame(
     };
   }
 
+  // Relevés avant : la suppression du jeu emporte leurs fiches en base.
+  const rulebookFiles = await listRulebookFiles([id]);
   await db.game.delete({ where: { id } });
+  await removeRulebookFiles(rulebookFiles);
   return { ok: true };
 }
 

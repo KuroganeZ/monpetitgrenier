@@ -596,8 +596,10 @@ export async function createNight(
       shareCode,
       title: data.title,
       date: data.date,
+      datePending: data.datePending,
       location: data.location,
       description: data.description,
+      dateOptions: { create: data.dateOptions.map((date) => ({ date })) },
     },
     select: { id: true },
   });
@@ -610,15 +612,27 @@ export async function updateNight(
   input: NightFormValues,
 ): Promise<{ id: string }> {
   const data = normalizeNightForDb(input);
-  await db.night.update({
-    where: { id },
-    data: {
-      title: data.title,
-      date: data.date,
-      location: data.location,
-      description: data.description,
-    },
-  });
+  await db.$transaction([
+    db.night.update({
+      where: { id },
+      data: {
+        title: data.title,
+        date: data.date,
+        datePending: data.datePending,
+        location: data.location,
+        description: data.description,
+      },
+    }),
+    // Les dates gardées conservent leurs réponses ; seules celles qu'on
+    // retire perdent les leurs.
+    db.nightDateOption.deleteMany({
+      where: { nightId: id, date: { notIn: data.dateOptions } },
+    }),
+    db.nightDateOption.createMany({
+      data: data.dateOptions.map((date) => ({ nightId: id, date })),
+      skipDuplicates: true,
+    }),
+  ]);
   return { id };
 }
 
@@ -682,16 +696,21 @@ export async function cloneNight(
 }
 
 /** Convertit une Night issue de la DB en valeurs pour pré-remplir NightForm.
- *  La date est sortie en ISO 8601 — le client la convertira en local. */
-export function nightToFormValues(night: {
-  title: string;
-  date: Date;
-  location: string | null;
-  description: string | null;
-}): NightFormValues {
+ *  Les dates sortent en ISO 8601 — le client les convertira en local. Les
+ *  dates d'un sondage en cours sont dans `optionDates`. */
+export function nightToFormValues(
+  night: {
+    title: string;
+    date: Date;
+    location: string | null;
+    description: string | null;
+  },
+  optionDates: Date[],
+): NightFormValues {
+  const dates = optionDates.length > 0 ? optionDates : [night.date];
   return {
     title: night.title,
-    date: night.date.toISOString(),
+    dates: dates.map((d) => ({ value: d.toISOString() })),
     location: night.location ?? "",
     description: night.description ?? "",
   };

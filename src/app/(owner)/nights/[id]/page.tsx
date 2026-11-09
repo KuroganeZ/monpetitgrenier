@@ -31,7 +31,8 @@ import { ShareLink } from "@/components/night/share-link";
 import {
   formatNightDate,
   formatRelativeTime,
-  formatTicketParts,
+  nightDateLabel,
+  nightTicketParts,
 } from "@/lib/format-date";
 import { hasNightStarted, isNightOver } from "@/lib/night-window";
 import { computeRecommendation } from "@/lib/recommendation";
@@ -107,7 +108,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
   const maybeCount = night.participants.filter(
     (p) => p.rsvp === "MAYBE",
   ).length;
-  const ticket = formatTicketParts(night.date);
+  const ticket = nightTicketParts(night);
 
   const recommendation = computeRecommendation({
     games: night.nightGames.map((ng) => ({
@@ -134,7 +135,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
       <ShareLink
         shareCode={night.shareCode}
         title={night.title}
-        date={night.date}
+        dateLabel={nightDateLabel(night)}
         location={night.location}
       />
       {/* Relance assistée : récap (présents / sans réponse / lien) prêt à
@@ -142,7 +143,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
       {!hasStarted && night.participants.length > 0 ? (
         <CopyRecapButton
           title={night.title}
-          dateText={formatNightDate(night.date)}
+          dateText={nightDateLabel(night)}
           location={night.location}
           yes={night.participants.filter((p) => p.rsvp === "YES").map((p) => p.name)}
           maybe={night.participants.filter((p) => p.rsvp === "MAYBE").map((p) => p.name)}
@@ -357,7 +358,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           ) : null}
           {/* La date en toutes lettres, pour les lecteurs d'écran : le
               talon découpé en morceaux se lit mal. */}
-          <p className="sr-only">{formatNightDate(night.date)}</p>
+          <p className="sr-only">{nightDateLabel(night)}</p>
         </div>
         <NightActionsMenu
           nightId={night.id}

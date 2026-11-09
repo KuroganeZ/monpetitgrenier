@@ -13,7 +13,7 @@ import { MapPin } from "lucide-react";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { PlayerAvatarStack } from "@/components/player/player-avatar";
-import { formatTicketParts } from "@/lib/format-date";
+import { nightTicketParts } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import type { NightSummary } from "@/server/nights";
 
@@ -23,7 +23,7 @@ type Props = {
 };
 
 export function NightCard({ night, variant = "upcoming" }: Props) {
-  const { weekday, day, month, time } = formatTicketParts(night.date);
+  const { weekday, day, month, time } = nightTicketParts(night);
   const yesNames = night.participants
     .filter((p) => p.rsvp === "YES")
     .map((p) => p.name);

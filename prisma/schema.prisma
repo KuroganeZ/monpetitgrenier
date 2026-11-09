@@ -355,7 +355,12 @@ model Night {
   ownerId         String
   shareCode       String   @unique
   title           String
+  // Heure de début. Tant que datePending est vrai, c'est la DERNIÈRE date
+  // proposée : la soirée reste « à venir » tant qu'une date est encore
+  // possible. Cf. server/date-poll.ts.
   date            DateTime
+  // Sondage de date en cours : la date n'est pas encore choisie.
+  datePending     Boolean  @default(false)
   location        String?
   description     String?
   // Notes ajoutées a posteriori par l'organisateur (debrief de la soirée).
@@ -373,6 +378,36 @@ model Night {
   participants Participant[]
   nightGames   NightGame[]
   plays        Play[]
+  dateOptions  NightDateOption[]
+}
+
+/// Une date proposée au sondage d'une soirée. Supprimées une fois la date
+/// fixée : les réponses sont alors devenues des RSVP.
+model NightDateOption {
+  id      String   @id @default(cuid())
+  nightId String
+  date    DateTime
+
+  night Night           @relation(fields: [nightId], references: [id], onDelete: Cascade)
+  votes NightDateVote[]
+
+  @@unique([nightId, date])
+}
+
+/// La réponse d'un invité à une date proposée. Reprend Rsvp : Oui, Si
+/// besoin (MAYBE), Non deviennent tels quels sa présence une fois la date fixée.
+model NightDateVote {
+  id            String   @id @default(cuid())
+  optionId      String
+  participantId String
+  answer        Rsvp
+  updatedAt     DateTime @updatedAt
+
+  option      NightDateOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  participant Participant     @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@unique([optionId, participantId])
+  @@index([participantId])
 }
 
 /// Personne participant à une soirée. Pas de compte : identification par cookie + prénom.
@@ -403,6 +438,7 @@ model Participant {
 
   night              Night                  @relation(fields: [nightId], references: [id], onDelete: Cascade)
   votes              Vote[]
+  dateVotes          NightDateVote[]
   // Jeux que cet invité a lui-même proposés à la soirée (max 1 par
   // participant, enforcé côté serveur). Voir NightGame.proposedByParticipant.
   proposedNightGames NightGame[]            @relation("ProposedNightGames")

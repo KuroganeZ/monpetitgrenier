@@ -34,7 +34,11 @@ import { ProposedGameCard } from "@/components/night/proposed-game-card";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
 import { RsvpControl } from "@/components/night/rsvp-control";
 import { EmptyState } from "@/components/shared/empty-state";
-import { formatNightDate } from "@/lib/format-date";
+import {
+  DATE_TO_CHOOSE,
+  formatNightDate,
+  nightDateLabel,
+} from "@/lib/format-date";
 import { isNightOver } from "@/lib/night-window";
 import {
   estimateTotalDuration,
@@ -70,10 +74,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const night = await getNightByShareCode(shareCode);
   if (!night) return { title: "Soirée introuvable — Mon Petit Grenier" };
 
-  const dateStr = formatNightDate(night.date);
-  const description = night.location
-    ? `Le ${dateStr} · ${night.location}`
-    : `Le ${dateStr}`;
+  const when = night.datePending
+    ? DATE_TO_CHOOSE
+    : `Le ${formatNightDate(night.date)}`;
+  const description = night.location ? `${when} · ${night.location}` : when;
   const title = `Tu es invité·e : ${night.title}`;
 
   return {
@@ -135,7 +139,7 @@ export default async function GuestNightPage({ params }: Props) {
       <JoinForm
         shareCode={shareCode}
         nightTitle={night.title}
-        nightDate={night.date}
+        nightDateLabel={nightDateLabel(night)}
         nightLocation={night.location}
         action={joinNightAction}
       />
@@ -168,7 +172,7 @@ export default async function GuestNightPage({ params }: Props) {
           <div className="space-y-1 text-sm text-ink/80">
             <div className="flex items-center gap-2">
               <Calendar className="size-4 shrink-0" />
-              <span>{formatNightDate(night.date)}</span>
+              <span>{nightDateLabel(night)}</span>
             </div>
             {night.location ? (
               <div className="flex items-center gap-2">
@@ -182,7 +186,7 @@ export default async function GuestNightPage({ params }: Props) {
           {night.description ? (
             <p className="text-sm text-foreground">{night.description}</p>
           ) : null}
-          {!isOver ? (
+          {night.datePending ? null : !isOver ? (
             <a
               href={`/n/${shareCode}/calendar`}
               className={buttonVariants({ variant: "outline", size: "sm" })}

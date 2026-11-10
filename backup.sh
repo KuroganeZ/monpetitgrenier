@@ -64,14 +64,31 @@ if ! scp -O -q -P "$NAS_PORT" "$NAS_HOST:$file" "$LOCAL_DIR/"; then
 fi
 printf '\033[32m   OK  %s\033[0m\n' "$LOCAL_DIR/$(basename "$file")"
 
-# Les livrets PDF ne sont pas dans la base. rsync ne recopie que les
-# nouveaux, et ne supprime rien ici : un livret retiré par erreur reste
-# récupérable. Un échec n'annule pas la sauvegarde de la base, qui a réussi.
+# Les livrets PDF ne sont pas dans la base. On ne recopie que ceux qui
+# manquent ici (leurs noms sont uniques et ne changent jamais), et on ne
+# supprime rien : un livret retiré par erreur reste récupérable. Pas de
+# rsync : celui d'UGOS refuse ce chemin, comme son SFTP (d'où scp -O).
+# Un échec n'annule pas la sauvegarde de la base, qui a réussi.
 echo "-> Copie des livrets de règles..."
-if rsync -a -e "ssh -p $NAS_PORT" "$NAS_HOST:$REMOTE_DIR/rulebooks/" "$LOCAL_DIR/livrets/" 2>/dev/null; then
-  printf '\033[32m   OK  %s\033[0m\n' "$LOCAL_DIR/livrets"
+mkdir -p "$LOCAL_DIR/livrets"
+if names=$(ssh -p "$NAS_PORT" -o ConnectTimeout=10 "$NAS_HOST" "ls -1 $REMOTE_DIR/rulebooks" 2>/dev/null); then
+  copied=0
+  failed=0
+  for name in $names; do
+    [ -f "$LOCAL_DIR/livrets/$name" ] && continue
+    if scp -O -q -P "$NAS_PORT" "$NAS_HOST:$REMOTE_DIR/rulebooks/$name" "$LOCAL_DIR/livrets/" 2>/dev/null; then
+      copied=$((copied + 1))
+    else
+      failed=$((failed + 1))
+    fi
+  done
+  if [ "$failed" -eq 0 ]; then
+    printf '\033[32m   OK  %s nouveau(x) livret(s), %s\033[0m\n' "$copied" "$LOCAL_DIR/livrets"
+  else
+    printf '\033[33m   !   %s livret(s) non copié(s)\033[0m\n' "$failed"
+  fi
 else
-  printf '\033[33m   !   livrets non copiés (dossier absent ou rsync en échec)\033[0m\n'
+  printf '\033[33m   !   livrets non copiés (dossier absent sur le NAS ?)\033[0m\n'
 fi
 
 # Rotation locale : les $KEEP plus récentes suffisent. Les noms de dump

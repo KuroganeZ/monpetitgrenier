@@ -43,6 +43,7 @@ export async function getNightByShareCode(shareCode: string) {
 
 export type NightWithDetails = Prisma.NightGetPayload<{
   include: {
+    owner: { select: { name: true } };
     participants: true;
     nightGames: {
       include: {
@@ -84,6 +85,9 @@ export type NightWithDetails = Prisma.NightGetPayload<{
 }>;
 
 const DETAILS_INCLUDE = {
+  // Le prénom de l'organisateur seulement : « Thibault t'invite » sur
+  // l'accueil invité. Jamais l'email ni le reste du compte.
+  owner: { select: { name: true } },
   participants: { orderBy: { joinedAt: "asc" } },
   nightGames: {
     include: {

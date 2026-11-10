@@ -76,17 +76,23 @@ export default async function HistoryPage() {
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-muted-foreground">
                       {i + 1}
                     </span>
-                    {g.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={g.thumbnailUrl ?? g.imageUrl}
-                        alt=""
-                        loading="lazy"
-                        className="size-10 shrink-0 rounded-md object-cover"
-                      />
-                    ) : (
-                      <div className="size-10 shrink-0 rounded-md bg-muted" />
-                    )}
+                    {/* Même boîte que dans le journal : l'image, sinon la
+                        lettre du jeu (un carré vide ne disait rien). */}
+                    <span className="relative size-10 shrink-0 overflow-hidden rounded-md bg-muted ring-1 ring-foreground/10">
+                      {(g.imageUrl ?? g.thumbnailUrl) ? (
+                        <GameImage
+                          imageUrl={g.imageUrl}
+                          thumbnailUrl={g.thumbnailUrl}
+                          sizes="40px"
+                        />
+                      ) : (
+                        <GamePlaceholder
+                          name={g.gameName}
+                          size="sm"
+                          className="size-full"
+                        />
+                      )}
+                    </span>
                     <Link
                       href={`/library/${g.gameId}`}
                       className="flex-1 truncate font-medium hover:underline"
@@ -161,6 +167,15 @@ export default async function HistoryPage() {
                               {dayOfMonth(p.playedAt)}
                             </span>
                           </Link>
+                          {/* Le nom sous la boîte : pas de survol au
+                              téléphone, et une couverture ne se reconnaît
+                              pas toujours en miniature. */}
+                          <p
+                            aria-hidden
+                            className="mt-1 truncate text-[11px] leading-tight text-muted-foreground"
+                          >
+                            {p.gameName}
+                          </p>
                         </li>
                       );
                     })}

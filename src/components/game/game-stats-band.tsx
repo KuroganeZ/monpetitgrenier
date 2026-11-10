@@ -65,7 +65,23 @@ export function GameStatsBand({
         <Fact
           icon={<Clock className="size-4" />}
           label="Durée"
-          value={duration ?? "—"}
+          value={
+            duration ? (
+              // « 60–120 min » passait sur deux lignes au téléphone : le
+              // nombre reste d'un bloc, l'unité se range dessous, comme
+              // les points sous la complexité.
+              <span className="flex flex-col items-center gap-1">
+                <span className="whitespace-nowrap">
+                  {duration.replace(/ min$/, "")}
+                </span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  min
+                </span>
+              </span>
+            ) : (
+              "—"
+            )
+          }
         />
         <Fact
           icon={<PenLine className="size-4" />}

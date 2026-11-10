@@ -504,7 +504,10 @@ export function LibraryFilters({
     // Collée en haut de l'écran : on doit pouvoir chercher ou filtrer sans
     // remonter tout le tableau. Fond plein, pas de flou : sur iPhone, flouter
     // ce qui défile dessous rendait le défilement saccadé.
-    <div className="sticky top-0 z-20 -mx-4 space-y-3 bg-ground px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
+    <div
+      data-library-toolbar
+      className="sticky top-0 z-20 -mx-4 space-y-3 bg-ground px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2"
+    >
       {/* Ligne 1 : tout tient sur une ligne. Avant, recherche, pastilles,
           statut et vues faisaient trois lignes avant le premier jeu. */}
       <div className="flex items-center gap-2">

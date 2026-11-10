@@ -26,8 +26,8 @@ import {
 import { ComplexityDots } from "@/components/game/complexity-dots";
 import { RatingTierLabel } from "@/components/library/rating-tier-label";
 import { GameImage } from "@/components/game/game-image";
-import { LibraryColumnsPicker } from "@/components/game/library-columns-picker";
 import { LibraryTableRow } from "@/components/game/library-table-row";
+import { LibraryTableScroller } from "@/components/game/library-table-scroller";
 import { FoldBody, FoldToggle } from "@/components/library/library-fold";
 import { TagList } from "@/components/game/tag-list";
 import { Badge } from "@/components/ui/badge";
@@ -75,12 +75,15 @@ function SortHeader({
   current,
   reverse,
   href,
+  ghost = false,
 }: {
   label: string;
   sort: LibrarySort;
   current: LibrarySort;
   reverse: boolean;
   href: string;
+  /** Dans la copie collante de l'en-tête : hors de la tabulation. */
+  ghost?: boolean;
 }) {
   const active = sort === current;
   const Arrow = DESCENDING.includes(sort) !== reverse ? ArrowDown : ArrowUp;
@@ -88,6 +91,7 @@ function SortHeader({
     <Link
       href={href}
       scroll={false}
+      tabIndex={ghost ? -1 : undefined}
       className={cn(
         "inline-flex min-h-8 items-center gap-1 uppercase transition hover:text-foreground",
         active && "text-foreground",
@@ -125,63 +129,70 @@ export function LibraryTable({
   sortHref,
 }: Props) {
   const shown = LIBRARY_COLUMNS.filter((c) => columns.includes(c.id));
-  const total = groups.reduce((n, g) => n + g.games.length, 0);
+  const minWidth = `${libraryTableMinWidthRem(columns)}rem`;
+
+  // La ligne d'en-tête, pour le tableau et pour sa copie collante (ghost) :
+  // mêmes largeurs, donc mêmes colonnes au pixel près.
+  function headerRow(ghost: boolean) {
+    return (
+      <tr>
+        <th
+          scope="col"
+          className={cn(
+            STICKY,
+            "bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] px-3 py-2 text-left font-medium",
+          )}
+          style={{ minWidth: `${NAME_COLUMN_MIN_REM}rem` }}
+          aria-sort={ghost ? undefined : ariaSort("nom", sort, reverse)}
+        >
+          <SortHeader
+            label="Jeu"
+            sort="nom"
+            current={sort}
+            reverse={reverse}
+            href={sortHref("nom")}
+            ghost={ghost}
+          />
+        </th>
+        {shown.map((c) => (
+          <th
+            key={c.id}
+            scope="col"
+            className="whitespace-nowrap bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] px-3 py-2 text-left font-medium"
+            style={{ width: `${c.widthRem}rem` }}
+            aria-sort={ghost ? undefined : ariaSort(COLUMN_SORTS[c.id], sort, reverse)}
+          >
+            {COLUMN_SORTS[c.id] ? (
+              <SortHeader
+                label={c.label}
+                sort={COLUMN_SORTS[c.id]!}
+                current={sort}
+                reverse={reverse}
+                href={sortHref(COLUMN_SORTS[c.id]!)}
+                ghost={ghost}
+              />
+            ) : (
+              c.label
+            )}
+          </th>
+        ))}
+      </tr>
+    );
+  }
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground tabular-nums">
-          {total} jeu{total > 1 ? "x" : ""}
-        </p>
-        <LibraryColumnsPicker columns={columns} />
-      </div>
-
-      <div className="overflow-x-auto rounded-lg bg-card shadow-xs">
-        <table
-          className="w-full table-fixed text-sm"
-          style={{ minWidth: `${libraryTableMinWidthRem(columns)}rem` }}
-        >
+    <LibraryTableScroller
+        header={
+          <table className="w-full table-fixed text-sm" style={{ minWidth }}>
+            <thead className="border-b text-xs uppercase tracking-wide text-muted-foreground">
+              {headerRow(true)}
+            </thead>
+          </table>
+        }
+      >
+        <table className="w-full table-fixed text-sm" style={{ minWidth }}>
           <thead className="border-b text-xs uppercase tracking-wide text-muted-foreground">
-            <tr>
-              <th
-                scope="col"
-                className={cn(
-                  STICKY,
-                  "bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] px-3 py-2 text-left font-medium",
-                )}
-                style={{ minWidth: `${NAME_COLUMN_MIN_REM}rem` }}
-                aria-sort={ariaSort("nom", sort, reverse)}
-              >
-                <SortHeader
-                  label="Jeu"
-                  sort="nom"
-                  current={sort}
-                  reverse={reverse}
-                  href={sortHref("nom")}
-                />
-              </th>
-              {shown.map((c) => (
-                <th
-                  key={c.id}
-                  scope="col"
-                  className="whitespace-nowrap bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] px-3 py-2 text-left font-medium"
-                  style={{ width: `${c.widthRem}rem` }}
-                  aria-sort={ariaSort(COLUMN_SORTS[c.id], sort, reverse)}
-                >
-                  {COLUMN_SORTS[c.id] ? (
-                    <SortHeader
-                      label={c.label}
-                      sort={COLUMN_SORTS[c.id]!}
-                      current={sort}
-                      reverse={reverse}
-                      href={sortHref(COLUMN_SORTS[c.id]!)}
-                    />
-                  ) : (
-                    c.label
-                  )}
-                </th>
-              ))}
-            </tr>
+            {headerRow(false)}
           </thead>
           {/* Un <tbody> par section : son intertitre est une ligne d'en-tête
               sur toute la largeur. Le libellé reste collé à gauche quand le
@@ -226,8 +237,7 @@ export function LibraryTable({
             </tbody>
           ))}
         </table>
-      </div>
-    </div>
+    </LibraryTableScroller>
   );
 }
 

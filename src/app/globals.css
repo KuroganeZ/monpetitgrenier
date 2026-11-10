@@ -28,6 +28,15 @@
   --color-ink: var(--ink);
   --color-ink-foreground: var(--ink-foreground);
   --color-teal: var(--teal);
+  /* Le « papier » : la carte de jeu. Claire dans les deux thèmes, comme
+     une vraie carte posée sur la table : son texte est donc toujours
+     sombre. À ne pas confondre avec `card`, qui s'assombrit la nuit. */
+  --color-paper: var(--paper);
+  --color-paper-foreground: var(--paper-foreground);
+  --color-paper-muted: var(--paper-muted);
+  --color-paper-tint: var(--paper-tint);
+  --color-paper-accent: var(--paper-accent);
+  --color-paper-edge: var(--paper-edge);
   /* Gamme « moutarde » : remplace l'ambre de Tailwind, écrit à la main
      dans une cinquantaine de fichiers. Elle sert aux surlignages, aux
      avertissements doux, aux étoiles et aux tags « Type de jeu ». La
@@ -103,6 +112,9 @@
   /* Police du système : seuls quelques bouts de code en ligne l'utilisent. */
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-heading: var(--font-fraunces);
+  /* Archivo : les grands titres en capitales étroites. S'emploie avec
+     `font-stretch-extra-condensed uppercase`. */
+  --font-display: var(--font-archivo);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -170,6 +182,16 @@
   --ink: #2a211b;
   --ink-foreground: #f3ebdb;
   --teal: #267a75;
+  /* Carte de jeu : fond, texte, texte secondaire, aplat pâle (pastille de
+     niveau), accent (icônes) et liseré. Texte secondaire/papier 5,9:1. */
+  --paper: #fffdf8;
+  --paper-foreground: #2a211b;
+  --paper-muted: #6e6157;
+  --paper-tint: #efe5d3;
+  --paper-accent: #b8402f;
+  --paper-edge: rgb(42 33 27 / 0.16);
+  /* Ombre nette sous la carte : l'encre, très diluée. */
+  --paper-shadow: rgb(42 33 27 / 0.14);
   --secondary: #efe5d3;
   --secondary-foreground: #2a211b;
   --muted: #efe5d3;
@@ -210,48 +232,61 @@
 
 :root {
   @variant dark {
-    /* Le grenier la nuit : un brun d'encre chaud plutôt qu'un noir neutre,
-       le vermillon éclairci. Contrastes : texte/sol 15,4:1, texte
-       secondaire/carte 7,2:1, encre/vermillon 6,5:1. */
-    --background: #17120f;
-    --ground: #17120f;
-    --foreground: #f2e9da;
-    --card: #221b17;
-    --card-foreground: #f2e9da;
-    --popover: #221b17;
-    --popover-foreground: #f2e9da;
-    --primary: #f07563;
-    --primary-foreground: #1a1310;
+    /* Le grenier la nuit, version « Ardoise » : un bleu ardoise sourd
+       (la gamme ardoise de l'app) plutôt qu'un noir, la moutarde en
+       couleur d'action. Les surfaces (cartes, champs, pastilles) sont
+       plus sombres que le sol, en creux : sur une carte plus claire, les
+       textes de couleur (vermillon, erreur) passaient sous 4,5:1.
+       Contrastes : texte/sol 8,1:1, texte/carte 9,6:1, moutarde/sol
+       6,1:1, encre/moutarde 10:1, texte secondaire/carte 7,7:1. */
+    --background: #264865;
+    --ground: #264865;
+    --foreground: #f3ebdb;
+    --card: #1f3c57;
+    --card-foreground: #f3ebdb;
+    --popover: #1f3c57;
+    --popover-foreground: #f3ebdb;
+    --primary: #fbc65e;
+    --primary-foreground: #2a211b;
     --tomato: #f07563;
-    --ink: #0f0c0a;
-    --ink-foreground: #f2e9da;
-    --teal: #4fb3ac;
-    --secondary: #2c241f;
-    --secondary-foreground: #f2e9da;
-    --muted: #2c241f;
-    --muted-foreground: #b5a795;
-    --accent: #352c26;
-    --accent-foreground: #f2e9da;
-    --destructive: #f2877a;
-    --border: #3a2f28;
-    --input: #4a3f36;
-    /* 3,6:1 sur la carte. */
-    --field: #807061;
-    /* Focus en moutarde : 10:1 sur les cartes. */
-    --ring: #f2c14e;
+    --ink: #0e2132;
+    --ink-foreground: #f3ebdb;
+    --teal: #6fcfc7;
+    /* La carte de jeu reste claire : seuls l'accent, l'aplat et l'ombre
+       passent au bleu. */
+    --paper-tint: #e3eef9;
+    --paper-accent: #2f5577;
+    --paper-edge: transparent;
+    --paper-shadow: #0e2132;
+    --secondary: #1a344c;
+    --secondary-foreground: #f3ebdb;
+    --muted: #1a344c;
+    --muted-foreground: #c9d8e6;
+    /* Survol et élément actif : le seul aplat plus clair que le sol. */
+    --accent: #2f5577;
+    --accent-foreground: #f3ebdb;
+    /* Rouge d'erreur très clair : sur l'ardoise, un rouge plus soutenu
+       passait sous 4,5:1 dès qu'il portait son propre aplat (boutons). */
+    --destructive: #ffc2b8;
+    --border: #416789;
+    --input: #477095;
+    /* 4,6:1 sur la carte. */
+    --field: #82a9cd;
+    /* Focus en moutarde : 7,3:1 sur les cartes. */
+    --ring: #fbc65e;
     --chart-1: #f07563;
     --chart-2: #f2c14e;
-    --chart-3: #5fb394;
-    --chart-4: #d58aab;
-    --chart-5: #7fa8d1;
-    --sidebar: #17120f;
-    --sidebar-foreground: #f2e9da;
-    --sidebar-primary: #f07563;
-    --sidebar-primary-foreground: #1a1310;
-    --sidebar-accent: #2c241f;
-    --sidebar-accent-foreground: #f2e9da;
-    --sidebar-border: #3a2f28;
-    --sidebar-ring: #f2c14e;
+    --chart-3: #7cc9ac;
+    --chart-4: #e3a3bf;
+    --chart-5: #a9c8e8;
+    --sidebar: #264865;
+    --sidebar-foreground: #f3ebdb;
+    --sidebar-primary: #fbc65e;
+    --sidebar-primary-foreground: #2a211b;
+    --sidebar-accent: #1a344c;
+    --sidebar-accent-foreground: #f3ebdb;
+    --sidebar-border: #416789;
+    --sidebar-ring: #fbc65e;
     --selection: --theme(--color-mustard-800);
     --selection-foreground: --theme(--color-mustard-50);
   }

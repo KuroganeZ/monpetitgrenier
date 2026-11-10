@@ -31,6 +31,18 @@ const fraunces = localFont({
   adjustFontFallback: "Times New Roman",
 });
 
+// Archivo, en capitales étroites : les grands titres du nouveau design
+// (« Ce soir, on sort quoi ? », le nom d'un jeu sur sa carte). Fichier à
+// deux axes, graisse et largeur : c'est la largeur (font-stretch) qui
+// donne le condensé, d'où la déclaration ci-dessous. Branchée sur
+// --font-display dans globals.css.
+const archivo = localFont({
+  src: "./fonts/archivo-latin-wdth-normal.woff2",
+  variable: "--font-archivo",
+  weight: "100 900",
+  declarations: [{ prop: "font-stretch", value: "62% 125%" }],
+});
+
 export const metadata: Metadata = {
   title: "Mon Petit Grenier",
   description:
@@ -71,9 +83,9 @@ export const viewport: Viewport = {
     // La barre d'adresse du navigateur prend cette couleur. Adaptative
     // light / dark selon la préférence système (la classe sur <html>
     // pilote le rendu interne mais ne change pas la color-scheme du browser).
-    // = --background de la palette « Grenier éclairé » (papier / brun d'encre).
+    // = --background de la palette « Grenier éclairé » (papier / ardoise).
     { media: "(prefers-color-scheme: light)", color: "#fbf6ec" },
-    { media: "(prefers-color-scheme: dark)", color: "#17120f" },
+    { media: "(prefers-color-scheme: dark)", color: "#264865" },
   ],
 };
 
@@ -88,7 +100,7 @@ export default async function RootLayout({
   return (
     <html
       lang="fr"
-      className={`${figtree.variable} ${fraunces.variable} h-full antialiased ${theme}`}
+      className={`${figtree.variable} ${fraunces.variable} ${archivo.variable} h-full antialiased ${theme}`}
     >
       <body className="min-h-full flex flex-col">
         {children}

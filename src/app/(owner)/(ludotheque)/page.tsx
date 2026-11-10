@@ -385,7 +385,7 @@ export default async function LudothequePage({ searchParams }: Props) {
                 games={quickGames}
                 nextNight={quickNight}
                 proposeAction={proposeGameAction}
-                className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
                 {revive.map((g) => {
                   const last = playStats.get(g.id)?.lastPlayedAt ?? null;
@@ -396,7 +396,7 @@ export default async function LudothequePage({ searchParams }: Props) {
                       playCount={playCount(g.id)}
                       neverPlayed={neverPlayed(g.id)}
                       badge={last ? formatSinceShort(last) : null}
-                      className="w-28 shrink-0 snap-start sm:w-32"
+                      className="w-36 shrink-0 snap-start sm:w-40"
                     />
                   );
                 })}
@@ -599,16 +599,16 @@ export default async function LudothequePage({ searchParams }: Props) {
                             </FoldToggle>
                           </h3>
                           <FoldBody groupKey={group.key}>
-                            {/* 14 px entre les boîtes au téléphone, 24 dès la tablette :
-                                l'ombre portée de chaque boîte a besoin d'air. */}
-                            <div className="grid grid-cols-3 gap-x-3.5 gap-y-5 sm:grid-cols-4 md:grid-cols-5 md:gap-x-6 md:gap-y-7 lg:grid-cols-6">
+                            {/* Deux cartes par ligne au téléphone : il faut la
+                                place d'écrire « 2 à 4 joueurs » en entier. */}
+                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 md:gap-4 lg:grid-cols-5 xl:grid-cols-6">
                               {group.games.map((g) => (
                                 <GameCover
                                   key={g.id}
                                   game={g}
                                   playCount={playCount(g.id)}
                                   neverPlayed={!g.wishlist && neverPlayed(g.id)}
-                                  hideFavorite={group.tier === 5}
+                                  hideRating={group.tier != null}
                                 />
                               ))}
                             </div>

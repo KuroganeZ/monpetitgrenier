@@ -16,9 +16,9 @@ export const PWA_COLORS = {
   accent: "#f3e8d2", // --accent clair
   text: "#2a211b", // --foreground clair
   muted: "#6e6157", // --muted-foreground clair
-  ink: "#17120f", // --background sombre
+  ink: "#264865", // --background sombre
   vermillon: "#b8402f", // --primary clair
-  vermillonDark: "#f07563", // --primary sombre
+  vermillonDark: "#f07563", // --tomato sombre
 } as const;
 
 // Les cinq points du dé, en fraction de son côté.

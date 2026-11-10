@@ -35,6 +35,51 @@ export function formatDuration(
 }
 
 /**
+ * Une durée en toutes lettres, pour la carte de jeu : 30 → « 30 min »,
+ * 60 → « 1 h », 90 → « 1 h 30 ».
+ */
+function minutesInWords(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest === 0
+    ? `${hours} h`
+    : `${hours} h ${rest.toString().padStart(2, "0")}`;
+}
+
+/**
+ * La durée d'un jeu en toutes lettres : « 30 min », « 10 à 20 min »,
+ * « 1 à 2 h », « 1 h à 1 h 30 ». null si elle n'est pas renseignée.
+ * Contrairement à formatDuration (« 60–90 min »), rien à convertir de tête.
+ */
+export function formatDurationWords(
+  min: number | null,
+  max: number | null,
+): string | null {
+  const from = min ?? max;
+  const to = max ?? min;
+  if (from == null || to == null) return null;
+  if (from === to) return minutesInWords(from);
+  // Même unité des deux côtés : on ne l'écrit qu'une fois.
+  if (to < 60) return `${from} à ${to} min`;
+  if (from >= 60 && from % 60 === 0 && to % 60 === 0) {
+    return `${from / 60} à ${to / 60} h`;
+  }
+  return `${minutesInWords(from)} à ${minutesInWords(to)}`;
+}
+
+/**
+ * Le niveau d'un jeu en un mot, d'après sa complexité BGG (1 à 5). Mêmes
+ * seuils que le tri « Complexité » de la ludothèque (library-groups.ts).
+ */
+export function formatLevel(complexity: number | null): string | null {
+  if (complexity == null) return null;
+  if (complexity <= 2) return "Léger";
+  if (complexity <= 3) return "Familial +";
+  return "Expert";
+}
+
+/**
  * Estime la durée totale d'une session si on enchaînait tous les jeux fournis.
  * Pour chaque jeu : moyenne (min, max), ou la valeur disponible si une seule.
  * Retourne null si aucun jeu n'a de durée renseignée.

@@ -41,7 +41,7 @@ export default async function NewGameManualPage({ searchParams }: Props) {
       </Link>
 
       <div>
-        <h1 className="text-title font-semibold tracking-tight">
+        <h1 className="text-title">
           Saisir à la main
         </h1>
         <p className="mt-1 text-muted-foreground">

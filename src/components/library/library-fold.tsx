@@ -191,7 +191,11 @@ export function FoldAllButton() {
       onClick={() => fold.setAll(!fold.allFolded)}
     >
       <Icon />
-      {fold.allFolded ? "Tout déplier" : "Tout replier"}
+      {/* Icône seule au téléphone : le titre de la collection partage
+          cette ligne. */}
+      <span className="sr-only sm:not-sr-only">
+        {fold.allFolded ? "Tout déplier" : "Tout replier"}
+      </span>
     </Button>
   );
 }

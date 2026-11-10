@@ -96,7 +96,7 @@ export default async function VerifyBggGamePage({
               </span>
             )}
             <div className="min-w-0">
-              <h1 className="text-title font-semibold tracking-tight">
+              <h1 className="text-title">
                 Vérifie
               </h1>
               <p className="text-sm text-muted-foreground">

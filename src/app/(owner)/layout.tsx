@@ -33,6 +33,10 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { BottomNav } from "@/components/nav/bottom-nav";
 import { cn } from "@/lib/utils";
 
+/** Liens de la navigation de l'ordinateur : capitales étroites, comme
+    les titres et la barre du téléphone. */
+const NAV_LINK = "font-heading text-[15px] font-bold tracking-wide";
+
 export default async function OwnerLayout({
   children,
 }: {
@@ -58,14 +62,18 @@ export default async function OwnerLayout({
       >
         Aller au contenu
       </a>
-      <header className="border-b bg-background">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
+      {/* Au téléphone, l'en-tête se fond dans la page : juste l'enseigne,
+          en capitales étroites à la couleur d'action, sans bandeau ni
+          trait. À l'ordinateur, il porte la navigation et garde son
+          bandeau. */}
+      <header className="md:border-b md:bg-background">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 pt-3 md:py-3">
           <Link
             href="/"
             aria-label="Mon Petit Grenier — accueil"
-            className="inline-flex shrink-0 items-center gap-2 font-semibold tracking-tight"
+            className="inline-flex shrink-0 items-center gap-2 font-heading text-xl leading-none font-extrabold tracking-wide text-primary [font-stretch:62.5%]"
           >
-            <Dices className="size-5 text-primary" />
+            <Dices className="size-5" />
             {/* Texte masqué seulement entre md et lg (voir en-tête). */}
             <span className="md:max-lg:sr-only">Mon Petit Grenier</span>
           </Link>
@@ -75,21 +83,21 @@ export default async function OwnerLayout({
           <nav className="hidden items-center gap-1 text-sm md:flex">
             <Link
               href="/"
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
+              className={cn(buttonVariants({ variant: "ghost", size: "sm" }), NAV_LINK)}
             >
               <Library />
               Ludothèque
             </Link>
             <Link
               href="/nights"
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
+              className={cn(buttonVariants({ variant: "ghost", size: "sm" }), NAV_LINK)}
             >
               <PartyPopper />
               Soirées
             </Link>
             <Link
               href="/amis"
-              className={buttonVariants({ variant: "ghost", size: "sm" })}
+              className={cn(buttonVariants({ variant: "ghost", size: "sm" }), NAV_LINK)}
             >
               <Users />
               Amis
@@ -98,6 +106,7 @@ export default async function OwnerLayout({
               href="/leaderboard"
               className={cn(
                 buttonVariants({ variant: "ghost", size: "sm" }),
+                NAV_LINK,
                 "md:max-lg:hidden",
               )}
             >
@@ -167,7 +176,7 @@ export default async function OwnerLayout({
       <main
         id="contenu"
         tabIndex={-1}
-        className="mx-auto max-w-5xl px-4 py-6 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none md:pb-6"
+        className="mx-auto max-w-5xl px-4 pt-1 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none md:py-6"
       >
         {children}
       </main>

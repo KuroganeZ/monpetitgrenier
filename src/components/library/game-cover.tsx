@@ -1,33 +1,39 @@
-// Une boîte de jeu dans la ludothèque : la couverture d'abord, le reste
-// en une ligne.
+// Une carte de jeu dans la ludothèque : la boîte, son nom, et l'essentiel
+// en toutes lettres (« 2 à 4 joueurs », « 1 h à 1 h 30 », « Expert »).
 //
-// Remplace, sur l'accueil, les grandes cartes qui ouvraient une fenêtre
-// résumé : un toucher ouvre directement la fiche du jeu, sans étape
-// intermédiaire. Trois par ligne au téléphone, comme une étagère vue de
-// face.
+// Avant, la boîte était seule, avec « 2–4 · 120′ » dessous : il fallait
+// déchiffrer. La carte est claire dans les deux thèmes (couleurs `paper`
+// de globals.css), comme une vraie carte posée sur la table. Son cadre
+// reste léger : un liseré et une ombre nette, très diluée.
 //
-// Les boîtes portent la signature des billets de soirée : contour d'encre
-// et ombre portée nette, décalée. Au toucher, la boîte s'enfonce (l'ombre
-// disparaît sous elle) ; au survol, elle se soulève. L'étiquette de statut
-// est collée de travers, comme un autocollant de vide-grenier.
+// Un toucher ouvre directement la fiche du jeu. Au toucher, la carte
+// s'enfonce (l'ombre disparaît sous elle) ; au survol, elle se soulève.
+// L'étiquette de statut est collée de travers, comme un autocollant de
+// vide-grenier.
 //
 // Server Component : un simple lien, aucun JavaScript.
 
-import { isFavorite } from "@/lib/rating";
+import { formatStars } from "@/lib/rating";
 import Link from "next/link";
 import {
   BookmarkPlus,
   Check,
+  Clock,
   Dices,
   Handshake,
-  Heart,
   Hourglass,
   Puzzle,
+  Star,
+  Users,
 } from "lucide-react";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { Badge } from "@/components/ui/badge";
-import { formatPlayers } from "@/lib/format-game";
+import {
+  formatDurationWords,
+  formatLevel,
+  formatPlayersLong,
+} from "@/lib/format-game";
 import { cn } from "@/lib/utils";
 
 export type CoverGame = {
@@ -39,11 +45,13 @@ export type CoverGame = {
   maxPlayers: number;
   durationMin: number | null;
   durationMax: number | null;
+  /** Complexité BGG (1 à 5) : donne le niveau, « Léger » à « Expert ». */
+  complexity: number | null;
   wishlist: boolean;
   extensions: { id: string }[];
   /** Prêt en cours (0 ou 1 élément) : la boîte n'est pas sur l'étagère. */
   loans?: { player: { name: string } }[];
-  /** Ma note : un 5★ porte le cœur vermillon. */
+  /** Ma note (1 à 10) : affichée en étoiles sur un jeton de papier. */
   personalNote?: { rating: number | null } | null;
 };
 
@@ -59,10 +67,10 @@ type Props = {
    */
   badge?: string | null;
   /**
-   * Cache le cœur des coups de cœur : dans la section « Les reliques
-   * sacrées », chaque boîte le portait, et l'intertitre le dit déjà.
+   * Cache le jeton de note : dans le tri par note, chaque section
+   * (« Les reliques sacrées »…) porte déjà la note de ses jeux.
    */
-  hideFavorite?: boolean;
+  hideRating?: boolean;
   className?: string;
 };
 
@@ -71,11 +79,13 @@ export function GameCover({
   playCount,
   neverPlayed,
   badge,
-  hideFavorite = false,
+  hideRating = false,
   className,
 }: Props) {
   const href = game.wishlist ? `/wishlist/${game.id}` : `/library/${game.id}`;
-  const minutes = game.durationMax ?? game.durationMin;
+  const duration = formatDurationWords(game.durationMin, game.durationMax);
+  const level = formatLevel(game.complexity);
+  const rating = game.wishlist ? null : (game.personalNote?.rating ?? null);
 
   // Un seul statut par boîte, en haut à gauche ; les extensions en bas.
   // Fond plein et liseré couleur carte : lisible sur n'importe quelle
@@ -95,144 +105,157 @@ export function GameCover({
     <Link
       href={href}
       // Repère pour l'appui long (cf. CoverQuickActions), qui écoute la
-      // grille entière plutôt que chaque boîte.
+      // grille entière plutôt que chaque carte.
       data-cover-id={game.id}
       // Nom annoncé par la sélection multiple (cf. LibrarySelection).
       data-cover-name={game.name}
       className={cn(
         // Pas de menu « aperçu du lien » d'iOS ni de sélection de texte
         // sous le doigt : l'appui long ouvre nos actions rapides.
-        "group flex min-w-0 select-none flex-col gap-2 rounded-lg outline-offset-4 [-webkit-touch-callout:none]",
+        "group block min-w-0 select-none rounded-xl outline-offset-4 [-webkit-touch-callout:none]",
         className,
       )}
     >
-      {/* La boîte posée sur l'étagère : coins de 8 px, ombre d'encre, et
-          soulevée au survol de la souris. */}
+      {/* La carte : papier clair, liseré discret, ombre nette et pâle.
+          Soulevée au survol (souris), enfoncée au toucher. */}
       <div
         data-select-box
         className={cn(
-          "relative aspect-square max-w-full overflow-hidden rounded-md border-2 border-ink bg-muted",
-          "shadow-[3px_3px_0_var(--color-ink)] transition-[translate,box-shadow] duration-150 ease-glide",
-          // Soulevée au survol (souris), enfoncée au toucher.
-          "md:motion-safe:group-hover:-translate-x-0.5 md:motion-safe:group-hover:-translate-y-0.5 md:group-hover:shadow-[5px_5px_0_var(--color-ink)]",
-          "motion-safe:group-active:translate-x-[3px] motion-safe:group-active:translate-y-[3px] group-active:shadow-none",
-          // La nuit, l'encre se fond dans le sol : un liseré clair dessine
-          // la boîte, l'ombre reste noire.
-          "dark:border-foreground/25 dark:shadow-[3px_3px_0_black] md:dark:group-hover:shadow-[5px_5px_0_black]",
+          "flex h-full flex-col gap-2 rounded-xl border border-paper-edge bg-paper p-1.5 pb-2.5 text-paper-foreground",
+          "shadow-[0_3px_0_var(--paper-shadow)] transition-[translate,box-shadow] duration-150 ease-glide",
+          "md:motion-safe:group-hover:-translate-y-0.5 md:group-hover:shadow-[0_5px_0_var(--paper-shadow)]",
+          "motion-safe:group-active:translate-y-[3px] group-active:shadow-none",
         )}
       >
-        {/* Pastille de la sélection multiple : cachée hors sélection,
-            remplie quand le jeu est choisi (styles posés par
-            LibrarySelection). En haut à droite, loin du statut. */}
-        <span
-          data-select-mark
-          aria-hidden
-          className="absolute right-1.5 top-1.5 z-10 hidden size-6 items-center justify-center rounded-full border-2 border-card bg-background/85 shadow-xs"
-        >
-          <Check className="size-4 opacity-0" strokeWidth={3} />
-        </span>
-        {game.imageUrl ?? game.thumbnailUrl ? (
-          <GameImage
-            imageUrl={game.imageUrl}
-            thumbnailUrl={game.thumbnailUrl}
-            // Largeur d'une boîte selon la grille de l'accueil (3 à 6
-            // colonnes) ; l'étagère « À tester » est plus étroite.
-            sizes="(min-width: 1024px) 180px, (min-width: 768px) 20vw, (min-width: 640px) 25vw, 34vw"
-            // Les boîtes en largeur gardaient leur titre rogné.
-            fit="contain"
-          />
-        ) : (
-          <GamePlaceholder name={game.name} className="size-full" />
-        )}
-
-        {game.wishlist ? (
-          <Badge variant="wish" className={sticker}>
-            <BookmarkPlus aria-hidden />
-            Wishlist
-          </Badge>
-        ) : borrower ? (
-          // Prêté : le statut qui compte, avant « À jouer » ou la dormance.
-          // « Prêté » tient sur une boîte ; le prénom est pour le survol et
-          // le lecteur d'écran.
-          <Badge
-            variant="lent"
-            className={sticker}
-            title={`Prêté à ${borrower}`}
+        <div className="relative aspect-square max-w-full overflow-hidden rounded-lg bg-paper-tint">
+          {/* Pastille de la sélection multiple : cachée hors sélection,
+              remplie quand le jeu est choisi (styles posés par
+              LibrarySelection). En haut à droite, loin du statut. */}
+          <span
+            data-select-mark
+            aria-hidden
+            className="absolute right-1.5 top-1.5 z-10 hidden size-6 items-center justify-center rounded-full border-2 border-paper bg-paper/85 text-paper-foreground shadow-xs"
           >
-            <Handshake aria-hidden />
-            <span aria-hidden>Prêté</span>
-            <span className="sr-only">Prêté à {borrower}</span>
-          </Badge>
-        ) : badge ? (
-          <Badge variant="toPlay" className={sticker}>
-            <Hourglass aria-hidden />
-            {badge}
-          </Badge>
-        ) : neverPlayed ? (
-          // Jamais sorti de sa boîte : l'étiquette moutarde se repère d'un
-          // coup d'œil. « À jouer » tient sur une boîte de téléphone ; le
-          // lecteur d'écran garde le terme de l'app, « Jamais sorti ».
-          <Badge
-            variant="toPlay"
-            className={sticker}
-            title="Jamais sorti"
-          >
-            <Dices aria-hidden />
-            <span aria-hidden>À jouer</span>
-            <span className="sr-only">Jamais sorti</span>
-          </Badge>
-        ) : null}
-
-        {extensionCount > 0 ? (
-          <Badge
-            variant="extension"
-            className={extensionTab}
-            aria-label={`${extensionCount} extension${extensionCount > 1 ? "s" : ""}`}
-          >
-            <Puzzle aria-hidden />
-            {extensionCount}
-          </Badge>
-        ) : null}
-
-        {/* Coup de cœur (5★), en bas à droite : le haut à droite est la
-            case de la sélection multiple. On le repère d'un coup d'œil sur
-            « À tester » et dans les tris autres que « Mes préférés ». */}
-        {!hideFavorite &&
-        !game.wishlist &&
-        isFavorite(game.personalNote?.rating) ? (
-          <Badge
-            variant="favorite"
-            // Aplat vermillon plein, comme l'aplat moutarde de « À jouer » :
-            // la variante pâle se perdait sur les couvertures rosées.
-            className="absolute right-1.5 bottom-1.5 bg-vermillon-600 px-1.5 text-white shadow-xs ring-1 ring-card dark:bg-vermillon-500 dark:text-white"
-            title="Coup de cœur"
-          >
-            <Heart aria-hidden className="fill-current" />
-            <span className="sr-only">Coup de cœur</span>
-          </Badge>
-        ) : null}
-      </div>
-
-      {/* Le nom en Fraunces, comme sur la tranche d'une boîte ; dessous,
-          joueurs et durée, et le nombre de parties sur un jeton d'encre. */}
-      <div className="min-w-0 space-y-1">
-        <p className="line-clamp-2 font-heading text-[15px] leading-[1.15] font-bold text-balance">
-          {game.name}
-        </p>
-        <p className="flex items-center justify-between gap-1 text-xs text-muted-foreground tabular-nums">
-          <span className="truncate">
-            {formatPlayers(game.minPlayers, game.maxPlayers)}
-            {minutes ? ` · ${minutes}′` : ""}
+            <Check className="size-4 opacity-0" strokeWidth={3} />
           </span>
-          {playCount > 0 ? (
-            <span
-              className="shrink-0 rounded-sm bg-ink px-1 text-[11px] leading-4 font-semibold text-ink-foreground dark:bg-foreground dark:text-background"
-              aria-label={`${playCount} partie${playCount > 1 ? "s" : ""}`}
+          {game.imageUrl ?? game.thumbnailUrl ? (
+            <GameImage
+              imageUrl={game.imageUrl}
+              thumbnailUrl={game.thumbnailUrl}
+              // Largeur d'une carte selon la grille de l'accueil (2 à 6
+              // colonnes) ; l'étagère « À tester » est plus étroite.
+              sizes="(min-width: 1024px) 200px, (min-width: 768px) 25vw, (min-width: 640px) 33vw, 50vw"
+              // Les boîtes en largeur gardaient leur titre rogné.
+              fit="contain"
+            />
+          ) : (
+            <GamePlaceholder name={game.name} className="size-full" />
+          )}
+
+          {game.wishlist ? (
+            <Badge variant="wish" className={sticker}>
+              <BookmarkPlus aria-hidden />
+              Wishlist
+            </Badge>
+          ) : borrower ? (
+            // Prêté : le statut qui compte, avant « À jouer » ou la dormance.
+            // « Prêté » tient sur une boîte ; le prénom est pour le survol et
+            // le lecteur d'écran.
+            <Badge
+              variant="lent"
+              className={sticker}
+              title={`Prêté à ${borrower}`}
             >
-              ×{playCount}
+              <Handshake aria-hidden />
+              <span aria-hidden>Prêté</span>
+              <span className="sr-only">Prêté à {borrower}</span>
+            </Badge>
+          ) : badge ? (
+            <Badge variant="toPlay" className={sticker}>
+              <Hourglass aria-hidden />
+              {badge}
+            </Badge>
+          ) : neverPlayed ? (
+            // Jamais sorti de sa boîte : l'étiquette moutarde se repère d'un
+            // coup d'œil. « À jouer » tient sur une boîte de téléphone ; le
+            // lecteur d'écran garde le terme de l'app, « Jamais sorti ».
+            <Badge variant="toPlay" className={sticker} title="Jamais sorti">
+              <Dices aria-hidden />
+              <span aria-hidden>À jouer</span>
+              <span className="sr-only">Jamais sorti</span>
+            </Badge>
+          ) : null}
+
+          {extensionCount > 0 ? (
+            <Badge
+              variant="extension"
+              className={extensionTab}
+              aria-label={`${extensionCount} extension${extensionCount > 1 ? "s" : ""}`}
+            >
+              <Puzzle aria-hidden />
+              {extensionCount}
+            </Badge>
+          ) : null}
+
+          {/* Ma note, sur un jeton de papier, en bas à droite : le haut à
+              droite est la case de la sélection multiple. Une étoile
+              moutarde et le chiffre, sans contour : le jeton cerné de
+              noir pesait autant que la couverture. */}
+          {!hideRating && rating != null ? (
+            <span className="absolute right-1.5 bottom-1.5 flex h-6 items-center gap-1 rounded-full bg-paper px-2 text-xs font-bold text-paper-foreground shadow-sm tabular-nums">
+              <Star
+                aria-hidden
+                className="size-3 fill-mustard-400 text-mustard-500"
+              />
+              <span aria-hidden>{formatStars(rating)}</span>
+              <span className="sr-only">
+                Ma note : {formatStars(rating)} sur 5
+              </span>
             </span>
           ) : null}
-        </p>
+        </div>
+
+        {/* Le nom en capitales étroites ; dessous, l'essentiel en toutes
+            lettres. Le niveau et le nombre de parties ferment la carte,
+            alignés d'une carte à l'autre (mt-auto). */}
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5 px-1">
+          <p className="line-clamp-2 font-heading text-[17px] leading-[1.1] font-extrabold normal-case text-balance">
+            {game.name}
+          </p>
+          <ul className="space-y-0.5 text-xs leading-4 font-medium">
+            <li className="flex items-center gap-1.5">
+              <Users aria-hidden className="size-3.5 shrink-0 text-paper-accent" />
+              <span className="truncate">
+                {formatPlayersLong(game.minPlayers, game.maxPlayers)}
+              </span>
+            </li>
+            {duration ? (
+              <li className="flex items-center gap-1.5">
+                <Clock aria-hidden className="size-3.5 shrink-0 text-paper-accent" />
+                <span className="truncate">{duration}</span>
+              </li>
+            ) : null}
+          </ul>
+          {level || playCount > 0 ? (
+            <p className="mt-auto flex items-center justify-between gap-1 pt-0.5 text-[11px] leading-4 font-bold">
+              {level ? (
+                <span className="rounded-md bg-paper-tint px-1.5 py-0.5">
+                  {level}
+                </span>
+              ) : (
+                <span />
+              )}
+              {playCount > 0 ? (
+                <span
+                  className="shrink-0 rounded-sm bg-paper-foreground px-1 text-paper tabular-nums"
+                  aria-label={`${playCount} partie${playCount > 1 ? "s" : ""}`}
+                >
+                  ×{playCount}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+        </div>
       </div>
     </Link>
   );

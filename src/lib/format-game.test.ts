@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   computeCostPerPlay,
   formatBestPlayers,
+  formatDurationWords,
+  formatLevel,
   formatPrice,
 } from "./format-game";
 
@@ -83,5 +85,40 @@ describe("formatBestPlayers", () => {
   it("sépare les nombres isolés", () => {
     expect(formatBestPlayers([3, 5])).toBe("3 ou 5");
     expect(formatBestPlayers([2, 4, 5, 7])).toBe("2, 4–5 ou 7");
+  });
+});
+
+describe("formatDurationWords", () => {
+  it("écrit une durée unique", () => {
+    expect(formatDurationWords(30, 30)).toBe("30 min");
+    expect(formatDurationWords(null, 60)).toBe("1 h");
+    expect(formatDurationWords(90, null)).toBe("1 h 30");
+    expect(formatDurationWords(65, 65)).toBe("1 h 05");
+  });
+
+  it("n'écrit l'unité qu'une fois quand elle est commune", () => {
+    expect(formatDurationWords(10, 20)).toBe("10 à 20 min");
+    expect(formatDurationWords(60, 120)).toBe("1 à 2 h");
+  });
+
+  it("garde les deux unités sinon", () => {
+    expect(formatDurationWords(60, 90)).toBe("1 h à 1 h 30");
+    expect(formatDurationWords(45, 60)).toBe("45 min à 1 h");
+    expect(formatDurationWords(80, 160)).toBe("1 h 20 à 2 h 40");
+  });
+
+  it("renvoie null sans durée", () => {
+    expect(formatDurationWords(null, null)).toBeNull();
+  });
+});
+
+describe("formatLevel", () => {
+  it("range la complexité BGG en trois niveaux", () => {
+    expect(formatLevel(1)).toBe("Léger");
+    expect(formatLevel(2)).toBe("Léger");
+    expect(formatLevel(2.4)).toBe("Familial +");
+    expect(formatLevel(3)).toBe("Familial +");
+    expect(formatLevel(3.8)).toBe("Expert");
+    expect(formatLevel(null)).toBeNull();
   });
 });

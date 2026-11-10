@@ -19,10 +19,12 @@ export default async function GuestLayout({ children, params }: Props) {
       {/* Compte une ouverture du lien par chargement réel (hors refreshes
           RSC du LivePoller). Ne rend rien. */}
       <ViewTracker shareCode={shareCode} />
-      <header className="border-b bg-background">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
-          <span className="inline-flex items-center gap-2 font-semibold tracking-tight">
-            <Dices className="size-5 text-primary" />
+      {/* Même enseigne que côté propriétaire : capitales étroites à la
+          couleur d'action, fondue dans la page. */}
+      <header>
+        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 pt-3 pb-1">
+          <span className="inline-flex items-center gap-2 font-heading text-xl leading-none font-extrabold tracking-wide text-primary [font-stretch:62.5%]">
+            <Dices className="size-5" />
             Mon Petit Grenier
           </span>
           {participant ? (

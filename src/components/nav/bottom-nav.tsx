@@ -1,6 +1,6 @@
 // Barre de navigation basse — mobile uniquement (masquée dès md).
 //
-// 5 entrées pouce-first : Ludothèque, Soirées, « Partie » (action
+// 5 entrées pouce-first : Jeux (la ludothèque), Soirées, « Partie » (action
 // centrale mise en avant), Amis, Plus. Client component : l'état actif
 // dépend de l'URL (usePathname).
 //
@@ -32,7 +32,8 @@ type Item = {
 const ITEMS: Item[] = [
   {
     href: "/",
-    label: "Ludothèque",
+    // « Ludothèque », en capitales, débordait de sa colonne au téléphone.
+    label: "Jeux",
     icon: Library,
     // Les fiches de jeu, la wishlist et l'étagère font partie de la
     // ludothèque : l'onglet reste allumé quand on y descend.
@@ -69,9 +70,11 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Navigation principale"
-      // Barre d'encre : le seul aplat sombre de l'écran, comme le cadre
-      // d'une affiche. L'onglet actif passe en moutarde, le « + » en tomate.
-      className="fixed inset-x-0 bottom-0 z-50 bg-ink text-ink-foreground pb-[env(safe-area-inset-bottom)] md:hidden"
+      // Même fond que la page, fermée par un trait d'encre : l'ancienne
+      // barre d'encre pleine pesait sur l'écran. Libellés en capitales
+      // étroites, comme les titres ; l'onglet actif prend la couleur
+      // d'action (vermillon le jour, moutarde la nuit), le « + » aussi.
+      className="fixed inset-x-0 bottom-0 z-50 border-t-2 border-ink bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <div className="grid grid-cols-5">
         {ITEMS.map((item) => {
@@ -84,21 +87,24 @@ export function BottomNav() {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className="group/nav-accent flex flex-col items-center gap-0.5 pb-1.5 pt-1 text-[11px] font-medium"
+                className="group/nav-accent flex flex-col items-center gap-1 pt-1 pb-1.5 font-heading text-xs leading-none font-bold tracking-wider"
               >
-                {/* Le geste le plus fréquent de l'app : il se tasse sous
-                    le pouce puis rebondit en le relâchant (ease-spring
-                    s'applique au retour, l'enfoncement reste net). */}
+                {/* Le geste le plus fréquent de l'app : un jeton carré aux
+                    coins ronds, cerné d'encre, qui dépasse de la barre. Il
+                    s'enfonce sous le pouce (son ombre disparaît) et
+                    remonte en le relâchant. */}
                 <span
                   className={cn(
-                    "-mt-4 flex size-12 items-center justify-center rounded-full border-4 border-ink shadow-md transition-transform duration-300 ease-spring",
-                    "motion-safe:group-active/nav-accent:scale-90 motion-safe:group-active/nav-accent:duration-75 motion-safe:group-active/nav-accent:ease-out",
-                    "bg-tomato text-white",
+                    "-mt-4 flex size-12 items-center justify-center rounded-xl border-2 border-ink bg-primary text-primary-foreground",
+                    "shadow-[0_3px_0_var(--color-ink)] transition-[translate,box-shadow] duration-150 ease-glide",
+                    "motion-safe:group-active/nav-accent:translate-y-[3px] group-active/nav-accent:shadow-none",
                   )}
                 >
-                  <Icon className="size-5" />
+                  <Icon className="size-6" strokeWidth={2.75} />
                 </span>
-                <span className={cn(active ? "text-mustard-400" : "text-ink-foreground/75")}>
+                <span
+                  className={active ? "text-primary" : "text-muted-foreground"}
+                >
                   {item.label}
                 </span>
               </Link>
@@ -111,10 +117,10 @@ export function BottomNav() {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-12 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition",
+                "flex min-h-12 flex-col items-center justify-center gap-1 font-heading text-xs leading-none font-bold tracking-wider transition",
                 active
-                  ? "text-mustard-400"
-                  : "text-ink-foreground/75 active:text-ink-foreground",
+                  ? "text-primary"
+                  : "text-muted-foreground active:text-foreground",
               )}
             >
               <Icon className="size-5" />

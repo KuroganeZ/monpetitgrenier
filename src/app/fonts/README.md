@@ -7,9 +7,10 @@ besoin de joindre Google Fonts.
 | Fichier | Famille | Usage | Licence |
 |---|---|---|---|
 | `figtree-latin-wght-normal.woff2` | Figtree, variable (graisse 300 → 900) | interface (`--font-sans`) | `OFL-figtree.txt` |
-| `fraunces-latin-wght-normal.woff2` | Fraunces, variable (graisse 100 → 900) | titres (`--font-heading`) | `OFL-fraunces.txt` |
+| `fraunces-latin-wght-normal.woff2` | Fraunces, variable (graisse 100 → 900) | vue « étagère » seulement (`--font-fraunces`) | `OFL-fraunces.txt` |
+| `archivo-latin-wdth-normal.woff2` | Archivo, variable (graisse 100 → 900, largeur 62 → 125 %) | tous les titres, en capitales étroites (`--font-heading`) | `OFL-archivo.txt` |
 
-Les deux sont sous licence SIL Open Font License 1.1 : on peut les
+Les trois sont sous licence SIL Open Font License 1.1 : on peut les
 redistribuer avec l'app, à condition de joindre la licence (fichiers
 `OFL-*.txt`) et de ne pas les vendre seules.
 
@@ -20,6 +21,11 @@ Paquets npm Fontsource `@fontsource-variable/figtree` 5.3.0 (Figtree v9) et
 `npm pack` (ils ne sont pas dans `package.json`). Ce sont les fichiers
 servis par Google Fonts : mêmes glyphes et mêmes chasses que ceux que
 `next/font/google` téléchargeait avant.
+
+Archivo vient du paquet `@fontsource-variable/archivo` 5.3.0 (Archivo v25),
+récupéré de la même façon. On prend le fichier `wdth` (deux axes, graisse
+et largeur) et non `wght` : c'est l'axe de largeur qui donne le condensé
+des titres (`font-stretch`, déclaré dans `layout.tsx`).
 
 - **Sous-ensemble latin seul** : il couvre le français (é è à ç œ Œ « » ’ € …).
 - **Axe de graisse seul** : Fraunces a aussi `opsz`, `SOFT` et `WONK`, laissés

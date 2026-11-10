@@ -18,11 +18,11 @@ const PALETTES = {
     primary: "#b8402f",
   },
   dark: {
-    ground: "#17120f",
-    card: "#221b17",
-    text: "#f2e9da",
-    muted: "#b5a795",
-    primary: "#f07563",
+    ground: "#264865",
+    card: "#1f3c57",
+    text: "#f3ebdb",
+    muted: "#c9d8e6",
+    primary: "#fbc65e",
   },
 };
 

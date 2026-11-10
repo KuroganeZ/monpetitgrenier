@@ -74,7 +74,7 @@ export default async function SettingsPage() {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 py-4 lg:py-6">
       <header className="space-y-1">
-        <h1 className="flex items-center gap-2 text-title font-semibold tracking-tight">
+        <h1 className="flex items-center gap-2 text-title">
           <Settings className="size-7 text-muted-foreground" />
           Paramètres
         </h1>

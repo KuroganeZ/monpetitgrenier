@@ -74,7 +74,7 @@ export default async function BilanPage() {
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
       <header className="space-y-1">
-        <h1 className="flex items-center gap-2 text-title font-semibold tracking-tight">
+        <h1 className="flex items-center gap-2 text-title">
           <Lightbulb className="size-7 text-mustard-600" />
           Bilan
         </h1>

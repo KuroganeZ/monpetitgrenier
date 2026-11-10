@@ -23,6 +23,7 @@ import { partedGameIdSchema } from "@/lib/validation/parted";
 import {
   GameAlreadyLentError,
   GameNotLendableError,
+  clearReturnNote,
   lendGame,
   returnLoan,
 } from "@/server/loans";
@@ -34,7 +35,11 @@ import {
   type PlayFormValues,
 } from "@/lib/validation/play";
 import { gameRatingSchema } from "@/lib/validation/game";
-import { lendGameSchema } from "@/lib/validation/loan";
+import {
+  lendGameSchema,
+  loanIdSchema,
+  returnLoanSchema,
+} from "@/lib/validation/loan";
 import { logger } from "@/lib/logger";
 
 /**
@@ -344,23 +349,57 @@ export async function lendGameAction(
   }
 }
 
-/** « Rendu ✓ » : depuis la fiche du jeu ou depuis Mes listes → Prêts. */
+/** « Rendu ✓ » : depuis la fiche du jeu ou depuis Mes listes → Prêts.
+ *  La note (« manque 2 cartes ») est facultative. */
 export async function returnLoanAction(
   loanId: string,
+  note: unknown = "",
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const session = await auth();
   if (!session?.user?.id) {
     return { ok: false, error: "Non authentifié" };
   }
+  const parsed = returnLoanSchema.safeParse({ loanId, note });
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Saisie invalide.",
+    };
+  }
 
   try {
-    const loan = await returnLoan(loanId);
+    const loan = await returnLoan(
+      parsed.data.loanId,
+      parsed.data.note || null,
+    );
     if (!loan) return { ok: false, error: "Prêt introuvable." };
     revalidateLoanSurfaces(loan.gameId);
     return { ok: true };
   } catch (err) {
     logger.error("returnLoanAction", { err });
     return { ok: false, error: "Erreur lors du retour. Réessaie." };
+  }
+}
+
+/** « C'est réglé » : efface la note de retour affichée sur la fiche. */
+export async function clearReturnNoteAction(
+  input: unknown,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { ok: false, error: "Non authentifié" };
+  }
+  const parsed = loanIdSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Prêt invalide." };
+
+  try {
+    const loan = await clearReturnNote(parsed.data);
+    if (!loan) return { ok: false, error: "Prêt introuvable." };
+    revalidatePath(`/library/${loan.gameId}`);
+    return { ok: true };
+  } catch (err) {
+    logger.error("clearReturnNoteAction", { err });
+    return { ok: false, error: "Erreur lors de l'enregistrement. Réessaie." };
   }
 }
 

@@ -23,9 +23,13 @@ import { BringGameBackButton } from "@/components/game/bring-game-back-button";
 import { PartGameDialog } from "@/components/game/part-game-dialog";
 import { RulebookLinks } from "@/components/player-aid/rulebook-links";
 import { listRulebooks } from "@/server/rulebooks";
+import { getOpenReturnNote } from "@/server/loans";
+import { ReturnNote } from "@/components/game/return-note";
+import { formatFullDate } from "@/lib/format-date";
 import { buildHref, parseGameTab } from "@/lib/game-detail-tabs";
 import {
   bringGameBackAction,
+  clearReturnNoteAction,
   deleteGameAction,
   partGameAction,
   deletePlayAction,
@@ -95,7 +99,10 @@ export default async function LibraryGameDetailPage({
   const editAidHref = `/library/${id}/aid/edit`;
   // Une aide vidée (toutes sections vides) est traitée comme absente : on
   // ré-affiche le CTA d'ajout au lieu d'un bloc invisible sans lien d'édition.
-  const rulebooks = await listRulebooks(id);
+  const [rulebooks, returnNote] = await Promise.all([
+    listRulebooks(id),
+    getOpenReturnNote(id),
+  ]);
   const hasAid = playerAid !== null && !isPlayerAidEmpty(playerAid.aid);
 
   return (
@@ -121,6 +128,20 @@ export default async function LibraryGameDetailPage({
         activeTab={activeTab}
         pathname={pathname}
         searchParams={sp}
+        notice={
+          returnNote?.returnNote ? (
+            <ReturnNote
+              loanId={returnNote.id}
+              note={returnNote.returnNote}
+              context={`Revenu de chez ${returnNote.player.name}${
+                returnNote.returnedAt
+                  ? ` le ${formatFullDate(returnNote.returnedAt)}`
+                  : ""
+              }`}
+              clearAction={clearReturnNoteAction}
+            />
+          ) : null
+        }
         partControl={
           game.partedAt ? (
             <BringGameBackButton

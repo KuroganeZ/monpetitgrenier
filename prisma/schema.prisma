@@ -265,6 +265,9 @@ model Loan {
   playerId   String
   lentAt     DateTime
   returnedAt DateTime?
+  // Ce qu'on a remarqué au retour (« manque 2 cartes »). Effacé une fois
+  // réglé ; affiché sur la fiche du jeu en attendant.
+  returnNote String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

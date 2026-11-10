@@ -238,7 +238,9 @@ export function GameDetailHero({
             </div>
           ) : null}
           {/* Badges : tags (cliquables → ludothèque filtrée),
-              chips de rebond (joueurs / durée), source. La fiche devient
+              chips de rebond (joueurs / durée), source. Les chips de rebond
+              disent « Autres jeux… » : sans ça, elles semblaient répéter
+              la bande de chiffres juste en dessous. La fiche devient
               un point de départ, pas un cul-de-sac. */}
           <div className="flex flex-wrap items-center justify-center gap-2 pt-1 sm:justify-start">
             {game.types.map((t) =>
@@ -263,7 +265,7 @@ export function GameDetailHero({
                   className="inline-flex items-center gap-1 rounded-full border border-input bg-background px-2.5 py-0.5 text-xs font-normal text-muted-foreground transition hover:bg-muted hover:text-foreground"
                 >
                   <Users className="size-3" />
-                  Jouable à {game.maxPlayers}
+                  Autres jeux à {game.maxPlayers}
                 </Link>
                 {idealAt ? (
                   <span className="inline-flex items-center gap-1 rounded-full border border-input bg-background px-2.5 py-0.5 text-xs font-normal text-muted-foreground">
@@ -282,7 +284,8 @@ export function GameDetailHero({
                           title={`Voir les jeux en ${bucket} min ou moins`}
                           className="inline-flex items-center gap-1 rounded-full border border-input bg-background px-2.5 py-0.5 text-xs font-normal text-muted-foreground transition hover:bg-muted hover:text-foreground"
                         >
-                          <Clock className="size-3" />≤ {bucket} min
+                          <Clock className="size-3" />
+                          Autres en {bucket} min max
                         </Link>
                       );
                     })()

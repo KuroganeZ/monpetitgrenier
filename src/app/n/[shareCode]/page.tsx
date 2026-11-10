@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/card";
 import { ContributionsForm } from "@/components/night/contributions-form";
 import { DatePollForm } from "@/components/night/date-poll-form";
+import { InvitePreview } from "@/components/night/invite-preview";
 import { GuestProposeGameDialog } from "@/components/night/guest-propose-game-dialog";
 import { LivePoller } from "@/components/night/live-poller";
 import { NightResults } from "@/components/night/night-results";
@@ -143,9 +144,19 @@ export default async function GuestNightPage({ params }: Props) {
     return (
       <JoinForm
         shareCode={shareCode}
+        hostName={night.owner.name}
         nightTitle={night.title}
         nightDateLabel={nightDateLabel(night)}
         nightLocation={night.location}
+        description={night.description}
+        preview={
+          <InvitePreview
+            comingNames={night.participants
+              .filter((p) => p.rsvp === "YES")
+              .map((p) => p.name)}
+            games={night.nightGames.map((ng) => ng.game)}
+          />
+        }
         action={joinNightAction}
       />
     );
@@ -171,7 +182,7 @@ export default async function GuestNightPage({ params }: Props) {
       <header className="overflow-hidden rounded-xl border-2 border-ink bg-card shadow-[4px_4px_0_var(--color-ink)] dark:border-mustard-500 dark:shadow-[4px_4px_0_black]">
         <div className="space-y-1.5 border-b-2 border-dashed border-ink/40 bg-mustard-300 px-5 py-5 text-ink">
           <p className="text-[11px] font-bold uppercase tracking-[0.18em]">
-            Tu es invité·e
+            {night.owner.name} t&apos;invite
           </p>
           <h1 className="text-3xl font-black leading-tight">{night.title}</h1>
           <div className="space-y-1 text-sm text-ink/80">

@@ -31,6 +31,7 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LibraryFilters } from "@/components/game/library-filters";
+import { LibraryColumnsPicker } from "@/components/game/library-columns-picker";
 import { LibraryTable } from "@/components/game/library-table";
 import { getLibraryColumns } from "@/lib/library-columns-cookie";
 import { groupLibraryGames, reverseGroups } from "@/lib/library-groups";
@@ -359,7 +360,9 @@ export default async function LudothequePage({ searchParams }: Props) {
           {discovery && revive.length > 0 ? (
             // Repliée par défaut : l'étagère prenait un écran entier avant
             // la collection. Son intertitre dit combien de jeux attendent.
-            <details className="group/ressortir space-y-3">
+            // L'espacement seulement une fois ouverte : fermée, la marge
+            // de son contenu caché creusait un vide sous l'intertitre.
+            <details className="group/ressortir open:space-y-3">
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 select-none [&::-webkit-details-marker]:hidden">
                 <h2 className="font-heading text-lg font-bold">À tester</h2>
                 <span className="text-xs text-muted-foreground tabular-nums">
@@ -521,6 +524,11 @@ export default async function LudothequePage({ searchParams }: Props) {
                     group.games.map((g) => g.id),
                   )}
                   toolbarStart={<FoldAllButton />}
+                  toolbarEnd={
+                    filters.view === "table" ? (
+                      <LibraryColumnsPicker columns={tableColumns} />
+                    ) : null
+                  }
                   nextNight={quickNight}
                   setPlayedBeforeAction={setGamesPlayedBeforeAction}
                   setWishlistAction={setGamesWishlistAction}

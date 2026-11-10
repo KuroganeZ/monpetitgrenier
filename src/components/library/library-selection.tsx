@@ -82,6 +82,8 @@ type Props = {
   deleteAction: (ids: string[]) => Promise<BulkResult>;
   /** Posé à gauche du bandeau hors sélection (« Tout replier »). */
   toolbarStart?: React.ReactNode;
+  /** Juste avant « Sélectionner » (ex. « Colonnes » du tableau). */
+  toolbarEnd?: React.ReactNode;
   children: React.ReactNode;
 };
 
@@ -101,6 +103,7 @@ export function LibrarySelection({
   setRatingAction,
   deleteAction,
   toolbarStart,
+  toolbarEnd,
   children,
 }: Props) {
   const router = useRouter();
@@ -244,6 +247,7 @@ export function LibrarySelection({
         ) : (
           <>
             {toolbarStart ? <div className="mr-auto">{toolbarStart}</div> : null}
+            {toolbarEnd ? <div className="contents">{toolbarEnd}</div> : null}
             <Button
               type="button"
               variant="ghost"

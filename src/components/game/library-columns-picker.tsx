@@ -88,14 +88,17 @@ export function LibraryColumnsPicker({ columns }: Props) {
 
   return (
     <>
+      {/* Sur la ligne de « Sélectionner » : même bouton discret. Sur
+          téléphone, l'icône seule (le nom reste lu par les lecteurs
+          d'écran) pour que la ligne tienne. */}
       <Button
         type="button"
-        variant="outline"
+        variant="ghost"
         size="sm"
         onClick={() => setOpen(true)}
       >
         <Columns3 />
-        Colonnes
+        <span className="sr-only sm:not-sr-only">Colonnes</span>
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>

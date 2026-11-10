@@ -31,7 +31,7 @@ test("sélection multiple : deux jeux marqués déjà joués d'un coup", async (
     ).toBeVisible({ timeout: 15_000 });
   }
 
-  await page.goto(`/?q=${encodeURIComponent(prefix)}`);
+  await page.goto(`/?view=grid&q=${encodeURIComponent(prefix)}`);
   const covers = page.locator("[data-selection-root] [data-cover-id]");
   await expect(covers).toHaveCount(2);
   await expect(page.getByText("Jamais sorti")).toHaveCount(2);
@@ -40,7 +40,7 @@ test("sélection multiple : deux jeux marqués déjà joués d'un coup", async (
   await page.getByRole("button", { name: "Sélectionner" }).click();
   await covers.first().click();
   await expect(page.getByText("1 jeu sélectionné").first()).toBeVisible();
-  await expect(page).toHaveURL(/\?q=/);
+  await expect(page).toHaveURL(/[?&]q=/);
 
   // « Tout » prend les résultats affichés, puis « Déjà joué » sur les deux.
   await page.getByRole("button", { name: "Tout (2)" }).click();

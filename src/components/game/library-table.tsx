@@ -14,7 +14,15 @@
 
 import { formatStars } from "@/lib/rating";
 import Link from "next/link";
-import { BookmarkPlus, Check, Dices, Puzzle, Star } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  BookmarkPlus,
+  Check,
+  Dices,
+  Puzzle,
+  Star,
+} from "lucide-react";
 import { ComplexityDots } from "@/components/game/complexity-dots";
 import { RatingTierLabel } from "@/components/library/rating-tier-label";
 import { GameImage } from "@/components/game/game-image";
@@ -30,7 +38,9 @@ import {
   formatPlayers,
   formatPrice,
 } from "@/lib/format-game";
+import type { LibrarySort } from "@/lib/library-filters";
 import {
+  COLUMN_SORTS,
   LIBRARY_COLUMNS,
   libraryTableMinWidthRem,
   NAME_COLUMN_MIN_REM,
@@ -48,16 +58,72 @@ type Props = {
   columns: LibraryColumn[];
   /** Parties enregistrées par jeu (journal Play). */
   playStats: Map<string, PlayStats>;
+  /** Le tri en cours, pour marquer sa colonne. */
+  sort: LibrarySort;
+  reverse: boolean;
+  /** L'adresse de la ludothèque triée ainsi (un second clic inverse). */
+  sortHref: (sort: LibrarySort) => string;
 };
+
+/** Le sens naturel de chaque tri, pour aria-sort. */
+const DESCENDING: LibrarySort[] = ["note", "bgg", "parties", "prix"];
+
+/** En-tête cliquable : trie par sa colonne, puis inverse au second clic. */
+function SortHeader({
+  label,
+  sort,
+  current,
+  reverse,
+  href,
+}: {
+  label: string;
+  sort: LibrarySort;
+  current: LibrarySort;
+  reverse: boolean;
+  href: string;
+}) {
+  const active = sort === current;
+  const Arrow = DESCENDING.includes(sort) !== reverse ? ArrowDown : ArrowUp;
+  return (
+    <Link
+      href={href}
+      scroll={false}
+      className={cn(
+        "inline-flex min-h-8 items-center gap-1 uppercase transition hover:text-foreground",
+        active && "text-foreground",
+      )}
+    >
+      {label}
+      {active ? <Arrow className="size-3.5 shrink-0" aria-hidden /> : null}
+    </Link>
+  );
+}
+
+function ariaSort(
+  sort: LibrarySort | undefined,
+  current: LibrarySort,
+  reverse: boolean,
+): "ascending" | "descending" | undefined {
+  if (sort !== current) return undefined;
+  return DESCENDING.includes(sort) !== reverse ? "descending" : "ascending";
+}
 
 // Fond opaque pour toutes les cellules : la colonne du nom, collée à
 // gauche, passe au-dessus des autres quand on fait défiler le tableau.
 // Un fond translucide laisserait voir le texte glisser dessous.
-const CELL = "bg-card px-3 py-2 transition-colors group-hover:bg-[color-mix(in_oklab,var(--muted)_60%,var(--card))]";
+const CELL =
+  "bg-card px-3 py-2 transition-colors group-hover:bg-[color-mix(in_oklab,var(--muted)_60%,var(--card))]";
 const STICKY = "sticky left-0 z-[1]";
 const DASH = <span className="text-muted-foreground">—</span>;
 
-export function LibraryTable({ groups, columns, playStats }: Props) {
+export function LibraryTable({
+  groups,
+  columns,
+  playStats,
+  sort,
+  reverse,
+  sortHref,
+}: Props) {
   const shown = LIBRARY_COLUMNS.filter((c) => columns.includes(c.id));
   const total = groups.reduce((n, g) => n + g.games.length, 0);
 
@@ -84,8 +150,15 @@ export function LibraryTable({ groups, columns, playStats }: Props) {
                   "bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] px-3 py-2 text-left font-medium",
                 )}
                 style={{ minWidth: `${NAME_COLUMN_MIN_REM}rem` }}
+                aria-sort={ariaSort("nom", sort, reverse)}
               >
-                Jeu
+                <SortHeader
+                  label="Jeu"
+                  sort="nom"
+                  current={sort}
+                  reverse={reverse}
+                  href={sortHref("nom")}
+                />
               </th>
               {shown.map((c) => (
                 <th
@@ -93,8 +166,19 @@ export function LibraryTable({ groups, columns, playStats }: Props) {
                   scope="col"
                   className="whitespace-nowrap bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] px-3 py-2 text-left font-medium"
                   style={{ width: `${c.widthRem}rem` }}
+                  aria-sort={ariaSort(COLUMN_SORTS[c.id], sort, reverse)}
                 >
-                  {c.label}
+                  {COLUMN_SORTS[c.id] ? (
+                    <SortHeader
+                      label={c.label}
+                      sort={COLUMN_SORTS[c.id]!}
+                      current={sort}
+                      reverse={reverse}
+                      href={sortHref(COLUMN_SORTS[c.id]!)}
+                    />
+                  ) : (
+                    c.label
+                  )}
                 </th>
               ))}
             </tr>
@@ -180,7 +264,7 @@ function GameRow({
             >
               <Check className="size-5 opacity-0" strokeWidth={3} />
             </span>
-            {game.imageUrl ?? game.thumbnailUrl ? (
+            {(game.imageUrl ?? game.thumbnailUrl) ? (
               <GameImage
                 imageUrl={game.imageUrl}
                 thumbnailUrl={game.thumbnailUrl}
@@ -270,20 +354,36 @@ function Cell({
 }) {
   switch (column) {
     case "joueurs":
-      return <span className="tabular-nums">{formatPlayers(game.minPlayers, game.maxPlayers)}</span>;
+      return (
+        <span className="tabular-nums">
+          {formatPlayers(game.minPlayers, game.maxPlayers)}
+        </span>
+      );
 
     case "duree":
       return formatDuration(game.durationMin, game.durationMax) ?? DASH;
 
     case "complexite":
-      return game.complexity != null ? <ComplexityDots value={game.complexity} /> : DASH;
+      return game.complexity != null ? (
+        <ComplexityDots value={game.complexity} />
+      ) : (
+        DASH
+      );
 
     case "age":
-      return game.minAge != null ? <span className="tabular-nums">{game.minAge}+</span> : DASH;
+      return game.minAge != null ? (
+        <span className="tabular-nums">{game.minAge}+</span>
+      ) : (
+        DASH
+      );
 
     case "tags":
       // Cap à 3 en table (encore plus serré qu'en grille où on cape à 4).
-      return game.types.length > 0 ? <TagList tags={game.types} max={3} size="sm" /> : DASH;
+      return game.types.length > 0 ? (
+        <TagList tags={game.types} max={3} size="sm" />
+      ) : (
+        DASH
+      );
 
     case "note": {
       const rating = game.personalNote?.rating;
@@ -312,14 +412,18 @@ function Cell({
 
     case "parties":
       return stats && stats.playCount > 0 ? (
-        <span className="font-medium text-foreground tabular-nums">{stats.playCount}</span>
+        <span className="font-medium text-foreground tabular-nums">
+          {stats.playCount}
+        </span>
       ) : (
         DASH
       );
 
     case "derniere":
       return stats?.lastPlayedAt ? (
-        <span className="whitespace-nowrap">{formatRelativeTime(stats.lastPlayedAt)}</span>
+        <span className="whitespace-nowrap">
+          {formatRelativeTime(stats.lastPlayedAt)}
+        </span>
       ) : game.playedBefore ? (
         <span className="whitespace-nowrap">Avant le journal</span>
       ) : (
@@ -328,7 +432,11 @@ function Cell({
 
     case "prix": {
       const cents = game.personalNote?.priceCents;
-      return cents != null ? <span className="tabular-nums">{formatPrice(cents)}</span> : DASH;
+      return cents != null ? (
+        <span className="tabular-nums">{formatPrice(cents)}</span>
+      ) : (
+        DASH
+      );
     }
 
     case "rangement":

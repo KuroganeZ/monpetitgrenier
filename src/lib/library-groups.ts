@@ -67,7 +67,10 @@ function slotFor(
     case "nom": {
       const letter = initialOf(game.name);
       // « # » (noms en chiffres ou symboles) après le Z, comme un répertoire.
-      return { rank: letter === "#" ? 99 : letter.charCodeAt(0), label: letter };
+      return {
+        rank: letter === "#" ? 99 : letter.charCodeAt(0),
+        label: letter,
+      };
     }
 
     case "dormance": {
@@ -78,7 +81,8 @@ function slotFor(
           : { rank: 0, label: "Jamais sortis" };
       }
       const days = (now.getTime() - s.lastPlayedAt.getTime()) / DAY_MS;
-      if (days >= 365) return { rank: 2, label: "Pas sortis depuis plus d'un an" };
+      if (days >= 365)
+        return { rank: 2, label: "Pas sortis depuis plus d'un an" };
       if (days >= 180) return { rank: 3, label: "Entre 6 mois et un an" };
       if (days >= 30) return { rank: 4, label: "Entre 1 et 6 mois" };
       return { rank: 5, label: "Sortis ce mois-ci" };
@@ -100,6 +104,46 @@ function slotFor(
       if (r >= 6) return { rank: 2, label: "Entre 6 et 7" };
       return { rank: 3, label: "Moins de 6" };
     }
+
+    case "joueurs": {
+      if (game.minPlayers <= 1) return { rank: 0, label: "Dès 1 joueur" };
+      if (game.minPlayers === 2) return { rank: 1, label: "Dès 2 joueurs" };
+      return { rank: 2, label: "Dès 3 joueurs" };
+    }
+
+    case "duree": {
+      const d = game.durationMax ?? game.durationMin;
+      if (d == null) return { rank: 9, label: "Durée inconnue" };
+      if (d <= 30) return { rank: 0, label: "30 min ou moins" };
+      if (d <= 60) return { rank: 1, label: "Jusqu'à une heure" };
+      if (d <= 120) return { rank: 2, label: "Jusqu'à deux heures" };
+      return { rank: 3, label: "Plus de deux heures" };
+    }
+
+    case "complexite": {
+      const c = game.complexity;
+      if (c == null) return { rank: 9, label: "Complexité inconnue" };
+      if (c <= 2) return { rank: 0, label: "Léger" };
+      if (c <= 3) return { rank: 1, label: "Familial +" };
+      return { rank: 2, label: "Expert" };
+    }
+
+    case "age": {
+      const a = game.minAge;
+      if (a == null) return { rank: 99, label: "Âge non indiqué" };
+      return { rank: a, label: `Dès ${a} ans` };
+    }
+
+    case "prix":
+      return game.personalNote?.priceCents != null
+        ? { rank: 0, label: "Avec un prix" }
+        : { rank: 9, label: "Sans prix" };
+
+    case "rangement":
+      // L'ordre des lieux vient du tri : le rang ne fait que les garder.
+      return game.storageLocation
+        ? { rank: 0, label: game.storageLocation }
+        : { rank: 9, label: "Sans rangement" };
 
     case "parties": {
       if (game.wishlist) return { rank: 9, label: "Wishlist" };
@@ -135,6 +179,8 @@ export function groupLibraryGames(
     }
     group.games.push(game);
   }
+  // Tri stable : à rang égal (les lieux de rangement), l'ordre d'arrivée,
+  // donc celui du tri, est conservé.
   const ordered = [...groups.values()].sort((a, b) => a.rank - b.rank);
   // Tri par nom : la base renvoie l'ordre de SA collation ; on remet
   // chaque lettre dans l'ordre français (« Écrous » avec les E).
@@ -146,4 +192,11 @@ export function groupLibraryGames(
   return ordered.map(({ key, label, tier, games: g }) =>
     tier == null ? { key, label, games: g } : { key, label, tier, games: g },
   );
+}
+
+/** Le même classement à l'envers : sections et jeux dans chaque section. */
+export function reverseGroups(groups: LibraryGroup[]): LibraryGroup[] {
+  return [...groups]
+    .reverse()
+    .map((group) => ({ ...group, games: [...group.games].reverse() }));
 }

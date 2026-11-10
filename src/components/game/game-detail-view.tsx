@@ -123,6 +123,8 @@ type Props = {
   /** « Prêter… » ou « Rendu » pour le menu ⋯ (fiche d'un jeu possédé). */
   loanControl?: React.ReactNode;
   partControl?: React.ReactNode;
+  /** Un message à lire avant le reste (note de retour de prêt). */
+  notice?: React.ReactNode;
   /** « Priorité et prix », à côté de « Je l'ai ! » (fiche wishlist). */
   wishSettingsAction?: WishSettingsAction;
 };
@@ -151,6 +153,7 @@ export function GameDetailView({
   aidPanel = null,
   loanControl,
   partControl,
+  notice,
   wishSettingsAction,
 }: Props) {
   const lastWinner = playHistory[0]?.winner?.name ?? null;
@@ -239,6 +242,8 @@ export function GameDetailView({
           Il n&apos;est plus dans ta ludothèque, ses parties restent.
         </p>
       ) : null}
+
+      {notice}
 
       <GameReadyToPlayCard
         explainMinutes={game.explainMinutes}

@@ -17,6 +17,7 @@ import {
   BookOpen,
   Boxes,
   ChevronDown,
+  Download,
   HelpCircle,
   Lightbulb,
   ListOrdered,
@@ -33,6 +34,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { aidToTemplate, templateFileName } from "@/lib/player-aid-template";
 import {
   Select,
   SelectContent,
@@ -286,6 +288,19 @@ export function PlayerAidEditor({
   );
   const { register, control, handleSubmit } = form;
 
+  /** Ce qui est à l'écran, saisies non enregistrées comprises. */
+  function onExport() {
+    const template = aidToTemplate(toPayload(form.getValues(), base));
+    const blob = new Blob([JSON.stringify(template, null, 2)], {
+      type: "application/json",
+    });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = templateFileName(gameName);
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
   async function onImportFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = ""; // ré-import du même fichier possible
@@ -373,7 +388,7 @@ export function PlayerAidEditor({
           vides n&apos;apparaîtront pas à la table.
         </p>
 
-        <div className="mt-3">
+        <div className="mt-3 flex flex-wrap gap-2">
           <input
             ref={fileInput}
             type="file"
@@ -390,7 +405,11 @@ export function PlayerAidEditor({
             <Upload className="size-4" />
             Importer un fichier
           </Button>
-          <details className="mt-2 text-xs text-muted-foreground">
+          <Button type="button" variant="outline" size="sm" onClick={onExport}>
+            <Download className="size-4" />
+            Exporter un modèle
+          </Button>
+          <details className="w-full text-xs text-muted-foreground">
             <summary className="cursor-pointer">Format attendu (JSON)</summary>
             <p className="mt-1">
               Un fichier <code>.json</code> décrivant l&apos;aide :{" "}
@@ -400,8 +419,14 @@ export function PlayerAidEditor({
               <code>setup</code>, <code>turnOrder</code>, <code>actions</code>,{" "}
               <code>lexicon</code>, <code>icons</code>, <code>faq</code>,{" "}
               <code>scoring</code>. L&apos;import remplit ce formulaire sans
-              enregistrer : relis, puis clique sur Enregistrer. Astuce : demande
-              à un assistant IA de générer ce JSON à partir de la règle du jeu.
+              enregistrer : relis, puis clique sur Enregistrer. « Exporter un
+              modèle » télécharge ce que tu vois, avec une ligne vide dans
+              chaque liste encore vide : un modèle à compléter, puis à
+              réimporter. Les lignes laissées vides sont ignorées. Catégories
+              d&apos;action : <code>principale</code>, <code>bonus</code>,{" "}
+              <code>gratuite</code>, <code>reaction</code>,{" "}
+              <code>finDeTour</code>. Astuce : donne le modèle et la règle du
+              jeu à un assistant IA pour le faire remplir.
             </p>
           </details>
         </div>

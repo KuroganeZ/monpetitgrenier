@@ -394,7 +394,7 @@ model Night {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  owner        User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner        User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   participants Participant[]
   nightGames   NightGame[]
   plays        Play[]
@@ -458,6 +458,7 @@ model Participant {
 
   night              Night                  @relation(fields: [nightId], references: [id], onDelete: Cascade)
   votes              Vote[]
+  knownGames         NightGameKnown[]
   dateVotes          NightDateVote[]
   // Jeux que cet invité a lui-même proposés à la soirée (max 1 par
   // participant, enforcé côté serveur). Voir NightGame.proposedByParticipant.
@@ -524,6 +525,7 @@ model NightGame {
   // Restrict : on ne peut pas supprimer un Game tant qu'il est référencé par une soirée.
   game                  Game                   @relation(fields: [gameId], references: [id], onDelete: Restrict)
   votes                 Vote[]
+  knownBy               NightGameKnown[]
   proposedByParticipant Participant?           @relation("ProposedNightGames", fields: [proposedByParticipantId], references: [id], onDelete: SetNull)
   winnerParticipant     Participant?           @relation("WonNightGames", fields: [winnerParticipantId], references: [id], onDelete: SetNull)
   // Scores chiffrés par participant (1 ligne par joueur ayant un score).
@@ -560,6 +562,20 @@ model NightGamePlayerScore {
   @@unique([nightGameId, participantId])
   @@index([nightGameId])
   @@index([participantId])
+}
+
+/// « Qui connaît déjà ? » : un Participant connaît les règles d'un NightGame.
+/// Même forme qu'un vote ; l'hôte sait qui l'aidera à expliquer.
+model NightGameKnown {
+  id            String   @id @default(cuid())
+  nightGameId   String
+  participantId String
+  createdAt     DateTime @default(now())
+
+  nightGame   NightGame   @relation(fields: [nightGameId], references: [id], onDelete: Cascade)
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@unique([nightGameId, participantId])
 }
 
 /// Vote d'un Participant pour un NightGame (approval voting : 0..N votes possibles).

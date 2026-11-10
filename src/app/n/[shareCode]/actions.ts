@@ -25,6 +25,7 @@ import {
   setParticipantRsvp,
 } from "@/server/participants";
 import { toggleVote } from "@/server/votes";
+import { toggleKnown } from "@/server/known-games";
 import { answerDateOption } from "@/server/date-poll";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -318,5 +319,34 @@ export async function toggleVoteAction(
   } catch (err) {
     logger.error("toggleVoteAction", { err });
     return { ok: false, error: "Erreur lors du vote." };
+  }
+}
+
+/**
+ * « Je connais les règles » sur un jeu proposé : bascule. Ouvert à tout
+ * invité inscrit, même sans réponse oui : savoir qui connaît aide l'hôte
+ * à préparer, et ça ne pèse pas sur le choix des jeux.
+ */
+export async function toggleKnownAction(
+  shareCode: string,
+  nightGameId: string,
+): Promise<{ ok: true; known: boolean } | { ok: false; error: string }> {
+  const ctx = await requireGuestContext(shareCode);
+  if (!ctx.ok) return ctx;
+
+  if (typeof nightGameId !== "string" || nightGameId.length === 0) {
+    return { ok: false, error: "Jeu invalide." };
+  }
+
+  try {
+    const result = await toggleKnown(ctx.participant.id, nightGameId, ctx.nightId);
+    if (result === "wrong-night") {
+      return { ok: false, error: "Ce jeu n'appartient pas à cette soirée." };
+    }
+    revalidatePath(`/n/${shareCode}`);
+    return { ok: true, known: result === "created" };
+  } catch (err) {
+    logger.error("toggleKnownAction", { err });
+    return { ok: false, error: "Erreur, réessaie dans un instant." };
   }
 }

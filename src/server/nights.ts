@@ -72,6 +72,10 @@ export type NightWithDetails = Prisma.NightGetPayload<{
           };
         };
         votes: { select: { participantId: true } };
+        knownBy: {
+          select: { participant: { select: { id: true; name: true } } };
+          orderBy: { createdAt: "asc" };
+        };
         proposedByParticipant: { select: { id: true; name: true } };
         winnerParticipant: { select: { id: true; name: true } };
         playerScores: {
@@ -132,6 +136,12 @@ const DETAILS_INCLUDE = {
         },
       },
       votes: { select: { participantId: true } },
+      // « Qui connaît déjà ? » : les invités qui connaissent les règles,
+      // dans l'ordre où ils l'ont dit.
+      knownBy: {
+        select: { participant: { select: { id: true, name: true } } },
+        orderBy: { createdAt: "asc" },
+      },
       // Inclut le participant qui a proposé ce jeu (si proposé par un
       // invité, sinon null = proposé par l'owner). Affiché en
       // "Proposé par [prénom]" sur les cards côté owner et invité.
@@ -182,7 +192,8 @@ export async function getNightForGuest(
  * Capture : changements de la soirée (recap/titre via updatedAt), des
  * participants (RSVP/contributions via updatedAt, inscriptions via count),
  * des jeux proposés (count + max createdAt), des votes (count + max
- * createdAt) et des réponses au sondage de date (count + max updatedAt). Retourne null si la soirée n'existe pas.
+ * createdAt), des réponses au sondage de date (count + max updatedAt) et
+ * des « je connais les règles » (count + max createdAt). Retourne null si la soirée n'existe pas.
  */
 export async function getNightRevision(
   shareCode: string,
@@ -193,7 +204,7 @@ export async function getNightRevision(
   });
   if (!night) return null;
 
-  const [participants, nightGames, votes, dateVotes] = await Promise.all([
+  const [participants, nightGames, votes, dateVotes, known] = await Promise.all([
     db.participant.aggregate({
       where: { nightId: night.id },
       _count: { _all: true },
@@ -214,6 +225,11 @@ export async function getNightRevision(
       _count: { _all: true },
       _max: { updatedAt: true },
     }),
+    db.nightGameKnown.aggregate({
+      where: { nightGame: { nightId: night.id } },
+      _count: { _all: true },
+      _max: { createdAt: true },
+    }),
   ]);
 
   const ts = (d: Date | null | undefined) => (d ? d.getTime() : 0);
@@ -223,6 +239,7 @@ export async function getNightRevision(
     `${nightGames._count._all}:${ts(nightGames._max.createdAt)}`,
     `${votes._count._all}:${ts(votes._max.createdAt)}`,
     `${dateVotes._count._all}:${ts(dateVotes._max.updatedAt)}`,
+    `${known._count._all}:${ts(known._max.createdAt)}`,
   ].join("|");
 }
 

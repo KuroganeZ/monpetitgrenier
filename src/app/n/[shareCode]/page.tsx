@@ -63,6 +63,7 @@ import {
   setContributionsAction,
   setDateAnswerAction,
   setRsvpAction,
+  toggleKnownAction,
   toggleVoteAction,
 } from "./actions";
 
@@ -471,6 +472,12 @@ export default async function GuestNightPage({ params }: Props) {
                       proposedBy={ng.proposedByParticipant}
                       isMyProposal={isMyProposal}
                       toggleVoteAction={toggleVoteAction}
+                      othersWhoKnow={ng.knownBy
+                        .filter((k) => k.participant.id !== me.id)
+                        .map((k) => k.participant.name)}
+                      iKnow={ng.knownBy.some((k) => k.participant.id === me.id)}
+                      canSayKnown={!isOver}
+                      toggleKnownAction={toggleKnownAction}
                     />
                   );
                 })}

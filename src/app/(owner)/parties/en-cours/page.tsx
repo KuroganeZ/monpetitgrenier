@@ -49,7 +49,7 @@ export default async function LivePlayPage({ searchParams }: Props) {
       </Link>
 
       <header className="space-y-1">
-        <h1 className="text-title font-semibold tracking-tight">{game.name}</h1>
+        <h1 className="text-title">{game.name}</h1>
         <p className="text-sm text-muted-foreground">
           Les points s&apos;additionnent au fil de la partie. Rien n&apos;est
           enregistré tant que tu n&apos;as pas terminé.

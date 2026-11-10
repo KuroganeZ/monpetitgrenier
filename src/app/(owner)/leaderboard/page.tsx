@@ -200,7 +200,7 @@ export default async function LeaderboardPage({ searchParams }: Props) {
     <div className="flex flex-col gap-6 py-4 lg:py-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="flex items-center gap-2 text-title font-semibold tracking-tight">
+          <h1 className="flex items-center gap-2 text-title">
             <Trophy className="size-7 text-mustard-600" />
             Classements
           </h1>

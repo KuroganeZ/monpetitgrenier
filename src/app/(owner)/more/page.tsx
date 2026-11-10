@@ -32,7 +32,7 @@ export default function MorePage() {
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
-      <h1 className="text-title font-semibold tracking-tight">Plus</h1>
+      <h1 className="text-title">Plus</h1>
 
       <ul className="divide-y rounded-xl bg-card shadow-xs">
         {LINKS.map(({ href, label, icon: Icon }) => (

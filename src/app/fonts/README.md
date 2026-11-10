@@ -7,8 +7,8 @@ besoin de joindre Google Fonts.
 | Fichier | Famille | Usage | Licence |
 |---|---|---|---|
 | `figtree-latin-wght-normal.woff2` | Figtree, variable (graisse 300 → 900) | interface (`--font-sans`) | `OFL-figtree.txt` |
-| `fraunces-latin-wght-normal.woff2` | Fraunces, variable (graisse 100 → 900) | titres (`--font-heading`) | `OFL-fraunces.txt` |
-| `archivo-latin-wdth-normal.woff2` | Archivo, variable (graisse 100 → 900, largeur 62 → 125 %) | grands titres en capitales étroites (`--font-display`) | `OFL-archivo.txt` |
+| `fraunces-latin-wght-normal.woff2` | Fraunces, variable (graisse 100 → 900) | vue « étagère » seulement (`--font-fraunces`) | `OFL-fraunces.txt` |
+| `archivo-latin-wdth-normal.woff2` | Archivo, variable (graisse 100 → 900, largeur 62 → 125 %) | tous les titres, en capitales étroites (`--font-heading`) | `OFL-archivo.txt` |
 
 Les trois sont sous licence SIL Open Font License 1.1 : on peut les
 redistribuer avec l'app, à condition de joindre la licence (fichiers

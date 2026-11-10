@@ -111,10 +111,10 @@
   --font-sans: var(--font-sans);
   /* Police du système : seuls quelques bouts de code en ligne l'utilisent. */
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --font-heading: var(--font-fraunces);
-  /* Archivo : les grands titres en capitales étroites. S'emploie avec
-     `font-stretch-extra-condensed uppercase`. */
-  --font-display: var(--font-archivo);
+  /* Archivo : tous les titres, en capitales étroites (voir h1 et
+     .font-heading plus bas). Fraunces ne sert plus qu'à la vue
+     « étagère » (shelf-view.tsx). */
+  --font-heading: var(--font-archivo);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -334,13 +334,24 @@
     background-color: var(--selection);
     color: var(--selection-foreground);
   }
-  /* Titres de page en Fraunces (display serif). Les labels de section
-     (h2 uppercase) restent en sans — le contraste fait la hiérarchie. */
+  /* Titres de page en Archivo : capitales très étroites et grasses,
+     comme une affiche de vidéoclub. */
   h1 {
     @apply font-heading;
+    font-stretch: 62.5%;
+    font-weight: 900;
+    text-transform: uppercase;
     /* Un titre sur deux lignes se coupe en deux moitiés équilibrées
        plutôt qu'en une ligne pleine + un mot orphelin. */
     text-wrap: balance;
+  }
+  /* Les autres titres (classe `font-heading` : sections, cartes,
+     fenêtres) : mêmes capitales, un peu moins serrées pour rester
+     lisibles en petit. Dans la couche de base : une classe utilitaire
+     (`normal-case`, `font-stretch-*`) passe toujours devant. */
+  .font-heading {
+    font-stretch: 75%;
+    text-transform: uppercase;
   }
   /* Ancres (#aide, #historique) : défilement doux. */
   html {
@@ -369,19 +380,20 @@
    au toucher passent par la variante `motion-safe:`. */
 @theme {
   /* ─── Titre de page fluide ───
-     Classe `text-title`. Méthode utopia.fyi : 30 px à 360 px de large
-     (identique à l'ancien text-3xl sur téléphone) jusqu'à 40 px à 1240 px,
+     Classe `text-title`. Méthode utopia.fyi : 38 px à 360 px de large
+     jusqu'à 50 px à 1240 px (les capitales étroites d'Archivo demandent
+     plus de corps que l'ancienne Fraunces pour la même présence),
      en glissant entre les deux au lieu de sauter à un point de rupture.
      Avant, le titre gardait ses 30 px sur un écran de 1280 : la Fraunces
      paraissait timide au-dessus de cartes de 1 000 px de large.
      rem + vw (et pas vw seul) : le zoom du navigateur continue d'agir. */
-  --text-title: clamp(1.875rem, 1.6193rem + 1.1364vw, 2.5rem);
-  --text-title--line-height: 1.15;
+  --text-title: clamp(2.375rem, 2.0682rem + 1.3636vw, 3.125rem);
+  --text-title--line-height: 0.95;
   /* Classe `text-display` : le nom du jeu en tête de sa fiche, un cran
-     au-dessus des titres de page. 32 px au téléphone, 48 px sur grand
+     au-dessus des titres de page. 44 px au téléphone, 72 px sur grand
      écran. */
-  --text-display: clamp(2rem, 1.55rem + 1.9vw, 3rem);
-  --text-display--line-height: 1.05;
+  --text-display: clamp(2.75rem, 2.0341rem + 3.1818vw, 4.5rem);
+  --text-display--line-height: 0.9;
 
   /* ─── Ombres teintées d'encre ───
      Classes `shadow-paper`, `shadow-box`, `shadow-lift`. Brunes et jamais

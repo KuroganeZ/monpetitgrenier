@@ -20,8 +20,8 @@ const figtree = localFont({
   weight: "300 900",
 });
 
-// Display serif chaleureuse pour les titres (branchée sur --font-heading
-// dans globals.css) — le geste typographique qui sort du look template.
+// L'ancienne serif des titres. Ne sert plus qu'à la vue « étagère »
+// (shelf-view.tsx), qui lit --font-fraunces directement.
 const fraunces = localFont({
   src: "./fonts/fraunces-latin-wght-normal.woff2",
   variable: "--font-fraunces",
@@ -31,11 +31,11 @@ const fraunces = localFont({
   adjustFontFallback: "Times New Roman",
 });
 
-// Archivo, en capitales étroites : les grands titres du nouveau design
-// (« Ce soir, on sort quoi ? », le nom d'un jeu sur sa carte). Fichier à
-// deux axes, graisse et largeur : c'est la largeur (font-stretch) qui
-// donne le condensé, d'où la déclaration ci-dessous. Branchée sur
-// --font-display dans globals.css.
+// Archivo, en capitales étroites : tous les titres de l'app (« Ce soir,
+// on sort quoi ? », le nom d'un jeu sur sa carte). Fichier à deux axes,
+// graisse et largeur : c'est la largeur (font-stretch) qui donne le
+// condensé, d'où la déclaration ci-dessous. Branchée sur --font-heading
+// dans globals.css.
 const archivo = localFont({
   src: "./fonts/archivo-latin-wdth-normal.woff2",
   variable: "--font-archivo",

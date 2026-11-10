@@ -55,7 +55,7 @@ export default async function NewGamePage({ searchParams }: Props) {
       </Link>
 
       <div>
-        <h1 className="text-title font-semibold tracking-tight">
+        <h1 className="text-title">
           {parent
             ? "Ajouter une extension"
             : wishlist

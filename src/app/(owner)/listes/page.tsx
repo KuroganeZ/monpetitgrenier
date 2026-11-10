@@ -56,7 +56,7 @@ export default async function ListsPage({ searchParams }: Props) {
   return (
     <div className="flex flex-col gap-5 py-4 lg:py-6">
       <header className="space-y-1">
-        <h1 className="text-title font-semibold tracking-tight">Mes listes</h1>
+        <h1 className="text-title">Mes listes</h1>
         <p className="text-sm text-muted-foreground">
           Les jeux qui te font envie, ceux que tu as prêtés, les extensions
           de ceux que tu as, et ceux qui sont partis.

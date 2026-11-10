@@ -357,7 +357,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           <p className="text-xs font-bold uppercase tracking-[0.18em]">
             {hasStarted ? "Soirée passée" : "Soirée à venir"}
           </p>
-          <h1 className="text-title font-semibold tracking-tight">
+          <h1 className="text-title">
             {night.title}
           </h1>
           {night.location ? (

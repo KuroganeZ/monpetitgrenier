@@ -245,14 +245,16 @@ export function GameDetailView({
 
       {notice}
 
+      {/* La fiche d'abord : « on est 5, ça rentre ? » est la première
+          question qu'on vient poser ici. */}
+      <GameStatsBand game={game} />
+
       <GameReadyToPlayCard
         explainMinutes={game.explainMinutes}
         tableModeHref={tableModeHref}
         aidHref={href("regles")}
         editAidHref={editAidHref}
       />
-
-      <GameStatsBand game={game} />
 
       <GameDetailTabs
         tabs={GAME_TAB_KEYS}

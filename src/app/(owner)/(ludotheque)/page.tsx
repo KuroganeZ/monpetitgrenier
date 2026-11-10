@@ -599,15 +599,16 @@ export default async function LudothequePage({ searchParams }: Props) {
                             </FoldToggle>
                           </h3>
                           <FoldBody groupKey={group.key}>
-                            {/* 12 px entre les boîtes au téléphone, 20 dès la tablette : sur
-                                grand écran, les jaquettes serrées formaient un mur. */}
-                            <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5 md:gap-x-5 md:gap-y-6 lg:grid-cols-6">
+                            {/* 14 px entre les boîtes au téléphone, 24 dès la tablette :
+                                l'ombre portée de chaque boîte a besoin d'air. */}
+                            <div className="grid grid-cols-3 gap-x-3.5 gap-y-5 sm:grid-cols-4 md:grid-cols-5 md:gap-x-6 md:gap-y-7 lg:grid-cols-6">
                               {group.games.map((g) => (
                                 <GameCover
                                   key={g.id}
                                   game={g}
                                   playCount={playCount(g.id)}
                                   neverPlayed={!g.wishlist && neverPlayed(g.id)}
+                                  hideFavorite={group.tier === 5}
                                 />
                               ))}
                             </div>

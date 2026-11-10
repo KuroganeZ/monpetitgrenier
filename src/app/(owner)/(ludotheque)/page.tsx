@@ -33,7 +33,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { LibraryFilters } from "@/components/game/library-filters";
 import { LibraryTable } from "@/components/game/library-table";
 import { getLibraryColumns } from "@/lib/library-columns-cookie";
-import { groupLibraryGames } from "@/lib/library-groups";
+import { groupLibraryGames, reverseGroups } from "@/lib/library-groups";
 import {
   CoverQuickActions,
   type QuickGame,
@@ -138,7 +138,8 @@ export default async function LudothequePage({ searchParams }: Props) {
     playStats,
   );
   // Sections selon le tri : A, B, C… ou « Jamais sortis », « ★★★★★ »…
-  const groups = groupLibraryGames(displayGames, filters.sort, playStats);
+  const sorted = groupLibraryGames(displayGames, filters.sort, playStats);
+  const groups = filters.reverse ? reverseGroups(sorted) : sorted;
   const hasAnyFilter = hasActiveFilters(filters);
   // Pour l'état « Aucun jeu ne correspond » : chaque filtre se retire
   // d'un toucher, et « Tout effacer » garde la vue et le segment.
@@ -246,7 +247,9 @@ export default async function LudothequePage({ searchParams }: Props) {
   // prendrait la place des jeux.
   // Server Component : rendu par requête, lire l'heure ici est correct.
   const soonNight =
-    nextNight && !nextNight.datePending && isNightSoon(nextNight.date, new Date())
+    nextNight &&
+    !nextNight.datePending &&
+    isNightSoon(nextNight.date, new Date())
       ? nextNight
       : null;
   // L'astuce de l'appui long, tant qu'aucun jeu n'est noté : après, le
@@ -419,7 +422,9 @@ export default async function LudothequePage({ searchParams }: Props) {
                 </div>
               }
             />
-          ) : filtered.length === 0 && !hasAnyFilter && filters.status === "wishlist" ? (
+          ) : filtered.length === 0 &&
+            !hasAnyFilter &&
+            filters.status === "wishlist" ? (
             <EmptyState
               icon={BookmarkPlus}
               title="Ta wishlist est vide"
@@ -486,8 +491,8 @@ export default async function LudothequePage({ searchParams }: Props) {
                   {showPressHint ? (
                     <>
                       <p className="text-xs text-muted-foreground md:hidden">
-                        Garde le doigt sur une boîte pour la noter ou pour
-                        ses actions rapides.
+                        Garde le doigt sur une boîte pour la noter ou pour ses
+                        actions rapides.
                       </p>
                       <p className="hidden text-xs text-muted-foreground md:block">
                         Clic droit sur une boîte pour la noter ou pour ses
@@ -512,7 +517,9 @@ export default async function LudothequePage({ searchParams }: Props) {
                 }))}
               >
                 <LibrarySelection
-                  gameIds={groups.flatMap((group) => group.games.map((g) => g.id))}
+                  gameIds={groups.flatMap((group) =>
+                    group.games.map((g) => g.id),
+                  )}
                   toolbarStart={<FoldAllButton />}
                   nextNight={quickNight}
                   setPlayedBeforeAction={setGamesPlayedBeforeAction}
@@ -536,6 +543,17 @@ export default async function LudothequePage({ searchParams }: Props) {
                       groups={groups}
                       columns={tableColumns}
                       playStats={playStats}
+                      sort={filters.sort}
+                      reverse={filters.reverse}
+                      sortHref={(sort) =>
+                        libraryHref({
+                          ...filters,
+                          sort,
+                          // Second clic sur la même colonne : l'ordre inverse.
+                          reverse:
+                            sort === filters.sort ? !filters.reverse : false,
+                        })
+                      }
                     />
                   ) : (
                     <CoverQuickActions
@@ -554,13 +572,16 @@ export default async function LudothequePage({ searchParams }: Props) {
                           {/* Intertitre collé en haut de l'écran pendant qu'on
                               parcourt sa section (sous l'encoche en mode app).
                               Le toucher replie ou déplie la section. */}
-                          <h3 className="sticky top-[env(safe-area-inset-top)] z-10 -mx-4 bg-ground/95 font-heading text-base font-bold">
+                          <h3 className="sticky top-[calc(env(safe-area-inset-top)+4rem)] z-10 -mx-4 bg-ground/95 font-heading text-base font-bold">
                             <FoldToggle
                               groupKey={group.key}
                               className="flex min-h-10 w-full items-baseline gap-2 px-4 py-1.5"
                             >
                               {group.tier != null ? (
-                                <RatingTierLabel tier={group.tier} label={group.label} />
+                                <RatingTierLabel
+                                  tier={group.tier}
+                                  label={group.label}
+                                />
                               ) : (
                                 group.label
                               )}

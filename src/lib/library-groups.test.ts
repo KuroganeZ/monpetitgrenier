@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupLibraryGames, initialOf } from "./library-groups";
+import { groupLibraryGames, initialOf, reverseGroups } from "./library-groups";
 import type { PlayStatsByGame } from "./library-filters";
 import type { GameWithNote } from "@/server/games";
 
@@ -135,7 +135,12 @@ describe("groupLibraryGames", () => {
       ["une", { playCount: 1, lastPlayedAt: daysAgo(1) }],
     ]);
     const out = groupLibraryGames(
-      [game("star"), game("une"), game("avant", { playedBefore: true }), game("zero")],
+      [
+        game("star"),
+        game("une"),
+        game("avant", { playedBefore: true }),
+        game("zero"),
+      ],
       "parties",
       stats,
       NOW,
@@ -145,6 +150,29 @@ describe("groupLibraryGames", () => {
       "Une partie:une",
       "Joués avant le journal:avant",
       "Jamais joués:zero",
+    ]);
+  });
+});
+
+describe("reverseGroups", () => {
+  it("retourne les sections et les jeux de chaque section", () => {
+    const groups = groupLibraryGames(
+      [
+        game("a", { durationMax: 20 } as Partial<GameWithNote>),
+        game("b", { durationMax: 25 } as Partial<GameWithNote>),
+        game("c", { durationMax: 90 } as Partial<GameWithNote>),
+      ],
+      "duree",
+      new Map(),
+      NOW,
+    );
+    expect(labels(groups)).toEqual([
+      "30 min ou moins:a,b",
+      "Jusqu'à deux heures:c",
+    ]);
+    expect(labels(reverseGroups(groups))).toEqual([
+      "Jusqu'à deux heures:c",
+      "30 min ou moins:b,a",
     ]);
   });
 });

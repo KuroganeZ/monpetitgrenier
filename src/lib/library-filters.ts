@@ -18,6 +18,10 @@ import type { GameWithNote } from "@/server/games";
  *                le journal », puis du plus ancien au plus récent)
  *   - bgg      : les mieux notés sur BoardGameGeek d'abord
  *   - parties  : les plus joués d'abord
+ * Et ceux qu'on obtient en cliquant sur une colonne du tableau :
+ *   - joueurs, duree, complexite, age : du plus petit au plus grand
+ *   - prix : du plus cher au moins cher
+ *   - rangement : par lieu de rangement, dans l'ordre alphabétique
  */
 export const LIBRARY_SORTS = [
   "note",
@@ -25,6 +29,12 @@ export const LIBRARY_SORTS = [
   "dormance",
   "bgg",
   "parties",
+  "joueurs",
+  "duree",
+  "complexite",
+  "age",
+  "prix",
+  "rangement",
 ] as const;
 export type LibrarySort = (typeof LIBRARY_SORTS)[number];
 
@@ -62,10 +72,12 @@ export type LibraryFilterValues = {
   typeIds: string[];
   /** Si true, masque les jeux dont parentGame != null (les extensions). */
   hideExtensions: boolean;
-  /** Mode d'affichage. "grid" par défaut, "table" pour la vue dense. */
+  /** Mode d'affichage. "table" par défaut, "grid" pour les couvertures. */
   view: "grid" | "table";
   /** Ordre d'affichage. DEFAULT_LIBRARY_SORT (« note ») par défaut. */
   sort: LibrarySort;
+  /** Le même tri, à l'envers (second clic sur une colonne). */
+  reverse: boolean;
   /**
    * "all" (défaut), "owned" (en collection), "wishlist" (souhaité).
    * Piloté par le segment Tout / Collection / Wishlist de /library.
@@ -110,14 +122,10 @@ function readStatusParam(
   return v === "owned" || v === "wishlist" ? v : "all";
 }
 
-function readViewParam(
-  v: string | string[] | undefined,
-): "grid" | "table" {
-  // Les couvertures par défaut : la ludothèque est l'accueil de l'app, et
-  // ce sont les boîtes qui la rendent vivante. La liste dense reste à un
-  // toucher, pour faire l'inventaire. (Avant, la liste était le défaut :
-  // l'app s'ouvrait sans une seule image.)
-  return v === "table" ? "table" : "grid";
+function readViewParam(v: string | string[] | undefined): "grid" | "table" {
+  // Le tableau par défaut : on y trie d'un clic sur une colonne, et il
+  // montre plus de jeux à la fois. Les couvertures restent à un toucher.
+  return v === "grid" ? "grid" : "table";
 }
 
 /**
@@ -137,6 +145,7 @@ export function parseLibraryFilters(
     hideExtensions: readBoolParam(sp.hideExt),
     view: readViewParam(sp.view),
     sort: readSortParam(sp.sort),
+    reverse: sp.ordre === "inverse",
     status: readStatusParam(sp.status),
   };
 }
@@ -262,6 +271,42 @@ export function sortLibraryGames(
       return diff !== 0 ? diff : byName(a, b);
     }
 
+    if (sort === "joueurs") {
+      return (
+        a.minPlayers - b.minPlayers ||
+        a.maxPlayers - b.maxPlayers ||
+        byName(a, b)
+      );
+    }
+
+    if (sort === "duree") {
+      const diff = ascending(duration(a), duration(b));
+      return diff !== 0 ? diff : byName(a, b);
+    }
+
+    if (sort === "complexite") {
+      const diff = ascending(a.complexity, b.complexity);
+      return diff !== 0 ? diff : byName(a, b);
+    }
+
+    if (sort === "age") {
+      const diff = ascending(a.minAge, b.minAge);
+      return diff !== 0 ? diff : byName(a, b);
+    }
+
+    if (sort === "prix") {
+      const pa = a.personalNote?.priceCents ?? -1;
+      const pb = b.personalNote?.priceCents ?? -1;
+      return pb - pa || byName(a, b);
+    }
+
+    if (sort === "rangement") {
+      // Sans rangement en dernier.
+      const la = a.storageLocation ?? "\uffff";
+      const lb = b.storageLocation ?? "\uffff";
+      return la.localeCompare(lb, "fr") || byName(a, b);
+    }
+
     if (sort === "note") {
       // Non notés en dernier (-1), pas mélangés aux 1★.
       const ra = a.personalNote?.rating ?? null;
@@ -287,6 +332,19 @@ export function sortLibraryGames(
     }
     return byName(a, b);
   });
+}
+
+/** Durée de référence d'un jeu : la plus longue annoncée. */
+function duration(game: GameWithNote): number | null {
+  return game.durationMax ?? game.durationMin;
+}
+
+/** Ordre croissant, les valeurs inconnues en dernier. */
+function ascending(a: number | null, b: number | null): number {
+  if (a == null && b == null) return 0;
+  if (a == null) return 1;
+  if (b == null) return -1;
+  return a - b;
 }
 
 /** 0 = jamais sorti, 1 = déjà joué sans date, 2 = dernière partie datée. */
@@ -370,7 +428,7 @@ export function toFilterFacets(games: FilterableGame[]): FilterFacet[] {
 
 /**
  * L'adresse de la ludothèque pour ces filtres. Les valeurs par défaut
- * (tri « Mes préférés », grille, tout) sont omises, comme le fait la barre de
+ * (tri « Mes préférés », tableau, tout) sont omises, comme le fait la barre de
  * filtres : une même vue a toujours la même adresse.
  */
 export function libraryHref(f: LibraryFilterValues, path = "/"): string {
@@ -383,7 +441,8 @@ export function libraryHref(f: LibraryFilterValues, path = "/"): string {
   if (f.typeIds.length > 0) sp.set("tags", f.typeIds.join(","));
   if (f.hideExtensions) sp.set("hideExt", "1");
   if (f.sort !== DEFAULT_LIBRARY_SORT) sp.set("sort", f.sort);
-  if (f.view !== "grid") sp.set("view", f.view);
+  if (f.reverse) sp.set("ordre", "inverse");
+  if (f.view !== "table") sp.set("view", f.view);
   if (f.status !== "all") sp.set("status", f.status);
   const qs = sp.toString();
   return qs ? `${path}?${qs}` : path;
@@ -406,7 +465,8 @@ export function describeActiveFilters(
   tags: { id: string; name: string; emoji: string | null }[],
 ): ActiveFilter[] {
   const out: ActiveFilter[] = [];
-  if (f.q) out.push({ key: "q", label: `« ${f.q} »`, without: { ...f, q: "" } });
+  if (f.q)
+    out.push({ key: "q", label: `« ${f.q} »`, without: { ...f, q: "" } });
   if (f.players != null) {
     out.push({
       key: "players",

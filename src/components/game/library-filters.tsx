@@ -113,6 +113,12 @@ const SORT_LABELS: Record<LibrarySort, string> = {
   dormance: "Les oubliés d'abord",
   bgg: "Mieux notés sur BGG",
   parties: "Plus joués d'abord",
+  joueurs: "Nombre de joueurs",
+  duree: "Les plus courts d'abord",
+  complexite: "Les plus légers d'abord",
+  age: "Âge minimum",
+  prix: "Les plus chers d'abord",
+  rangement: "Par rangement",
 };
 
 type AvailableType = {
@@ -124,13 +130,7 @@ type AvailableType = {
 
 /** Sections du panneau qu'une pastille peut ouvrir directement. */
 type PanelSection =
-  | "status"
-  | "players"
-  | "duration"
-  | "complexity"
-  | "rating"
-  | "tags"
-  | "sort";
+  "status" | "players" | "duration" | "complexity" | "rating" | "tags" | "sort";
 
 /** Complexité BGG à la française : 2,5 et non 2.5. */
 function formatComplexity(n: number): string {
@@ -338,10 +338,13 @@ export function LibraryFilters({
     if ("tags" in next) apply("tags", next.tags);
     if ("hideExt" in next) apply("hideExt", next.hideExt);
     // Tri par défaut → param omis, comme pour la vue.
-    if ("sort" in next)
+    // Changer de tri repart dans le sens habituel.
+    if ("sort" in next) {
       apply("sort", next.sort === DEFAULT_LIBRARY_SORT ? null : next.sort);
-    // grille = défaut → on omet le param ; la liste est explicite.
-    if ("view" in next) apply("view", next.view === "grid" ? null : next.view);
+      apply("ordre", null);
+    }
+    // tableau = défaut → on omet le param ; la grille est explicite.
+    if ("view" in next) apply("view", next.view === "table" ? null : next.view);
     if ("status" in next)
       apply("status", next.status === "all" ? null : next.status);
     const qs = sp.toString();
@@ -377,7 +380,6 @@ export function LibraryFilters({
   const selectedTags = availableTypes.filter((t) =>
     initial.typeIds.includes(t.id),
   );
-
 
   // Pastilles toujours visibles, dans l'ordre du panneau. Vide : le nom
   // du filtre, qui ouvre le panneau sur sa section. Active : la valeur,
@@ -470,7 +472,10 @@ export function LibraryFilters({
 
   // Le tri vit à deux endroits : dans la barre dès la tablette (appliqué
   // aussitôt) et dans le panneau sur téléphone (dans le brouillon).
-  const sortSelect = (value: LibrarySort, onChange: (s: LibrarySort) => void) => (
+  const sortSelect = (
+    value: LibrarySort,
+    onChange: (s: LibrarySort) => void,
+  ) => (
     <Select
       value={value}
       onValueChange={(v) => onChange(v as LibrarySort)}
@@ -496,7 +501,10 @@ export function LibraryFilters({
   const filterCount = chips.length;
 
   return (
-    <div className="space-y-3">
+    // Collée en haut de l'écran : on doit pouvoir chercher ou filtrer sans
+    // remonter tout le tableau. Fond plein, pas de flou : sur iPhone, flouter
+    // ce qui défile dessous rendait le défilement saccadé.
+    <div className="sticky top-0 z-20 -mx-4 space-y-3 bg-ground px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
       {/* Ligne 1 : tout tient sur une ligne. Avant, recherche, pastilles,
           statut et vues faisaient trois lignes avant le premier jeu. */}
       <div className="flex items-center gap-2">
@@ -549,7 +557,10 @@ export function LibraryFilters({
           onValueChange={(v: string | null) => {
             if (v === "shelf") {
               router.push(
-                libraryHref({ ...initial, q, view: "grid", status: "all" }, "/shelf"),
+                libraryHref(
+                  { ...initial, q, view: "grid", status: "all" },
+                  "/shelf",
+                ),
               );
             } else if (v === "grid" || v === "table") {
               pushParams({ view: v });
@@ -595,7 +606,10 @@ export function LibraryFilters({
           {chips.map((chip) => (
             <span
               key={chip.key}
-              className={cn(CHIP, "gap-0 border-foreground bg-foreground p-0 text-background")}
+              className={cn(
+                CHIP,
+                "gap-0 border-foreground bg-foreground p-0 text-background",
+              )}
             >
               <button
                 type="button"
@@ -647,7 +661,9 @@ export function LibraryFilters({
               <FilterSection
                 id="filtre-status"
                 title="Afficher"
-                value={draft.status !== "all" ? STATUS_CHIPS[draft.status] : null}
+                value={
+                  draft.status !== "all" ? STATUS_CHIPS[draft.status] : null
+                }
                 defaultOpen={startsOpen("status", panelStart.status !== "all")}
               >
                 <ChoiceGroup
@@ -676,7 +692,10 @@ export function LibraryFilters({
               id="filtre-duration"
               title="Durée"
               legend="Durée maximale"
-              defaultOpen={startsOpen("duration", panelStart.maxDuration != null)}
+              defaultOpen={startsOpen(
+                "duration",
+                panelStart.maxDuration != null,
+              )}
               value={draft.maxDuration}
               options={DURATION_OPTIONS}
               format={(n) => `≤ ${n} min`}
@@ -767,7 +786,10 @@ export function LibraryFilters({
                                 type="button"
                                 onClick={() => toggleTag(t.id)}
                                 aria-pressed={isChecked}
-                                className={cn(OPTION, isChecked ? OPTION_ON : OPTION_OFF)}
+                                className={cn(
+                                  OPTION,
+                                  isChecked ? OPTION_ON : OPTION_OFF,
+                                )}
                               >
                                 {t.emoji ? `${t.emoji} ` : ""}
                                 {t.name}
@@ -806,7 +828,9 @@ export function LibraryFilters({
               id="filtre-sort"
               title="Trier"
               value={
-                draft.sort !== DEFAULT_LIBRARY_SORT ? SORT_LABELS[draft.sort] : null
+                draft.sort !== DEFAULT_LIBRARY_SORT
+                  ? SORT_LABELS[draft.sort]
+                  : null
               }
               defaultOpen={startsOpen(
                 "sort",
@@ -853,7 +877,8 @@ const SUMMARY =
 /** Une option du panneau (nombre ou tag) : 40 px de haut, pour le pouce. */
 const OPTION =
   "min-h-10 min-w-11 rounded-lg border px-3 text-sm tabular-nums transition motion-safe:active:scale-97";
-const OPTION_ON = "border-foreground bg-foreground font-semibold text-background";
+const OPTION_ON =
+  "border-foreground bg-foreground font-semibold text-background";
 const OPTION_OFF = "border-input bg-card hover:bg-muted";
 
 type FilterSectionProps = {

@@ -76,3 +76,52 @@ test("l'aide se remplit fiche par fiche", async ({ page }) => {
   // Le reste de l'aide n'a pas bougé.
   await expect(page.locator("#fiche-tour")).toContainText("Lancer les dés");
 });
+
+test("l'aide s'exporte en modèle à remplir, puis se réimporte", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(E2E_OWNER.email);
+  await page.getByLabel("Mot de passe").fill(E2E_OWNER.password);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+
+  await page.goto("/parties/nouvelle");
+  const href = await page
+    .getByRole("link", { name: /E2E Catan/ })
+    .first()
+    .getAttribute("href");
+  const gameId = new URL(href ?? "", page.url()).searchParams.get("jeu");
+  await page.goto(`/library/${gameId}/aid/edit`);
+  await page.waitForLoadState("networkidle");
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Exporter un modèle" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("aide-e2e-catan.json");
+  const template = JSON.parse(
+    await (
+      await file.createReadStream()
+    )
+      .toArray()
+      .then((c) => Buffer.concat(c).toString("utf8")),
+  );
+  // Le contenu existant, et des lignes vierges là où il n'y a rien.
+  expect(template.turnOrder[0].title).toBe("Lancer les dés");
+  expect(template.lexicon).toEqual([{ term: "", definition: "", example: "" }]);
+
+  // Rempli puis réimporté, il arrive dans l'éditeur sans rien enregistrer.
+  template.lexicon[0] = {
+    term: "Voleur",
+    definition: "Bloque une case",
+    example: "",
+  };
+  await page.locator("input[type=file][accept*=json]").setInputFiles({
+    name: "aide.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(template)),
+  });
+  await expect(page.getByText("Aide importée")).toBeVisible();
+  await page.getByRole("button", { name: /Lexique/ }).click();
+  await expect(page.getByPlaceholder("Terme")).toHaveValue("Voleur");
+});

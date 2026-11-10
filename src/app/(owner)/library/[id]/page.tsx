@@ -171,6 +171,14 @@ export default async function LibraryGameDetailPage({
               {hasAid ? (
             <PlayerAidView
               aid={playerAid.aid}
+              rulebook={
+                rulebooks[0]
+                  ? {
+                      href: `/livrets/${rulebooks[0].id}`,
+                      title: rulebooks[0].title,
+                    }
+                  : undefined
+              }
               editHref={editAidHref}
               tableHref={`/library/${id}/table`}
               shareCode={playerAid.shareCode}

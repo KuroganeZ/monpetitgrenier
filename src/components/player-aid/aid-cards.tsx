@@ -80,5 +80,7 @@ export function buildAidCards(aid: PlayerAid, expert = false): AidCard[] {
       content: <FaqSection entries={aid.faq} expert={expert} />,
     },
   ];
-  return cards.filter((card): card is AidCard => card !== false);
+  return cards
+    .filter((card): card is AidCard => card !== false)
+    .map((card) => ({ ...card, page: aid.pages?.[card.id] }));
 }

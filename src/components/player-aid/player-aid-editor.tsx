@@ -76,6 +76,7 @@ type FormValues = {
   scoringMain: string;
   scoringBonuses: string; // un bonus par ligne
   scoringTiebreak: string;
+  pages: Record<string, string>; // saisie texte, par identifiant de fiche
 };
 
 const CATEGORIES: { value: ActionCategory; label: string }[] = [
@@ -163,6 +164,9 @@ function toDefaults(aid: PlayerAid | null): FormValues {
     scoringMain: aid?.scoring?.main ?? "",
     scoringBonuses: (aid?.scoring?.bonuses ?? []).join("\n"),
     scoringTiebreak: aid?.scoring?.tiebreak ?? "",
+    pages: Object.fromEntries(
+      Object.entries(aid?.pages ?? {}).map(([id, n]) => [id, String(n)]),
+    ),
   };
 }
 
@@ -244,6 +248,14 @@ function toPayload(v: FormValues, original: PlayerAid | null): PlayerAid {
         }
       : undefined,
     tableNotes: notes.length ? notes : undefined,
+    pages: Object.fromEntries(
+      Object.entries(v.pages ?? {}).flatMap(([id, text]) => {
+        const page = Number(text);
+        return Number.isInteger(page) && page >= 1 && page <= 2000
+          ? [[id, page]]
+          : [];
+      }),
+    ),
   };
 }
 
@@ -252,10 +264,13 @@ export function PlayerAidEditor({
   gameName,
   aid,
   action,
+  hasRulebook,
 }: {
   gameId: string;
   gameName: string;
   aid: PlayerAid | null;
+  /** Sans livret, demander une page n'aurait aucun sens. */
+  hasRulebook: boolean;
   action: (gameId: string, payload: PlayerAid) => Promise<SaveResult>;
 }) {
   const router = useRouter();
@@ -319,6 +334,24 @@ export function PlayerAidEditor({
   const scoreSummary =
     values.scoringMain.trim() || values.scoringEnd.trim() ? "remplie" : "vide";
 
+  function pageField(cardId: string) {
+    if (!hasRulebook) return null;
+    const fieldId = `page-${cardId}`;
+    return (
+      <div className="flex items-center gap-2">
+        <Label htmlFor={fieldId}>Page du livret</Label>
+        <Input
+          id={fieldId}
+          type="number"
+          inputMode="numeric"
+          min={1}
+          className="w-24"
+          {...register(`pages.${cardId}`)}
+        />
+      </div>
+    );
+  }
+
   function toggleCard(id: string) {
     setOpenCard((current) => (current === id ? null : id));
   }
@@ -381,6 +414,7 @@ export function PlayerAidEditor({
         summary={explainSummary}
         open={openCard === "explain"}
         onToggle={toggleCard}
+        page={pageField("fiche-expliquer")}
       >
         <div className="space-y-1.5">
           <Label htmlFor="pitch">En une phrase</Label>
@@ -407,6 +441,7 @@ export function PlayerAidEditor({
         summary={countLabel(values.setup.length, "étape")}
         open={openCard === "setup"}
         onToggle={toggleCard}
+        page={pageField("fiche-mise-en-place")}
       >
         {setup.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
@@ -427,6 +462,7 @@ export function PlayerAidEditor({
         summary={countLabel(values.turnOrder.length, "étape")}
         open={openCard === "turn"}
         onToggle={toggleCard}
+        page={pageField("fiche-tour")}
       >
         {turn.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
@@ -447,6 +483,7 @@ export function PlayerAidEditor({
         summary={countLabel(values.actions.length, "action")}
         open={openCard === "actions"}
         onToggle={toggleCard}
+        page={pageField("fiche-actions")}
       >
         {acts.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
@@ -502,6 +539,7 @@ export function PlayerAidEditor({
         summary={countLabel(values.lexicon.length, "terme")}
         open={openCard === "lexicon"}
         onToggle={toggleCard}
+        page={pageField("fiche-lexique")}
       >
         {lex.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
@@ -522,6 +560,7 @@ export function PlayerAidEditor({
         summary={countLabel(values.icons.length, "icône")}
         open={openCard === "icons"}
         onToggle={toggleCard}
+        page={pageField("fiche-icones")}
       >
         {icons.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
@@ -545,6 +584,7 @@ export function PlayerAidEditor({
         summary={scoreSummary}
         open={openCard === "score"}
         onToggle={toggleCard}
+        page={pageField("fiche-score")}
       >
         <div className="space-y-2 rounded-lg bg-card shadow-xs p-3">
           <div className="space-y-1.5">
@@ -574,6 +614,7 @@ export function PlayerAidEditor({
         summary={countLabel(values.faq.length, "question")}
         open={openCard === "faq"}
         onToggle={toggleCard}
+        page={pageField("fiche-questions")}
       >
         {faq.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
@@ -625,6 +666,7 @@ function EditorCard({
   summary,
   open,
   onToggle,
+  page,
   children,
 }: {
   id: string;
@@ -633,6 +675,7 @@ function EditorCard({
   summary: string;
   open: boolean;
   onToggle: (id: string) => void;
+  page?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const bodyId = `fiche-${id}`;
@@ -665,6 +708,7 @@ function EditorCard({
       </button>
       <div id={bodyId} hidden={!open} className="space-y-3 border-t p-4">
         {children}
+        {page}
         <div className="flex justify-end">
           <Button
             type="button"

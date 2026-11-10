@@ -84,6 +84,8 @@ export const playerAidSchema = z
     setup: z.array(setupStepSchema).default([]),
     scoring: scoringSchema.optional(),
     tableNotes: z.array(z.string()).optional(),
+    // La page du livret où retrouver chaque fiche, par identifiant de fiche.
+    pages: z.record(z.string(), z.number().int().min(1).max(2000)).optional(),
   })
   .passthrough();
 

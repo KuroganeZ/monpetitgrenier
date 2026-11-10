@@ -13,6 +13,7 @@ import type { NightGame } from "@prisma/client";
 import type { AvailableGame, NightGameCard } from "@/server/nights";
 import Link from "next/link";
 import {
+  BookCheck,
   BookOpen,
   Check,
   Circle,
@@ -62,6 +63,8 @@ type ActionResult = { ok: true } | { ok: false; error: string };
 type NightGameWithVotes = NightGame & {
   game: NightGameCard;
   votes: Array<{ participantId: string }>;
+  // « Qui connaît déjà ? » : invités qui connaissent les règles.
+  knownBy: Array<{ participant: { id: string; name: string } }>;
   // Si non-null, le jeu a été proposé par un invité (pas l'owner). Sert
   // à afficher "Proposé par X" sur la card côté owner. Reflète le champ
   // ajouté côté DB par la migration "add_guest_proposed_games".
@@ -432,6 +435,20 @@ export function OwnerNightGames({
                       />
                     ) : null}
                   </div>
+                  {/* Qui pourra aider à expliquer : dit par les invités
+                      eux-mêmes (« Je connais les règles »). */}
+                  {ng.knownBy.length > 0 ? (
+                    <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                      <BookCheck
+                        className="mt-px size-3.5 shrink-0 text-sapin-600 dark:text-sapin-400"
+                        aria-hidden
+                      />
+                      <span>
+                        Connu de{" "}
+                        {ng.knownBy.map((k) => k.participant.name).join(", ")}
+                      </span>
+                    </p>
+                  ) : null}
                   {hasStarted ? (
                     <div className="flex flex-wrap gap-2">
                       <Button

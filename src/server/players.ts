@@ -7,6 +7,7 @@ import type { PlayContext, ScoreDirection } from "@prisma/client";
 import { db } from "@/lib/db";
 import { normalizePlayerName } from "@/lib/player-name";
 import { deriveWinners } from "@/lib/score";
+import { friendGames, type FriendGame } from "@/lib/player-stats";
 
 export type PlayerSummary = {
   id: string;
@@ -60,7 +61,9 @@ export async function listPlayerNames(): Promise<string[]> {
  * lignes. On tente l'insertion et on rattrape P2002 — c'est la contrainte
  * qui tranche, pas un `findFirst` qui aurait pu être doublé entre-temps.
  */
-export async function findOrCreatePlayer(name: string): Promise<{ id: string }> {
+export async function findOrCreatePlayer(
+  name: string,
+): Promise<{ id: string }> {
   const trimmed = name.trim();
   if (trimmed === "") throw new Error("Un prénom est nécessaire.");
   const nameKey = normalizePlayerName(trimmed);
@@ -100,9 +103,7 @@ export async function findOrCreatePlayer(name: string): Promise<{ id: string }> 
  * c'est presque toujours découvrir un doublon.
  */
 export class PlayerNameTakenError extends Error {
-  constructor(
-    readonly other: { id: string; name: string },
-  ) {
+  constructor(readonly other: { id: string; name: string }) {
     super(`Le prénom « ${other.name} » est déjà dans le carnet.`);
   }
 }
@@ -201,6 +202,8 @@ export type PlayerDetail = {
   lastPlayedAt: Date | null;
   /** Le jeu qu'il a le plus sorti, s'il en a un net. */
   favoriteGame: { id: string; name: string; count: number } | null;
+  /** Tous ses jeux, du plus joué au moins joué (cf. friendGames). */
+  games: FriendGame[];
   recentPlays: {
     playId: string;
     playedAt: Date;
@@ -220,7 +223,9 @@ const RECENT_PLAYS = 15;
  * centaines de parties. Charger ses scores et compter en mémoire est plus
  * lisible qu'un groupBy, et ce n'est pas là que l'app ralentira.
  */
-export async function getPlayerDetail(id: string): Promise<PlayerDetail | null> {
+export async function getPlayerDetail(
+  id: string,
+): Promise<PlayerDetail | null> {
   const player = await db.player.findUnique({
     where: { id },
     select: {
@@ -235,7 +240,14 @@ export async function getPlayerDetail(id: string): Promise<PlayerDetail | null> 
             select: {
               id: true,
               playedAt: true,
-              game: { select: { id: true, name: true, thumbnailUrl: true } },
+              game: {
+                select: {
+                  id: true,
+                  name: true,
+                  imageUrl: true,
+                  thumbnailUrl: true,
+                },
+              },
             },
           },
         },
@@ -265,6 +277,9 @@ export async function getPlayerDetail(id: string): Promise<PlayerDetail | null> 
     winCount: player.scores.filter((s) => s.won).length,
     lastPlayedAt: player.scores[0]?.play.playedAt ?? null,
     favoriteGame,
+    games: friendGames(
+      player.scores.map((s) => ({ won: s.won, game: s.play.game })),
+    ),
     recentPlays: player.scores.slice(0, RECENT_PLAYS).map((s) => ({
       playId: s.play.id,
       playedAt: s.play.playedAt,

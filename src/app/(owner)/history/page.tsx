@@ -1,17 +1,21 @@
-// Page Historique — top jeux les plus joués + dernières parties.
+// Page Historique — top jeux les plus joués + le journal des parties, en
+// mur de couvertures, mois par mois.
 // Source : le journal Play (soirées + parties du quotidien).
 
 import Link from "next/link";
 import { Calendar, History, Plus, Trophy } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { GameImage } from "@/components/game/game-image";
+import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { EmptyState } from "@/components/shared/empty-state";
 import { formatNightDate, formatPlayDate } from "@/lib/format-date";
-import {
-  getRecentPlaySessions,
-  getTopPlayedGames,
-} from "@/server/history";
+import { dayOfMonth, groupPlaysByMonth } from "@/lib/play-journal";
+import { cn } from "@/lib/utils";
+import { getRecentPlaySessions, getTopPlayedGames } from "@/server/history";
+
+/** Les dernières parties du journal : quelques mois de soirées. */
+const JOURNAL_PLAYS = 120;
 
 const CONTEXT_LABELS: Record<string, string> = {
   SOLO: "Solo",
@@ -23,8 +27,9 @@ const CONTEXT_LABELS: Record<string, string> = {
 export default async function HistoryPage() {
   const [topGames, recentPlays] = await Promise.all([
     getTopPlayedGames(10),
-    getRecentPlaySessions(20),
+    getRecentPlaySessions(JOURNAL_PLAYS),
   ]);
+  const months = groupPlaysByMonth(recentPlays);
 
   const isEmpty = topGames.length === 0 && recentPlays.length === 0;
 
@@ -36,7 +41,7 @@ export default async function HistoryPage() {
           Historique
         </h1>
         <p className="text-muted-foreground">
-          Tes parties passées et les jeux les plus sortis.
+          Les jeux les plus sortis, et ton journal de parties, mois par mois.
         </p>
       </header>
 
@@ -97,61 +102,75 @@ export default async function HistoryPage() {
             </section>
           ) : null}
 
-          {recentPlays.length > 0 ? (
-            <section className="space-y-3">
+          {months.length > 0 ? (
+            <section className="space-y-5">
               <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
                 <Calendar className="size-4" />
-                Dernières parties
+                Le journal
               </h2>
-              <ul className="space-y-2">
-                {recentPlays.map((p) => (
-                  <li key={p.playId}>
-                    <Card className="py-3">
-                      <CardContent className="flex items-center gap-3 px-4">
-                        {p.imageUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={p.thumbnailUrl ?? p.imageUrl}
-                            alt=""
-                            loading="lazy"
-                            className="size-12 shrink-0 rounded-md object-cover"
-                          />
-                        ) : (
-                          <div className="size-12 shrink-0 rounded-md bg-muted" />
-                        )}
-                        <div className="min-w-0 flex-1">
+              {months.map((month) => (
+                <div key={month.key} className="space-y-2.5">
+                  <h3 className="flex items-baseline gap-2 font-heading text-lg font-bold">
+                    {month.label}
+                    <span className="font-sans text-xs font-normal text-muted-foreground tabular-nums">
+                      {month.plays.length} partie
+                      {month.plays.length > 1 ? "s" : ""}
+                    </span>
+                  </h3>
+                  <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
+                    {month.plays.map((p) => {
+                      const when = p.nightTitle
+                        ? `${formatNightDate(p.playedAt)}, ${p.nightTitle}`
+                        : `${formatPlayDate(p.playedAt)}, ${CONTEXT_LABELS[p.context]}`;
+                      return (
+                        <li key={p.playId}>
                           <Link
-                            href={`/library/${p.gameId}`}
-                            className="block truncate font-medium hover:underline"
+                            href={
+                              p.nightId
+                                ? `/nights/${p.nightId}`
+                                : `/library/${p.gameId}`
+                            }
+                            aria-label={`${p.gameName}, ${when}`}
+                            title={`${p.gameName} · ${when}`}
+                            className="relative block aspect-square overflow-hidden rounded-md bg-muted shadow-box ring-1 ring-foreground/10 transition motion-safe:active:scale-95 md:hover:ring-2 md:hover:ring-mustard-500"
                           >
-                            {p.gameName}
-                          </Link>
-                          {p.nightId ? (
-                            <Link
-                              href={`/nights/${p.nightId}`}
-                              className="block truncate text-xs text-muted-foreground hover:text-foreground"
+                            {(p.imageUrl ?? p.thumbnailUrl) ? (
+                              <GameImage
+                                imageUrl={p.imageUrl}
+                                thumbnailUrl={p.thumbnailUrl}
+                                sizes="(min-width: 1024px) 120px, 25vw"
+                              />
+                            ) : (
+                              <GamePlaceholder
+                                name={p.gameName}
+                                size="sm"
+                                className="size-full"
+                              />
+                            )}
+                            {/* Le jour du mois, comme sur un calendrier ;
+                                le jeton moutarde dit « en soirée ». */}
+                            <span
+                              aria-hidden
+                              className={cn(
+                                "absolute bottom-1 left-1 min-w-5 rounded px-1 text-center text-[11px] font-semibold tabular-nums",
+                                p.nightId
+                                  ? "bg-mustard-300 text-ink"
+                                  : "bg-background/90 text-foreground",
+                              )}
                             >
-                              <span>
-                                {formatNightDate(p.playedAt)}
-                              </span>
-                              {" · "}
-                              {p.nightTitle}
-                            </Link>
-                          ) : (
-                            <span className="block truncate text-xs text-muted-foreground">
-                              <span>
-                                {formatPlayDate(p.playedAt)}
-                              </span>
-                              {" · "}
-                              {CONTEXT_LABELS[p.context]}
+                              {dayOfMonth(p.playedAt)}
                             </span>
-                          )}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </li>
-                ))}
-              </ul>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+              <p className="text-xs text-muted-foreground">
+                <span className="mr-1 inline-block size-2.5 rounded-sm bg-mustard-300 align-middle" />
+                Jour sur fond moutarde : partie jouée en soirée.
+              </p>
             </section>
           ) : null}
         </>
@@ -159,4 +178,3 @@ export default async function HistoryPage() {
     </div>
   );
 }
-

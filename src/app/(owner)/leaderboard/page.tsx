@@ -10,6 +10,7 @@
 
 import Link from "next/link";
 import { Bookmark, Crown, Gamepad2, Sword, Trophy, Users } from "lucide-react";
+import { PlayerAvatar } from "@/components/player/player-avatar";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   getMostPlayedGames,
@@ -142,9 +143,9 @@ function GuestRow({
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <RankBadge rank={rank} />
-      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sapin-100 text-sapin-700 dark:bg-sapin-950 dark:text-sapin-300">
-        <Users className="size-4" />
-      </div>
+      {/* Le jeton de l'invité, le même que partout ailleurs : avant, une
+          icône « personnes » identique pour tous. */}
+      <PlayerAvatar name={entry.name} size={40} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{entry.name}</p>
         <p className="text-xs text-muted-foreground">
@@ -165,9 +166,7 @@ function WinnerRow({
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <RankBadge rank={rank} />
-      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-vermillon-100 text-vermillon-700 dark:bg-vermillon-950 dark:text-vermillon-300">
-        <Sword className="size-4" />
-      </div>
+      <PlayerAvatar name={entry.name} size={40} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{entry.name}</p>
         <p className="text-xs text-muted-foreground">

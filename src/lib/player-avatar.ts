@@ -1,17 +1,17 @@
-// Avatars de joueurs — un jeton de jeu par joueur, tiré de son prénom.
+// Avatars de joueurs — un pion (meeple) par joueur, tiré de son prénom.
 //
 // Pourquoi générer plutôt qu'uploader ? Le MVP exclut l'upload d'images, et
 // c'est une bonne contrainte : pas de stockage, pas de redimensionnement,
 // pas de modération, pas de fichier orphelin quand un joueur disparaît.
-// Un prénom suffit — et le même prénom donne toujours le même jeton, sur
+// Un prénom suffit — et le même prénom donne toujours le même pion, sur
 // tous les appareils, sans réseau.
 //
 // ── Le style ────────────────────────────────────────────────────────────
 //
-// Un jeton, comme ceux qu'on se répartit en début de partie : un disque à
-// la couleur du joueur, cerclé de papier, avec son initiale en capitales
-// étroites (la police des titres). Deux choses seulement varient, la
-// couleur et la lettre.
+// Un meeple, le pion des jeux de société, à la couleur du joueur, posé sur
+// un disque de papier, avec son initiale en capitales étroites (la police
+// des titres). Deux choses seulement varient, la couleur et la lettre. Le
+// dessin lui-même est dans components/player/player-avatar.tsx.
 //
 // ── Ce qui a changé, et pourquoi ────────────────────────────────────────
 //
@@ -19,7 +19,7 @@
 // chat, un robot, une tasse…), puis un chapeau, des yeux et un décor.
 // Cinq tirages indépendants : on voyait que les morceaux étaient assemblés
 // au hasard (un cactus à casquette qui cligne de l'œil), et le style
-// n'avait rien à voir avec le reste de l'app. Un jeton ne prétend rien :
+// n'avait rien à voir avec le reste de l'app. Un pion ne prétend rien :
 // il dit « c'est le pion de Léa », et se lit à 20 px comme à 120.
 
 import { normalizePlayerName } from "@/lib/player-name";
@@ -51,7 +51,7 @@ function pickFrom<T>(seed: string, options: readonly T[]): T {
 }
 
 /**
- * Les couleurs de jeton : la palette de l'app (vermillon, moutarde, sapin,
+ * Les couleurs de pion : la palette de l'app (vermillon, moutarde, sapin,
  * ardoise, prune…), dans des tons assez soutenus pour porter une lettre
  * claire. Contraste de la lettre papier (#fffdf8) sur chacune : 3,6:1 au
  * moins, pour une lettre grasse de grande taille.
@@ -76,18 +76,18 @@ export type AvatarTraits = {
 };
 
 /**
- * Graine d'un jeton : le prénom normalisé (cf. normalizePlayerName).
- * Même prénom, même jeton — « Chloé » et « Chloe » compris.
+ * Graine d'un pion : le prénom normalisé (cf. normalizePlayerName).
+ * Même prénom, même pion — « Chloé » et « Chloe » compris.
  */
 export function avatarSeed(name: string): string {
   return normalizePlayerName(name);
 }
 
 /**
- * Traits d'un joueur. Déterministe : même prénom, même jeton, toujours.
+ * Traits d'un joueur. Déterministe : même prénom, même pion, toujours.
  *
  * Volontairement indexé sur le PRÉNOM et pas sur l'identifiant en base :
- * un invité qui rejoint trois soirées différentes garde le même jeton,
+ * un invité qui rejoint trois soirées différentes garde le même pion,
  * alors que ses Participant sont trois lignes distinctes.
  */
 export function avatarTraits(name: string): AvatarTraits {

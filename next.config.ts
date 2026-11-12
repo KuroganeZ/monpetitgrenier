@@ -6,6 +6,12 @@ const nextConfig: NextConfig = {
   // ~1 Go à ~150 Mo. Doc : node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/output.md
   output: "standalone",
 
+  // Polices de la carte souvenir (app/n/[shareCode]/souvenir), lues sur
+  // le disque à l'exécution : le traçage ne les voit pas tout seul.
+  outputFileTracingIncludes: {
+    "/n/[shareCode]/souvenir": ["src/app/fonts/archivo-souvenir-*.ttf"],
+  },
+
   // Optimiseur d'images (cf. components/game/game-image.tsx) : seules les
   // boîtes servies par BGG sont redimensionnées par le serveur.
   // Doc : node_modules/next/dist/docs/01-app/03-api-reference/02-components/image.md

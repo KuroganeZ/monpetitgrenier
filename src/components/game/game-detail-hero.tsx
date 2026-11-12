@@ -16,7 +16,6 @@ import {
   BookmarkPlus,
   Clock,
   Dices,
-  ExternalLink,
   Handshake,
   Puzzle,
   Trophy,
@@ -290,17 +289,7 @@ export function GameDetailHero({
                   : null}
               </>
             ) : null}
-            {game.source === "BGG" && game.bggId ? (
-              <a
-                href={`https://boardgamegeek.com/boardgame/${game.bggId}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-full border border-input bg-background px-2.5 py-0.5 text-xs font-normal text-muted-foreground transition hover:bg-muted hover:text-foreground"
-              >
-                BGG
-                <ExternalLink className="size-3" />
-              </a>
-            ) : null}
+            {/* La fiche BGG est dans la fiche étiquetée, ligne « BoardGameGeek ». */}
             {showLibraryLinks && game.source === "MANUAL" ? (
               <Badge variant="outline" className="font-normal">
                 Saisie manuelle

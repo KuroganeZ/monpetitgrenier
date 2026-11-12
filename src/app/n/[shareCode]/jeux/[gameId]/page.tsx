@@ -13,7 +13,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, BookOpen, ExternalLink, Puzzle } from "lucide-react";
+import { ArrowLeft, BookOpen, Puzzle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { GameDetailTabs } from "@/components/game/game-detail-tabs";
@@ -126,17 +126,7 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
             {game.types.map((t) => (
               <TagBadge key={t.id} tag={t} size="sm" />
             ))}
-            {game.bggId ? (
-              <a
-                href={`https://boardgamegeek.com/boardgame/${game.bggId}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-full border border-input bg-background px-2.5 py-0.5 text-xs font-normal text-muted-foreground transition hover:bg-muted hover:text-foreground"
-              >
-                BGG
-                <ExternalLink className="size-3" />
-              </a>
-            ) : null}
+            {/* La fiche BGG est dans la fiche étiquetée, ligne « BoardGameGeek ». */}
           </div>
         </div>
       </section>

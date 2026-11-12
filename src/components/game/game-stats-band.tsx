@@ -10,6 +10,8 @@
 // les règles. Enfermer ces lignes dans un onglet forcerait un
 // aller-retour permanent.
 
+import { ExternalLink } from "lucide-react";
+import { bggGameUrl } from "@/lib/price-search";
 import {
   formatBestPlayers,
   formatBggRating,
@@ -32,6 +34,8 @@ type FactsGame = {
   setupMinutes: number | null;
   explainMinutes: number | null;
   storageLocation?: string | null;
+  /** Identifiant BGG : la ligne « BoardGameGeek » mène à sa fiche. */
+  bggId?: number | null;
 };
 
 type Props = {
@@ -73,7 +77,26 @@ export function GameStatsBand({ game, showStorage = true }: Props) {
         {game.minAge != null ? (
           <Row label="Âge">Dès {game.minAge} ans</Row>
         ) : null}
-        {game.bggRating != null ? (
+        {game.bggId != null ? (
+          // La fiche BGG, à un toucher : avis, variantes, vidéos, forum.
+          <Row label="BGG">
+            <a
+              href={bggGameUrl(game.bggId)}
+              target="_blank"
+              rel="noopener noreferrer"
+              // Du texte en ligne, pas une boîte flex : « 8,1 sur 10 · Voir
+              // la fiche » doit se lire d'un bloc, pas en quatre morceaux.
+              className="whitespace-nowrap text-paper-accent underline decoration-paper-accent/40 underline-offset-4 hover:decoration-paper-accent"
+            >
+              {game.bggRating != null
+                ? `${formatBggRating(game.bggRating)} sur 10 · `
+                : null}
+              Voir la fiche
+              <ExternalLink className="ml-1 inline size-3.5 align-[-2px]" aria-hidden />
+              <span className="sr-only">(nouvel onglet)</span>
+            </a>
+          </Row>
+        ) : game.bggRating != null ? (
           <Row label="Note BGG">
             {formatBggRating(game.bggRating)}
             <Aside> sur 10</Aside>

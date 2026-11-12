@@ -30,6 +30,7 @@ import { GameDetailHero } from "@/components/game/game-detail-hero";
 import { GamePlayHistory } from "@/components/game/game-play-history";
 import { GameReadyToPlayCard } from "@/components/game/game-ready-to-play-card";
 import { GameStatsBand, StatItem } from "@/components/game/game-stats-band";
+import { PriceSearchLinks } from "@/components/game/price-search-links";
 import { GameTabOverview } from "@/components/game/game-tab-overview";
 import { GameDetailTabs } from "@/components/game/game-detail-tabs";
 import {
@@ -222,6 +223,7 @@ export function GameDetailView({
         actionsSlot={
           <GameDetailActionsMenu
             gameId={game.id}
+            bggId={game.bggId}
             gameName={game.name}
             isWishlist={game.wishlist}
             isParted={game.partedAt != null}
@@ -248,6 +250,14 @@ export function GameDetailView({
       {/* La fiche d'abord : « on est 5, ça rentre ? » est la première
           question qu'on vient poser ici. */}
       <GameStatsBand game={game} />
+
+      {/* Liste d'envies : où l'acheter au meilleur prix. */}
+      {game.wishlist ? (
+        <PriceSearchLinks
+          gameName={game.name}
+          spottedPriceCents={game.personalNote?.priceCents ?? null}
+        />
+      ) : null}
 
       <GameReadyToPlayCard
         explainMinutes={game.explainMinutes}

@@ -20,20 +20,23 @@ test("un invité connaît les règles, l'hôte le voit", async ({
   await yes.click();
   await expect(yes).toHaveAttribute("aria-pressed", "true");
 
-  const known = guest
-    .getByRole("button", { name: /^je connais les règles/i })
-    .first();
-  await expect(known).toHaveAttribute("aria-pressed", "false");
-  await known.click();
-  await expect(known).toHaveAttribute("aria-pressed", "true");
+  // Repéré par son état plutôt que par sa place : l'ordre des cartes
+  // peut changer d'un rendu à l'autre (votes, rafraîchissement en
+  // direct), et `.first()` visait parfois une autre carte.
+  const knownName = /^je connais les règles/i;
+  const pressed = guest.getByRole("button", { name: knownName, pressed: true });
+  await expect(pressed).toHaveCount(0);
+  await guest.getByRole("button", { name: knownName, pressed: false }).first().click();
+  await expect(pressed).toHaveCount(1);
   // Pour lui-même, l'invité est « toi ».
   await expect(guest.getByText(/Connu de toi/).first()).toBeVisible();
 
-  // Toujours là après rechargement.
+  // Toujours là après rechargement. Le bouton change tout de suite
+  // (affichage optimiste) : on attend que l'action serveur soit partie et
+  // revenue, sinon le rechargement l'interrompt quand le serveur est lent.
+  await guest.waitForLoadState("networkidle");
   await guest.reload();
-  await expect(
-    guest.getByRole("button", { name: /^je connais les règles/i }).first(),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(pressed).toHaveCount(1);
 
   // L'organisateur le voit sur la carte du jeu.
   await page.goto("/login");
@@ -50,12 +53,7 @@ test("un invité connaît les règles, l'hôte le voit", async ({
   await expect(page.getByText(new RegExp(`Connu de .*${name}`))).toBeVisible();
 
   // Changer d'avis le retire.
-  await guest
-    .getByRole("button", { name: /^je connais les règles/i })
-    .first()
-    .click();
-  await expect(
-    guest.getByRole("button", { name: /^je connais les règles/i }).first(),
-  ).toHaveAttribute("aria-pressed", "false");
+  await pressed.click();
+  await expect(pressed).toHaveCount(0);
   await expect(guest.getByText(/Connu de toi/)).toHaveCount(0);
 });

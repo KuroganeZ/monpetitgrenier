@@ -9,8 +9,9 @@
 // un focus en dehors le referment. Ne pas lui ajouter d'attribut `open`
 // conditionnel : ce serait un mismatch d'hydratation.
 
+import { bggGameUrl } from "@/lib/price-search";
 import Link from "next/link";
-import { Edit, LibraryBig, MoreHorizontal } from "lucide-react";
+import { Edit, ExternalLink, LibraryBig, MoreHorizontal } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { DismissibleDetails } from "@/components/shared/dismissible-details";
 import {
@@ -24,6 +25,8 @@ import {
 
 type Props = {
   gameId: string;
+  /** Identifiant BGG : ajoute « Voir sur BoardGameGeek ». */
+  bggId?: number | null;
   gameName: string;
   isWishlist: boolean;
   /** Un jeu parti n'a plus rien à faire dans l'envie ni sur l'étagère. */
@@ -42,6 +45,7 @@ type Props = {
 
 export function GameDetailActionsMenu({
   gameId,
+  bggId,
   gameName,
   isWishlist,
   isParted,
@@ -83,6 +87,17 @@ export function GameDetailActionsMenu({
             <LibraryBig />
             Voir en étagère
           </Link>
+        ) : null}
+        {bggId != null ? (
+          <a
+            href={bggGameUrl(bggId)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({ variant: "outline", size: "default" })}
+          >
+            <ExternalLink />
+            Voir sur BoardGameGeek
+          </a>
         ) : null}
         {partControl}
         <DeleteGameDialog

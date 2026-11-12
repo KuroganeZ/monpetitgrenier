@@ -7,6 +7,7 @@
 // La recommandation n'est affichée que sur une soirée à venir (après coup,
 // c'est du bruit).
 
+import { SouvenirButton } from "@/components/night/souvenir-button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -303,6 +304,11 @@ export default async function OwnerNightDetailPage({ params }: Props) {
         initial={night.recap ?? ""}
         action={setNightRecapAction}
       />
+      {/* Le bilan en une image à partager, une fois la soirée finie et
+          au moins un jeu marqué joué (sinon la carte n'a rien à dire). */}
+      {isOver && !night.datePending && night.nightGames.some((ng) => ng.wasPlayed) ? (
+        <SouvenirButton shareCode={night.shareCode} title={night.title} />
+      ) : null}
     </section>
   ) : null;
 

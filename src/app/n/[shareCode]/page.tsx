@@ -32,6 +32,7 @@ import { InvitePreview } from "@/components/night/invite-preview";
 import { GuestProposeGameDialog } from "@/components/night/guest-propose-game-dialog";
 import { LivePoller } from "@/components/night/live-poller";
 import { NightResults } from "@/components/night/night-results";
+import { SouvenirButton } from "@/components/night/souvenir-button";
 import { ProposedGameCard } from "@/components/night/proposed-game-card";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
 import { RsvpControl } from "@/components/night/rsvp-control";
@@ -291,6 +292,10 @@ export default async function GuestNightPage({ params }: Props) {
             playNote: null,
           }))}
         />
+      ) : null}
+      {/* La carte souvenir : le bilan en une image à partager. */}
+      {isOver && !night.datePending && night.nightGames.some((ng) => ng.wasPlayed) ? (
+        <SouvenirButton shareCode={shareCode} title={night.title} />
       ) : null}
 
       {/* Notes de soirée (read-only, uniquement si soirée terminée et notes présentes) */}

@@ -35,3 +35,11 @@ des titres (`font-stretch`, déclaré dans `layout.tsx`).
 
 Pour mettre à jour : `npm pack @fontsource-variable/<famille>` dans un dossier
 temporaire, puis copier `files/<famille>-latin-wght-normal.woff2` et `LICENSE`.
+
+## Archivo en instances fixes (carte souvenir)
+
+`archivo-souvenir-titre.ttf` (graisse 900, largeur 62,5 %), `-gras.ttf`
+(700, 100 %) et `-normal.ttf` (500, 100 %) sont tirés du fichier variable
+ci-dessus avec fontTools (`varLib.instancer`, sortie en TTF). Ils ne servent
+qu'à la carte souvenir (`app/n/[shareCode]/souvenir`) : next/og (satori) ne
+lit ni le WOFF2 ni les polices variables. Même licence OFL (`OFL-archivo.txt`).

@@ -71,6 +71,8 @@ type Props = {
    * (« Les reliques sacrées »…) porte déjà la note de ses jeux.
    */
   hideRating?: boolean;
+  /** Adresse de la fiche : par défaut celle du propriétaire. */
+  href?: string;
   className?: string;
 };
 
@@ -80,9 +82,11 @@ export function GameCover({
   neverPlayed,
   badge,
   hideRating = false,
+  href: hrefOverride,
   className,
 }: Props) {
-  const href = game.wishlist ? `/wishlist/${game.id}` : `/library/${game.id}`;
+  const href =
+    hrefOverride ?? (game.wishlist ? `/wishlist/${game.id}` : `/library/${game.id}`);
   const duration = formatDurationWords(game.durationMin, game.durationMax);
   const level = formatLevel(game.complexity);
   const rating = game.wishlist ? null : (game.personalNote?.rating ?? null);

@@ -116,6 +116,22 @@ export async function getRulebookFileForGuest(id: string, shareCode: string) {
   });
 }
 
+/**
+ * Un livret pour un ami à qui l'on a partagé la ludothèque : son jeu doit
+ * être dans la collection, et le lien encore ouvert.
+ */
+export async function getRulebookFileForLibraryShare(id: string, shareCode: string) {
+  const owner = await db.user.findUnique({
+    where: { libraryShareCode: shareCode },
+    select: { id: true },
+  });
+  if (!owner) return null;
+  return db.gameRulebook.findFirst({
+    where: { id, game: { wishlist: false, partedAt: null } },
+    select: FILE_SELECT,
+  });
+}
+
 /** Sert le PDF au navigateur, qui l'ouvre dans sa propre visionneuse. */
 export async function rulebookResponse(file: {
   fileName: string;

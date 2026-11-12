@@ -11,6 +11,7 @@ import {
   ListChecks,
   LogOut,
   Settings,
+  Share2,
   Trophy,
 } from "lucide-react";
 import { signOut } from "@/auth";
@@ -21,6 +22,7 @@ const LINKS = [
   { href: "/bilan", label: "Bilan", icon: Lightbulb },
   { href: "/leaderboard", label: "Classements", icon: Trophy },
   { href: "/history", label: "Historique des parties", icon: History },
+  { href: "/settings#partage", label: "Partager ma ludothèque", icon: Share2 },
   { href: "/settings", label: "Paramètres", icon: Settings },
 ];
 

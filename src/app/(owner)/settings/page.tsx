@@ -32,7 +32,12 @@ import { formatRelativeTime } from "@/lib/format-date";
 import { listGameTypes } from "@/server/game-types";
 import { getBggSummary, listStorageLocations } from "@/server/games";
 import { setThemeAction } from "@/app/theme-actions";
+import { auth } from "@/auth";
+import { LibraryShareCard } from "@/components/settings/library-share-card";
+import { getLibraryShareCode } from "@/server/library-share";
 import {
+  disableLibraryShareAction,
+  renewLibraryShareAction,
   refreshFromBggAction,
   createGameTypeAction,
   deleteGameTypeAction,
@@ -62,13 +67,16 @@ function Section({
 }
 
 export default async function SettingsPage() {
-  const [types, theme, bgg, columns, storageLocations] = await Promise.all([
-    listGameTypes(),
-    getTheme(),
-    getBggSummary(),
-    getLibraryColumns(),
-    listStorageLocations(),
-  ]);
+  const session = await auth();
+  const [types, theme, bgg, columns, storageLocations, libraryShareCode] =
+    await Promise.all([
+      listGameTypes(),
+      getTheme(),
+      getBggSummary(),
+      getLibraryColumns(),
+      listStorageLocations(),
+      session?.user?.id ? getLibraryShareCode(session.user.id) : null,
+    ]);
   const tokenOk = hasBggToken();
 
   return (
@@ -93,6 +101,27 @@ export default async function SettingsPage() {
           </CardHeader>
           <CardContent>
             <ThemeToggle current={theme} setThemeAction={setThemeAction} />
+          </CardContent>
+        </Card>
+      </Section>
+
+      <Section id="partage" title="Partage">
+        <Card>
+          <CardHeader>
+            <CardTitle>Partager ma ludothèque</CardTitle>
+            <CardDescription>
+              Un lien pour montrer ta collection à des amis, sans compte et
+              sans rien pouvoir modifier. Ils voient les jeux, leurs fiches,
+              règles et vidéos ; jamais tes notes, prix, rangements, prêts
+              ni ta liste d&apos;envies.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <LibraryShareCard
+              shareCode={libraryShareCode}
+              renewAction={renewLibraryShareAction}
+              disableAction={disableLibraryShareAction}
+            />
           </CardContent>
         </Card>
       </Section>

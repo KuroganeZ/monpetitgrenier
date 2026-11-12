@@ -1,26 +1,23 @@
-// Avatars de joueurs — un pion (meeple) par joueur, tiré de son prénom.
+// Avatars de joueurs — un dé personnage par joueur, tiré de son prénom.
 //
-// Pourquoi générer plutôt qu'uploader ? Le MVP exclut l'upload d'images, et
-// c'est une bonne contrainte : pas de stockage, pas de redimensionnement,
-// pas de modération, pas de fichier orphelin quand un joueur disparaît.
-// Un prénom suffit — et le même prénom donne toujours le même pion, sur
-// tous les appareils, sans réseau.
+// Pourquoi des images fixes plutôt qu'un upload ? Le MVP exclut l'upload
+// d'images, et c'est une bonne contrainte : pas de stockage, pas de
+// redimensionnement, pas de modération, pas de fichier orphelin quand un
+// joueur disparaît. Un prénom suffit — et le même prénom donne toujours le
+// même dé, sur tous les appareils.
 //
-// ── Le style ────────────────────────────────────────────────────────────
+// ── Les dés ─────────────────────────────────────────────────────────────
 //
-// Un meeple, le pion des jeux de société, à la couleur du joueur, posé sur
-// un disque de papier, avec son initiale en capitales étroites (la police
-// des titres). Deux choses seulement varient, la couleur et la lettre. Le
-// dessin lui-même est dans components/player/player-avatar.tsx.
+// Vingt dés à bras et à jambes, chacun avec son humeur (lunettes noires,
+// yeux en cœur, haut-de-forme…), découpés d'une planche fournie pour le
+// projet. Ils vivent dans public/avatars/ (de-01.webp à de-20.webp, 256 px
+// de côté), cadrés en portrait : le dé et ses bras, les pieds coupés, pour
+// que le visage remplisse la vignette même à 20 px.
 //
-// ── Ce qui a changé, et pourquoi ────────────────────────────────────────
-//
-// La version précédente tirait au sort un personnage de dessin animé (un
-// chat, un robot, une tasse…), puis un chapeau, des yeux et un décor.
-// Cinq tirages indépendants : on voyait que les morceaux étaient assemblés
-// au hasard (un cactus à casquette qui cligne de l'œil), et le style
-// n'avait rien à voir avec le reste de l'app. Un pion ne prétend rien :
-// il dit « c'est le pion de Léa », et se lit à 20 px comme à 120.
+// Ils remplacent les meeples à initiale, version d'attente, et avant eux
+// des personnages assemblés au hasard (corps, chapeau, yeux, décor tirés
+// séparément), où l'on voyait les morceaux. Chaque dé est ici dessiné en
+// entier : seul le choix du dé est tiré.
 
 import { normalizePlayerName } from "@/lib/player-name";
 
@@ -50,50 +47,41 @@ function pickFrom<T>(seed: string, options: readonly T[]): T {
   return options[Math.floor((state / 4294967296) * options.length)]!;
 }
 
-/**
- * Les couleurs de pion : la palette de l'app (vermillon, moutarde, sapin,
- * ardoise, prune…), dans des tons assez soutenus pour porter une lettre
- * claire. Contraste de la lettre papier (#fffdf8) sur chacune : 3,6:1 au
- * moins, pour une lettre grasse de grande taille.
- */
-export const AVATAR_COLORS = [
-  "#B8402F", // vermillon
-  "#E05A47", // corail
-  "#B76C03", // ocre (moutarde foncée)
-  "#2F6B57", // sapin
-  "#477095", // ardoise
-  "#8C3B5E", // prune
-  "#BF648A", // rose
-  "#2A211B", // encre
-] as const;
+/** Nombre de dés sur la planche. */
+export const AVATAR_COUNT = 20;
 
-export type AvatarColor = (typeof AVATAR_COLORS)[number];
+/** Les images des dés, servies depuis public/avatars/. */
+export const AVATAR_IMAGES = Array.from(
+  { length: AVATAR_COUNT },
+  (_, i) => `/avatars/de-${String(i + 1).padStart(2, "0")}.webp`,
+);
 
 export type AvatarTraits = {
-  color: AvatarColor;
-  /** Première lettre du prénom, en capitale. */
+  /** Chemin de l'image du dé. */
+  image: string;
+  /** Première lettre du prénom, en capitale (alternative textuelle). */
   initial: string;
 };
 
 /**
- * Graine d'un pion : le prénom normalisé (cf. normalizePlayerName).
- * Même prénom, même pion — « Chloé » et « Chloe » compris.
+ * Graine d'un dé : le prénom normalisé (cf. normalizePlayerName).
+ * Même prénom, même dé — « Chloé » et « Chloe » compris.
  */
 export function avatarSeed(name: string): string {
   return normalizePlayerName(name);
 }
 
 /**
- * Traits d'un joueur. Déterministe : même prénom, même pion, toujours.
+ * Traits d'un joueur. Déterministe : même prénom, même dé, toujours.
  *
  * Volontairement indexé sur le PRÉNOM et pas sur l'identifiant en base :
- * un invité qui rejoint trois soirées différentes garde le même pion,
+ * un invité qui rejoint trois soirées différentes garde le même dé,
  * alors que ses Participant sont trois lignes distinctes.
  */
 export function avatarTraits(name: string): AvatarTraits {
   const seed = avatarSeed(name);
   return {
-    color: pickFrom(seed || "joueur", AVATAR_COLORS),
+    image: pickFrom(seed || "joueur", AVATAR_IMAGES),
     // Array.from : une lettre accentuée ou un émoji reste entier.
     initial: (Array.from(name.trim())[0] ?? "?").toUpperCase(),
   };

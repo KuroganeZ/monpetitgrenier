@@ -56,7 +56,7 @@ export function DatePollRecap({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-semibold">{dateLabel}</p>
                 {isBest ? (
-                  <span className="rounded-sm bg-mustard-100 px-1.5 py-0.5 text-xs font-semibold text-mustard-900 dark:bg-mustard-950 dark:text-mustard-200">
+                  <span className="rounded-sm bg-mustard-100 px-1.5 py-0.5 text-xs font-semibold text-mustard-900 dark:bg-mustard-300/15 dark:text-mustard-200">
                     En tête
                   </span>
                 ) : null}

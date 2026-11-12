@@ -8,22 +8,22 @@ const MAP: Record<ActionCategory, { label: string; icon: LucideIcon; cls: string
   principale: {
     label: "Principale",
     icon: Swords,
-    cls: "bg-mustard-100 text-mustard-900 dark:bg-mustard-950 dark:text-mustard-200",
+    cls: "bg-mustard-100 text-mustard-900 dark:bg-mustard-300/15 dark:text-mustard-200",
   },
   bonus: {
     label: "Bonus",
     icon: Sparkles,
-    cls: "bg-ardoise-100 text-ardoise-900 dark:bg-ardoise-950 dark:text-ardoise-200",
+    cls: "bg-ardoise-100 text-ardoise-900 dark:bg-ardoise-300/15 dark:text-ardoise-200",
   },
   gratuite: {
     label: "Gratuite",
     icon: Gift,
-    cls: "bg-sapin-100 text-sapin-900 dark:bg-sapin-950 dark:text-sapin-200",
+    cls: "bg-sapin-100 text-sapin-900 dark:bg-sapin-300/15 dark:text-sapin-200",
   },
   reaction: {
     label: "Réaction",
     icon: Zap,
-    cls: "bg-vermillon-100 text-vermillon-900 dark:bg-vermillon-950 dark:text-vermillon-200",
+    cls: "bg-vermillon-100 text-vermillon-900 dark:bg-vermillon-300/15 dark:text-vermillon-200",
   },
   finDeTour: {
     label: "Fin de tour",

@@ -48,7 +48,7 @@ function rankAccent(rank: number): {
 } {
   if (rank === 1)
     return {
-      bg: "bg-mustard-100 dark:bg-mustard-950",
+      bg: "bg-mustard-100 dark:bg-mustard-300/15",
       text: "text-mustard-700 dark:text-mustard-300",
       label: "🥇",
     };

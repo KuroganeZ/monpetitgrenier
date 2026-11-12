@@ -177,7 +177,7 @@ export function ExtensionsSection({
 
       {/* Extension possédée sans son jeu de base : injouable en l'état. */}
       {orphan ? (
-        <div className="flex items-start gap-2.5 rounded-xl border border-mustard-300 bg-mustard-50 p-3 text-sm dark:border-mustard-800 dark:bg-mustard-950/50">
+        <div className="flex items-start gap-2.5 rounded-xl border border-mustard-300 bg-mustard-50 p-3 text-sm dark:border-mustard-300/35 dark:bg-mustard-300/10">
           <TriangleAlert className="mt-0.5 size-4 shrink-0 text-mustard-600 dark:text-mustard-400" />
           <p className="text-mustard-900 dark:text-mustard-200">
             <span className="font-medium">Injouable en l&apos;état.</span>{" "}

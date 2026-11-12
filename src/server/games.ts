@@ -966,6 +966,10 @@ export type GuestGame = {
   durationMin: number | null;
   durationMax: number | null;
   complexity: number | null;
+  /** Nombres de joueurs idéaux selon BGG (donnée publique). */
+  bestPlayers: number[];
+  /** Note moyenne BGG sur 10 (donnée publique). */
+  bggRating: number | null;
   minAge: number | null;
   setupMinutes: number | null;
   explainMinutes: number | null;
@@ -1013,6 +1017,8 @@ export async function getGameForGuest(
       durationMin: true,
       durationMax: true,
       complexity: true,
+      bestPlayers: true,
+      bggRating: true,
       minAge: true,
       setupMinutes: true,
       explainMinutes: true,

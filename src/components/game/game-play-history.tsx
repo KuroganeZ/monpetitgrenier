@@ -239,7 +239,7 @@ export function GamePlayHistory({
                     {session.winner ? (
                       <Badge
                         variant="secondary"
-                        className="gap-1 bg-mustard-50 font-normal text-mustard-700 dark:bg-mustard-950 dark:text-mustard-300"
+                        className="gap-1 bg-mustard-50 font-normal text-mustard-700 dark:bg-mustard-300/15 dark:text-mustard-300"
                       >
                         <Trophy className="size-3" />
                         {session.winner.name}
@@ -254,7 +254,7 @@ export function GamePlayHistory({
                           className={cn(
                             "gap-1 font-normal",
                             isWinner &&
-                              "bg-mustard-50 text-mustard-700 dark:bg-mustard-950 dark:text-mustard-300",
+                              "bg-mustard-50 text-mustard-700 dark:bg-mustard-300/15 dark:text-mustard-300",
                           )}
                         >
                           {s.participantName}

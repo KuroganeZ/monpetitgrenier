@@ -24,7 +24,7 @@ export function ReturnNote({ loanId, note, context, clearAction }: Props) {
   const [isPending, startTransition] = useTransition();
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-mustard-300 bg-mustard-50 p-3 text-sm text-mustard-950 dark:border-mustard-800 dark:bg-mustard-950 dark:text-mustard-100">
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-mustard-300 bg-mustard-50 p-3 text-sm text-mustard-950 dark:border-mustard-300/35 dark:bg-mustard-300/15 dark:text-mustard-100">
       <TriangleAlert className="size-4 shrink-0" aria-hidden />
       <p className="min-w-40 flex-1">
         <span className="font-medium">{note}</span>

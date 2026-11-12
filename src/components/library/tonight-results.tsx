@@ -36,14 +36,14 @@ const REASON_STYLES: Record<PickReason["kind"], string> = {
     "border border-ink bg-mustard-300 text-ink dark:border-mustard-300",
   // Le vermillon des coups de cœur, comme le cœur sur les boîtes.
   "coup-de-coeur":
-    "bg-vermillon-100 text-vermillon-800 dark:bg-vermillon-950 dark:text-vermillon-200",
+    "bg-vermillon-100 text-vermillon-800 dark:bg-vermillon-300/15 dark:text-vermillon-200",
   amortir:
-    "bg-mustard-100 text-mustard-900 dark:bg-mustard-950 dark:text-mustard-200",
+    "bg-mustard-100 text-mustard-900 dark:bg-mustard-300/15 dark:text-mustard-200",
   dormant:
-    "bg-ardoise-100 text-ardoise-800 dark:bg-ardoise-950 dark:text-ardoise-200",
+    "bg-ardoise-100 text-ardoise-800 dark:bg-ardoise-300/15 dark:text-ardoise-200",
   recent: "bg-muted text-muted-foreground",
   "valeur-sure":
-    "bg-sapin-100 text-sapin-800 dark:bg-sapin-950 dark:text-sapin-200",
+    "bg-sapin-100 text-sapin-800 dark:bg-sapin-300/15 dark:text-sapin-200",
 };
 
 /** Jeux affichés : au-delà, ce n'est plus une recommandation. */
@@ -76,7 +76,7 @@ export function TonightResults({
 
   return (
     <section className="space-y-4" aria-labelledby="ce-soir">
-      <div className="flex items-center gap-3 rounded-xl border-2 border-ink bg-mustard-100 px-4 py-3 text-ink dark:border-mustard-500 dark:bg-mustard-950 dark:text-mustard-50">
+      <div className="flex items-center gap-3 rounded-xl border-2 border-ink bg-mustard-100 px-4 py-3 text-ink dark:border-mustard-500 dark:bg-mustard-300/15 dark:text-mustard-50">
         <div className="min-w-0 flex-1">
           <h2
             id="ce-soir"
@@ -188,7 +188,7 @@ export function TonightResults({
                           {reason.label}
                         </span>
                         {isIdealTonight(g, query.players) ? (
-                          <span className="rounded-sm bg-sapin-100 px-1.5 py-0.5 font-semibold text-sapin-800 dark:bg-sapin-950 dark:text-sapin-200">
+                          <span className="rounded-sm bg-sapin-100 px-1.5 py-0.5 font-semibold text-sapin-800 dark:bg-sapin-300/15 dark:text-sapin-200">
                             Idéal à {query.players}
                           </span>
                         ) : null}

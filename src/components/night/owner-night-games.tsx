@@ -401,7 +401,7 @@ export function OwnerNightGames({
                     {ng.wasPlayed ? (
                       <Badge
                         variant="secondary"
-                        className="gap-1 bg-sapin-50 font-normal text-sapin-700 dark:bg-sapin-950 dark:text-sapin-300"
+                        className="gap-1 bg-sapin-50 font-normal text-sapin-700 dark:bg-sapin-300/15 dark:text-sapin-300"
                       >
                         <Check className="size-3" />
                         Joué
@@ -460,7 +460,7 @@ export function OwnerNightGames({
                         className={cn(
                           "flex-1",
                           ng.wasPlayed &&
-                            "bg-sapin-50 text-sapin-700 hover:bg-sapin-100 dark:bg-sapin-950 dark:text-sapin-300 dark:hover:bg-sapin-900",
+                            "bg-sapin-50 text-sapin-700 hover:bg-sapin-100 dark:bg-sapin-300/15 dark:text-sapin-300 dark:hover:bg-sapin-300/25",
                         )}
                       >
                         {pendingId === ng.id ? (

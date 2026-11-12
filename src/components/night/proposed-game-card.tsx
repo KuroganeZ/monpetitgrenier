@@ -246,7 +246,7 @@ export function ProposedGameCard({
           className={cn(
             "gap-1.5",
             optimisticKnown
-              ? "bg-sapin-50 text-sapin-700 hover:bg-sapin-100 dark:bg-sapin-950 dark:text-sapin-300 dark:hover:bg-sapin-900"
+              ? "bg-sapin-50 text-sapin-700 hover:bg-sapin-100 dark:bg-sapin-300/15 dark:text-sapin-300 dark:hover:bg-sapin-300/25"
               : "text-muted-foreground",
           )}
         >
@@ -389,7 +389,7 @@ export function ProposedGameCard({
               />
             </div>
           ) : (
-            <div className="-mx-6 -mt-6 mb-1 flex h-56 w-[calc(100%+3rem)] items-center justify-center rounded-t-xl bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-950 dark:to-mustard-900 dark:text-mustard-300">
+            <div className="-mx-6 -mt-6 mb-1 flex h-56 w-[calc(100%+3rem)] items-center justify-center rounded-t-xl bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-300/15 dark:to-mustard-300/5 dark:text-mustard-300">
               <Dices className="size-16 opacity-60" />
             </div>
           )}
@@ -464,13 +464,13 @@ export function ProposedGameCard({
               icon={Users}
               label="Joueurs"
               value={formatPlayersLong(game.minPlayers, game.maxPlayers)}
-              accent="bg-mustard-100 text-mustard-700 dark:bg-mustard-950 dark:text-mustard-300"
+              accent="bg-mustard-100 text-mustard-700 dark:bg-mustard-300/15 dark:text-mustard-300"
             />
             <StatCard
               icon={Clock}
               label="Durée"
               value={duration ?? "—"}
-              accent="bg-ardoise-100 text-ardoise-700 dark:bg-ardoise-950 dark:text-ardoise-300"
+              accent="bg-ardoise-100 text-ardoise-700 dark:bg-ardoise-300/15 dark:text-ardoise-300"
             />
             <StatCard
               icon={PenLine}
@@ -487,13 +487,13 @@ export function ProposedGameCard({
                   "—"
                 )
               }
-              accent="bg-prune-100 text-prune-700 dark:bg-prune-950 dark:text-prune-300"
+              accent="bg-prune-100 text-prune-700 dark:bg-prune-300/15 dark:text-prune-300"
             />
             <StatCard
               icon={Baby}
               label="Âge"
               value={game.minAge != null ? `${game.minAge}+` : "—"}
-              accent="bg-sapin-100 text-sapin-700 dark:bg-sapin-950 dark:text-sapin-300"
+              accent="bg-sapin-100 text-sapin-700 dark:bg-sapin-300/15 dark:text-sapin-300"
             />
           </div>
 

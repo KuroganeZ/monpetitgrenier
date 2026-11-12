@@ -121,6 +121,8 @@ type Props = {
    * ne pas importer getPlayerAid ici — la wishlist n'en a pas.
    */
   aidPanel?: React.ReactNode;
+  /** Vidéos des règles (onglet « Règles »), avant l'aide et les livrets. */
+  videosPanel?: React.ReactNode;
   /** « Prêter… » ou « Rendu » pour le menu ⋯ (fiche d'un jeu possédé). */
   loanControl?: React.ReactNode;
   partControl?: React.ReactNode;
@@ -152,6 +154,7 @@ export function GameDetailView({
   pathname,
   searchParams,
   aidPanel = null,
+  videosPanel = null,
   loanControl,
   partControl,
   notice,
@@ -318,6 +321,9 @@ export function GameDetailView({
                 </div>
               </section>
             ) : null}
+            {/* Les vidéos avant l'aide : l'aide est longue, et une vidéo
+                est souvent la façon la plus rapide d'apprendre un jeu. */}
+            {videosPanel}
             {aidPanel}
             {/* Onglet toujours présent même sans contenu : sa position ne
                 doit pas bouger d'un jeu à l'autre. L'état vide invite à

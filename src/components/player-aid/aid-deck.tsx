@@ -115,7 +115,7 @@ export function AidDeck({
               className={cn(
                 "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition",
                 index === active
-                  ? "border-mustard-500 bg-mustard-100 text-mustard-900 dark:bg-mustard-950 dark:text-mustard-200"
+                  ? "border-mustard-500 bg-mustard-100 text-mustard-900 dark:bg-mustard-300/15 dark:text-mustard-200"
                   : "bg-card text-muted-foreground",
               )}
             >

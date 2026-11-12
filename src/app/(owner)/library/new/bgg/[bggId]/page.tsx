@@ -134,7 +134,7 @@ export default async function VerifyBggGamePage({
           />
         </>
       ) : (
-        <div className="space-y-3 rounded-xl border border-mustard-200 bg-mustard-50 p-4 text-sm text-mustard-900 dark:border-mustard-800 dark:bg-mustard-950 dark:text-mustard-100">
+        <div className="space-y-3 rounded-xl border border-mustard-200 bg-mustard-50 p-4 text-sm text-mustard-900 dark:border-mustard-300/35 dark:bg-mustard-300/15 dark:text-mustard-100">
           <p className="flex items-center gap-2 font-medium">
             <TriangleAlert className="size-4 shrink-0" />
             Impossible de lire ce jeu sur BGG

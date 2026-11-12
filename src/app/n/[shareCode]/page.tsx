@@ -308,7 +308,7 @@ export default async function GuestNightPage({ params }: Props) {
       {/* Tant que pas de réponse (soirée à venir) : on invite à répondre
           avant de dévoiler le reste. */}
       {!showRest ? (
-        <div className="rounded-lg border border-mustard-300 bg-mustard-50 p-4 text-sm text-mustard-950 dark:border-mustard-800 dark:bg-mustard-950 dark:text-mustard-100">
+        <div className="rounded-lg border border-mustard-300 bg-mustard-50 p-4 text-sm text-mustard-950 dark:border-mustard-300/35 dark:bg-mustard-300/15 dark:text-mustard-100">
           <p>
             <span aria-hidden>↑ </span>Réponds à{" "}
             <span className="font-medium">
@@ -339,7 +339,7 @@ export default async function GuestNightPage({ params }: Props) {
                       <span className="flex items-center gap-2 font-medium">
                         {p.name}
                         {isMe ? (
-                          <span className="rounded-full bg-mustard-100 px-2 py-0.5 text-xs font-medium text-mustard-800 dark:bg-mustard-950 dark:text-mustard-200">
+                          <span className="rounded-full bg-mustard-100 px-2 py-0.5 text-xs font-medium text-mustard-800 dark:bg-mustard-300/15 dark:text-mustard-200">
                             toi
                           </span>
                         ) : null}
@@ -432,7 +432,7 @@ export default async function GuestNightPage({ params }: Props) {
             !isOver &&
             me.rsvp !== "YES" &&
             me.rsvp !== "MAYBE" ? (
-              <div className="rounded-lg border border-mustard-300 bg-mustard-50 p-4 text-sm text-mustard-950 dark:border-mustard-800 dark:bg-mustard-950 dark:text-mustard-100">
+              <div className="rounded-lg border border-mustard-300 bg-mustard-50 p-4 text-sm text-mustard-950 dark:border-mustard-300/35 dark:bg-mustard-300/15 dark:text-mustard-100">
                 <p>
                   <span aria-hidden>↑ </span>Réponds{" "}
                   <span className="font-medium">oui</span> ou{" "}

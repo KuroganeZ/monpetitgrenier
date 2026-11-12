@@ -79,7 +79,7 @@ export function GameDetailTabs({
                   "flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-sm font-medium transition sm:px-4",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                   isActive
-                    ? "bg-mustard-100 text-mustard-900 dark:bg-mustard-900/40 dark:text-mustard-100"
+                    ? "bg-mustard-100 text-mustard-900 dark:bg-mustard-300/15 dark:text-mustard-100"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground active:bg-muted",
                 )}
               >
@@ -94,7 +94,7 @@ export function GameDetailTabs({
                     className={cn(
                       "hidden shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums min-[360px]:inline-block",
                       isActive
-                        ? "bg-mustard-200 text-mustard-900 dark:bg-mustard-800 dark:text-mustard-50"
+                        ? "bg-mustard-200 text-mustard-900 dark:bg-mustard-300/25 dark:text-mustard-50"
                         : "bg-muted text-muted-foreground",
                     )}
                   >

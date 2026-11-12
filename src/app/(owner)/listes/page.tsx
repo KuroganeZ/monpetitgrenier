@@ -76,7 +76,7 @@ export default async function ListsPage({ searchParams }: Props) {
                     // 44 px : seuil de confort tactile.
                     "flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 text-sm font-medium transition sm:gap-1.5 sm:px-3",
                     isActive
-                      ? "bg-mustard-100 text-mustard-900 dark:bg-mustard-900/40 dark:text-mustard-100"
+                      ? "bg-mustard-100 text-mustard-900 dark:bg-mustard-300/15 dark:text-mustard-100"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground active:bg-muted",
                   )}
                 >
@@ -85,7 +85,7 @@ export default async function ListsPage({ searchParams }: Props) {
                     className={cn(
                       "rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums",
                       isActive
-                        ? "bg-mustard-200 text-mustard-900 dark:bg-mustard-800 dark:text-mustard-50"
+                        ? "bg-mustard-200 text-mustard-900 dark:bg-mustard-300/25 dark:text-mustard-50"
                         : "bg-muted text-muted-foreground",
                     )}
                   >

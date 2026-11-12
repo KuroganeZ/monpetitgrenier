@@ -14,10 +14,10 @@
 import { GameTypeCategory } from "@prisma/client";
 
 const COLORS: Record<GameTypeCategory, string> = {
-  TYPE: "bg-mustard-100 text-mustard-800 dark:bg-mustard-950 dark:text-mustard-200",
-  MECHANIC: "bg-ardoise-100 text-ardoise-800 dark:bg-ardoise-950 dark:text-ardoise-200",
-  STYLE: "bg-sapin-100 text-sapin-800 dark:bg-sapin-950 dark:text-sapin-200",
-  THEME: "bg-prune-100 text-prune-800 dark:bg-prune-950 dark:text-prune-200",
+  TYPE: "bg-mustard-100 text-mustard-800 dark:bg-mustard-300/15 dark:text-mustard-200",
+  MECHANIC: "bg-ardoise-100 text-ardoise-800 dark:bg-ardoise-300/15 dark:text-ardoise-200",
+  STYLE: "bg-sapin-100 text-sapin-800 dark:bg-sapin-300/15 dark:text-sapin-200",
+  THEME: "bg-prune-100 text-prune-800 dark:bg-prune-300/15 dark:text-prune-200",
 };
 
 /** Retourne les classes Tailwind pour le badge d'un tag, selon sa catégorie. */

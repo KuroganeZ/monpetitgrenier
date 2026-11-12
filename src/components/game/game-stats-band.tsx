@@ -17,10 +17,25 @@ import {
   formatLevel,
   formatPlayers,
 } from "@/lib/format-game";
-import type { GameWithNote } from "@/server/games";
+
+/** Les champs que lit la fiche : la fiche du propriétaire comme celle d'un
+    invité les ont tous. */
+type FactsGame = {
+  minPlayers: number;
+  maxPlayers: number;
+  bestPlayers: number[];
+  durationMin: number | null;
+  durationMax: number | null;
+  complexity: number | null;
+  minAge: number | null;
+  bggRating: number | null;
+  setupMinutes: number | null;
+  explainMinutes: number | null;
+  storageLocation?: string | null;
+};
 
 type Props = {
-  game: GameWithNote;
+  game: FactsGame;
   /** Affiche le lieu de rangement — jamais côté invité. */
   showStorage?: boolean;
 };

@@ -14,19 +14,19 @@ const CONFIG = {
     label: "Oui",
     icon: Check,
     className:
-      "bg-sapin-50 text-sapin-700 border-sapin-200 dark:bg-sapin-950 dark:text-sapin-200 dark:border-sapin-900",
+      "bg-sapin-50 text-sapin-700 border-sapin-200 dark:bg-sapin-300/15 dark:text-sapin-200 dark:border-sapin-300/35",
   },
   NO: {
     label: "Non",
     icon: X,
     className:
-      "bg-vermillon-50 text-vermillon-700 border-vermillon-200 dark:bg-vermillon-950 dark:text-vermillon-200 dark:border-vermillon-900",
+      "bg-vermillon-50 text-vermillon-700 border-vermillon-200 dark:bg-vermillon-300/15 dark:text-vermillon-200 dark:border-vermillon-300/35",
   },
   MAYBE: {
     label: "Peut-être",
     icon: HelpCircle,
     className:
-      "bg-mustard-50 text-mustard-700 border-mustard-200 dark:bg-mustard-950 dark:text-mustard-200 dark:border-mustard-900",
+      "bg-mustard-50 text-mustard-700 border-mustard-200 dark:bg-mustard-300/15 dark:text-mustard-200 dark:border-mustard-300/35",
   },
 } as const;
 

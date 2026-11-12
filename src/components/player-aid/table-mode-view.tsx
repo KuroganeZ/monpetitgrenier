@@ -22,7 +22,7 @@ export function TableModeView({
     <div className="flex flex-col gap-5">
       {/* Rappels à ne pas oublier — en tête, bien visible */}
       {notes.length > 0 ? (
-        <div className="rounded-lg border border-mustard-300 bg-mustard-50 p-3 dark:border-mustard-800 dark:bg-mustard-950">
+        <div className="rounded-lg border border-mustard-300 bg-mustard-50 p-3 dark:border-mustard-300/35 dark:bg-mustard-300/15">
           <p className="flex items-center gap-1.5 text-sm font-semibold text-mustard-900 dark:text-mustard-200">
             <AlertTriangle className="size-4 shrink-0" aria-hidden />À ne pas
             oublier

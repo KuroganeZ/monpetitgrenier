@@ -29,8 +29,14 @@ test("l'owner saisit une partie et retrouve les joueurs dans le carnet", async (
   await expect(page.getByRole("heading", { name: "E2E Catan" })).toBeVisible();
 
   // Sur une base déjà utilisée, les joueurs de la dernière fois sont
-  // pré-remplis : on écrase la première ligne et on en ajoute une.
+  // pré-remplis, parfois nombreux et sans score (d'autres tests jouent
+  // aussi à E2E Catan). On ne garde que la première ligne, qu'on écrase,
+  // puis on en ajoute une : la partie a exactement nos deux joueurs.
   const names = page.getByLabel("Prénom du joueur");
+  const removeLine = page.getByRole("button", { name: /^Retirer (?!un point)/ });
+  while ((await names.count()) > 1) {
+    await removeLine.last().click();
+  }
   await names.first().fill(winner);
   await page.getByLabel(`Score de ${winner}`).fill("12");
 

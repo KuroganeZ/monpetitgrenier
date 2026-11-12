@@ -130,7 +130,7 @@ export function WishSettingsDialog({
               className={cn(
                 // « Un jour » en plus discret : l'envie la plus lointaine.
                 priority === "LOW" &&
-                  "bg-prune-50 font-medium text-prune-700 dark:bg-prune-950/50 dark:text-prune-300",
+                  "bg-prune-50 font-medium text-prune-700 dark:bg-prune-300/10 dark:text-prune-300",
               )}
             >
               {WISH_PRIORITY_LABELS[priority]}

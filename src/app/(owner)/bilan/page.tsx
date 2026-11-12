@@ -38,9 +38,9 @@ const ICONS: Record<Insight["id"], React.ComponentType<{ className?: string }>> 
 
 const TONE_STYLES: Record<Insight["tone"], string> = {
   positif:
-    "border-sapin-200 bg-sapin-50 dark:border-sapin-900 dark:bg-sapin-950/40",
+    "border-sapin-200 bg-sapin-50 dark:border-sapin-300/35 dark:bg-sapin-300/10",
   action:
-    "border-mustard-200 bg-mustard-50 dark:border-mustard-900 dark:bg-mustard-950/40",
+    "border-mustard-200 bg-mustard-50 dark:border-mustard-300/35 dark:bg-mustard-300/10",
   neutre: "border-border bg-card",
 };
 

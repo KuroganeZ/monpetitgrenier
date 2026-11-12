@@ -62,7 +62,7 @@ export function ActionsSection({
                 ) : null}
               </dl>
               {a.commonMistake ? (
-                <p className="mt-2 flex items-start gap-1.5 rounded-md bg-mustard-50 px-2 py-1 text-xs text-mustard-900 dark:bg-mustard-950 dark:text-mustard-200">
+                <p className="mt-2 flex items-start gap-1.5 rounded-md bg-mustard-50 px-2 py-1 text-xs text-mustard-900 dark:bg-mustard-300/15 dark:text-mustard-200">
                   <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden />
                   {a.commonMistake}
                 </p>

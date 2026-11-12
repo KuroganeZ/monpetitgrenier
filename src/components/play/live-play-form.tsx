@@ -244,7 +244,7 @@ export function LivePlayForm({
     return (
       <div className="flex flex-col gap-6">
         {showResume && draft ? (
-          <div className="space-y-3 rounded-xl border border-mustard-300 bg-mustard-50 p-4 dark:bg-mustard-900/20">
+          <div className="space-y-3 rounded-xl border border-mustard-300 bg-mustard-50 p-4 dark:bg-mustard-300/10">
             <p className="font-medium">Une partie est en cours</p>
             <p className="text-sm text-muted-foreground">
               {draft.lines
@@ -379,7 +379,7 @@ export function LivePlayForm({
                 // transition-colors : la carte du meneur se teinte en
                 // douceur au lieu de clignoter quand la tête change.
                 "rounded-xl border border-transparent bg-card p-3 shadow-xs transition-colors",
-                isLeader && "border-mustard-400 bg-mustard-50 dark:bg-mustard-900/20",
+                isLeader && "border-mustard-400 bg-mustard-50 dark:bg-mustard-300/10",
               )}
             >
               <div className="flex items-center gap-3">
@@ -476,7 +476,7 @@ export function LivePlayForm({
       ) : null}
 
       {confirming ? (
-        <div className="space-y-2 rounded-xl border border-mustard-300 bg-mustard-50 p-4 dark:bg-mustard-900/20">
+        <div className="space-y-2 rounded-xl border border-mustard-300 bg-mustard-50 p-4 dark:bg-mustard-300/10">
           <p className="text-center font-medium">{sentence}</p>
           <p className="text-center text-sm text-muted-foreground">
             On enregistre la partie&nbsp;?

@@ -23,6 +23,7 @@ import {
 } from "@/server/games";
 import { BggAuthError, getGameDetailsBatch } from "@/lib/bgg";
 import { logger } from "@/lib/logger";
+import { disableLibraryShare, renewLibraryShareCode } from "@/server/library-share";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -251,5 +252,38 @@ export async function refreshFromBggAction(): Promise<
     }
     logger.error("refreshFromBggAction", { err });
     return { ok: false, error: "Mise à jour depuis BGG impossible. Réessaie." };
+  }
+}
+
+/**
+ * Ouvre le partage de la ludothèque, ou le renouvelle : nouveau lien, et
+ * les anciens cessent de marcher.
+ */
+export async function renewLibraryShareAction(): Promise<
+  { ok: true; shareCode: string } | { ok: false; error: string }
+> {
+  const ctx = await requireAuth();
+  if (!ctx.ok) return ctx;
+  try {
+    const shareCode = await renewLibraryShareCode(ctx.userId);
+    revalidatePath("/settings");
+    return { ok: true, shareCode };
+  } catch (err) {
+    logger.error("renewLibraryShareAction", { err });
+    return { ok: false, error: "Le lien n'a pas pu être créé." };
+  }
+}
+
+/** Coupe le partage de la ludothèque. */
+export async function disableLibraryShareAction(): Promise<ActionResult> {
+  const ctx = await requireAuth();
+  if (!ctx.ok) return ctx;
+  try {
+    await disableLibraryShare(ctx.userId);
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch (err) {
+    logger.error("disableLibraryShareAction", { err });
+    return { ok: false, error: "Le partage n'a pas pu être coupé." };
   }
 }

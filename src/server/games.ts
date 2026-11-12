@@ -989,6 +989,41 @@ export type GuestGame = {
 };
 
 /**
+ * Les champs qu'un visiteur sans compte voit d'un jeu (GuestGame). Liste
+ * blanche : personalNote, storageLocation, wishlist et les parties n'y
+ * sont pas, et ne peuvent donc pas fuiter.
+ */
+const GUEST_GAME_SELECT = {
+    id: true,
+    name: true,
+    minPlayers: true,
+    maxPlayers: true,
+    durationMin: true,
+    durationMax: true,
+    complexity: true,
+    bestPlayers: true,
+    bggRating: true,
+    minAge: true,
+    setupMinutes: true,
+    explainMinutes: true,
+    description: true,
+    rules: true,
+    imageUrl: true,
+    thumbnailUrl: true,
+    publisher: true,
+    designer: true,
+    bggId: true,
+    types: true,
+    parentGame: { select: { id: true, name: true } },
+    extensions: {
+      where: { wishlist: false },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    },
+    playerAid: { select: { shareCode: true } },
+  } satisfies Prisma.GameSelect;
+
+/**
  * Fiche d'un jeu pour un invité, autorisée par le shareCode de la soirée.
  *
  * L'appartenance est dans le `where`, pas dans un filtre applicatif : un
@@ -1009,38 +1044,34 @@ export async function getGameForGuest(
       id: gameId,
       nightGames: { some: { night: { shareCode } } },
     },
-    select: {
-      id: true,
-      name: true,
-      minPlayers: true,
-      maxPlayers: true,
-      durationMin: true,
-      durationMax: true,
-      complexity: true,
-      bestPlayers: true,
-      bggRating: true,
-      minAge: true,
-      setupMinutes: true,
-      explainMinutes: true,
-      description: true,
-      rules: true,
-      imageUrl: true,
-      thumbnailUrl: true,
-      publisher: true,
-      designer: true,
-      bggId: true,
-      types: true,
-      parentGame: { select: { id: true, name: true } },
-      extensions: {
-        where: { wishlist: false },
-        select: { id: true, name: true },
-        orderBy: { name: "asc" },
-      },
-      playerAid: { select: { shareCode: true } },
-    },
+    select: GUEST_GAME_SELECT,
   });
   if (!row) return null;
 
+  const { playerAid, ...game } = row;
+  return { ...game, aidShareCode: playerAid?.shareCode ?? null };
+}
+
+/**
+ * Fiche d'un jeu pour un ami à qui l'on a partagé la ludothèque
+ * (/l/[shareCode]). Autorisée par User.libraryShareCode : un lien coupé ou
+ * régénéré ne donne plus rien. Seuls les jeux de la collection (ni la
+ * wishlist, ni les jeux partis) sont visibles.
+ */
+export async function getGameForLibraryShare(
+  shareCode: string,
+  gameId: string,
+): Promise<GuestGame | null> {
+  const owner = await db.user.findUnique({
+    where: { libraryShareCode: shareCode },
+    select: { id: true },
+  });
+  if (!owner) return null;
+  const row = await db.game.findFirst({
+    where: { id: gameId, wishlist: false, partedAt: null },
+    select: GUEST_GAME_SELECT,
+  });
+  if (!row) return null;
   const { playerAid, ...game } = row;
   return { ...game, aidShareCode: playerAid?.shareCode ?? null };
 }

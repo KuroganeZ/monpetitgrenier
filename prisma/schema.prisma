@@ -76,6 +76,9 @@ model User {
   email        String   @unique
   name         String
   passwordHash String
+  /// Lien de la ludothèque partagée (/l/[code]), en lecture seule. null =
+  /// partage coupé. Code aléatoire, régénéré pour révoquer les anciens liens.
+  libraryShareCode String? @unique
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

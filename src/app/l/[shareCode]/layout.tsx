@@ -1,0 +1,27 @@
+// Layout de la ludothèque partagée (/l/[code]) : l'enseigne seule, sans
+// navigation ni compte. Même en-tête que les pages invité d'une soirée.
+
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { Dices } from "lucide-react";
+
+export const metadata: Metadata = {
+  // Un lien partagé entre amis : pas dans les moteurs de recherche.
+  robots: { index: false, follow: false },
+};
+
+export default function SharedLibraryLayout({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-screen bg-ground">
+      <header>
+        <div className="mx-auto flex max-w-5xl items-center px-4 pt-3 pb-1">
+          <span className="inline-flex items-center gap-2 font-heading text-xl leading-none font-extrabold tracking-wide text-primary [font-stretch:62.5%]">
+            <Dices className="size-5" />
+            Mon Petit Grenier
+          </span>
+        </div>
+      </header>
+      <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>
+    </div>
+  );
+}

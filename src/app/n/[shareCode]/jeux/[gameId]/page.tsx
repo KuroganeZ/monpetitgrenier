@@ -28,6 +28,8 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { RateLimited } from "@/components/shared/rate-limited";
 import { RulebookLinks } from "@/components/player-aid/rulebook-links";
 import { listRulebooks } from "@/server/rulebooks";
+import { listGameVideos } from "@/server/game-videos";
+import { RuleVideoList } from "@/components/game/rule-videos";
 import { getGameForGuest } from "@/server/games";
 import { getNightForGuest } from "@/server/nights";
 
@@ -68,7 +70,10 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
     getGameForGuest(shareCode, gameId),
   ]);
   if (!night || !game) notFound();
-  const rulebooks = await listRulebooks(game.id);
+  const [rulebooks, videos] = await Promise.all([
+    listRulebooks(game.id),
+    listGameVideos(game.id),
+  ]);
 
   const activeTab = parseGameTab(sp.onglet, GUEST_TAB_KEYS);
   const pathname = `/n/${shareCode}/jeux/${gameId}`;
@@ -231,7 +236,9 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
               />
             ) : null}
 
-            {!game.rules && !game.aidShareCode ? (
+            <RuleVideoList videos={videos} />
+
+            {!game.rules && !game.aidShareCode && videos.length === 0 ? (
               <p className="rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm italic text-muted-foreground">
                 Pas encore de règles ni d&apos;aide de jeu pour ce jeu.
               </p>

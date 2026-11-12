@@ -23,11 +23,15 @@ import { BringGameBackButton } from "@/components/game/bring-game-back-button";
 import { PartGameDialog } from "@/components/game/part-game-dialog";
 import { RulebookLinks } from "@/components/player-aid/rulebook-links";
 import { listRulebooks } from "@/server/rulebooks";
+import { listGameVideos } from "@/server/game-videos";
+import { RuleVideosManager } from "@/components/game/rule-videos";
 import { getOpenReturnNote } from "@/server/loans";
 import { ReturnNote } from "@/components/game/return-note";
 import { formatFullDate } from "@/lib/format-date";
 import { buildHref, parseGameTab } from "@/lib/game-detail-tabs";
 import {
+  addGameVideoAction,
+  removeGameVideoAction,
   bringGameBackAction,
   clearReturnNoteAction,
   deleteGameAction,
@@ -99,9 +103,10 @@ export default async function LibraryGameDetailPage({
   const editAidHref = `/library/${id}/aid/edit`;
   // Une aide vidée (toutes sections vides) est traitée comme absente : on
   // ré-affiche le CTA d'ajout au lieu d'un bloc invisible sans lien d'édition.
-  const [rulebooks, returnNote] = await Promise.all([
+  const [rulebooks, returnNote, videos] = await Promise.all([
     listRulebooks(id),
     getOpenReturnNote(id),
+    listGameVideos(id),
   ]);
   const hasAid = playerAid !== null && !isPlayerAidEmpty(playerAid.aid);
 
@@ -175,6 +180,15 @@ export default async function LibraryGameDetailPage({
               action={lendGameAction}
             />
           )
+        }
+        videosPanel={
+          <RuleVideosManager
+            gameId={game.id}
+            gameName={game.name}
+            videos={videos}
+            addAction={addGameVideoAction}
+            removeAction={removeGameVideoAction}
+          />
         }
         aidPanel={
           // L'aide vit dans l'onglet « Règles ». Passée en

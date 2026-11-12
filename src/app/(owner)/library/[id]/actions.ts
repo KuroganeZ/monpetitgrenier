@@ -41,6 +41,12 @@ import {
   returnLoanSchema,
 } from "@/lib/validation/loan";
 import { logger } from "@/lib/logger";
+import {
+  gameVideoIdSchema,
+  gameVideoSchema,
+  type GameVideoInput,
+} from "@/lib/validation/game-video";
+import { addGameVideo, removeGameVideo } from "@/server/game-videos";
 
 /**
  * Enregistre une partie hors soirée pour un jeu de la collection.
@@ -461,4 +467,48 @@ function revalidateLoanSurfaces(gameId: string) {
   revalidatePath("/listes");
   revalidatePath("/amis");
   revalidatePath(`/library/${gameId}`);
+}
+
+/**
+ * Ajoute une vidéo des règles (lien YouTube) à un jeu.
+ * Le lien est relu par gameVideoSchema : seuls YouTube et ses playlists
+ * passent.
+ */
+export async function addGameVideoAction(
+  input: GameVideoInput,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await auth();
+  if (!session?.user?.id) return { ok: false, error: "Non authentifié" };
+
+  const parsed = gameVideoSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Lien invalide." };
+  }
+  try {
+    const result = await addGameVideo(parsed.data);
+    if (result.ok) revalidatePath(`/library/${parsed.data.gameId}`);
+    return result;
+  } catch (err) {
+    logger.error("addGameVideoAction", { err });
+    return { ok: false, error: "La vidéo n'a pas pu être ajoutée." };
+  }
+}
+
+/** Retire une vidéo des règles. */
+export async function removeGameVideoAction(
+  videoId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await auth();
+  if (!session?.user?.id) return { ok: false, error: "Non authentifié" };
+
+  const parsed = gameVideoIdSchema.safeParse(videoId);
+  if (!parsed.success) return { ok: false, error: "Vidéo introuvable." };
+  try {
+    const gameId = await removeGameVideo(parsed.data);
+    if (gameId) revalidatePath(`/library/${gameId}`);
+    return { ok: true };
+  } catch (err) {
+    logger.error("removeGameVideoAction", { err });
+    return { ok: false, error: "La vidéo n'a pas pu être retirée." };
+  }
 }

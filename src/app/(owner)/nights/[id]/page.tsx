@@ -7,6 +7,8 @@
 // La recommandation n'est affichée que sur une soirée à venir (après coup,
 // c'est du bruit).
 
+import { RecapPrompt } from "@/components/night/recap-prompt";
+import { needsRecap } from "@/lib/night-recap";
 import { SouvenirButton } from "@/components/night/souvenir-button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -304,6 +306,14 @@ export default async function OwnerNightDetailPage({ params }: Props) {
         initial={night.recap ?? ""}
         action={setNightRecapAction}
       />
+      {isOver && (night.recapClosedAt || night.nightGames.some((ng) => ng.wasPlayed)) ? (
+        <Link
+          href={`/nights/${night.id}/bilan`}
+          className="inline-flex w-fit items-center gap-1.5 text-sm font-medium underline underline-offset-4"
+        >
+          Revoir le bilan : jeux joués et gagnants
+        </Link>
+      ) : null}
       {/* Le bilan en une image à partager, une fois la soirée finie et
           au moins un jeu marqué joué (sinon la carte n'a rien à dire). */}
       {isOver && !night.datePending && night.nightGames.some((ng) => ng.wasPlayed) ? (
@@ -392,6 +402,19 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           deleteAction={deleteNightAction}
         />
       </header>
+
+      {/* Soirée finie, bilan pas fait : c'est la chose à faire ici. */}
+      {needsRecap(
+        {
+          date: night.date,
+          datePending: night.datePending,
+          recapClosedAt: night.recapClosedAt,
+          anyPlayed: night.nightGames.some((ng) => ng.wasPlayed),
+        },
+        now,
+      ) ? (
+        <RecapPrompt nightId={night.id} />
+      ) : null}
 
       {hasStarted
         ? [

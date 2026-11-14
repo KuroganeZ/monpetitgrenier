@@ -25,6 +25,8 @@ import { gameIdsSchema } from "@/lib/validation/bulk";
 import { renameParticipant } from "@/server/participants";
 import { fixNightDate } from "@/server/date-poll";
 import { logger } from "@/lib/logger";
+import { nightRecapSchema, type NightRecapInput } from "@/lib/validation/night-recap";
+import { closeNightRecap } from "@/server/nights";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -369,5 +371,33 @@ export async function deleteNightAction(
   } catch (err) {
     logger.error("deleteNightAction", { err });
     return { ok: false, error: "Erreur lors de la suppression." };
+  }
+}
+
+/**
+ * Enregistre le bilan d'une soirée en une fois (écran « Bilan de la
+ * soirée ») : jeux joués, gagnants, jeux joués non proposés.
+ */
+export async function closeNightRecapAction(
+  nightId: string,
+  input: NightRecapInput,
+): Promise<ActionResult> {
+  const ctx = await requireOwnership(nightId);
+  if (!ctx.ok) return ctx;
+
+  const parsed = nightRecapSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Bilan invalide." };
+
+  try {
+    const result = await closeNightRecap(nightId, parsed.data);
+    if (!result.ok) return result;
+    // Le bilan nourrit le journal : accueil, historique, classements.
+    for (const path of [`/nights/${nightId}`, "/nights", "/", "/history", "/leaderboard"]) {
+      revalidatePath(path);
+    }
+    return { ok: true };
+  } catch (err) {
+    logger.error("closeNightRecapAction", { err });
+    return { ok: false, error: "Le bilan n'a pas pu être enregistré." };
   }
 }

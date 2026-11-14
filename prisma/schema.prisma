@@ -405,6 +405,10 @@ model Night {
   description     String?
   // Notes ajoutées a posteriori par l'organisateur (debrief de la soirée).
   recap           String?
+  // Bilan fait (écran « Bilan de la soirée ») : jeux joués et gagnants
+  // saisis, même s'il n'y en avait aucun. Tant qu'il est vide sur une
+  // soirée récente, l'accueil le rappelle (cf. lib/night-recap.ts).
+  recapClosedAt   DateTime?
   // Compteur incrémenté à chaque GET de la page /n/[shareCode] (vue
   // invité). Métrique d'engagement basique pour aider l'owner à
   // comprendre si ses invités cliquent vraiment sur le lien.

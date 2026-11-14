@@ -1,6 +1,8 @@
 // Accès serveur aux soirées. Seul module autorisé à toucher Prisma pour Night.
 
 import "server-only";
+import { RECAP_REMINDER_DAYS, shouldRemindRecap } from "@/lib/night-recap";
+import type { NightRecapInput } from "@/lib/validation/night-recap";
 import { randomBytes } from "crypto";
 import type { Prisma } from "@prisma/client";
 import { PlayContext } from "@prisma/client";
@@ -772,4 +774,103 @@ export function splitNightsByStatus(nights: NightSummary[], now = new Date()) {
 
   // upcoming déjà trié asc par la query ; on retourne past inversé.
   return { upcoming, past: past.reverse() };
+}
+
+/**
+ * Enregistre le bilan d'une soirée en une fois (écran « Bilan de la
+ * soirée ») : jeux joués ou non, gagnant de chacun, jeux joués qui
+ * n'avaient pas été proposés. Puis marque le bilan comme fait.
+ *
+ * Tout passe par setNightGamePlayed : le journal des parties (Play) reste
+ * couplé à wasPlayed. Les scores chiffrés déjà saisis ne sont pas touchés ;
+ * seul le gagnant est écrit.
+ *
+ * Vérifie que chaque jeu et chaque gagnant appartiennent à cette soirée,
+ * et que les jeux ajoutés sont dans la collection. Renvoie une erreur
+ * lisible sinon, sans rien écrire.
+ */
+export async function closeNightRecap(
+  nightId: string,
+  input: NightRecapInput,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const night = await db.night.findUnique({
+    where: { id: nightId },
+    select: {
+      nightGames: { select: { id: true, gameId: true } },
+      participants: { select: { id: true } },
+    },
+  });
+  if (!night) return { ok: false, error: "Soirée introuvable." };
+
+  const nightGameIds = new Set(night.nightGames.map((ng) => ng.id));
+  const participantIds = new Set(night.participants.map((p) => p.id));
+  const winners = [...input.games, ...input.extraGames]
+    .map((g) => g.winnerParticipantId)
+    .filter((id): id is string => id != null);
+  if (input.games.some((g) => !nightGameIds.has(g.nightGameId))) {
+    return { ok: false, error: "Un jeu n'appartient pas à cette soirée." };
+  }
+  if (winners.some((id) => !participantIds.has(id))) {
+    return { ok: false, error: "Un gagnant n'est pas invité à cette soirée." };
+  }
+  const extraIds = [...new Set(input.extraGames.map((g) => g.gameId))];
+  if (extraIds.length > 0) {
+    const owned = await db.game.count({
+      where: { id: { in: extraIds }, wishlist: false, partedAt: null },
+    });
+    if (owned !== extraIds.length) {
+      return { ok: false, error: "Un jeu ajouté n'est pas dans la collection." };
+    }
+  }
+
+  for (const g of input.games) {
+    await setNightGamePlayed(g.nightGameId, g.played);
+    await db.nightGame.update({
+      where: { id: g.nightGameId },
+      data: { winnerParticipantId: g.played ? g.winnerParticipantId : null },
+    });
+  }
+
+  const byGame = new Map(night.nightGames.map((ng) => [ng.gameId, ng.id]));
+  for (const g of input.extraGames) {
+    const nightGameId =
+      byGame.get(g.gameId) ?? (await addGameToNight(nightId, g.gameId)).id;
+    byGame.set(g.gameId, nightGameId);
+    await setNightGamePlayed(nightGameId, true);
+    await db.nightGame.update({
+      where: { id: nightGameId },
+      data: { winnerParticipantId: g.winnerParticipantId },
+    });
+  }
+
+  await db.night.update({
+    where: { id: nightId },
+    data: { recapClosedAt: new Date() },
+  });
+  return { ok: true };
+}
+
+/**
+ * Les soirées dont le bilan est à rappeler sur l'accueil : terminées
+ * depuis moins de RECAP_REMINDER_DAYS jours, bilan pas fait, aucun jeu
+ * coché. La plus récente d'abord.
+ */
+export async function listNightsAwaitingRecap(now: Date) {
+  const since = new Date(now.getTime() - RECAP_REMINDER_DAYS * 86_400_000);
+  const nights = await db.night.findMany({
+    where: { date: { gte: since, lte: now }, recapClosedAt: null, datePending: false },
+    orderBy: { date: "desc" },
+    select: {
+      id: true,
+      title: true,
+      date: true,
+      datePending: true,
+      recapClosedAt: true,
+      _count: { select: { nightGames: { where: { wasPlayed: true } } } },
+    },
+  });
+  return nights
+    .map((n) => ({ ...n, anyPlayed: n._count.nightGames > 0 }))
+    .filter((n) => shouldRemindRecap(n, now))
+    .map(({ id, title, date }) => ({ id, title, date }));
 }

@@ -75,6 +75,8 @@ import { formatDuration, formatPlayersLong } from "@/lib/format-game";
 import { listGames } from "@/server/games";
 import { listGameTypes } from "@/server/game-types";
 import { getNextNightSummary } from "@/server/home";
+import { listNightsAwaitingRecap } from "@/server/nights";
+import { RecapPrompt } from "@/components/night/recap-prompt";
 import { listAidSummaries } from "@/server/player-aid";
 import {
   proposeGameAction,
@@ -116,6 +118,7 @@ export default async function LudothequePage({ searchParams }: Props) {
     playContext,
     playStats,
     nextNight,
+    awaitingRecap,
     typicalPlayers,
     aids,
     tableColumns,
@@ -125,6 +128,8 @@ export default async function LudothequePage({ searchParams }: Props) {
     getRecommendationContext(),
     getPlayAggregates(),
     getNextNightSummary(),
+    // Server Component : rendu par requête, lire l'heure ici est correct.
+    listNightsAwaitingRecap(new Date()),
     getTypicalPlayersCount(),
     listAidSummaries(),
     getLibraryColumns(),
@@ -346,6 +351,12 @@ export default async function LudothequePage({ searchParams }: Props) {
         />
       ) : (
         <>
+          {/* Une soirée récente attend son bilan : avant tout le reste,
+              c'est ce qui remplit le journal et les classements. */}
+          {discovery && awaitingRecap[0] ? (
+            <RecapPrompt nightId={awaitingRecap[0].id} title={awaitingRecap[0].title} />
+          ) : null}
+
           {/* Le jeu mis en avant, puis les raccourcis : la prochaine
               soirée et « Ce soir ? ». Empilés au téléphone, côte à côte à
               l'ordinateur, où la carte seule laissait un grand vide. */}

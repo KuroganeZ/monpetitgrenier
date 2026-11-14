@@ -2,7 +2,7 @@
 //
 // Deux classements affichés côte à côte (en grille sur lg+, pile sur
 // mobile) :
-//   - Jeux les plus joués (NightGame.wasPlayed=true cumulé)
+//   - Jeux les plus joués (journal des parties, Play : soirées comprises)
 //   - Invités les plus présents (RSVP YES cumulé, groupé par nom)
 //
 // La période est un query param ?period=all|year|3months. Les compteurs
@@ -41,44 +41,25 @@ const PERIOD_LABELS: Record<LeaderboardPeriod, string> = {
 
 // Couleur de la médaille selon le rang. Le top 3 a un rendu différent
 // pour mettre en valeur le podium.
-function rankAccent(rank: number): {
-  bg: string;
-  text: string;
-  label: string;
-} {
-  if (rank === 1)
-    return {
-      bg: "bg-mustard-100 dark:bg-mustard-300/15",
-      text: "text-mustard-700 dark:text-mustard-300",
-      label: "🥇",
-    };
-  if (rank === 2)
-    return {
-      bg: "bg-slate-100 dark:bg-slate-800",
-      text: "text-slate-700 dark:text-slate-300",
-      label: "🥈",
-    };
-  if (rank === 3)
-    return {
-      bg: "bg-orange-100 dark:bg-orange-950",
-      text: "text-orange-700 dark:text-orange-300",
-      label: "🥉",
-    };
-  return {
-    bg: "bg-muted",
-    text: "text-muted-foreground",
-    label: `${rank}`,
-  };
+/**
+ * La pastille du rang : le chiffre, en capitales des titres, sur un aplat
+ * or, argent ou bronze pour le podium. Les médailles en émoji, à 14 px
+ * dans leur pastille, ne se lisaient pas.
+ */
+function rankAccent(rank: number): string {
+  if (rank === 1) return "bg-mustard-300 text-ink";
+  if (rank === 2) return "bg-ardoise-200 text-ardoise-950";
+  if (rank === 3) return "bg-vermillon-200 text-vermillon-950";
+  return "bg-muted text-muted-foreground";
 }
 
 function RankBadge({ rank }: { rank: number }) {
-  const { bg, text, label } = rankAccent(rank);
   return (
     <span
-      className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${bg} ${text}`}
+      className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full font-heading text-lg font-black tabular-nums ${rankAccent(rank)}`}
       aria-label={`Rang ${rank}`}
     >
-      {label}
+      {rank}
     </span>
   );
 }
@@ -124,8 +105,7 @@ function GameRow({
             ) : null}
           </p>
           <p className="text-xs text-muted-foreground">
-            {entry.playCount} fois joué
-            {entry.playCount > 1 ? "s" : ""}
+            {entry.playCount} partie{entry.playCount > 1 ? "s" : ""}
           </p>
         </div>
       </Link>
@@ -248,8 +228,8 @@ export default async function LeaderboardPage({ searchParams }: Props) {
               title="Pas encore de jeu joué"
               description={
                 period === "all"
-                  ? "Marque tes jeux comme 'joués' à la fin d'une soirée pour les voir apparaître ici."
-                  : "Aucun jeu joué sur cette période. Change de filtre ou marque tes prochains jeux comme 'joués'."
+                  ? "Note une partie, à la maison ou en soirée, pour voir tes jeux apparaître ici."
+                  : "Aucune partie sur cette période. Change de filtre, ou note tes prochaines parties."
               }
             />
           ) : (

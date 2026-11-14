@@ -7,7 +7,7 @@
 //   1. « Ce soir, on sort quoi ? » et un jeu mis en avant (lib/spotlight) ;
 //   2. la prochaine soirée, en billet (s'il y en a une), et « Ce soir ? » :
 //      trois questions, et la ludothèque se trie pour ce soir (?soir=1…) ;
-//   3. des rayons par situation, qu'on fait défiler du pouce : « À tester »
+//   3. des rayons par situation, qu'on fait défiler du pouce : « À ressortir »
 //      (les jeux qui dorment) et « Vite fait, 30 min max » ;
 //   4. toute la collection, en cartes, avec recherche et filtres.
 // Les rayons montrent des jeux dès le premier écran : avant, deux
@@ -96,7 +96,7 @@ export const metadata = {
   title: "Ma ludothèque — Mon Petit Grenier",
 };
 
-/** Cartes par rayon (« À tester », « Vite fait »). */
+/** Cartes par rayon (« À ressortir », « Vite fait »). */
 const SHELF_COUNT = 8;
 /** Durée maximale d'un jeu « vite fait », en minutes. */
 const QUICK_MINUTES = 30;
@@ -161,7 +161,7 @@ export default async function LudothequePage({ searchParams }: Props) {
   let totalPlays = 0;
   for (const s of playStats.values()) totalPlays += s.playCount;
 
-  // « À tester » : le tri « Les oubliés d'abord » de la bibliothèque,
+  // « À ressortir » : le tri « Les oubliés d'abord » de la bibliothèque,
   // limité aux jeux de base possédés qui ne sont pas sortis récemment.
   // Une seule définition de « dormant » pour l'étagère et pour le tri.
   const dormant = sortLibraryGames(
@@ -418,8 +418,10 @@ export default async function LudothequePage({ searchParams }: Props) {
             />
           ) : null}
 
+          {/* « À ressortir » et non « À tester » : le rayon montre les jeux
+              pas sortis récemment, dont beaucoup ont déjà été joués. */}
           {discovery && revive.length > 0 ? (
-            <Shelf title="À tester" count={dormant.length} href="/?sort=dormance">
+            <Shelf title="À ressortir" count={dormant.length} href="/?sort=dormance">
               <CoverQuickActions
                 games={quickGames}
                 nextNight={quickNight}

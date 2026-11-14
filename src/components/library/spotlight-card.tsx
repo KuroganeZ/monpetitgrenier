@@ -18,6 +18,7 @@ import {
   formatPlayersLong,
 } from "@/lib/format-game";
 import { isFavorite } from "@/lib/rating";
+import { cn } from "@/lib/utils";
 
 type Props = {
   game: {
@@ -76,7 +77,16 @@ export function SpotlightCard({ game, reason }: Props) {
             <p className="text-[11px] leading-4 font-bold tracking-wider text-paper-accent uppercase">
               {reason}
             </p>
-            <p className="line-clamp-2 font-heading text-3xl leading-[0.92] font-black text-balance [font-stretch:62.5%] sm:text-4xl sm:leading-[0.92]">
+            {/* Un nom long (« Dune : Imperium - Uprising ») passe en plus
+                petit et sur trois lignes, au lieu d'être coupé. */}
+            <p
+              className={cn(
+                "font-heading leading-[0.92] font-black text-balance [font-stretch:62.5%]",
+                game.name.length > 18
+                  ? "line-clamp-3 text-2xl sm:text-3xl"
+                  : "line-clamp-2 text-3xl sm:text-4xl",
+              )}
+            >
               {game.name}
             </p>
             <p className="text-[13px] leading-snug font-medium">

@@ -32,6 +32,7 @@ import { InvitePreview } from "@/components/night/invite-preview";
 import { GuestProposeGameDialog } from "@/components/night/guest-propose-game-dialog";
 import { LivePoller } from "@/components/night/live-poller";
 import { NightResults } from "@/components/night/night-results";
+import type { NightPlayResult } from "@/lib/night-result";
 import { SouvenirButton } from "@/components/night/souvenir-button";
 import { ProposedGameCard } from "@/components/night/proposed-game-card";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
@@ -49,6 +50,7 @@ import {
   formatMinutesAsDuration,
 } from "@/lib/format-game";
 import {
+  type NightWithDetails,
   getNightByShareCode,
   getNightForGuest,
   listGamesNotInNight,
@@ -98,6 +100,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/**
+ * Le bilan vu par un invité : jeux joués, gagnant et scores. Note et
+ * commentaire restent au propriétaire : ce sont ses notes à lui ; le
+ * gagnant et les scores sont à la table.
+ */
+function guestResults(night: NightWithDetails): NightPlayResult[] {
+  return night.nightGames.map((ng) => ({
+    gameName: ng.game.name,
+    wasPlayed: ng.wasPlayed,
+    winnerName: ng.winnerParticipant?.name ?? null,
+    scores: ng.playerScores.map((s) => ({
+      name: s.participant.name,
+      score: s.score,
+    })),
+    rating: null,
+    playNote: null,
+  }));
+}
+
 export default async function GuestNightPage({ params }: Props) {
   const { shareCode } = await params;
 
@@ -127,19 +148,37 @@ export default async function GuestNightPage({ params }: Props) {
   if (!me) {
     // Soirée terminée + jamais inscrit : inutile d'afficher le JoinForm,
     // joinNightAction refuserait de toute façon (« terminée »).
+    //
+    // Le bilan reste lisible : un invité qui rouvre le lien sur un autre
+    // téléphone (ou en navigation privée) a perdu son cookie, mais il était
+    // peut-être là. Il voit ce qui a été joué et la carte souvenir, en
+    // lecture seule ; avant, il tombait sur une impasse.
     if (isOver) {
+      const played = night.nightGames.some((ng) => ng.wasPlayed);
       return (
-        <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-          <Calendar className="size-12 text-muted-foreground" aria-hidden />
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight">
-              {night.title}
-            </h1>
-            <p className="mt-2 text-muted-foreground">
-              Cette soirée est terminée — il n&apos;est plus possible de la
-              rejoindre.
+        <div className="flex flex-col gap-6 py-2">
+          <header className="space-y-2">
+            <p className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
+              Soirée terminée · {nightDateLabel(night)}
             </p>
-          </div>
+            <h1 className="text-title">{night.title}</h1>
+            <p className="text-sm text-muted-foreground">
+              Il n&apos;est plus possible de la rejoindre
+              {played ? ", mais voici comment elle s'est passée." : "."}
+            </p>
+          </header>
+          <NightResults results={guestResults(night)} />
+          {!night.datePending && played ? (
+            <SouvenirButton shareCode={shareCode} title={night.title} />
+          ) : null}
+          {!played ? (
+            <div className="flex flex-col items-center gap-3 py-8 text-center text-muted-foreground">
+              <Calendar className="size-10" aria-hidden />
+              <p className="text-sm">
+                L&apos;organisateur n&apos;a pas encore noté ce qui a été joué.
+              </p>
+            </div>
+          ) : null}
         </div>
       );
     }
@@ -277,21 +316,7 @@ export default async function GuestNightPage({ params }: Props) {
           dans DETAILS_INCLUDE depuis toujours, et n'étaient rendus nulle
           part côté invité. */}
       {isOver ? (
-        <NightResults
-          results={night.nightGames.map((ng) => ({
-            gameName: ng.game.name,
-            wasPlayed: ng.wasPlayed,
-            winnerName: ng.winnerParticipant?.name ?? null,
-            scores: ng.playerScores.map((s) => ({
-              name: s.participant.name,
-              score: s.score,
-            })),
-            // Note et commentaire restent au propriétaire : ce sont ses
-            // notes à lui. Le gagnant et les scores sont à la table.
-            rating: null,
-            playNote: null,
-          }))}
-        />
+        <NightResults results={guestResults(night)} />
       ) : null}
       {/* La carte souvenir : le bilan en une image à partager. */}
       {isOver && !night.datePending && night.nightGames.some((ng) => ng.wasPlayed) ? (

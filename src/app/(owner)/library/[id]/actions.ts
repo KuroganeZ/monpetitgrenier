@@ -41,6 +41,9 @@ import {
   returnLoanSchema,
 } from "@/lib/validation/loan";
 import { logger } from "@/lib/logger";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { rulesBotQuestionSchema, type RulesBotQuestion } from "@/lib/validation/rules-bot";
+import { askRulesBot, type BotAnswer } from "@/server/rules-bot";
 import {
   gameVideoIdSchema,
   gameVideoSchema,
@@ -511,4 +514,24 @@ export async function removeGameVideoAction(
     logger.error("removeGameVideoAction", { err });
     return { ok: false, error: "La vidéo n'a pas pu être retirée." };
   }
+}
+
+/**
+ * Pose une question au bot de règles sur un jeu. Réservé au propriétaire
+ * connecté (pas d'accès invité, cf. server/rules-bot.ts), avec un quota
+ * maison pour ne pas vider le quota gratuit du fournisseur.
+ */
+export async function askRulesBotAction(input: RulesBotQuestion): Promise<BotAnswer> {
+  const session = await auth();
+  if (!session?.user?.id) return { ok: false, error: "Non authentifié" };
+
+  const parsed = rulesBotQuestionSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Question invalide." };
+  }
+  const rl = checkRateLimit("bot-regles", { limit: 10, windowMs: 60_000 });
+  if (!rl.allowed) {
+    return { ok: false, error: "Doucement : 10 questions par minute au plus." };
+  }
+  return askRulesBot(parsed.data);
 }

@@ -7,7 +7,7 @@
 
 import "server-only";
 import { createReadStream } from "node:fs";
-import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -130,6 +130,38 @@ export async function getRulebookFileForLibraryShare(id: string, shareCode: stri
     where: { id, game: { wishlist: false, partedAt: null } },
     select: FILE_SELECT,
   });
+}
+
+/**
+ * Les livrets à joindre à une question du bot de règles : ceux du jeu,
+ * puis ceux de ses extensions possédées. Le plus ancien d'abord.
+ */
+export async function listRulebooksForBot(gameId: string, take: number) {
+  const books = await db.gameRulebook.findMany({
+    where: {
+      OR: [
+        { gameId },
+        { game: { parentGameId: gameId, wishlist: false, partedAt: null } },
+      ],
+    },
+    orderBy: { uploadedAt: "asc" },
+    select: {
+      id: true,
+      title: true,
+      storedName: true,
+      gameId: true,
+      game: { select: { name: true } },
+    },
+  });
+  // Le jeu de base avant ses extensions.
+  return books
+    .sort((a, b) => Number(b.gameId === gameId) - Number(a.gameId === gameId))
+    .slice(0, take);
+}
+
+/** Le contenu d'un livret, pour l'envoyer au bot. null si le fichier manque. */
+export async function readRulebookBytes(storedName: string): Promise<Buffer | null> {
+  return readFile(filePath(storedName)).catch(() => null);
 }
 
 /** Sert le PDF au navigateur, qui l'ouvre dans sa propre visionneuse. */

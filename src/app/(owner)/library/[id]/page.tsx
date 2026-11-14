@@ -29,7 +29,10 @@ import { getOpenReturnNote } from "@/server/loans";
 import { ReturnNote } from "@/components/game/return-note";
 import { formatFullDate } from "@/lib/format-date";
 import { buildHref, parseGameTab } from "@/lib/game-detail-tabs";
+import { RulesBot } from "@/components/game/rules-bot";
+import { isRulesBotConfigured } from "@/server/rules-bot";
 import {
+  askRulesBotAction,
   addGameVideoAction,
   removeGameVideoAction,
   bringGameBackAction,
@@ -182,6 +185,17 @@ export default async function LibraryGameDetailPage({
           )
         }
         videosPanel={
+          <>
+          {/* Le bot de règles : seulement si une clé est configurée. */}
+          {isRulesBotConfigured() ? (
+            <RulesBot
+              gameId={game.id}
+              gameName={game.name}
+              hasRulebook={rulebooks.length > 0}
+              addRulebookHref={editAidHref}
+              action={askRulesBotAction}
+            />
+          ) : null}
           <RuleVideosManager
             gameId={game.id}
             gameName={game.name}
@@ -189,6 +203,7 @@ export default async function LibraryGameDetailPage({
             addAction={addGameVideoAction}
             removeAction={removeGameVideoAction}
           />
+          </>
         }
         aidPanel={
           // L'aide vit dans l'onglet « Règles ». Passée en

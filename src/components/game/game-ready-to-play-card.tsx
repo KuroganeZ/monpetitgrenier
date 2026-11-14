@@ -38,8 +38,7 @@ export function GameReadyToPlayCard({
             {explainMinutes != null
               ? `Règles expliquées en ~${explainMinutes} min. `
               : null}
-            L&apos;aide de jeu complète est dans l&apos;onglet « Comment on
-            joue ».
+            L&apos;aide de jeu complète est dans l&apos;onglet « Règles ».
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

@@ -67,13 +67,13 @@ export async function getMostPlayedGames(
 ): Promise<GameLeaderboardEntry[]> {
   const dateFilter = nightDateFilter(period);
 
-  // groupBy + _count pour avoir le total par gameId, trié.
-  const grouped = await db.nightGame.groupBy({
+  // Le journal des parties (Play) fait foi, comme sur la page Historique :
+  // il contient les parties de soirée ET celles notées à la maison. Avant,
+  // seuls les jeux cochés « joué » en soirée comptaient, et Primal
+  // affichait « 1 fois » ici et « 3 fois » dans l'historique.
+  const grouped = await db.play.groupBy({
     by: ["gameId"],
-    where: {
-      wasPlayed: true,
-      night: dateFilter ? { date: dateFilter } : undefined,
-    },
+    where: dateFilter ? { playedAt: dateFilter } : undefined,
     _count: { _all: true },
     orderBy: { _count: { gameId: "desc" } },
     take,

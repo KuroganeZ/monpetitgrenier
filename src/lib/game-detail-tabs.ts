@@ -29,7 +29,8 @@ export const GUEST_TAB_KEYS = ["jeu", "regles"] as const satisfies readonly Game
 export const GAME_TAB_LABELS: Record<GameTabKey, string> = {
   jeu: "Le jeu",
   regles: "Règles",
-  parties: "Nos parties",
+  // « Nos parties » se coupait en « Nos parti… » sur un téléphone.
+  parties: "Parties",
 };
 
 function isGameTabKey(value: string): value is GameTabKey {

@@ -60,6 +60,10 @@ export default defineConfig({
     // qu'une capture muette.
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // Le service worker du mode hors ligne (build de production) reste
+    // hors des parcours : ils testent le serveur, pas le cache.
+    // offline-flow.spec.ts l'autorise pour lui seul.
+    serviceWorkers: "block",
   },
   projects: [
     // Mobile d'abord : c'est l'usage réel, à table, téléphone en main.

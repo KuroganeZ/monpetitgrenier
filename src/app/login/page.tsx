@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PurgeOfflineCache } from "@/components/offline/purge-offline-cache";
 import { loginAction, type LoginState } from "./actions";
 
 const initialState: LoginState = {};
@@ -29,6 +30,8 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-ground p-4">
+      {/* Plus de session : les pages gardées hors ligne sont effacées. */}
+      <PurgeOfflineCache />
       <Card className="w-full max-w-sm py-6">
         <CardHeader className="px-6">
           <CardTitle className="inline-flex items-center gap-2 text-lg">

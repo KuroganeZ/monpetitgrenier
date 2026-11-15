@@ -19,6 +19,7 @@ import {
 } from "@/components/player-aid/table-screen";
 import { WhoStarts } from "@/components/play/who-starts";
 import { EmptyState } from "@/components/shared/empty-state";
+import { OfflineSupport } from "@/components/offline/offline-support";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -47,6 +48,7 @@ export default async function PlayerAidTablePage({ params }: Props) {
   return (
     <div className="min-h-dvh bg-ground">
       <KeepScreenAwake />
+      <OfflineSupport />
 
       <header className="sticky top-0 z-20 border-b bg-background pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-12 max-w-7xl items-center gap-1 pr-1 pl-4 lg:pr-4 lg:pl-8">

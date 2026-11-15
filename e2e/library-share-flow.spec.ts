@@ -18,11 +18,13 @@ test("partager sa ludothèque en lecture seule, puis couper le lien", async ({
 
   await page.goto("/settings#partage");
   const create = page.getByRole("button", { name: "Créer le lien de partage" });
+  const cut = page.getByRole("button", { name: "Couper le partage" });
   // Un run précédent a pu laisser un lien ouvert : on le coupe d'abord,
-  // pour ne pas lire l'ancienne adresse pendant qu'elle change.
-  if (!(await create.isVisible())) {
-    await page.getByRole("button", { name: "Couper le partage" }).click();
-  }
+  // pour ne pas lire l'ancienne adresse pendant qu'elle change. On attend
+  // que l'un des deux boutons soit affiché : isVisible() seul n'attend
+  // pas, et sur une CI lente la carte n'était pas encore là.
+  await expect(create.or(cut)).toBeVisible();
+  if (await cut.isVisible()) await cut.click();
   await create.click();
   const shown = page.getByTestId("library-share-url");
   await expect(shown).toContainText("/l/");

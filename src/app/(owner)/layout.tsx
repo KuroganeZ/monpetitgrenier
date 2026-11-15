@@ -31,6 +31,7 @@ import {
 import { auth, signOut } from "@/auth";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { BottomNav } from "@/components/nav/bottom-nav";
+import { OfflineSupport } from "@/components/offline/offline-support";
 import { cn } from "@/lib/utils";
 
 /** Liens de la navigation de l'ordinateur : capitales étroites, comme
@@ -182,6 +183,8 @@ export default async function OwnerLayout({
       </main>
 
       <BottomNav />
+      {/* Mode hors ligne : service worker et bandeau (voir public/sw.js). */}
+      <OfflineSupport />
     </div>
   );
 }

@@ -52,7 +52,7 @@ const ITEMS: Item[] = [
     href: "/more",
     label: "Plus",
     icon: Menu,
-    match: ["/leaderboard", "/history", "/settings", "/bilan"],
+    match: ["/leaderboard", "/history", "/settings", "/bilan", "/defis"],
   },
 ];
 

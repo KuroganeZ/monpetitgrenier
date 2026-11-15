@@ -22,10 +22,11 @@ const nextConfig: NextConfig = {
     }));
   },
 
-  // Polices de la carte souvenir (app/n/[shareCode]/souvenir), lues sur
+  // Polices des images next/og (carte souvenir, cartes de la rétro), lues sur
   // le disque à l'exécution : le traçage ne les voit pas tout seul.
   outputFileTracingIncludes: {
     "/n/[shareCode]/souvenir": ["src/app/fonts/archivo-souvenir-*.ttf"],
+    "/retro/[annee]/carte/[carte]": ["src/app/fonts/archivo-souvenir-*.ttf"],
   },
 
   // Optimiseur d'images (cf. components/game/game-image.tsx) : seules les

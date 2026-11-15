@@ -43,5 +43,6 @@ export async function ownerScreens() {
     "/defis",
     "/library/new",
     "/settings",
+    `/retro/${new Date().getFullYear()}`,
   ];
 }

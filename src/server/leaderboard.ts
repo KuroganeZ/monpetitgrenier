@@ -23,15 +23,24 @@ import {
 export type { GuestLeaderboardEntry, WinnerLeaderboardEntry };
 
 export type LeaderboardPeriod = "all" | "year" | "3months";
+/** Une année civile entière, pour la rétrospective (server/retro.ts). */
+export type CalendarYear = { year: number };
+type Period = LeaderboardPeriod | CalendarYear;
 
 /**
  * Construit le filtre de date sur Night.date selon la période choisie.
  * Retourne `undefined` pour "tout temps" (pas de filtre).
  */
-function nightDateFilter(
-  period: LeaderboardPeriod,
+export function nightDateFilter(
+  period: Period,
 ): Prisma.DateTimeFilter | undefined {
   if (period === "all") return undefined;
+  if (typeof period === "object") {
+    return {
+      gte: new Date(period.year, 0, 1),
+      lt: new Date(period.year + 1, 0, 1),
+    };
+  }
   const now = new Date();
   if (period === "year") {
     const start = new Date(now.getFullYear(), 0, 1);
@@ -62,7 +71,7 @@ export type GameLeaderboardEntry = {
  * date dans la période. Tri descendant par compteur.
  */
 export async function getMostPlayedGames(
-  period: LeaderboardPeriod,
+  period: Period,
   take = 10,
 ): Promise<GameLeaderboardEntry[]> {
   const dateFilter = nightDateFilter(period);
@@ -126,7 +135,7 @@ export async function getMostPlayedGames(
  * Participant.row) — un même invité revenu sur 5 soirées = score 5.
  */
 export async function getMostPresentGuests(
-  period: LeaderboardPeriod,
+  period: Period,
   take = 10,
 ): Promise<GuestLeaderboardEntry[]> {
   const dateFilter = nightDateFilter(period);
@@ -158,7 +167,7 @@ export async function getMostPresentGuests(
  * la maison confondues. Ce sont les mêmes chiffres que « Mes amis ».
  */
 export async function getMostWinningGuests(
-  period: LeaderboardPeriod,
+  period: Period,
   take = 10,
 ): Promise<WinnerLeaderboardEntry[]> {
   const dateFilter = nightDateFilter(period);

@@ -12,6 +12,7 @@ import {
   LogOut,
   Settings,
   Share2,
+  Sparkles,
   Star,
   Trophy,
 } from "lucide-react";
@@ -23,6 +24,7 @@ const LINKS = [
   { href: "/tri", label: "Noter mes jeux", icon: Star },
   { href: "/bilan", label: "Bilan", icon: Lightbulb },
   { href: "/leaderboard", label: "Classements", icon: Trophy },
+  { href: "/retro", label: "Rétrospective de l'année", icon: Sparkles },
   { href: "/history", label: "Historique des parties", icon: History },
   { href: "/settings#partage", label: "Partager ma ludothèque", icon: Share2 },
   { href: "/settings", label: "Paramètres", icon: Settings },

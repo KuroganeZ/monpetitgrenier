@@ -8,20 +8,17 @@
 //
 // next/og (satori) : un sous-ensemble de HTML/CSS qui devient un PNG.
 // Chaque bloc à plusieurs enfants doit être en `display: flex`. Satori ne
-// lit ni le woff2 ni les polices variables : Archivo est livré ici en
-// trois instances fixes (.ttf, cf. src/app/fonts/README.md), tracées dans
-// le build par outputFileTracingIncludes (next.config.ts).
+// lit ni le woff2 ni les polices variables : polices, couvertures et dés
+// sont préparés par server/og-assets.ts.
 
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { notFound } from "next/navigation";
-import { avatarTraits } from "@/lib/player-avatar";
 import { nightDateLabel } from "@/lib/format-date";
 import { isNightOver } from "@/lib/night-window";
 import { buildSouvenir, souvenirFootline } from "@/lib/night-souvenir";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getNightForGuest } from "@/server/nights";
+import { avatarDataUri, coverDataUri, ogFonts } from "@/server/og-assets";
 
 export const runtime = "nodejs";
 
@@ -38,41 +35,6 @@ const C = {
   mustard: "#FBC65E",
   edge: "rgba(42,33,27,0.16)",
 };
-
-const FONTS_DIR = join(process.cwd(), "src/app/fonts");
-const fontsPromise = Promise.all(
-  (["titre", "gras", "normal"] as const).map((n) =>
-    readFile(join(FONTS_DIR, `archivo-souvenir-${n}.ttf`)),
-  ),
-);
-
-/** Une image en data URI, ou null si elle ne vient pas à temps. */
-async function fetchAsDataUri(url: string): Promise<string | null> {
-  // Seules les couvertures BGG : jamais une adresse arbitraire.
-  if (!url.startsWith("https://cf.geekdo-images.com/")) return null;
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
-    if (!res.ok) return null;
-    // Satori ne lit que le PNG, le JPEG et le GIF : un WebP éventuel est
-    // remplacé par l'initiale du jeu plutôt que de casser toute l'image.
-    const type = (res.headers.get("content-type") ?? "").split(";")[0]!.trim();
-    if (!["image/png", "image/jpeg", "image/gif"].includes(type)) return null;
-    const buf = Buffer.from(await res.arrayBuffer());
-    return `data:${type};base64,${buf.toString("base64")}`;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Le dé d'un joueur, en PNG : satori ne lit pas le WebP des avatars de
- * l'app. D'où une copie PNG de 128 px de chaque dé (public/avatars/png/).
- */
-async function avatarDataUri(name: string): Promise<string> {
-  const file = avatarTraits(name).image.replace(/^\/avatars\//, "").replace(/\.webp$/, ".png");
-  const buf = await readFile(join(process.cwd(), "public/avatars/png", file));
-  return `data:image/png;base64,${buf.toString("base64")}`;
-}
 
 export async function GET(
   _req: Request,
@@ -105,11 +67,10 @@ export async function GET(
   if (!souvenir) notFound();
 
   const [fonts, covers, faces] = await Promise.all([
-    fontsPromise,
-    Promise.all(souvenir.games.map((g) => (g.cover ? fetchAsDataUri(g.cover) : null))),
+    ogFonts(),
+    Promise.all(souvenir.games.map((g) => (g.cover ? coverDataUri(g.cover) : null))),
     Promise.all(souvenir.people.map(avatarDataUri)),
   ]);
-  const [titre, gras, normal] = fonts;
 
   // Le titre rétrécit avec sa longueur : il tient sur deux lignes.
   const titleSize = night.title.length > 22 ? 84 : night.title.length > 12 ? 108 : 132;
@@ -281,11 +242,7 @@ export async function GET(
     {
       width: W,
       height: H,
-      fonts: [
-        { name: "Archivo Titre", data: titre, weight: 900, style: "normal" },
-        { name: "Archivo", data: gras, weight: 700, style: "normal" },
-        { name: "Archivo", data: normal, weight: 400, style: "normal" },
-      ],
+      fonts,
       headers: {
         // Une soirée passée ne change presque plus : une heure de cache.
         "Cache-Control": "public, max-age=3600",

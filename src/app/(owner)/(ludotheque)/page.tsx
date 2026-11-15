@@ -77,6 +77,7 @@ import { listGameTypes } from "@/server/game-types";
 import { getNextNightSummary } from "@/server/home";
 import { listNightsAwaitingRecap } from "@/server/nights";
 import { RecapPrompt } from "@/components/night/recap-prompt";
+import { RetroBanner } from "@/components/retro/retro-banner";
 import { listAidSummaries } from "@/server/player-aid";
 import {
   proposeGameAction,
@@ -356,6 +357,9 @@ export default async function LudothequePage({ searchParams }: Props) {
           {discovery && awaitingRecap[0] ? (
             <RecapPrompt nightId={awaitingRecap[0].id} title={awaitingRecap[0].title} />
           ) : null}
+
+          {/* En décembre et janvier : la rétrospective de l'année. */}
+          {discovery ? <RetroBanner /> : null}
 
           {/* Le jeu mis en avant, puis les raccourcis : la prochaine
               soirée et « Ce soir ? ». Empilés au téléphone, côte à côte à

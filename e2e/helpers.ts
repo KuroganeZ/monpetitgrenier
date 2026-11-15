@@ -42,5 +42,6 @@ export async function ownerScreens() {
     "/tri",
     "/library/new",
     "/settings",
+    `/retro/${new Date().getFullYear()}`,
   ];
 }

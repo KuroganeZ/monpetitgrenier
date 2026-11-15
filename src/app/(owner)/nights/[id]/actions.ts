@@ -27,6 +27,7 @@ import { fixNightDate } from "@/server/date-poll";
 import { logger } from "@/lib/logger";
 import { nightRecapSchema, type NightRecapInput } from "@/lib/validation/night-recap";
 import { closeNightRecap } from "@/server/nights";
+import { relinkParticipantAfterRename, syncNightGamePlayers } from "@/server/night-people";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -85,8 +86,11 @@ export async function renameParticipantAction(
       parsed.data.name,
     );
     if (!res.ok) return { ok: false, error: res.reason };
+    // Le nouveau prénom mène à sa fiche du carnet ; ses parties suivent.
+    await relinkParticipantAfterRename(participantId);
     revalidatePath(`/nights/${nightId}`);
     revalidatePath(`/leaderboard`);
+    revalidatePath(`/amis`);
     return { ok: true };
   } catch (err) {
     logger.error("renameParticipantAction", { err });
@@ -328,6 +332,8 @@ export async function setNightGameScoreAction(
       nightGameId,
       normalizeNightGameScoreForDb(parsed.data),
     );
+    // Le gagnant et les scores suivent dans le journal des parties.
+    await syncNightGamePlayers(nightGameId);
     revalidatePath(`/nights/${nightId}`);
     return { ok: true };
   } catch (err) {

@@ -9,6 +9,8 @@ export const nightRecapSchema = z.object({
       z.object({
         nightGameId: z.string().min(1),
         played: z.boolean(),
+        /** Les invités qui ont joué à ce jeu. */
+        playerParticipantIds: z.array(z.string().min(1)).max(50),
         /** null : pas de gagnant (coopératif) ou pas retenu. */
         winnerParticipantId: z.string().min(1).nullable(),
       }),
@@ -19,6 +21,7 @@ export const nightRecapSchema = z.object({
     .array(
       z.object({
         gameId: z.string().min(1),
+        playerParticipantIds: z.array(z.string().min(1)).max(50),
         winnerParticipantId: z.string().min(1).nullable(),
       }),
     )

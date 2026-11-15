@@ -79,6 +79,9 @@ export default async function FriendPage({ params }: Props) {
           <p className="text-sm text-muted-foreground">
             {playerCountsLine(player)}
             {rate != null ? ` · ${rate} % de victoires` : ""}
+            {player.nightCount > 0
+              ? ` · ${player.nightCount} soirée${player.nightCount > 1 ? "s" : ""}`
+              : ""}
           </p>
           {player.favoriteGame ? (
             <p className="text-sm text-muted-foreground">

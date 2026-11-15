@@ -2,6 +2,7 @@
 
 import "server-only";
 import { RECAP_REMINDER_DAYS, shouldRemindRecap } from "@/lib/night-recap";
+import { syncNightGamePlayers } from "@/server/night-people";
 import type { NightRecapInput } from "@/lib/validation/night-recap";
 import { randomBytes } from "crypto";
 import type { Prisma } from "@prisma/client";
@@ -805,13 +806,13 @@ export async function closeNightRecap(
   const nightGameIds = new Set(night.nightGames.map((ng) => ng.id));
   const participantIds = new Set(night.participants.map((p) => p.id));
   const winners = [...input.games, ...input.extraGames]
-    .map((g) => g.winnerParticipantId)
+    .flatMap((g) => [g.winnerParticipantId, ...g.playerParticipantIds])
     .filter((id): id is string => id != null);
   if (input.games.some((g) => !nightGameIds.has(g.nightGameId))) {
     return { ok: false, error: "Un jeu n'appartient pas à cette soirée." };
   }
   if (winners.some((id) => !participantIds.has(id))) {
-    return { ok: false, error: "Un gagnant n'est pas invité à cette soirée." };
+    return { ok: false, error: "Un joueur n'est pas invité à cette soirée." };
   }
   const extraIds = [...new Set(input.extraGames.map((g) => g.gameId))];
   if (extraIds.length > 0) {
@@ -829,6 +830,8 @@ export async function closeNightRecap(
       where: { id: g.nightGameId },
       data: { winnerParticipantId: g.played ? g.winnerParticipantId : null },
     });
+    // Qui a joué, vers le journal : parties et victoires des amis.
+    if (g.played) await syncNightGamePlayers(g.nightGameId, g.playerParticipantIds);
   }
 
   const byGame = new Map(night.nightGames.map((ng) => [ng.gameId, ng.id]));
@@ -841,6 +844,7 @@ export async function closeNightRecap(
       where: { id: nightGameId },
       data: { winnerParticipantId: g.winnerParticipantId },
     });
+    await syncNightGamePlayers(nightGameId, g.playerParticipantIds);
   }
 
   await db.night.update({

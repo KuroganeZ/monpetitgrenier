@@ -4,6 +4,9 @@
 // Trois états : pas de lien (un bouton pour le créer) ; un lien (copier,
 // partager, QR code, renouveler, couper). Renouveler et couper rendent les
 // anciens liens inutilisables.
+//
+// Sert aussi à la liste de cadeaux (/cadeaux/[code]) : même carte, autre
+// adresse et autres libellés (props `path`, `labels`).
 
 "use client";
 
@@ -17,12 +20,36 @@ type Props = {
   shareCode: string | null;
   renewAction: () => Promise<{ ok: true; shareCode: string } | { ok: false; error: string }>;
   disableAction: () => Promise<{ ok: true } | { ok: false; error: string }>;
+  /** Début de l'adresse partagée, avant le code. */
+  path?: string;
+  labels?: {
+    create: string;
+    disable: string;
+    disableConfirm: string;
+    /** Titre proposé au partage natif du téléphone. */
+    shareTitle: string;
+  };
+  testId?: string;
+};
+
+const LIBRARY_LABELS = {
+  create: "Créer le lien de partage",
+  disable: "Couper le partage",
+  disableConfirm: "Couper le partage ? Le lien ne mènera plus nulle part.",
+  shareTitle: "Ma ludothèque",
 };
 
 /** L'origine de la page ne change pas : rien à écouter. */
 const noSubscribe = () => () => {};
 
-export function LibraryShareCard({ shareCode, renewAction, disableAction }: Props) {
+export function LibraryShareCard({
+  shareCode,
+  renewAction,
+  disableAction,
+  path = "/l",
+  labels = LIBRARY_LABELS,
+  testId = "library-share-url",
+}: Props) {
   const [code, setCode] = useState(shareCode);
   // L'adresse complète dépend du domaine : connue seulement dans le
   // navigateur (vide au rendu serveur, sans écart d'hydratation).
@@ -33,7 +60,7 @@ export function LibraryShareCard({ shareCode, renewAction, disableAction }: Prop
   );
   const [qr, setQr] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const url = code && origin ? `${origin}/l/${code}` : "";
+  const url = code && origin ? `${origin}${path}/${code}` : "";
 
   function renew(confirmText?: string) {
     if (confirmText && !window.confirm(confirmText)) return;
@@ -47,7 +74,7 @@ export function LibraryShareCard({ shareCode, renewAction, disableAction }: Prop
   }
 
   function disable() {
-    if (!window.confirm("Couper le partage ? Le lien ne mènera plus nulle part.")) return;
+    if (!window.confirm(labels.disableConfirm)) return;
     startTransition(async () => {
       const r = await disableAction();
       if (!r.ok) return void toast.error(r.error);
@@ -69,7 +96,7 @@ export function LibraryShareCard({ shareCode, renewAction, disableAction }: Prop
   async function share() {
     if (navigator.share) {
       try {
-        await navigator.share({ title: "Ma ludothèque", url });
+        await navigator.share({ title: labels.shareTitle, url });
       } catch {
         // Partage annulé : rien à dire.
       }
@@ -91,15 +118,15 @@ export function LibraryShareCard({ shareCode, renewAction, disableAction }: Prop
     return (
       <Button type="button" onClick={() => renew()} disabled={pending}>
         {pending ? <Loader2 className="animate-spin" /> : <Share2 />}
-        Créer le lien de partage
+        {labels.create}
       </Button>
     );
   }
 
   return (
     <div className="space-y-3">
-      <p className="truncate rounded-lg border bg-muted px-3 py-2 font-mono text-sm" data-testid="library-share-url">
-        {url || `/l/${code}`}
+      <p className="truncate rounded-lg border bg-muted px-3 py-2 font-mono text-sm" data-testid={testId}>
+        {url || `${path}/${code}`}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" onClick={share} disabled={!url}>
@@ -132,7 +159,7 @@ export function LibraryShareCard({ shareCode, renewAction, disableAction }: Prop
         </Button>
         <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={disable}>
           <Link2Off />
-          Couper le partage
+          {labels.disable}
         </Button>
       </div>
     </div>

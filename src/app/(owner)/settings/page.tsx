@@ -35,8 +35,12 @@ import { setThemeAction } from "@/app/theme-actions";
 import { auth } from "@/auth";
 import { LibraryShareCard } from "@/components/settings/library-share-card";
 import { getLibraryShareCode } from "@/server/library-share";
+import { countGiftReservations, getGiftListCode } from "@/server/gift-list";
+import { ownerGiftSummary } from "@/lib/gift-list";
 import {
+  disableGiftListAction,
   disableLibraryShareAction,
+  renewGiftListAction,
   renewLibraryShareAction,
   refreshFromBggAction,
   createGameTypeAction,
@@ -68,7 +72,7 @@ function Section({
 
 export default async function SettingsPage() {
   const session = await auth();
-  const [types, theme, bgg, columns, storageLocations, libraryShareCode] =
+  const [types, theme, bgg, columns, storageLocations, libraryShareCode, giftListCode, gifts] =
     await Promise.all([
       listGameTypes(),
       getTheme(),
@@ -76,6 +80,8 @@ export default async function SettingsPage() {
       getLibraryColumns(),
       listStorageLocations(),
       session?.user?.id ? getLibraryShareCode(session.user.id) : null,
+      session?.user?.id ? getGiftListCode(session.user.id) : null,
+      countGiftReservations(),
     ]);
   const tokenOk = hasBggToken();
 
@@ -121,6 +127,36 @@ export default async function SettingsPage() {
               shareCode={libraryShareCode}
               renewAction={renewLibraryShareAction}
               disableAction={disableLibraryShareAction}
+            />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Ma liste de cadeaux</CardTitle>
+            <CardDescription>
+              Un lien vers ta liste d&apos;envies : tes proches y réservent
+              le jeu qu&apos;ils t&apos;offrent, et les autres le voient
+              pris. Toi, tu ne sauras pas lequel. Un jeu passé en
+              collection quitte la liste avec sa réservation.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground" data-testid="gift-summary">
+              {ownerGiftSummary(gifts.reserved, gifts.total)}
+            </p>
+            <LibraryShareCard
+              shareCode={giftListCode}
+              renewAction={renewGiftListAction}
+              disableAction={disableGiftListAction}
+              path="/cadeaux"
+              labels={{
+                create: "Créer le lien de la liste",
+                disable: "Couper la liste",
+                disableConfirm:
+                  "Couper la liste de cadeaux ? Le lien ne mènera plus nulle part (les réservations restent).",
+                shareTitle: "Ma liste de cadeaux",
+              }}
+              testId="gift-list-url"
             />
           </CardContent>
         </Card>

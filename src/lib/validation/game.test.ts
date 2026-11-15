@@ -60,6 +60,8 @@ describe("bggDetailsToFormValues", () => {
     complexity: 1.8345,
     publisher: "Days of Wonder",
     designer: "Alan R. Moon",
+    categories: [],
+    mechanics: [],
   };
 
   it("préremplit un formulaire que le schéma accepte", () => {

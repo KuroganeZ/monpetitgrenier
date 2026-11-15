@@ -76,6 +76,10 @@ export type BggGameDetails = {
   complexity: number | null;
   publisher: string | null;
   designer: string | null;
+  /** Catégories BGG (« Fantasy », « Economic »…), en anglais. */
+  categories: string[];
+  /** Mécaniques BGG (« Worker Placement »…), en anglais. */
+  mechanics: string[];
 };
 
 /** Item de la collection d'un utilisateur BGG (endpoint /collection). */
@@ -344,6 +348,11 @@ function mapDetailsItem(
   const publisher = decodeName(
     links.find((l) => l["@_type"] === "boardgamepublisher")?.["@_value"],
   );
+  const linkNames = (type: string) =>
+    links
+      .filter((l) => l["@_type"] === type)
+      .map((l) => decodeName(l["@_value"]))
+      .filter((n) => n.length > 0);
   const primaryName = decodeName(primary?.["@_value"]);
   const alternateNames = names
     .filter((n) => n !== primary)
@@ -413,6 +422,8 @@ function mapDetailsItem(
     complexity,
     publisher: publisher.length > 0 ? publisher : null,
     designer: designer.length > 0 ? designer : null,
+    categories: linkNames("boardgamecategory"),
+    mechanics: linkNames("boardgamemechanic"),
   };
 }
 

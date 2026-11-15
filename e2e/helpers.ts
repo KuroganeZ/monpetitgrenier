@@ -39,6 +39,7 @@ export async function ownerScreens() {
     `/library/${gameId}`,
     `/nights/${nightId}`,
     "/listes",
+    "/tri",
     "/library/new",
     "/settings",
   ];

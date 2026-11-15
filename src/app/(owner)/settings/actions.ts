@@ -17,8 +17,10 @@ import {
 } from "@/server/game-types";
 import {
   listBggGames,
+  listTagsForBgg,
   listStorageLocations,
   renameStorageLocation,
+  tagGameFromBgg,
   updateGameFromBgg,
 } from "@/server/games";
 import { BggAuthError, getGameDetailsBatch } from "@/lib/bgg";
@@ -206,11 +208,12 @@ export async function renameStorageLocationAction(
 /**
  * « Mettre à jour depuis BGG » : pour chaque jeu importé de BGG, récupère
  * la note BGG et, s'il en manquait une, la vignette. Via /thing par lots
- * de 20 (getGameDetailsBatch). Ne touche à aucune saisie perso ;
- * relançable sans risque.
+ * de 20 (getGameDetailsBatch). Pose aussi les tags suggérés par BGG sur
+ * les jeux qui n'en ont aucun (lib/bgg-tags.ts). Ne touche à aucune
+ * saisie perso ; relançable sans risque.
  */
 export async function refreshFromBggAction(): Promise<
-  | { ok: true; rated: number; thumbnails: number; missing: number }
+  | { ok: true; rated: number; thumbnails: number; tagged: number; missing: number }
   | { ok: false; error: string }
 > {
   const ctx = await requireAuth();
@@ -219,14 +222,16 @@ export async function refreshFromBggAction(): Promise<
   try {
     const games = await listBggGames();
     if (games.length === 0) {
-      return { ok: true, rated: 0, thumbnails: 0, missing: 0 };
+      return { ok: true, rated: 0, thumbnails: 0, tagged: 0, missing: 0 };
     }
 
     const details = await getGameDetailsBatch(games.map((g) => g.bggId));
     const byBggId = new Map(details.map((d) => [d.bggId, d]));
 
+    const tags = await listTagsForBgg();
     let rated = 0;
     let thumbnails = 0;
+    let tagged = 0;
     let missing = 0;
     for (const g of games) {
       const d = byBggId.get(g.bggId);
@@ -242,10 +247,11 @@ export async function refreshFromBggAction(): Promise<
       });
       if (d.bggRating != null) rated++;
       if (newThumb) thumbnails++;
+      if (g.tagCount === 0 && (await tagGameFromBgg(g.id, d, tags)) > 0) tagged++;
     }
 
     revalidatePath("/", "layout");
-    return { ok: true, rated, thumbnails, missing };
+    return { ok: true, rated, thumbnails, tagged, missing };
   } catch (err) {
     if (err instanceof BggAuthError) {
       return { ok: false, error: err.message };

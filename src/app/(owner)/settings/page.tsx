@@ -209,9 +209,11 @@ export default async function SettingsPage() {
             </ul>
             <div className="space-y-3 border-t pt-4">
               <p className="text-sm text-muted-foreground">
-                Récupère la note BGG de tous tes jeux importés de BGG, et les
-                vignettes qui manqueraient. Tes notes, prix et réglages ne
-                sont pas touchés : tu peux le relancer quand tu veux.
+                Récupère la note BGG de tous tes jeux importés de BGG, les
+                vignettes qui manqueraient, et tague les jeux qui n’ont aucun
+                tag d’après leurs catégories BGG, parmi tes tags existants.
+                Tes notes, tags, prix et réglages ne sont pas touchés : tu
+                peux le relancer quand tu veux.
               </p>
               <BggRefreshButton
                 action={refreshFromBggAction}

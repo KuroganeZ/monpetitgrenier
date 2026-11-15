@@ -139,6 +139,9 @@ function detailsXml(): string {
         <link type="boardgamedesigner" id="11" value="Klaus Teuber" />
         <link type="boardgamepublisher" id="93" value="KOSMOS" />
         <link type="boardgamecategory" id="1" value="Negotiation" />
+        <link type="boardgamecategory" id="2" value="Economic" />
+        <link type="boardgamemechanic" id="3" value="Trading" />
+        <link type="boardgamemechanic" id="4" value="Dice Rolling" />
         <yearpublished value="1995" />
         <statistics>
           <ratings>
@@ -175,6 +178,8 @@ describe("parseDetailsXml", () => {
       complexity: 2.31,
       publisher: "KOSMOS",
       designer: "Klaus Teuber",
+      categories: ["Negotiation", "Economic"],
+      mechanics: ["Trading", "Dice Rolling"],
     });
   });
 

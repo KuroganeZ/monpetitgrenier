@@ -38,6 +38,8 @@ function details(bggId: number, extra: Partial<BggGameDetails> = {}): BggGameDet
     complexity: 2.3,
     publisher: null,
     designer: null,
+    categories: [],
+    mechanics: [],
     ...extra,
   };
 }

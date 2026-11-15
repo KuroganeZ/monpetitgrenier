@@ -13,6 +13,7 @@ import type { GameTypeCategory } from "@prisma/client";
 import { db } from "@/lib/db";
 import { listRulebookFiles, removeRulebookFiles } from "@/server/rulebooks";
 import type { BggGameDetails } from "@/lib/bgg";
+import { suggestTagIds, type BggTagSource, type ExistingTag } from "@/lib/bgg-tags";
 import { slugify } from "@/lib/slug";
 import {
   sortStorageLocations,
@@ -422,16 +423,46 @@ export async function getBggSummary(): Promise<{
 }
 
 export async function listBggGames(): Promise<
-  Array<{ id: string; bggId: number; thumbnailUrl: string | null }>
+  Array<{ id: string; bggId: number; thumbnailUrl: string | null; tagCount: number }>
 > {
   const rows = await db.game.findMany({
     where: { bggId: { not: null } },
-    select: { id: true, bggId: true, thumbnailUrl: true },
+    select: { id: true, bggId: true, thumbnailUrl: true, _count: { select: { types: true } } },
   });
-  return rows.filter(
-    (r): r is { id: string; bggId: number; thumbnailUrl: string | null } =>
-      r.bggId !== null,
+  return rows.flatMap((r) =>
+    r.bggId === null
+      ? []
+      : [{ id: r.id, bggId: r.bggId, thumbnailUrl: r.thumbnailUrl, tagCount: r._count.types }],
   );
+}
+
+/** Les tags de la ludothèque, pour les traduire depuis BGG (lib/bgg-tags.ts). */
+export async function listTagsForBgg(): Promise<ExistingTag[]> {
+  return db.gameType.findMany({ select: { id: true, name: true, category: true } });
+}
+
+/**
+ * Tags automatiques : pose sur un jeu SANS tag ceux que BGG suggère.
+ * Un jeu déjà tagué n'est jamais touché : ses tags sont un choix. Rend le
+ * nombre de tags posés.
+ */
+export async function tagGameFromBgg(
+  gameId: string,
+  details: BggTagSource,
+  tags: ExistingTag[],
+): Promise<number> {
+  const ids = suggestTagIds(details, tags);
+  if (ids.length === 0) return 0;
+  const current = await db.game.findUnique({
+    where: { id: gameId },
+    select: { _count: { select: { types: true } } },
+  });
+  if (!current || current._count.types > 0) return 0;
+  await db.game.update({
+    where: { id: gameId },
+    data: { types: { connect: ids.map((id) => ({ id })) } },
+  });
+  return ids.length;
 }
 
 /**
@@ -530,6 +561,8 @@ export async function createGameFromBgg(
       publisher: details.publisher,
       designer: details.designer,
       wishlist: options.wishlist ?? false,
+      // Tags suggérés par BGG, parmi ceux déjà créés (lib/bgg-tags.ts).
+      types: { connect: suggestTagIds(details, await listTagsForBgg()).map((id) => ({ id })) },
     },
     select: { id: true },
   });

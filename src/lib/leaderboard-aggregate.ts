@@ -26,7 +26,7 @@ export type WinnerLeaderboardEntry = {
   name: string;
   /** Nombre de parties remportées sur la période. */
   winCount: number;
-  /** Nombre total de parties jouées où ce participant était présent. */
+  /** Nombre de parties au journal auxquelles cet ami a joué. */
   totalPlays: number;
   /** Pourcentage 0..100 (entier arrondi, borné). totalPlays=0 → 0. */
   winRate: number;
@@ -37,17 +37,6 @@ export type ParticipantRow = {
   name: string;
   nightId: string;
   joinedAt: Date;
-};
-
-/** Ligne « gagnant d'une partie » (winnerParticipant peut être null). */
-export type WinnerRow = {
-  winnerParticipant: { name: string } | null;
-};
-
-/** Nombre de parties jouées (wasPlayed=true) par soirée. */
-export type PlayedByNightRow = {
-  nightId: string;
-  count: number;
 };
 
 /**
@@ -89,90 +78,33 @@ export function aggregatePresentGuests(
     .slice(0, take);
 }
 
+/** Un ami du carnet : ses victoires et ses parties au journal. */
+export type PlayerWinsRow = {
+  name: string;
+  winCount: number;
+  totalPlays: number;
+};
+
 /**
- * Classe les invités par nombre de victoires.
- *
- * - `winners` : une ligne par partie gagnée (winnerParticipant.name).
- * - `participants` : présents (YES + MAYBE) — sert à cumuler `totalPlays`.
- * - `playedByNight` : nb de parties jouées par soirée (dénominateur).
- *
- * totalPlays d'un invité = somme des parties jouées dans les soirées où il
- * était présent (approximation MVP : on ne tracke pas la présence par jeu).
- *
- * winRate est borné à 100 : un gagnant absent des présents (ex: RSVP NO)
- * sous-estimerait le dénominateur et dépasserait 100% sans ce garde-fou.
- *
- * Tri sur winCount (victoires absolues), pas sur winRate, pour ne pas faire
- * remonter un invité venu 1 fois avec 1 victoire (100%) au-dessus des
- * habitués.
+ * Classe les amis par victoires (nombre absolu, pas le taux : un ami venu
+ * une fois et gagnant aurait 100 % et écraserait les habitués). À égalité,
+ * le meilleur taux d'abord. Les amis sans victoire n'apparaissent pas.
  */
-export function aggregateWinningGuests(
-  winners: WinnerRow[],
-  participants: ParticipantRow[],
-  playedByNight: PlayedByNightRow[],
+export function rankPlayerWinners(
+  rows: PlayerWinsRow[],
   take = 10,
 ): WinnerLeaderboardEntry[] {
-  // Comptage des victoires par nom normalisé.
-  const wins = new Map<string, { name: string; count: number }>();
-  for (const ng of winners) {
-    if (!ng.winnerParticipant) continue;
-    const key = normalizePlayerName(ng.winnerParticipant.name);
-    if (key === "") continue;
-    const existing = wins.get(key);
-    if (!existing) {
-      wins.set(key, { name: ng.winnerParticipant.name, count: 1 });
-    } else {
-      existing.count++;
-    }
-  }
-
-  // Dénominateur : nb de parties jouées par soirée.
-  const totalPlayedByNightId = new Map<string, number>();
-  for (const row of playedByNight) {
-    totalPlayedByNightId.set(row.nightId, row.count);
-  }
-
-  // Cumul de totalPlays par nom normalisé.
-  const playsByName = new Map<
-    string,
-    { name: string; latestAt: Date; totalPlays: number }
-  >();
-  for (const p of participants) {
-    const key = normalizePlayerName(p.name);
-    if (key === "") continue;
-    const playsInThisNight = totalPlayedByNightId.get(p.nightId) ?? 0;
-    const existing = playsByName.get(key);
-    if (!existing) {
-      playsByName.set(key, {
-        name: p.name,
-        latestAt: p.joinedAt,
-        totalPlays: playsInThisNight,
-      });
-    } else {
-      existing.totalPlays += playsInThisNight;
-      if (p.joinedAt > existing.latestAt) {
-        existing.latestAt = p.joinedAt;
-        existing.name = p.name;
-      }
-    }
-  }
-
-  // Une ligne par nom ayant au moins une victoire.
-  const entries: WinnerLeaderboardEntry[] = [];
-  for (const [key, w] of wins) {
-    const plays = playsByName.get(key);
-    const totalPlays = plays?.totalPlays ?? 0;
-    const displayName = plays?.name ?? w.name;
-    entries.push({
-      name: displayName,
-      winCount: w.count,
-      totalPlays,
+  return rows
+    .filter((r) => r.winCount > 0)
+    .map((r) => ({
+      name: r.name,
+      winCount: r.winCount,
+      totalPlays: r.totalPlays,
       winRate:
-        totalPlays > 0
-          ? Math.min(100, Math.round((w.count / totalPlays) * 100))
+        r.totalPlays > 0
+          ? Math.min(100, Math.round((r.winCount / r.totalPlays) * 100))
           : 0,
-    });
-  }
-
-  return entries.sort((a, b) => b.winCount - a.winCount).slice(0, take);
+    }))
+    .sort((a, b) => b.winCount - a.winCount || b.winRate - a.winRate || a.name.localeCompare(b.name, "fr"))
+    .slice(0, take);
 }

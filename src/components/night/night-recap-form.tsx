@@ -1,8 +1,9 @@
 // « Bilan de la soirée » : en un écran, à quoi on a joué et qui a gagné.
 //
-// Chaque jeu proposé se coche « Joué » d'un toucher ; une fois coché, les
-// invités présents s'affichent en pastilles pour désigner le gagnant (ou
-// « Personne », pour un coopératif). « Un autre jeu ? » ajoute un jeu
+// Chaque jeu proposé se coche « Joué » d'un toucher ; une fois coché, on
+// voit qui y a joué (les invités qui ont dit oui, cochés d'office) et on
+// touche le gagnant parmi eux (ou « Personne », pour un coopératif). Les
+// joueurs partent au journal : parties et victoires de chaque ami. « Un autre jeu ? » ajoute un jeu
 // joué qui n'avait pas été proposé. Un seul bouton enregistre le tout.
 //
 // Remplace le parcours jeu par jeu (« Marquer joué », puis « Noter la
@@ -12,7 +13,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Loader2, Plus, Trophy, X } from "lucide-react";
+import { Check, Loader2, Plus, Trophy, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { GameImage } from "@/components/game/game-image";
@@ -25,17 +26,33 @@ type GameInfo = { id: string; name: string; imageUrl: string | null; thumbnailUr
 
 type Props = {
   nightId: string;
-  proposed: { nightGameId: string; game: GameInfo; played: boolean; winnerParticipantId: string | null }[];
+  proposed: {
+    nightGameId: string;
+    game: GameInfo;
+    played: boolean;
+    winnerParticipantId: string | null;
+    /** Joueurs déjà inscrits au journal pour ce jeu ; null si aucun. */
+    playerParticipantIds: string[] | null;
+  }[];
   /** Jeux de la collection qui n'étaient pas proposés. */
   others: GameInfo[];
   /** Les présents (oui, peut-être), dans l'ordre d'arrivée. */
   people: { id: string; name: string }[];
+  /** Cochés d'office comme joueurs : les invités qui ont dit oui. */
+  defaultPlayerIds: string[];
   action: (nightId: string, input: NightRecapInput) => Promise<{ ok: true } | { ok: false; error: string }>;
 };
 
-type Row = { key: string; game: GameInfo; nightGameId: string | null; played: boolean; winner: string | null };
+type Row = {
+  key: string;
+  game: GameInfo;
+  nightGameId: string | null;
+  played: boolean;
+  players: string[];
+  winner: string | null;
+};
 
-export function NightRecapForm({ nightId, proposed, others, people, action }: Props) {
+export function NightRecapForm({ nightId, proposed, others, people, defaultPlayerIds, action }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [rows, setRows] = useState<Row[]>(() =>
@@ -44,6 +61,7 @@ export function NightRecapForm({ nightId, proposed, others, people, action }: Pr
       game: p.game,
       nightGameId: p.nightGameId,
       played: p.played,
+      players: p.playerParticipantIds ?? defaultPlayerIds,
       winner: p.winnerParticipantId,
     })),
   );
@@ -61,7 +79,7 @@ export function NightRecapForm({ nightId, proposed, others, people, action }: Pr
   function addExtra() {
     const game = others.find((g) => g.id === extraId);
     if (!game) return;
-    setRows((rs) => [...rs, { key: `extra-${game.id}`, game, nightGameId: null, played: true, winner: null }]);
+    setRows((rs) => [...rs, { key: `extra-${game.id}`, game, nightGameId: null, played: true, players: defaultPlayerIds, winner: null }]);
     setExtraId("");
   }
 
@@ -69,10 +87,15 @@ export function NightRecapForm({ nightId, proposed, others, people, action }: Pr
     const input: NightRecapInput = {
       games: rows
         .filter((r) => r.nightGameId != null)
-        .map((r) => ({ nightGameId: r.nightGameId!, played: r.played, winnerParticipantId: r.played ? r.winner : null })),
+        .map((r) => ({
+          nightGameId: r.nightGameId!,
+          played: r.played,
+          playerParticipantIds: r.played ? r.players : [],
+          winnerParticipantId: r.played ? r.winner : null,
+        })),
       extraGames: rows
         .filter((r) => r.nightGameId == null)
-        .map((r) => ({ gameId: r.game.id, winnerParticipantId: r.winner })),
+        .map((r) => ({ gameId: r.game.id, playerParticipantIds: r.players, winnerParticipantId: r.winner })),
     };
     startTransition(async () => {
       const result = await action(nightId, input);
@@ -135,43 +158,80 @@ export function NightRecapForm({ nightId, proposed, others, people, action }: Pr
             </div>
 
             {r.played && people.length > 0 ? (
-              <fieldset className="mt-3 space-y-2">
-                <legend className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-muted-foreground uppercase">
-                  <Trophy className="size-3.5" aria-hidden />
-                  Qui a gagné ?
-                </legend>
-                <div className="flex flex-wrap gap-2">
-                  {people.map((p) => {
-                    const on = r.winner === p.id;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => update(r.key, { winner: on ? null : p.id })}
-                        className={cn(
-                          "flex h-11 items-center gap-2 rounded-full border-2 py-1 pr-3.5 pl-1 text-sm font-semibold transition",
-                          on ? "border-ink bg-mustard-300 text-ink" : "border-border bg-background",
-                        )}
-                      >
-                        <PlayerAvatar name={p.name} size={32} />
-                        {p.name}
-                      </button>
-                    );
-                  })}
-                  <button
-                    type="button"
-                    aria-pressed={r.winner == null}
-                    onClick={() => update(r.key, { winner: null })}
-                    className={cn(
-                      "flex h-11 items-center rounded-full border-2 px-3.5 text-sm font-semibold transition",
-                      r.winner == null ? "border-ink bg-muted" : "border-border bg-background text-muted-foreground",
-                    )}
-                  >
-                    Personne / coop
-                  </button>
-                </div>
-              </fieldset>
+              <>
+                <fieldset className="mt-3 space-y-2">
+                  <legend className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-muted-foreground uppercase">
+                    <Users className="size-3.5" aria-hidden />
+                    Qui a joué ?
+                  </legend>
+                  <div className="flex flex-wrap gap-2">
+                    {people.map((p) => {
+                      const on = r.players.includes(p.id);
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          aria-pressed={on}
+                          aria-label={`${p.name} a joué à ${r.game.name}`}
+                          onClick={() =>
+                            update(r.key, {
+                              players: on ? r.players.filter((x) => x !== p.id) : [...r.players, p.id],
+                              // Qui n'a pas joué ne peut pas avoir gagné.
+                              winner: on && r.winner === p.id ? null : r.winner,
+                            })
+                          }
+                          className={cn(
+                            "flex h-11 items-center gap-2 rounded-full border-2 py-1 pr-3.5 pl-1 text-sm font-semibold transition",
+                            on ? "border-ink bg-card" : "border-dashed border-border bg-background text-muted-foreground opacity-70",
+                          )}
+                        >
+                          <PlayerAvatar name={p.name} size={32} />
+                          {p.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                <fieldset className="mt-3 space-y-2">
+                  <legend className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-muted-foreground uppercase">
+                    <Trophy className="size-3.5" aria-hidden />
+                    Qui a gagné ?
+                  </legend>
+                  <div className="flex flex-wrap gap-2">
+                    {people
+                      .filter((p) => r.players.includes(p.id))
+                      .map((p) => {
+                        const on = r.winner === p.id;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => update(r.key, { winner: on ? null : p.id })}
+                            className={cn(
+                              "flex h-11 items-center rounded-full border-2 px-3.5 text-sm font-semibold transition",
+                              on ? "border-ink bg-mustard-300 text-ink" : "border-border bg-background",
+                            )}
+                          >
+                            {p.name}
+                          </button>
+                        );
+                      })}
+                    <button
+                      type="button"
+                      aria-pressed={r.winner == null}
+                      onClick={() => update(r.key, { winner: null })}
+                      className={cn(
+                        "flex h-11 items-center rounded-full border-2 px-3.5 text-sm font-semibold transition",
+                        r.winner == null ? "border-ink bg-muted" : "border-border bg-background text-muted-foreground",
+                      )}
+                    >
+                      Personne / coop
+                    </button>
+                  </div>
+                </fieldset>
+              </>
             ) : null}
           </li>
         ))}

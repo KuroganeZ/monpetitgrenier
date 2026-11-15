@@ -8,6 +8,7 @@ import { ArrowLeft } from "lucide-react";
 import { NightRecapForm } from "@/components/night/night-recap-form";
 import { nightDateLabel } from "@/lib/format-date";
 import { getNightForOwner, listGamesNotInNight } from "@/server/nights";
+import { listNightGamePlayers } from "@/server/night-people";
 import { closeNightRecapAction } from "../actions";
 
 export const metadata = { title: "Bilan de la soirée — Mon Petit Grenier" };
@@ -18,7 +19,10 @@ export default async function NightRecapPage({ params }: Props) {
   const { id } = await params;
   const night = await getNightForOwner(id);
   if (!night) notFound();
-  const others = await listGamesNotInNight(night.id);
+  const [others, playersByGame] = await Promise.all([
+    listGamesNotInNight(night.id),
+    listNightGamePlayers(night.id),
+  ]);
 
   // Les présents : oui d'abord, puis peut-être (on hésite rarement sur
   // qui était là, mais un « peut-être » est souvent venu).
@@ -58,6 +62,7 @@ export default async function NightRecapPage({ params }: Props) {
           },
           played: ng.wasPlayed,
           winnerParticipantId: ng.winnerParticipantId,
+          playerParticipantIds: playersByGame.get(ng.id) ?? null,
         }))}
         others={others.map((g) => ({
           id: g.id,
@@ -66,6 +71,7 @@ export default async function NightRecapPage({ params }: Props) {
           thumbnailUrl: g.thumbnailUrl,
         }))}
         people={people}
+        defaultPlayerIds={night.participants.filter((p) => p.rsvp === "YES").map((p) => p.id)}
         action={closeNightRecapAction}
       />
     </div>

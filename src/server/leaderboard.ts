@@ -12,7 +12,7 @@ import { Rsvp } from "@prisma/client";
 import { db } from "@/lib/db";
 import {
   aggregatePresentGuests,
-  aggregateWinningGuests,
+  rankPlayerWinners,
   type GuestLeaderboardEntry,
   type WinnerLeaderboardEntry,
 } from "@/lib/leaderboard-aggregate";
@@ -136,76 +136,56 @@ export async function getMostPresentGuests(
       rsvp: Rsvp.YES,
       night: dateFilter ? { date: dateFilter } : undefined,
     },
-    select: { name: true, nightId: true, joinedAt: true },
+    select: {
+      name: true,
+      nightId: true,
+      joinedAt: true,
+      player: { select: { name: true } },
+    },
   });
 
-  return aggregatePresentGuests(participants, take);
+  // Le prénom du carnet quand l'invité y est rattaché : « Nico » réuni à
+  // la fiche « Nicolas » compte comme Nicolas.
+  return aggregatePresentGuests(
+    participants.map((p) => ({ ...p, name: p.player?.name ?? p.name })),
+    take,
+  );
 }
 
 /**
- * Top des invités qui ont gagné le plus de parties sur la période.
- *
- * Comme pour getMostPresentGuests, on groupe par nom normalisé (trim +
- * lowercase) car on n'a pas d'identifiant stable des invités.
- *
- * Le tri principal est sur winCount (nombre absolu de victoires), pas
- * sur winRate, parce qu'un invité présent 1 fois avec 1 victoire aurait
- * 100% et écraserait les vrais habitués. winRate est calculé en bonus
- * pour l'affichage.
- *
- * totalPlays = nombre de NightGame (wasPlayed=true) où ce participant
- * (par nom normalisé) faisait partie de la soirée — pas forcément qu'il
- * a joué à ce jeu précis (on ne tracke pas la présence par jeu).
- * Approximation acceptable pour le MVP.
+ * Top des gagnants sur la période, d'après le journal des parties : les
+ * victoires et les parties de chaque ami du carnet, soirées et parties à
+ * la maison confondues. Ce sont les mêmes chiffres que « Mes amis ».
  */
 export async function getMostWinningGuests(
   period: LeaderboardPeriod,
   take = 10,
 ): Promise<WinnerLeaderboardEntry[]> {
   const dateFilter = nightDateFilter(period);
+  const where = dateFilter ? { play: { playedAt: dateFilter } } : undefined;
 
-  // On charge les 3 requêtes en parallèle (mutuellement indépendantes) :
-  //   - tous les NightGame joués sur la période avec leur winner
-  //   - tous les participants présents (YES ou MAYBE) des soirées
-  //   - le nombre de parties jouées par soirée (dénominateur du winRate)
-  const [winnersByGame, allParticipants, allPlayedByNight] = await Promise.all([
-    db.nightGame.findMany({
-      where: {
-        wasPlayed: true,
-        winnerParticipantId: { not: null },
-        night: dateFilter ? { date: dateFilter } : undefined,
-      },
-      select: {
-        winnerParticipant: { select: { name: true } },
-      },
-    }),
-    db.participant.findMany({
-      // YES + MAYBE : un gagnant peut avoir répondu « Peut-être » (le dialog
-      // « Noter la partie » propose YES et MAYBE). En ne comptant que les
-      // YES, ses soirées MAYBE manquaient au dénominateur et le winRate
-      // pouvait dépasser 100%.
-      where: {
-        rsvp: { in: [Rsvp.YES, Rsvp.MAYBE] },
-        night: dateFilter ? { date: dateFilter } : undefined,
-      },
-      select: { name: true, nightId: true, joinedAt: true },
-    }),
-    db.nightGame.groupBy({
-      by: ["nightId"],
-      where: {
-        wasPlayed: true,
-        night: dateFilter ? { date: dateFilter } : undefined,
-      },
+  const [totals, wins] = await Promise.all([
+    db.playScore.groupBy({ by: ["playerId"], where, _count: { _all: true } }),
+    db.playScore.groupBy({
+      by: ["playerId"],
+      where: { ...where, won: true },
       _count: { _all: true },
     }),
   ]);
+  if (wins.length === 0) return [];
 
-  return aggregateWinningGuests(
-    winnersByGame,
-    allParticipants,
-    allPlayedByNight.map((row) => ({
-      nightId: row.nightId,
-      count: row._count._all,
+  const players = await db.player.findMany({
+    where: { id: { in: wins.map((w) => w.playerId) } },
+    select: { id: true, name: true },
+  });
+  const winsById = new Map(wins.map((w) => [w.playerId, w._count._all]));
+  const totalById = new Map(totals.map((t) => [t.playerId, t._count._all]));
+
+  return rankPlayerWinners(
+    players.map((p) => ({
+      name: p.name,
+      winCount: winsById.get(p.id) ?? 0,
+      totalPlays: totalById.get(p.id) ?? 0,
     })),
     take,
   );

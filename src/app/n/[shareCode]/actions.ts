@@ -27,6 +27,7 @@ import {
 import { toggleVote } from "@/server/votes";
 import { toggleKnown } from "@/server/known-games";
 import { answerDateOption } from "@/server/date-poll";
+import { linkParticipantToCarnet } from "@/server/night-people";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isNightOver } from "@/lib/night-window";
@@ -99,7 +100,11 @@ export async function joinNightAction(
   }
 
   try {
-    const { cookieId } = await createParticipant(night.id, parsed.data.name);
+    const { id, cookieId } = await createParticipant(night.id, parsed.data.name);
+    // L'invité rejoint la fiche de son prénom dans le carnet d'amis.
+    await linkParticipantToCarnet(id).catch((err) =>
+      logger.error("linkParticipantToCarnet", { err }),
+    );
     await setParticipantCookieValue(shareCode, cookieId);
     revalidatePath(`/n/${shareCode}`);
     return { ok: true };

@@ -500,6 +500,10 @@ model Participant {
   /// presence a une soiree passee.
   playerId String?
   player   Player? @relation(fields: [playerId], references: [id], onDelete: SetNull)
+  // Rattaché au carnet (une fois pour toutes, cf. server/night-people.ts).
+  // Rempli même si le lien est ensuite défait : retirer un ami du carnet
+  // ne doit pas le voir recréé au prochain démarrage.
+  carnetLinkedAt DateTime?
 
   @@unique([nightId, cookieId])
   @@index([playerId])

@@ -200,6 +200,8 @@ export type PlayerDetail = {
   playCount: number;
   winCount: number;
   lastPlayedAt: Date | null;
+  /** Soirées où il a dit oui (invité rattaché à cette fiche). */
+  nightCount: number;
   /** Le jeu qu'il a le plus sorti, s'il en a un net. */
   favoriteGame: { id: string; name: string; count: number } | null;
   /** Tous ses jeux, du plus joué au moins joué (cf. friendGames). */
@@ -231,6 +233,7 @@ export async function getPlayerDetail(
     select: {
       id: true,
       name: true,
+      participants: { where: { rsvp: "YES" }, select: { nightId: true } },
       scores: {
         orderBy: { play: { playedAt: "desc" } },
         select: {
@@ -276,6 +279,7 @@ export async function getPlayerDetail(
     playCount: player.scores.length,
     winCount: player.scores.filter((s) => s.won).length,
     lastPlayedAt: player.scores[0]?.play.playedAt ?? null,
+    nightCount: new Set(player.participants.map((p) => p.nightId)).size,
     favoriteGame,
     games: friendGames(
       player.scores.map((s) => ({ won: s.won, game: s.play.game })),

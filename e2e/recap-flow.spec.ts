@@ -41,7 +41,7 @@ test("bilan d'une soirée en un écran, depuis le rappel de l'accueil", async ({
     });
 
     await page.getByRole("button", { name: "E2E Catan joué" }).click();
-    await page.getByRole("button", { name: winner }).click();
+    await page.getByRole("button", { name: winner, exact: true }).click();
     await page.getByRole("button", { name: /Enregistrer le bilan · 1 jeu/ }).click();
 
     await page.waitForURL(new RegExp(`/nights/${night.id}$`), { timeout: 15_000 });
@@ -55,9 +55,22 @@ test("bilan d'une soirée en un écran, depuis le rappel de l'accueil", async ({
     expect(ng.wasPlayed).toBe(true);
     expect(ng.winnerParticipant?.name).toBe(winner);
     expect(await db.play.count({ where: { nightId: night.id } })).toBe(1);
+    // Les deux invités qui ont dit oui ont joué : le journal les compte,
+    // rattachés au carnet d'amis, avec la victoire du gagnant.
+    const scores = await db.playScore.findMany({
+      where: { play: { nightId: night.id } },
+      select: { won: true, player: { select: { name: true } } },
+    });
+    expect(scores.map((x) => [x.player.name, x.won]).sort()).toEqual(
+      [
+        [`Max${run}`, false],
+        [winner, true],
+      ].sort(),
+    );
     expect((await db.night.findUniqueOrThrow({ where: { id: night.id } })).recapClosedAt).not.toBeNull();
   } finally {
     await db.play.deleteMany({ where: { nightId: night.id } });
+    await db.player.deleteMany({ where: { name: { in: [winner, `Max${run}`] } } });
     await db.night.delete({ where: { id: night.id } });
     await db.$disconnect();
   }

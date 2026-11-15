@@ -77,6 +77,9 @@ import { listGameTypes } from "@/server/game-types";
 import { getNextNightSummary } from "@/server/home";
 import { listNightsAwaitingRecap } from "@/server/nights";
 import { RecapPrompt } from "@/components/night/recap-prompt";
+import { ChallengeTeaser } from "@/components/challenges/challenge-teaser";
+import { closestChallenge } from "@/lib/challenges";
+import { getChallenges } from "@/server/challenges";
 import { listAidSummaries } from "@/server/player-aid";
 import {
   proposeGameAction,
@@ -122,6 +125,7 @@ export default async function LudothequePage({ searchParams }: Props) {
     typicalPlayers,
     aids,
     tableColumns,
+    challenges,
   ] = await Promise.all([
     listGames(),
     listGameTypes(),
@@ -133,7 +137,11 @@ export default async function LudothequePage({ searchParams }: Props) {
     getTypicalPlayersCount(),
     listAidSummaries(),
     getLibraryColumns(),
+    // Server Component : rendu par requête, lire l'heure ici est correct.
+    getChallenges(new Date()),
   ]);
+  // Le défi le plus proche d'être atteint, en une ligne (cf. /defis).
+  const challenge = closestChallenge(challenges);
 
   const filtered = applyLibraryFilters(allGames, filters);
   // Ce que le panneau « Filtres » compte en direct : les jeux qui passent
@@ -393,6 +401,10 @@ export default async function LudothequePage({ searchParams }: Props) {
                 </div>
               ) : null}
             </div>
+          ) : null}
+
+          {discovery && owned.length > 0 && challenge ? (
+            <ChallengeTeaser challenge={challenge} />
           ) : null}
 
           {orphans.length > 0 ? (

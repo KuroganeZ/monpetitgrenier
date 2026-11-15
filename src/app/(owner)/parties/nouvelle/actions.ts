@@ -96,6 +96,7 @@ export async function logFinishedPlayAction(
     revalidatePath(`/library/${gameId}`);
     revalidatePath("/history");
     revalidatePath("/bilan");
+    revalidatePath("/defis");
 
     return { ok: true, playId: play.id };
   } catch (err) {

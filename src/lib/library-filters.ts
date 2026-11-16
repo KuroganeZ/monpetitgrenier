@@ -52,7 +52,7 @@ export type PlayStatsByGame = Map<
 
 /** Valeurs des filtres + état d'affichage de la bibliothèque/wishlist. */
 export type LibraryFilterValues = {
-  /** Recherche texte (nom, description, éditeur, designer). */
+  /** Recherche texte (nom, description, éditeur, designer, rangement). */
   q: string;
   /** Nombre de joueurs cible — match si minPlayers ≤ N ≤ maxPlayers. */
   players: number | null;
@@ -60,6 +60,12 @@ export type LibraryFilterValues = {
   maxDuration: number | null;
   /** Complexité max — match si complexity ≤ N. */
   maxComplexity: number | null;
+  /**
+   * Complexité min — match si complexity ≥ N. Posé par les envies de
+   * l'accueil (« Envie de réfléchir »), pas par le panneau « Filtres » :
+   * il se retire par sa pastille.
+   */
+  minComplexity: number | null;
   /**
    * Note perso minimale, en étoiles entières (1..5) — match si la note,
    * stockée en demi-étoiles, vaut au moins N étoiles (rating ≥ 2N).
@@ -70,6 +76,15 @@ export type LibraryFilterValues = {
    * sur le jeu. Plus restrictif que OR mais plus précis pour cibler.
    */
   typeIds: string[];
+  /**
+   * Avec une durée max ou une complexité max : écarte les jeux dont on ne
+   * connaît pas la durée ou la complexité (sans lui, ils passent : pas
+   * d'info, pas d'exclusion). Posé par les envies de l'accueil, pour que
+   * « En 30 min » ne promette que des jeux qui tiennent en 30 minutes.
+   */
+  knownOnly: boolean;
+  /** Seulement les fiches à compléter : sans durée ou sans complexité. */
+  incomplete: boolean;
   /** Si true, masque les jeux dont parentGame != null (les extensions). */
   hideExtensions: boolean;
   /** Mode d'affichage. "table" par défaut, "grid" pour les couvertures. */
@@ -140,8 +155,11 @@ export function parseLibraryFilters(
     players: readNumberParam(sp.players),
     maxDuration: readNumberParam(sp.maxDuration),
     maxComplexity: readNumberParam(sp.maxComplexity),
+    minComplexity: readNumberParam(sp.minComplexity),
     minRating: readNumberParam(sp.minRating),
     typeIds: readStringListParam(sp.tags),
+    knownOnly: readBoolParam(sp.connus),
+    incomplete: readBoolParam(sp.incomplet),
     hideExtensions: readBoolParam(sp.hideExt),
     view: readViewParam(sp.view),
     sort: readSortParam(sp.sort),
@@ -160,6 +178,8 @@ export type FilterableGame = {
   description?: string | null;
   publisher?: string | null;
   designer?: string | null;
+  /** Lieu de rangement : chercher « salon » trouve ce qui y est rangé. */
+  storageLocation?: string | null;
   wishlist: boolean;
   minPlayers: number;
   maxPlayers: number;
@@ -170,6 +190,13 @@ export type FilterableGame = {
   types: { id: string }[];
   parentGame: { id: string } | null;
 };
+
+/** Une fiche à compléter : sans durée ou sans complexité. */
+export function isIncomplete(
+  g: Pick<FilterableGame, "durationMin" | "durationMax" | "complexity">,
+): boolean {
+  return (g.durationMax ?? g.durationMin) == null || g.complexity == null;
+}
 
 /**
  * Applique les filtres à une liste de jeux. Filtrage AND : un jeu doit
@@ -194,7 +221,13 @@ export function applyLibraryFilters<G extends FilterableGame>(
     // pour gain marginal sur une biblio FR de jeux étiquetés "à la main").
     if (f.q) {
       const needle = f.q.toLowerCase();
-      const haystack = [g.name, g.description, g.publisher, g.designer]
+      const haystack = [
+        g.name,
+        g.description,
+        g.publisher,
+        g.designer,
+        g.storageLocation,
+      ]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
@@ -205,12 +238,21 @@ export function applyLibraryFilters<G extends FilterableGame>(
     }
     if (f.maxDuration != null) {
       // On regarde la durée max (ou min si max absent). Si les deux sont
-      // absents, on garde le jeu (pas d'info, pas d'exclusion).
+      // absents, on garde le jeu (pas d'info, pas d'exclusion) — sauf
+      // avec knownOnly, qui ne garde que ce dont on est sûr.
       const dur = g.durationMax ?? g.durationMin;
-      if (dur != null && dur > f.maxDuration) return false;
+      if (dur == null ? f.knownOnly : dur > f.maxDuration) return false;
     }
     if (f.maxComplexity != null) {
-      if (g.complexity != null && g.complexity > f.maxComplexity) return false;
+      if (g.complexity == null ? f.knownOnly : g.complexity > f.maxComplexity) {
+        return false;
+      }
+    }
+    if (f.incomplete && !isIncomplete(g)) return false;
+    if (f.minComplexity != null) {
+      // Sans complexité connue = exclu : demander un jeu « costaud » veut
+      // dire « ceux dont on sait qu'ils le sont » (comme pour la note).
+      if (g.complexity == null || g.complexity < f.minComplexity) return false;
     }
     if (f.minRating != null) {
       // Pas de note = exclu quand on filtre par note (contrairement aux
@@ -375,16 +417,19 @@ export function hasActiveFilters(f: LibraryFilterValues): boolean {
     f.players != null ||
     f.maxDuration != null ||
     f.maxComplexity != null ||
+    f.minComplexity != null ||
     f.minRating != null ||
     f.typeIds.length > 0 ||
+    f.incomplete ||
     f.hideExtensions
   );
 }
 
 /**
  * Les filtres réglés dans le panneau, remis à zéro : il ne reste que la
- * recherche et le segment Tout / Collection / Wishlist. Les jeux qui
- * passent ce premier tri sont ceux que le panneau compte.
+ * recherche, le segment Tout / Collection / Wishlist et la complexité
+ * minimale (que le panneau ne règle pas). Les jeux qui passent ce premier
+ * tri sont ceux que le panneau compte.
  */
 export function withoutPanelFilters(
   f: LibraryFilterValues,
@@ -431,21 +476,27 @@ export function toFilterFacets(games: FilterableGame[]): FilterFacet[] {
  * (tri « Mes préférés », tableau, tout) sont omises, comme le fait la barre de
  * filtres : une même vue a toujours la même adresse.
  */
-export function libraryHref(f: LibraryFilterValues, path = "/"): string {
+export function libraryHref(f: LibraryFilterValues): string {
   const sp = new URLSearchParams();
   if (f.q) sp.set("q", f.q);
   if (f.players != null) sp.set("players", String(f.players));
   if (f.maxDuration != null) sp.set("maxDuration", String(f.maxDuration));
   if (f.maxComplexity != null) sp.set("maxComplexity", String(f.maxComplexity));
+  if (f.minComplexity != null) sp.set("minComplexity", String(f.minComplexity));
   if (f.minRating != null) sp.set("minRating", String(f.minRating));
   if (f.typeIds.length > 0) sp.set("tags", f.typeIds.join(","));
+  // Sans durée max ni complexité max, « connus » ne change rien : omis.
+  if (f.knownOnly && (f.maxDuration != null || f.maxComplexity != null)) {
+    sp.set("connus", "1");
+  }
+  if (f.incomplete) sp.set("incomplet", "1");
   if (f.hideExtensions) sp.set("hideExt", "1");
   if (f.sort !== DEFAULT_LIBRARY_SORT) sp.set("sort", f.sort);
   if (f.reverse) sp.set("ordre", "inverse");
   if (f.view !== "table") sp.set("view", f.view);
   if (f.status !== "all") sp.set("status", f.status);
   const qs = sp.toString();
-  return qs ? `${path}?${qs}` : path;
+  return qs ? `/?${qs}` : "/";
 }
 
 /** Un filtre actif, son libellé, et les filtres une fois retiré. */
@@ -488,6 +539,13 @@ export function describeActiveFilters(
       without: { ...f, maxComplexity: null },
     });
   }
+  if (f.minComplexity != null) {
+    out.push({
+      key: "minComplexity",
+      label: `Complexité ≥ ${f.minComplexity.toLocaleString("fr-FR")}`,
+      without: { ...f, minComplexity: null },
+    });
+  }
   if (f.minRating != null) {
     out.push({
       key: "minRating",
@@ -502,6 +560,13 @@ export function describeActiveFilters(
       key: `tag-${id}`,
       label: `${tag.emoji ? `${tag.emoji} ` : ""}${tag.name}`,
       without: { ...f, typeIds: f.typeIds.filter((t) => t !== id) },
+    });
+  }
+  if (f.incomplete) {
+    out.push({
+      key: "incomplete",
+      label: "Fiches à compléter",
+      without: { ...f, incomplete: false },
     });
   }
   if (f.hideExtensions) {

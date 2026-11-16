@@ -20,6 +20,19 @@ export const rulesBotQuestionSchema = z.object({
       }),
     )
     .max(BOT_MAX_HISTORY * 2),
+  // Joindre aussi la vidéo de règles du jeu : plus lent, et compté dans le
+  // quota vidéo du fournisseur. Sans livret, la vidéo est jointe d'office.
+  withVideo: z.boolean().optional(),
 });
 
 export type RulesBotQuestion = z.infer<typeof rulesBotQuestionSchema>;
+
+/** Garder une réponse du bot : dans la FAQ de l'aide, ou les règles maison. */
+export const keepBotAnswerSchema = z.object({
+  gameId: z.string().min(1),
+  question: z.string().trim().min(2).max(BOT_MAX_QUESTION),
+  answer: z.string().trim().min(1).max(6000),
+  where: z.enum(["faq", "rules"]),
+});
+
+export type KeepBotAnswer = z.infer<typeof keepBotAnswerSchema>;

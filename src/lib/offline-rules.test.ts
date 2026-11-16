@@ -72,7 +72,7 @@ describe("constantes partagées avec la page", () => {
 });
 
 describe("isCacheablePage", () => {
-  it.each(["/", "/shelf", "/library/abc123", "/library/abc123/table", "/aide/xyz"])(
+  it.each(["/", "/library/abc123", "/library/abc123/table", "/aide/xyz"])(
     "garde %s",
     (path) => expect(rules.isCacheablePage(path)).toBe(true),
   );

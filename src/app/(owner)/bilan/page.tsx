@@ -12,12 +12,18 @@ import Link from "next/link";
 import {
   ArrowRight,
   Lightbulb,
+  Moon,
   Sparkles,
   TrendingUp,
   Wallet,
 } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
-import { computeInsights, type Insight } from "@/lib/insights";
+import {
+  computeInsights,
+  partingCandidates,
+  type Insight,
+  type InsightGame,
+} from "@/lib/insights";
 import { cn } from "@/lib/utils";
 import { listGames } from "@/server/games";
 import { getPlayAggregates, listPlayDates } from "@/server/plays";
@@ -33,6 +39,7 @@ const ICONS: Record<Insight["id"], React.ComponentType<{ className?: string }>> 
     "meilleur-investissement": Sparkles,
     rythme: TrendingUp,
     "style-delaisse": Lightbulb,
+    "collection-dormante": Moon,
     "collection-exploree": TrendingUp,
   };
 
@@ -57,18 +64,27 @@ export default async function BilanPage() {
     listPlayDates(),
   ]);
 
-  const insights = computeInsights(
-    games
-      .filter((g) => g.parentGameId == null)
-      .map((g) => ({
-        id: g.id,
-        name: g.name,
-        priceCents: g.personalNote?.priceCents ?? null,
-        typeNames: g.types.map((t) => t.name),
-        playCount: stats.get(g.id)?.playCount ?? 0,
-        playedBefore: g.playedBefore,
-      })),
-    playDates,
+  const insightGames: InsightGame[] = games
+    .filter((g) => g.parentGameId == null)
+    .map((g) => ({
+      id: g.id,
+      name: g.name,
+      priceCents: g.personalNote?.priceCents ?? null,
+      typeNames: g.types.map((t) => t.name),
+      playCount: stats.get(g.id)?.playCount ?? 0,
+      playedBefore: g.playedBefore,
+      lastPlayedAt: stats.get(g.id)?.lastPlayedAt ?? null,
+      addedAt: g.createdAt,
+      rating: g.personalNote?.rating ?? null,
+    }));
+  // Server Component : rendu par requête, lire l'heure ici est correct.
+  const now = new Date();
+  const insights = computeInsights(insightGames, playDates, now);
+  // Ceux qui pourraient partir : jamais un jeu prêté (il n'est pas là).
+  const lentIds = new Set(games.filter((g) => g.loans.length > 0).map((g) => g.id));
+  const candidates = partingCandidates(
+    insightGames.filter((g) => !lentIds.has(g.id)),
+    now,
   );
 
   return (
@@ -129,6 +145,41 @@ export default async function BilanPage() {
           })}
         </ul>
       )}
+
+      {candidates.length > 0 ? (
+        <section aria-labelledby="a-faire-voyager" className="space-y-2">
+          <h2 id="a-faire-voyager" className="font-heading text-xl font-extrabold">
+            À vendre ou à donner ?
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Des jeux que tu as depuis plus d&apos;un an et qui ne sortent pas,
+            ou qui ne t&apos;ont pas plu. Ils feraient peut-être des heureux
+            ailleurs. Rien n&apos;est décidé ici : ouvre la fiche pour dire
+            « Je m&apos;en suis séparé ».
+          </p>
+          <ul className="divide-y rounded-xl border bg-card">
+            {candidates.map((c) => (
+              <li key={c.id}>
+                <Link
+                  href={`/library/${c.id}`}
+                  className="flex items-center gap-3 px-4 py-3 transition hover:bg-muted/50"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{c.name}</p>
+                    <p className="text-sm text-muted-foreground">{c.reason}</p>
+                  </div>
+                  {c.priceCents ? (
+                    <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+                      payé {Math.round(c.priceCents / 100)} €
+                    </span>
+                  ) : null}
+                  <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <p className="text-xs text-muted-foreground">
         Calculé à partir de ton journal de parties et des prix d&apos;achat

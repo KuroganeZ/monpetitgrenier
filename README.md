@@ -97,7 +97,7 @@ src/
 ├── components/
 │   ├── ui/             # Primitives shadcn/ui (Button, Input, Dialog…)
 │   ├── game/           # Composants liés aux jeux (fiche, tableau, ComplexityDots…)
-│   ├── library/        # Ludothèque (couvertures, « Ce soir ? », étagère)
+│   ├── library/        # Ludothèque (couvertures, « Ce soir ? », envies)
 │   ├── night/          # Composants liés aux soirées (RsvpToggle, VoteHeart…)
 │   └── shared/         # Composants génériques (EmptyState, ConfirmDialog…)
 ├── lib/                # Helpers purs (recommandation, BGG, auth, cookies)

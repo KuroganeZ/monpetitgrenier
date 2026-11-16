@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeInsights, type InsightGame } from "./insights";
+import { computeInsights, partingCandidates, type InsightGame } from "./insights";
 
 const NOW = new Date("2026-07-21T12:00:00Z");
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000);
@@ -197,5 +197,95 @@ describe("computeInsights — part explorée", () => {
     )!;
     expect(insight.title).toBe("80 % de ta collection a servi");
     expect(insight.tone).toBe("positif");
+  });
+});
+
+describe("jeux endormis et candidats au départ", () => {
+  const NOW = new Date("2026-06-01T12:00:00Z");
+  const monthsAgo = (n: number) => new Date(NOW.getTime() - n * 30 * 86_400_000);
+  let n = 0;
+  const g = (overrides: Partial<InsightGame> = {}): InsightGame => ({
+    id: `p${++n}`,
+    name: `Jeu ${n}`,
+    priceCents: null,
+    typeNames: [],
+    playCount: 0,
+    addedAt: monthsAgo(30),
+    lastPlayedAt: null,
+    rating: null,
+    ...overrides,
+  });
+
+  it("propose les jeux anciens jamais sortis, endormis ou mal notés", () => {
+    const list = partingCandidates(
+      [
+        g({ name: "Jamais", addedAt: monthsAgo(14) }),
+        g({ name: "Endormi", playCount: 3, lastPlayedAt: monthsAgo(26) }),
+        g({ name: "Déçu", playCount: 2, lastPlayedAt: monthsAgo(2), rating: 4 }),
+        g({ name: "Avant le journal", playedBefore: true, addedAt: monthsAgo(20) }),
+      ],
+      NOW,
+    );
+    expect(Object.fromEntries(list.map((c) => [c.name, c.reason]))).toEqual({
+      Jamais: "Jamais sorti en 14 mois",
+      Endormi: "Pas sorti depuis 2 ans",
+      Déçu: "Noté 2★",
+      "Avant le journal": "Pas ressorti depuis 20 mois",
+    });
+    // Les plus anciens sommeils d'abord ; le déçu joué récemment en dernier.
+    expect(list[0].name).toBe("Endormi");
+    expect(list.at(-1)?.name).toBe("Déçu");
+  });
+
+  it("cumule la note et le sommeil", () => {
+    const [c] = partingCandidates(
+      [g({ playCount: 1, lastPlayedAt: monthsAgo(15), rating: 5 })],
+      NOW,
+    );
+    expect(c.reason).toBe("Noté 2,5★, pas sorti depuis 15 mois");
+  });
+
+  it("épargne les jeux récents, joués dans l'année, ou qu'on aime", () => {
+    expect(
+      partingCandidates(
+        [
+          g({ addedAt: monthsAgo(3) }),
+          g({ playCount: 4, lastPlayedAt: monthsAgo(4) }),
+          g({ rating: 8 }),
+          g({ playCount: 1, lastPlayedAt: monthsAgo(30), rating: 10 }),
+        ],
+        NOW,
+      ),
+    ).toEqual([]);
+  });
+
+  it("limite la liste", () => {
+    const many = Array.from({ length: 12 }, () => g());
+    expect(partingCandidates(many, NOW)).toHaveLength(8);
+    expect(partingCandidates(many, NOW, 3)).toHaveLength(3);
+  });
+
+  it("dit quelle part de la collection dort depuis un an", () => {
+    const games = [
+      g(),
+      g(),
+      g({ playCount: 1, lastPlayedAt: monthsAgo(20) }),
+      g({ playCount: 5, lastPlayedAt: monthsAgo(1) }),
+      g({ playCount: 5, lastPlayedAt: monthsAgo(2) }),
+      // Acheté récemment : pas compté.
+      g({ addedAt: monthsAgo(2) }),
+    ];
+    const insight = computeInsights(games, [], NOW).find((i) => i.id === "collection-dormante");
+    expect(insight?.title).toBe("60 % de tes jeux ne sont pas sortis depuis un an");
+    expect(insight?.detail).toContain("3 jeux sur les 5");
+  });
+
+  it("se tait quand peu de jeux dorment", () => {
+    const games = Array.from({ length: 6 }, () =>
+      g({ playCount: 2, lastPlayedAt: monthsAgo(1) }),
+    );
+    expect(
+      computeInsights(games, [], NOW).some((i) => i.id === "collection-dormante"),
+    ).toBe(false);
   });
 });

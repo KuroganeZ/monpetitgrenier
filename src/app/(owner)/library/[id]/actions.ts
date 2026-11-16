@@ -9,6 +9,7 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import {
+  appendHouseRule,
   deleteGame,
   getGameById,
   linkExtensionToGame,
@@ -41,9 +42,9 @@ import {
   returnLoanSchema,
 } from "@/lib/validation/loan";
 import { logger } from "@/lib/logger";
-import { checkRateLimit } from "@/lib/rate-limit";
-import { rulesBotQuestionSchema, type RulesBotQuestion } from "@/lib/validation/rules-bot";
-import { askRulesBot, type BotAnswer } from "@/server/rules-bot";
+import { keepBotAnswerSchema, type KeepBotAnswer } from "@/lib/validation/rules-bot";
+import { houseRuleFromAnswer } from "@/lib/rules-bot";
+import { appendFaqEntry } from "@/server/player-aid";
 import {
   gameVideoIdSchema,
   gameVideoSchema,
@@ -417,7 +418,6 @@ function revalidatePartedSurfaces(gameId: string) {
   revalidatePath("/");
   revalidatePath("/listes");
   revalidatePath("/bilan");
-  revalidatePath("/shelf");
   revalidatePath(`/library/${gameId}`);
 }
 
@@ -517,21 +517,29 @@ export async function removeGameVideoAction(
 }
 
 /**
- * Pose une question au bot de règles sur un jeu. Réservé au propriétaire
- * connecté (pas d'accès invité, cf. server/rules-bot.ts), avec un quota
- * maison pour ne pas vider le quota gratuit du fournisseur.
+ * Garde une réponse du bot de règles : dans la FAQ de l'aide de jeu, ou à
+ * la fin des règles maison. La question au bot elle-même passe par la
+ * route /library/[id]/bot, qui renvoie la réponse au fil de l'eau.
  */
-export async function askRulesBotAction(input: RulesBotQuestion): Promise<BotAnswer> {
+export async function keepBotAnswerAction(
+  input: KeepBotAnswer,
+): Promise<{ ok: true } | { ok: false; error: string }> {
   const session = await auth();
   if (!session?.user?.id) return { ok: false, error: "Non authentifié" };
 
-  const parsed = rulesBotQuestionSchema.safeParse(input);
-  if (!parsed.success) {
-    return { ok: false, error: parsed.error.issues[0]?.message ?? "Question invalide." };
+  const parsed = keepBotAnswerSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Réponse invalide." };
+  const { gameId, question, answer, where } = parsed.data;
+  try {
+    const result =
+      where === "faq"
+        ? // La FAQ s'affiche en texte simple : sans le gras du Markdown.
+          await appendFaqEntry(gameId, { q: question, a: answer.replace(/\*\*/g, "") })
+        : await appendHouseRule(gameId, houseRuleFromAnswer(question, answer));
+    if (result.ok) revalidatePath(`/library/${gameId}`);
+    return result;
+  } catch (err) {
+    logger.error("keepBotAnswerAction", { err });
+    return { ok: false, error: "Enregistrement impossible. Réessaie." };
   }
-  const rl = checkRateLimit("bot-regles", { limit: 10, windowMs: 60_000 });
-  if (!rl.allowed) {
-    return { ok: false, error: "Doucement : 10 questions par minute au plus." };
-  }
-  return askRulesBot(parsed.data);
 }

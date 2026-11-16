@@ -34,8 +34,10 @@ import {
   PenLine,
   Puzzle,
   Sparkles,
+  TriangleAlert,
   Users,
 } from "lucide-react";
+import Link from "next/link";
 import type { NightGameCard } from "@/server/nights";
 import { toast } from "sonner";
 
@@ -100,6 +102,10 @@ type Props = {
     shareCode: string,
     nightGameId: string,
   ) => Promise<KnownResult>;
+  /** Pourquoi ce jeu ne se jouera pas au nombre de présents, ou null. */
+  fitWarning: string | null;
+  /** Où réviser ses règles (aide, vidéo, livret), s'il y a de quoi. */
+  rulesHref: string | null;
 };
 
 export function ProposedGameCard({
@@ -117,6 +123,8 @@ export function ProposedGameCard({
   iKnow,
   canSayKnown,
   toggleKnownAction,
+  fitWarning,
+  rulesHref,
 }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -257,6 +265,22 @@ export function ProposedGameCard({
       {knownNames.length > 0 ? (
         <p className="text-xs text-muted-foreground">
           Connu de {knownNames.join(", ")}
+        </p>
+      ) : null}
+      {rulesHref ? (
+        <Link
+          href={rulesHref}
+          onClick={(e) => e.stopPropagation()}
+          className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium underline underline-offset-4"
+        >
+          <BookOpen className="size-4" aria-hidden />
+          Réviser les règles
+        </Link>
+      ) : null}
+      {fitWarning ? (
+        <p className="flex w-full items-start gap-1.5 text-xs font-medium text-mustard-800 dark:text-mustard-300">
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          {fitWarning}
         </p>
       ) : null}
     </div>

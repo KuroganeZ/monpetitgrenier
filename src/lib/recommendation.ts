@@ -111,6 +111,40 @@ function evaluateCompatibility(
   };
 }
 
+/**
+ * Pourquoi ce jeu ne se jouera pas avec les réponses reçues, ou null s'il
+ * peut se jouer (ou si personne n'a encore répondu). Montré sur chaque jeu
+ * proposé, pour qu'on ne vote pas pour un jeu à 4 quand on sera 6.
+ */
+export function playerCountWarning(
+  game: Pick<GameForReco, "minPlayers" | "maxPlayers">,
+  yesCount: number,
+  maybeCount: number,
+): string | null {
+  if (yesCount + maybeCount === 0) return null;
+  const { compatibility, reason } = evaluateCompatibility(
+    game as GameForReco,
+    yesCount,
+    maybeCount,
+  );
+  return compatibility === "off" ? reason : null;
+}
+
+/**
+ * L'alerte « le jeu en tête des votes ne se jouera pas » : quand tous les
+ * jeux les plus votés sont incompatibles avec le nombre de présents.
+ * Mieux vaut le savoir avant la soirée qu'à table. null sinon.
+ */
+export function voteLeaderWarning(reco: Recommendation): string | null {
+  const top = Math.max(0, ...reco.evaluations.map((e) => e.voteCount));
+  if (top === 0 || reco.yesCount + reco.maybeCount === 0) return null;
+  const leaders = reco.evaluations.filter((e) => e.voteCount === top);
+  if (leaders.some((e) => e.compatibility !== "off")) return null;
+  const leader = leaders[0];
+  const votes = `${top} vote${top > 1 ? "s" : ""}`;
+  return `« ${leader.name} » est en tête des votes (${votes}), mais ne se jouera pas : ${leader.compatibilityReason.toLowerCase()}.`;
+}
+
 /** Tri par score (exporté : réutilisé par le sélecteur « Ce soir ? »). */
 export function compareByScore(a: GameEvaluation, b: GameEvaluation): number {
   // Primaire : nombre de votes (descendant).

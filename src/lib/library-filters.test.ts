@@ -85,8 +85,11 @@ describe("parseLibraryFilters", () => {
       players: null,
       maxDuration: null,
       maxComplexity: null,
+      minComplexity: null,
       minRating: null,
       typeIds: [],
+      knownOnly: false,
+      incomplete: false,
       hideExtensions: false,
       view: "table",
       sort: "note",
@@ -233,6 +236,42 @@ describe("applyLibraryFilters", () => {
     expect(res).toHaveLength(2);
   });
 
+  it("filtre par complexité min, et écarte les jeux sans complexité", () => {
+    const games = [
+      makeGame({ name: "Léger", complexity: 1.5 }),
+      makeGame({ name: "Costaud", complexity: 3.4 }),
+      makeGame({ name: "Inconnu", complexity: null }),
+    ];
+    const res = applyLibraryFilters(games, { ...defaults(), minComplexity: 3 });
+    expect(res.map((g) => g.name)).toEqual(["Costaud"]);
+  });
+
+  it("avec knownOnly, écarte les jeux sans durée ou sans complexité", () => {
+    const games = [
+      makeGame({ name: "Court", durationMin: 20, durationMax: 30, complexity: 1.5 }),
+      makeGame({ name: "Sans durée", durationMin: null, durationMax: null, complexity: 1.5 }),
+      makeGame({ name: "Sans complexité", durationMax: 30, complexity: null }),
+    ];
+    const names = (f: Partial<LibraryFilterValues>) =>
+      applyLibraryFilters(games, { ...defaults(), ...f }).map((g) => g.name);
+    // Sans knownOnly : pas d'info, pas d'exclusion.
+    expect(names({ maxDuration: 30 })).toHaveLength(3);
+    expect(names({ maxDuration: 30, knownOnly: true })).toEqual(["Court", "Sans complexité"]);
+    expect(names({ maxComplexity: 2, knownOnly: true })).toEqual(["Court", "Sans durée"]);
+    // Seul, knownOnly ne filtre rien.
+    expect(names({ knownOnly: true })).toHaveLength(3);
+  });
+
+  it("ne garde que les fiches à compléter", () => {
+    const games = [
+      makeGame({ name: "Complet" }),
+      makeGame({ name: "Sans durée", durationMin: null, durationMax: null }),
+      makeGame({ name: "Sans complexité", complexity: null }),
+    ];
+    const res = applyLibraryFilters(games, { ...defaults(), incomplete: true });
+    expect(res.map((g) => g.name)).toEqual(["Sans durée", "Sans complexité"]);
+  });
+
   it("filtre par tags en AND (tous requis)", () => {
     const games = [
       makeGame({ types: [makeTag("t1"), makeTag("t2")] }),
@@ -290,6 +329,7 @@ describe("hasActiveFilters", () => {
     expect(hasActiveFilters({ ...defaults(), players: 4 })).toBe(true);
     expect(hasActiveFilters({ ...defaults(), maxDuration: 60 })).toBe(true);
     expect(hasActiveFilters({ ...defaults(), maxComplexity: 3 })).toBe(true);
+    expect(hasActiveFilters({ ...defaults(), minComplexity: 3 })).toBe(true);
     expect(hasActiveFilters({ ...defaults(), minRating: 4 })).toBe(true);
     expect(hasActiveFilters({ ...defaults(), typeIds: ["t1"] })).toBe(true);
     expect(hasActiveFilters({ ...defaults(), hideExtensions: true })).toBe(
@@ -574,7 +614,14 @@ describe("toFilterFacets + withoutPanelFilters", () => {
 describe("libraryHref", () => {
   it("omet les valeurs par défaut", () => {
     expect(libraryHref(defaults())).toBe("/");
-    expect(libraryHref(defaults(), "/shelf")).toBe("/shelf");
+  });
+
+  it("n'écrit « connus » qu'avec une durée ou une complexité max", () => {
+    expect(libraryHref({ ...defaults(), knownOnly: true })).toBe("/");
+    expect(libraryHref({ ...defaults(), knownOnly: true, maxDuration: 30 })).toBe(
+      "/?maxDuration=30&connus=1",
+    );
+    expect(libraryHref({ ...defaults(), incomplete: true })).toBe("/?incomplet=1");
   });
 
   it("écrit le tri alphabétique, qui n'est plus le défaut", () => {
@@ -587,6 +634,7 @@ describe("libraryHref", () => {
       q: "azul",
       players: 4,
       maxComplexity: 2.5,
+      minComplexity: null,
       typeIds: ["coop", "famille"],
       hideExtensions: true,
       sort: "dormance",
@@ -609,6 +657,7 @@ describe("describeActiveFilters", () => {
       q: "root",
       players: 1,
       maxComplexity: 2.5,
+      minComplexity: null,
       typeIds: ["coop", "inconnu"],
     };
     const active = describeActiveFilters(f, tags);

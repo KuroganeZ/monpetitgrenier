@@ -30,7 +30,6 @@ var MAX_REWARM = 80;
 // n'entre pas dans le cache par oubli.
 var CACHEABLE_PAGES = [
   /^\/$/,
-  /^\/shelf$/,
   // Une fiche de jeu, et son mode table. « new » est l'ajout d'un jeu.
   /^\/library\/(?!new$)[^/]+$/,
   /^\/library\/(?!new$)[^/]+\/table$/,

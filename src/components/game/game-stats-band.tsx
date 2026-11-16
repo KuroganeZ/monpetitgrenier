@@ -10,6 +10,7 @@
 // les règles. Enfermer ces lignes dans un onglet forcerait un
 // aller-retour permanent.
 
+import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { bggGameUrl } from "@/lib/price-search";
 import {
@@ -109,7 +110,17 @@ export function GameStatsBand({ game, showStorage = true }: Props) {
           <Row label="Explication">Environ {game.explainMinutes} min</Row>
         ) : null}
         {showStorage && game.storageLocation ? (
-          <Row label="Rangement">{game.storageLocation}</Row>
+          <Row label="Rangement">
+            {/* Mène à la ludothèque rangée par lieu : ce qu'il y a d'autre
+                au même endroit. */}
+            <Link
+              href="/?sort=rangement&view=grid&status=owned"
+              className="underline underline-offset-2"
+              title="Voir la ludothèque rangée par lieu"
+            >
+              {game.storageLocation}
+            </Link>
+          </Row>
         ) : null}
       </dl>
     </section>

@@ -20,13 +20,20 @@ type Props = {
   deleteAction: (
     id: string,
   ) => Promise<{ ok: true } | { ok: false; error: string }>;
+  /** Le bot peut rédiger un brouillon d'aide : on le rappelle à l'envoi. */
+  canDraft: boolean;
 };
 
 function megabytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} Mo`;
 }
 
-export function RulebookManager({ gameId, rulebooks, deleteAction }: Props) {
+export function RulebookManager({
+  gameId,
+  rulebooks,
+  deleteAction,
+  canDraft,
+}: Props) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -53,7 +60,16 @@ export function RulebookManager({ gameId, rulebooks, deleteAction }: Props) {
         toast.error(result.error ?? "L'envoi a échoué.");
         return;
       }
-      toast.success("Livret ajouté");
+      toast.success(
+        "Livret ajouté",
+        canDraft
+          ? {
+              description:
+                "Le bot peut maintenant pré-remplir l'aide : bouton « Pré-remplir depuis le livret », en haut de la page.",
+              duration: 10_000,
+            }
+          : undefined,
+      );
       router.refresh();
     } catch {
       toast.error("L'envoi a échoué. Réessaie.");

@@ -20,17 +20,6 @@ const figtree = localFont({
   weight: "300 900",
 });
 
-// L'ancienne serif des titres. Ne sert plus qu'à la vue « étagère »
-// (shelf-view.tsx), qui lit --font-fraunces directement.
-const fraunces = localFont({
-  src: "./fonts/fraunces-latin-wght-normal.woff2",
-  variable: "--font-fraunces",
-  weight: "100 900",
-  // Police de repli aux mêmes métriques pendant le chargement : une
-  // serif, comme Fraunces (Arial par défaut).
-  adjustFontFallback: "Times New Roman",
-});
-
 // Archivo, en capitales étroites : tous les titres de l'app (« Ce soir,
 // on sort quoi ? », le nom d'un jeu sur sa carte). Fichier à deux axes,
 // graisse et largeur : c'est la largeur (font-stretch) qui donne le
@@ -100,7 +89,7 @@ export default async function RootLayout({
   return (
     <html
       lang="fr"
-      className={`${figtree.variable} ${fraunces.variable} ${archivo.variable} h-full antialiased ${theme}`}
+      className={`${figtree.variable} ${archivo.variable} h-full antialiased ${theme}`}
     >
       <body className="min-h-full flex flex-col">
         {children}

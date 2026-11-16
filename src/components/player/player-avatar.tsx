@@ -19,9 +19,11 @@
 // Le jeton est retrouvé par le prénom (usePlayerLook), d'où le composant
 // client : il lit les jetons posés par le layout du propriétaire.
 //
-// Le dé est dessiné sur blanc : « multiply » fait de ce blanc la couleur
-// du disque. Les disques restent clairs dans les deux thèmes, comme une
-// photo de profil posée sur la page.
+// Le dé garde ses propres couleurs : il est posé sur un rond blanc, à
+// l'intérieur du disque. La couleur du disque fait un anneau autour. Mélangé
+// au disque, un dé bleu sur moutarde tirait vers le vert, et deux dés de
+// couleurs différentes finissaient par se ressembler. Les disques restent
+// clairs dans les deux thèmes, comme une photo de profil posée sur la page.
 
 "use client";
 
@@ -33,6 +35,11 @@ import { cn } from "@/lib/utils";
 
 /** En dessous, le dé s'efface au profit de l'initiale. */
 const DIE_MIN_SIZE = 40;
+/**
+ * La part du disque occupée par le rond blanc du dé : le reste fait
+ * l'anneau de couleur, assez large pour se lire à 40 px.
+ */
+const INNER_RATIO = 0.74;
 
 type Props = {
   name: string;
@@ -109,18 +116,28 @@ export function PlayerAvatar({
         }}
       >
         {showDie ? (
-          <Image
-            src={image}
-            width={size}
-            height={size}
-            // Les fichiers font déjà 256 px et une dizaine de Ko.
-            unoptimized
-            alt=""
-            // Pas d'appui long ni de glisser-déposer de l'image sous le
-            // doigt : c'est un visage, pas un fichier.
-            draggable={false}
-            className={cn("size-full object-cover", color && "mix-blend-multiply")}
-          />
+          // Le rond blanc : le dé y garde ses couleurs. Sans jeton choisi,
+          // il remplit tout le disque, déjà en papier.
+          <span
+            className="flex items-center justify-center overflow-hidden rounded-full bg-white"
+            style={{
+              width: color ? `${INNER_RATIO * 100}%` : "100%",
+              height: color ? `${INNER_RATIO * 100}%` : "100%",
+            }}
+          >
+            <Image
+              src={image}
+              width={size}
+              height={size}
+              // Les fichiers font déjà 256 px et une dizaine de Ko.
+              unoptimized
+              alt=""
+              // Pas d'appui long ni de glisser-déposer de l'image sous le
+              // doigt : c'est un visage, pas un fichier.
+              draggable={false}
+              className="size-full object-cover"
+            />
+          </span>
         ) : (
           <span
             className="font-heading leading-none font-black text-ink"

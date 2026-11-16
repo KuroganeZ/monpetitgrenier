@@ -444,7 +444,15 @@ export default async function LudothequePage({ searchParams }: Props) {
                       {e.emoji ? <span aria-hidden>{e.emoji}</span> : null}
                       {e.label}
                       {e.active ? null : (
-                        <span className="text-xs font-normal opacity-70 tabular-nums">
+                        // Sur une pastille teintée, le compteur garde la
+                        // couleur du texte : l'atténuer le ferait passer
+                        // sous le contraste requis.
+                        <span
+                          className={cn(
+                            "text-xs font-normal tabular-nums",
+                            !e.category && "text-muted-foreground",
+                          )}
+                        >
                           {e.count}
                         </span>
                       )}

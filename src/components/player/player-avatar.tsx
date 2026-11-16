@@ -1,18 +1,38 @@
-// Le dé d'un joueur, choisi à partir de son prénom (lib/player-avatar.ts).
+// Le jeton d'un joueur.
 //
-// Une image ronde, sur fond de papier : les dés sont dessinés sur blanc,
-// et le papier (les couleurs `paper` des cartes de jeu) reste clair dans
-// les deux thèmes, comme une photo de profil posée sur la page. Son liseré
-// n'existe qu'en clair (--paper-edge), où le papier est presque de la
-// couleur du sol.
+// Un ami du carnet : son dé posé sur un disque de couleur, cerné d'encre,
+// avec son initiale dans une pastille (cf. lib/player-look.ts). Le dé et
+// la couleur sont choisis sur sa fiche ; deux amis n'ont jamais le même
+// couple. L'aplat cerné d'encre veut dire « une personne » — un tag, lui,
+// est une pilule à liseré fin.
 //
-// next/image sans optimisation : les fichiers font déjà 256 px et une
-// dizaine de Ko, l'optimiseur n'aurait rien à gagner. Utilisable côté
-// serveur comme côté client.
+// Selon la taille :
+//   - 40 px et plus : le dé, la couleur, l'initiale en pastille, et les
+//     signes du moment (couronne du champion du mois, série de victoires) ;
+//   - en dessous : le dé ne se lit plus, on ne garde que le disque de
+//     couleur et l'initiale au centre. C'est elle qui identifie, même sans
+//     la couleur.
+//
+// Quelqu'un qui n'est pas au carnet (un invité de soirée), ou un ami sans
+// jeton choisi : dé tiré de son prénom, sur un jeton neutre en papier.
+//
+// Le jeton est retrouvé par le prénom (usePlayerLook), d'où le composant
+// client : il lit les jetons posés par le layout du propriétaire.
+//
+// Le dé est dessiné sur blanc : « multiply » fait de ce blanc la couleur
+// du disque. Les disques restent clairs dans les deux thèmes, comme une
+// photo de profil posée sur la page.
+
+"use client";
 
 import Image from "next/image";
-import { avatarTraits } from "@/lib/player-avatar";
+import { AVATAR_IMAGES, avatarTraits } from "@/lib/player-avatar";
+import { avatarColorValue, soloInitial } from "@/lib/player-look";
+import { usePlayerLook } from "@/components/player/player-looks";
 import { cn } from "@/lib/utils";
+
+/** En dessous, le dé s'efface au profit de l'initiale. */
+const DIE_MIN_SIZE = 40;
 
 type Props = {
   name: string;
@@ -25,6 +45,13 @@ type Props = {
    * Passe `false` quand il apparaît seul.
    */
   decorative?: boolean;
+  /**
+   * Un jeton à montrer tel quel, sans chercher celui du prénom : l'aperçu
+   * du sélecteur, sur la fiche d'un ami.
+   */
+  look?: { die: number | null; color: string | null };
+  /** Sans couronne ni série : dans une pile serrée, ou un aperçu. */
+  plain?: boolean;
 };
 
 export function PlayerAvatar({
@@ -32,30 +59,133 @@ export function PlayerAvatar({
   size = 40,
   className,
   decorative = true,
+  look: forced,
+  plain = false,
 }: Props) {
-  const t = avatarTraits(name);
+  const found = usePlayerLook(name);
+  const die = forced?.die ?? found?.die ?? null;
+  const color = avatarColorValue(forced?.color ?? found?.color);
+  const initial = found?.initial ?? soloInitial(name);
+  const image = die ? AVATAR_IMAGES[die - 1]! : avatarTraits(name).image;
+  const crown = !plain && (found?.crown ?? false);
+  const streak = plain ? 0 : (found?.streak ?? 0);
+
+  const showDie = size >= DIE_MIN_SIZE;
+  // Le liseré et la pastille suivent la taille du jeton.
+  const border = size >= 56 ? 3 : 2;
+  // Assez grande pour se lire à 40 px : c'est elle qui identifie.
+  const badge = Math.max(20, Math.round(size * 0.46));
+
+  // Ce que dit le jeton à un lecteur d'écran, quand il est seul.
+  const label = [
+    `Jeton de ${name}`,
+    crown ? "champion du mois" : null,
+    streak ? `${streak} victoires d'affilée` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   return (
-    <Image
-      src={t.image}
-      width={size}
-      height={size}
-      unoptimized
-      alt={decorative ? "" : `Vignette de ${name}`}
+    <span
+      role={decorative ? undefined : "img"}
+      aria-label={decorative ? undefined : label}
       aria-hidden={decorative ? true : undefined}
-      // Pas d'appui long ni de glisser-déposer de l'image sous le doigt :
-      // c'est un visage, pas un fichier.
-      draggable={false}
       className={cn(
-        "shrink-0 rounded-full border border-paper-edge bg-paper object-cover select-none [-webkit-touch-callout:none]",
+        "relative inline-flex shrink-0 select-none [-webkit-touch-callout:none]",
         className,
       )}
-    />
+      style={{ width: size, height: size }}
+    >
+      <span
+        className={cn(
+          "flex size-full items-center justify-center overflow-hidden rounded-full",
+          color ? "border-ink" : "border-paper-edge bg-paper",
+          // La série en cours : un anneau moutarde autour du jeton.
+          streak > 0 && showDie && "ring-[3px] ring-mustard-400 ring-offset-2 ring-offset-background",
+        )}
+        style={{
+          borderWidth: color ? border : 1,
+          backgroundColor: color ?? undefined,
+        }}
+      >
+        {showDie ? (
+          <Image
+            src={image}
+            width={size}
+            height={size}
+            // Les fichiers font déjà 256 px et une dizaine de Ko.
+            unoptimized
+            alt=""
+            // Pas d'appui long ni de glisser-déposer de l'image sous le
+            // doigt : c'est un visage, pas un fichier.
+            draggable={false}
+            className={cn("size-full object-cover", color && "mix-blend-multiply")}
+          />
+        ) : (
+          <span
+            className="font-heading leading-none font-black text-ink"
+            style={{ fontSize: Math.max(10, Math.round(size * 0.46)) }}
+          >
+            {initial}
+          </span>
+        )}
+      </span>
+
+      {/* L'initiale, en pastille d'encre : ce qui se lit sans la couleur. */}
+      {showDie ? (
+        <span
+          // Encre en clair ; en sombre, l'encre se fondrait dans la nuit :
+          // la pastille passe en clair.
+          className="absolute flex items-center justify-center rounded-full border-2 border-background bg-ink font-heading leading-none font-extrabold text-ink-foreground dark:bg-foreground dark:text-background"
+          style={{
+            width: badge,
+            height: badge,
+            right: -Math.round(badge * 0.28),
+            bottom: -Math.round(badge * 0.28),
+            fontSize: Math.max(10, Math.round(badge * (initial.length > 1 ? 0.5 : 0.6))),
+          }}
+        >
+          {initial}
+        </span>
+      ) : null}
+
+      {/* La couronne du champion du mois. */}
+      {crown && showDie ? (
+        <svg
+          viewBox="0 0 34 24"
+          aria-hidden
+          className="absolute left-1/2 -translate-x-1/2"
+          style={{ width: size * 0.56, top: -size * 0.3 }}
+        >
+          <path
+            d="M3 21 1 6l9 7 7-11 7 11 9-7-2 15z"
+            className="fill-mustard-400 stroke-ink"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ) : null}
+
+      {/* La série : son chiffre, en haut à gauche. */}
+      {streak > 0 && showDie ? (
+        <span
+          className="absolute flex items-center justify-center rounded-full border-2 border-ink bg-mustard-400 px-1 font-bold leading-none text-ink tabular-nums"
+          style={{
+            height: Math.max(16, Math.round(size * 0.36)),
+            left: -Math.round(size * 0.16),
+            top: -Math.round(size * 0.16),
+            fontSize: Math.max(10, Math.round(size * 0.2)),
+          }}
+        >
+          ×{streak}
+        </span>
+      ) : null}
+    </span>
   );
 }
 
 /**
- * Rangée de dés qui se chevauchent — pour dire « ces quatre-là »
+ * Rangée de jetons qui se chevauchent — pour dire « ces quatre-là »
  * sans écrire quatre prénoms. Au-delà de `max`, on compte le reste.
  */
 export function PlayerAvatarStack({
@@ -73,13 +203,22 @@ export function PlayerAvatarStack({
   const rest = names.length - shown.length;
 
   return (
-    <div className={cn("flex items-center", className)}>
+    // Les prénoms ne sont pas écrits à côté : la pile les dit elle-même.
+    <div
+      role="img"
+      aria-label={names.join(", ")}
+      className={cn("flex items-center", className)}
+    >
       {shown.map((name, i) => (
         <PlayerAvatar
           key={`${name}-${i}`}
           name={name}
           size={size}
-          className={cn("ring-2 ring-background", i > 0 && "-ml-2")}
+          plain
+          className={cn(
+            "rounded-full ring-2 ring-background",
+            i > 0 && "-ml-2",
+          )}
         />
       ))}
       {rest > 0 ? (

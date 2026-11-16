@@ -6,15 +6,22 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import {
   PlayerHasLoanError,
+  PlayerLookTakenError,
   PlayerMergeConflictError,
   PlayerNameTakenError,
+  setPlayerLook,
   deletePlayer,
   getPlayerDetail,
   mergePlayers,
   renamePlayer,
 } from "@/server/players";
-import { mergePlayersSchema, playerNameSchema } from "@/lib/validation/player";
+import {
+  mergePlayersSchema,
+  playerLookSchema,
+  playerNameSchema,
+} from "@/lib/validation/player";
 import { mergeBlocker } from "@/lib/player-stats";
+import { isAvatarColor } from "@/lib/player-look";
 import { logger } from "@/lib/logger";
 
 export type PlayerActionResult =
@@ -35,6 +42,33 @@ function revalidatePlayerSurfaces(id?: string) {
   revalidatePath("/history");
   // Les prêts affichent le prénom de l'emprunteur.
   revalidatePath("/listes");
+}
+
+/** Donne son jeton à un ami : un dé et une couleur que personne d'autre n'a. */
+export async function setPlayerLookAction(
+  id: string,
+  input: unknown,
+): Promise<PlayerActionResult> {
+  const session = await auth();
+  if (!session?.user?.id) return { ok: false, error: "Non authentifié" };
+
+  const parsed = playerLookSchema.safeParse(input);
+  if (!parsed.success || !isAvatarColor(parsed.data.color)) {
+    return { ok: false, error: "Jeton invalide." };
+  }
+
+  try {
+    await setPlayerLook(id, { die: parsed.data.die, color: parsed.data.color });
+    // Le jeton s'affiche partout : tout le layout du propriétaire se relit.
+    revalidatePath("/", "layout");
+    return { ok: true };
+  } catch (err) {
+    if (err instanceof PlayerLookTakenError) {
+      return { ok: false, error: `${err.message} Change le dé ou la couleur.` };
+    }
+    logger.error("setPlayerLookAction", { err });
+    return { ok: false, error: "Erreur lors de l'enregistrement." };
+  }
 }
 
 export async function renamePlayerAction(

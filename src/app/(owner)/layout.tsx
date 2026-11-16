@@ -33,6 +33,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { BottomNav } from "@/components/nav/bottom-nav";
 import { OfflineSupport } from "@/components/offline/offline-support";
 import { cn } from "@/lib/utils";
+import { PlayerLooksProvider } from "@/components/player/player-looks";
+import { getPlayerLooks } from "@/server/players";
 
 /** Liens de la navigation de l'ordinateur : capitales étroites, comme
     les titres et la barre du téléphone. */
@@ -47,6 +49,9 @@ export default async function OwnerLayout({
   if (!session?.user) {
     redirect("/login");
   }
+
+  // Server Component : rendu par requête, lire l'heure ici est correct.
+  const looks = await getPlayerLooks(new Date());
 
   async function logoutAction() {
     "use server";
@@ -179,7 +184,8 @@ export default async function OwnerLayout({
         tabIndex={-1}
         className="mx-auto max-w-5xl px-4 pt-1 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none md:py-6"
       >
-        {children}
+        {/* Les jetons des amis, pour tous les avatars de l'app. */}
+        <PlayerLooksProvider looks={looks}>{children}</PlayerLooksProvider>
       </main>
 
       <BottomNav />

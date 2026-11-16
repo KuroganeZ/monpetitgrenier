@@ -12,7 +12,9 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { avatarTraits } from "@/lib/player-avatar";
+import { db } from "@/lib/db";
+import { AVATAR_IMAGES, avatarTraits } from "@/lib/player-avatar";
+import { normalizePlayerName } from "@/lib/player-name";
 
 const FONTS_DIR = join(process.cwd(), "src/app/fonts");
 const fontsPromise = Promise.all(
@@ -55,9 +57,19 @@ export async function coverDataUri(url: string): Promise<string | null> {
 /**
  * Le dé d'un joueur, en PNG : satori ne lit pas le WebP des avatars de
  * l'app. D'où une copie PNG de 128 px de chaque dé (public/avatars/png/).
+ *
+ * Le dé choisi sur la fiche de l'ami, s'il est au carnet ; sinon celui
+ * tiré de son prénom. Les images partagées montrent le même dé que l'app.
  */
 export async function avatarDataUri(name: string): Promise<string> {
-  const file = avatarTraits(name).image.replace(/^\/avatars\//, "").replace(/\.webp$/, ".png");
+  const player = await db.player.findUnique({
+    where: { nameKey: normalizePlayerName(name) },
+    select: { avatarDie: true },
+  });
+  const image = player?.avatarDie
+    ? AVATAR_IMAGES[player.avatarDie - 1]!
+    : avatarTraits(name).image;
+  const file = image.replace(/^\/avatars\//, "").replace(/\.webp$/, ".png");
   const buf = await readFile(join(process.cwd(), "public/avatars/png", file));
   return `data:image/png;base64,${buf.toString("base64")}`;
 }

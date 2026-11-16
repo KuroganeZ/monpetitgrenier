@@ -262,12 +262,21 @@ model Player {
   /// exactement le probleme que le classement contourne aujourd'hui a la main.
   nameKey String @unique
 
+  /// Son jeton : le de (1 a 20, cf. public/avatars) et la couleur du disque
+  /// (cle de AVATAR_COLORS, src/lib/player-look.ts), choisis par le
+  /// proprietaire. Null = pas encore choisi : de tire du prenom, jeton
+  /// neutre. Deux amis n'ont jamais le meme couple (index unique).
+  avatarDie   Int?
+  avatarColor String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   participants Participant[]
   scores       PlayScore[]
   loans        Loan[]
+
+  @@unique([avatarDie, avatarColor], map: "Player_avatar_look_key")
 }
 
 /// Un jeu prêté à un ami (Mes listes → Prêts).

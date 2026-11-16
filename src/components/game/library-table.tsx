@@ -207,7 +207,14 @@ export function LibraryTable({
                 <th
                   scope="colgroup"
                   colSpan={shown.length + 1}
-                  className="bg-[color-mix(in_oklab,var(--muted)_25%,var(--card))] px-0 py-1.5 text-left"
+                  // Les groupes notés : bandeau moutarde clair (la
+                  // moutarde, c'est la note).
+                  className={cn(
+                    "px-0 py-1.5 text-left",
+                    group.tier != null
+                      ? "bg-mustard-100 dark:bg-mustard-300/15"
+                      : "bg-[color-mix(in_oklab,var(--muted)_25%,var(--card))]",
+                  )}
                 >
                   <FoldToggle
                     groupKey={group.key}
@@ -388,9 +395,11 @@ function Cell({
       );
 
     case "tags":
-      // Cap à 3 en table (encore plus serré qu'en grille où on cape à 4).
+      // Deux tags courts sur une ligne, puis « +N » : empilés sur trois
+      // lignes, ils débordaient sur la colonne voisine et donnaient des
+      // lignes de hauteurs inégales.
       return game.types.length > 0 ? (
-        <TagList tags={game.types} max={3} size="sm" />
+        <TagList tags={game.types} max={2} size="sm" nowrap />
       ) : (
         DASH
       );

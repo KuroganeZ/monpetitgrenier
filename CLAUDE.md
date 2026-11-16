@@ -25,7 +25,7 @@ App web personnelle : gestion d'une collection de jeux de société + organisati
 - **Couches** : seul `src/server/` touche à Prisma. Les Server Components et Server Actions appellent les fonctions de `src/server/`.
 - **Validation** : tout payload qui passe une frontière (form, route handler, API externe) est validé par un schéma Zod défini dans `src/lib/validation/`.
 - **Server Components par défaut**, Client Components seulement quand interactif.
-- **Pas de** state global (ni Redux, ni Zustand, ni TanStack Query). URL state + Server Components. Le polling soirée live est maison : endpoint léger `/n/[shareCode]/revision` + `router.refresh()` seulement si l'état a changé (`LivePoller`).
+- **Pas de** state global (ni Redux, ni Zustand, ni TanStack Query). URL state + Server Components. Seule donnée partagée par contexte React : les jetons des amis (`PlayerLooksProvider`), chargés par le layout du propriétaire et en lecture seule, pour que chaque avatar retrouve son dé et sa couleur à partir d'un prénom. Le polling soirée live est maison : endpoint léger `/n/[shareCode]/revision` + `router.refresh()` seulement si l'état a changé (`LivePoller`).
 
 ## À ne PAS faire au MVP
 

@@ -19,7 +19,10 @@ import {
   deletePlayerAction,
   mergePlayersAction,
   renamePlayerAction,
+  setPlayerLookAction,
 } from "../actions";
+import { PlayerLookPicker } from "@/components/player/player-look-picker";
+import { getPlayerLooks } from "@/server/players";
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -27,12 +30,16 @@ type Props = {
 
 export default async function FriendPage({ params }: Props) {
   const { id } = await params;
-  const [player, everyone, collection] = await Promise.all([
+  const [player, everyone, collection, looks] = await Promise.all([
     getPlayerDetail(id),
     listPlayers(),
     listGames({ wishlist: false }),
+    // Server Component : rendu par requête, lire l'heure ici est correct.
+    getPlayerLooks(new Date()),
   ]);
   if (!player) notFound();
+  const allLooks = Object.values(looks);
+  const mine = allLooks.find((l) => l.id === player.id);
 
   const topGames = player.games.slice(0, TOP_GAMES);
   // Des idées pour la prochaine fois : seulement s'il a déjà joué avec toi,
@@ -97,6 +104,17 @@ export default async function FriendPage({ params }: Props) {
           ) : null}
         </div>
       </header>
+
+      <PlayerLookPicker
+        playerId={player.id}
+        name={player.name}
+        current={{ die: mine?.die ?? null, color: mine?.color ?? null }}
+        // Les jetons des autres : pris, avec le prénom de qui le porte.
+        taken={allLooks
+          .filter((l) => l.id !== player.id && l.die != null && l.color != null)
+          .map((l) => ({ die: l.die!, color: l.color!, name: l.name }))}
+        action={setPlayerLookAction}
+      />
 
       {topGames.length > 1 ? (
         <section className="space-y-3">

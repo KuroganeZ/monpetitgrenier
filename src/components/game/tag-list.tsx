@@ -47,6 +47,11 @@ type Props = {
   max?: number;
   /** Taille des badges, transmis à TagBadge. */
   size?: "default" | "sm";
+  /**
+   * Sur une seule ligne, sans retour : pour une colonne de tableau, où
+   * des tags empilés donneraient des lignes de hauteurs inégales.
+   */
+  nowrap?: boolean;
   className?: string;
 };
 
@@ -88,7 +93,7 @@ function selectDiverseTags(tags: TagLike[], max: number): TagLike[] {
   return picked;
 }
 
-export function TagList({ tags, max, size = "sm", className }: Props) {
+export function TagList({ tags, max, size = "sm", nowrap = false, className }: Props) {
   if (tags.length === 0) return null;
 
   const shouldCap = max != null && tags.length > max;
@@ -96,16 +101,31 @@ export function TagList({ tags, max, size = "sm", className }: Props) {
   const hiddenCount = tags.length - displayed.length;
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-1", className)}>
+    <div
+      className={cn(
+        "flex items-center gap-1",
+        nowrap ? "min-w-0 flex-nowrap" : "flex-wrap",
+        className,
+      )}
+    >
+      {/* Toujours le nom court : une liste de tags est un aperçu. */}
       {displayed.map((t) => (
-        <TagBadge key={t.id} tag={t} size={size} />
+        <TagBadge
+          key={t.id}
+          tag={t}
+          size={size}
+          short
+          // Sur une ligne : un tag très long se coupe plutôt que de
+          // pousser la colonne voisine.
+          className={nowrap ? "min-w-0 shrink justify-start" : undefined}
+        />
       ))}
       {hiddenCount > 0 ? (
         <Badge
           variant="secondary"
           aria-label={`${hiddenCount} tag${hiddenCount > 1 ? "s" : ""} supplémentaire${hiddenCount > 1 ? "s" : ""}`}
           className={cn(
-            "font-normal text-muted-foreground",
+            "shrink-0 font-normal text-muted-foreground",
             size === "sm" && "px-1.5 py-0 text-xs leading-4",
           )}
         >

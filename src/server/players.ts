@@ -6,6 +6,15 @@ import { Prisma } from "@prisma/client";
 import type { PlayContext, ScoreDirection } from "@prisma/client";
 import { db } from "@/lib/db";
 import { normalizePlayerName } from "@/lib/player-name";
+import {
+  currentStreak,
+  initialsFor,
+  monthChampion,
+  nextFreeLook,
+  soloInitial,
+  type AvatarColorKey,
+  type PlayerLook,
+} from "@/lib/player-look";
 import { deriveWinners } from "@/lib/score";
 import { friendGames, type FriendGame } from "@/lib/player-stats";
 
@@ -74,9 +83,22 @@ export async function findOrCreatePlayer(
   });
   if (existing) return existing;
 
+  // Un jeton à lui dès l'arrivée : le premier couple dé + couleur libre.
+  const used = await db.player.findMany({
+    select: { avatarDie: true, avatarColor: true },
+  });
+  const look = nextFreeLook(
+    used.map((u) => ({ die: u.avatarDie, color: u.avatarColor })),
+  );
+
   try {
     return await db.player.create({
-      data: { name: trimmed, nameKey },
+      data: {
+        name: trimmed,
+        nameKey,
+        avatarDie: look?.die ?? null,
+        avatarColor: look?.color ?? null,
+      },
       select: { id: true },
     });
   } catch (err) {
@@ -90,9 +112,92 @@ export async function findOrCreatePlayer(
         select: { id: true },
       });
       if (won) return won;
+      // Sinon c'est le jeton qui a été pris entre-temps : on crée l'ami
+      // sans jeton, il se choisira sur sa fiche.
+      return db.player.create({
+        data: { name: trimmed, nameKey },
+        select: { id: true },
+      });
     }
     throw err;
   }
+}
+
+/** Ce jeton (dé + couleur) est déjà celui d'un autre ami. */
+export class PlayerLookTakenError extends Error {
+  constructor(readonly other: { name: string }) {
+    super(`${other.name} a déjà ce jeton.`);
+  }
+}
+
+/** Donne son jeton à un ami : un dé et une couleur que personne d'autre n'a. */
+export async function setPlayerLook(
+  id: string,
+  look: { die: number; color: AvatarColorKey },
+): Promise<void> {
+  const other = await db.player.findFirst({
+    where: { avatarDie: look.die, avatarColor: look.color, id: { not: id } },
+    select: { name: true },
+  });
+  if (other) throw new PlayerLookTakenError(other);
+  try {
+    await db.player.update({
+      where: { id },
+      data: { avatarDie: look.die, avatarColor: look.color },
+    });
+  } catch (err) {
+    // Course perdue : l'index unique tranche.
+    if (
+      err instanceof Prisma.PrismaClientKnownRequestError &&
+      err.code === "P2002"
+    ) {
+      throw new PlayerLookTakenError({ name: "Un autre ami" });
+    }
+    throw err;
+  }
+}
+
+/**
+ * Ce que les avatars savent de chaque ami du carnet, par prénom normalisé :
+ * son jeton, son initiale, et ses signes du moment (couronne du champion
+ * du mois, série de victoires). Une seule requête, pour toute l'app du
+ * propriétaire (cf. components/player/player-looks.tsx).
+ */
+export async function getPlayerLooks(
+  now: Date,
+): Promise<Record<string, PlayerLook & { id: string; name: string }>> {
+  const players = await db.player.findMany({
+    select: {
+      id: true,
+      name: true,
+      nameKey: true,
+      avatarDie: true,
+      avatarColor: true,
+      scores: {
+        select: { won: true, play: { select: { playedAt: true } } },
+      },
+    },
+  });
+  const withResults = players.map((p) => ({
+    ...p,
+    results: p.scores.map((s) => ({ won: s.won, playedAt: s.play.playedAt })),
+  }));
+  const initials = initialsFor(players.map((p) => p.name));
+  const champion = monthChampion(withResults, now);
+  return Object.fromEntries(
+    withResults.map((p) => [
+      p.nameKey,
+      {
+        id: p.id,
+        name: p.name,
+        die: p.avatarDie,
+        color: p.avatarColor,
+        initial: initials.get(p.nameKey) ?? soloInitial(p.name),
+        crown: p.id === champion,
+        streak: currentStreak(p.results),
+      },
+    ]),
+  );
 }
 
 /**

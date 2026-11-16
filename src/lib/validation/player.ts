@@ -4,6 +4,7 @@
 // table et un prénom corrigé ici doivent passer les mêmes portes.
 
 import { z } from "zod";
+import { isAvatarColor, isAvatarDie } from "@/lib/player-look";
 
 export const playerNameSchema = z.object({
   name: z
@@ -24,3 +25,9 @@ export const mergePlayersSchema = z
     message: "Impossible de fusionner quelqu'un avec lui-même.",
     path: ["targetId"],
   });
+
+/** Le jeton d'un ami : un dé de la planche et une couleur de disque. */
+export const playerLookSchema = z.object({
+  die: z.number().int().refine(isAvatarDie, "Dé inconnu."),
+  color: z.string().refine(isAvatarColor, "Couleur inconnue."),
+});

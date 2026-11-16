@@ -15,6 +15,7 @@
 // connaît la durée ou la complexité (knownOnly). Les autres sont des
 // fiches à compléter (countIncomplete).
 
+import { shortTagName } from "@/lib/tag-label";
 import {
   applyLibraryFilters,
   isIncomplete,
@@ -40,6 +41,12 @@ export type Envie = {
   label: string;
   emoji: string | null;
   filters: EnvieFilters;
+  /**
+   * Pour une envie qui est un tag : sa catégorie, qui lui donne sa teinte
+   * (la même que partout ailleurs, cf. lib/type-colors.ts). Les envies
+   * fixes n'en ont pas et restent sur papier neutre.
+   */
+  category?: EnvieTag["category"];
 };
 
 /** Les envies fixes, dans l'ordre où elles s'affichent. */
@@ -143,9 +150,12 @@ export function buildEnvies(
     .filter((t) => t.category === "MECHANIC" || t.category === "STYLE")
     .map((t) => ({
       key: `tag-${t.id}`,
-      label: t.name,
+      // Le nom court : « Gestion de main », pas sa traduction entre
+      // parenthèses. Une pastille se lit d'un coup d'œil.
+      label: shortTagName(t.name),
       emoji: t.emoji,
       filters: { typeIds: [t.id] },
+      category: t.category,
     }));
   const all = [...FIXED_ENVIES, ...tagEnvies];
   const activeKeys = new Set(

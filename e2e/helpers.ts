@@ -35,7 +35,6 @@ export async function ownerScreens() {
   return [
     "/",
     "/?view=table",
-    "/shelf",
     `/library/${gameId}`,
     `/nights/${nightId}`,
     "/listes",

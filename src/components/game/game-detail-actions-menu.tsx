@@ -11,7 +11,7 @@
 
 import { bggGameUrl } from "@/lib/price-search";
 import Link from "next/link";
-import { Edit, ExternalLink, LibraryBig, MoreHorizontal } from "lucide-react";
+import { Edit, ExternalLink, MoreHorizontal } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { DismissibleDetails } from "@/components/shared/dismissible-details";
 import {
@@ -79,15 +79,6 @@ export function GameDetailActionsMenu({
           <Edit />
           Éditer
         </Link>
-        {!isWishlist && !isParted ? (
-          <Link
-            href={`/shelf?jeu=${gameId}`}
-            className={buttonVariants({ variant: "outline", size: "default" })}
-          >
-            <LibraryBig />
-            Voir en étagère
-          </Link>
-        ) : null}
         {bggId != null ? (
           <a
             href={bggGameUrl(bggId)}

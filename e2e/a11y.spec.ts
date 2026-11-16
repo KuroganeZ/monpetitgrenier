@@ -32,7 +32,7 @@ async function audit(page: Page, label: string): Promise<string[]> {
   await expect(page).toHaveTitle(/\S/);
   // Les transitions de couleur (bouton qui vient d'être pressé…) doivent
   // être finies, sinon axe mesure une couleur intermédiaire. Les
-  // animations en boucle (chargement, poussière de l'étagère) ne
+  // animations en boucle (chargement) ne
   // finissent jamais : on les ignore.
   await page.waitForFunction(() =>
     document

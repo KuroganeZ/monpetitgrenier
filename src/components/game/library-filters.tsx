@@ -46,7 +46,6 @@ import {
   ArrowDownWideNarrow,
   ChevronDown,
   LayoutGrid,
-  LibraryBig,
   Rows3,
   Search,
   SlidersHorizontal,
@@ -78,7 +77,6 @@ import { cn } from "@/lib/utils";
 import {
   applyLibraryFilters,
   DEFAULT_LIBRARY_SORT,
-  libraryHref,
   type FilterFacet,
   type LibraryFilterValues,
   type LibrarySort,
@@ -103,7 +101,6 @@ const STATUS_CHIPS: Record<"owned" | "wishlist", string> = {
 const VIEW_LABELS = {
   grid: "Grille",
   table: "Liste",
-  shelf: "Étagère",
 } as const;
 
 // L'ordre des clés est celui du menu : le tri par défaut en premier.
@@ -302,6 +299,7 @@ export function LibraryFilters({
       players: number | null;
       maxDuration: number | null;
       maxComplexity: number | null;
+      minComplexity: number | null;
       minRating: number | null;
       tags: string[];
       hideExt: boolean;
@@ -334,6 +332,7 @@ export function LibraryFilters({
     if ("players" in next) apply("players", next.players);
     if ("maxDuration" in next) apply("maxDuration", next.maxDuration);
     if ("maxComplexity" in next) apply("maxComplexity", next.maxComplexity);
+    if ("minComplexity" in next) apply("minComplexity", next.minComplexity);
     if ("minRating" in next) apply("minRating", next.minRating);
     if ("tags" in next) apply("tags", next.tags);
     if ("hideExt" in next) apply("hideExt", next.hideExt);
@@ -424,6 +423,14 @@ export function LibraryFilters({
       label: `Complexité ≤ ${formatComplexity(initial.maxComplexity)}`,
       section: "complexity",
       onRemove: () => pushParams({ maxComplexity: null }),
+    });
+  }
+  if (initial.minComplexity != null) {
+    chips.push({
+      key: "minComplexity",
+      label: `Complexité ≥ ${formatComplexity(initial.minComplexity)}`,
+      section: "complexity",
+      onRemove: () => pushParams({ minComplexity: null }),
     });
   }
   if (initial.minRating != null) {
@@ -551,23 +558,12 @@ export function LibraryFilters({
           {sortSelect(initial.sort, (sort) => pushParams({ sort }))}
         </div>
 
-        {/* La vue dans un menu : trois boutons côte à côte prenaient une
-            ligne entière au téléphone. L'étagère est une page plein écran,
-            qui emporte la recherche et les filtres (elle ne range que la
-            collection, d'où le statut remis à « tout »). */}
+        {/* La vue dans un menu : des boutons côte à côte prenaient une
+            ligne entière au téléphone. */}
         <Select
           value={initial.view}
           onValueChange={(v: string | null) => {
-            if (v === "shelf") {
-              router.push(
-                libraryHref(
-                  { ...initial, q, view: "grid", status: "all" },
-                  "/shelf",
-                ),
-              );
-            } else if (v === "grid" || v === "table") {
-              pushParams({ view: v });
-            }
+            if (v === "grid" || v === "table") pushParams({ view: v });
           }}
           items={(Object.keys(VIEW_LABELS) as (keyof typeof VIEW_LABELS)[]).map(
             (v) => ({ value: v, label: VIEW_LABELS[v] }),
@@ -592,10 +588,6 @@ export function LibraryFilters({
             <SelectItem value="table">
               <Rows3 aria-hidden />
               {VIEW_LABELS.table}
-            </SelectItem>
-            <SelectItem value="shelf">
-              <LibraryBig aria-hidden />
-              {VIEW_LABELS.shelf}
             </SelectItem>
           </SelectContent>
         </Select>

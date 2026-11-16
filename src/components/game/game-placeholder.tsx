@@ -9,8 +9,7 @@
 import { cn } from "@/lib/utils";
 
 /** Hue 0-359 stable pour un nom donné (hash trivial, pas de crypto).
- *  Exporté : la vue étagère (/shelf) dérive la palette des boîtes du même
- *  hash — un jeu garde la même teinte partout. */
+ *  Un jeu garde la même teinte partout. */
 export function hueOf(name: string): number {
   let h = 0;
   for (let i = 0; i < name.length; i++) {

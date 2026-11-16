@@ -112,8 +112,7 @@
   /* Police du système : seuls quelques bouts de code en ligne l'utilisent. */
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   /* Archivo : tous les titres, en capitales étroites (voir h1 et
-     .font-heading plus bas). Fraunces ne sert plus qu'à la vue
-     « étagère » (shelf-view.tsx). */
+     .font-heading plus bas). */
   --font-heading: var(--font-archivo);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);

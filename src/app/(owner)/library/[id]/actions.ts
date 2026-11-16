@@ -417,7 +417,6 @@ function revalidatePartedSurfaces(gameId: string) {
   revalidatePath("/");
   revalidatePath("/listes");
   revalidatePath("/bilan");
-  revalidatePath("/shelf");
   revalidatePath(`/library/${gameId}`);
 }
 

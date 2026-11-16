@@ -52,8 +52,7 @@ export async function getPlayerAid(
  * en collection → pas partagés). Null si introuvable ou contenu invalide.
  */
 /**
- * Résumé des aides non vides, indexé par gameId : pitch (pour les taglines
- * de la vue étagère) + présence (pour proposer « Mode table »). Une seule
+ * Résumé des aides non vides, indexé par gameId : pitch (l'accroche du jeu) + présence (pour proposer « Mode table »). Une seule
  * requête pour toute la collection ; contenu invalide = ignoré (loggé par
  * les lecteurs complets, pas ici).
  */

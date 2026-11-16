@@ -61,6 +61,12 @@ export type LibraryFilterValues = {
   /** Complexité max — match si complexity ≤ N. */
   maxComplexity: number | null;
   /**
+   * Complexité min — match si complexity ≥ N. Posé par les envies de
+   * l'accueil (« Envie de réfléchir »), pas par le panneau « Filtres » :
+   * il se retire par sa pastille.
+   */
+  minComplexity: number | null;
+  /**
    * Note perso minimale, en étoiles entières (1..5) — match si la note,
    * stockée en demi-étoiles, vaut au moins N étoiles (rating ≥ 2N).
    */
@@ -140,6 +146,7 @@ export function parseLibraryFilters(
     players: readNumberParam(sp.players),
     maxDuration: readNumberParam(sp.maxDuration),
     maxComplexity: readNumberParam(sp.maxComplexity),
+    minComplexity: readNumberParam(sp.minComplexity),
     minRating: readNumberParam(sp.minRating),
     typeIds: readStringListParam(sp.tags),
     hideExtensions: readBoolParam(sp.hideExt),
@@ -211,6 +218,11 @@ export function applyLibraryFilters<G extends FilterableGame>(
     }
     if (f.maxComplexity != null) {
       if (g.complexity != null && g.complexity > f.maxComplexity) return false;
+    }
+    if (f.minComplexity != null) {
+      // Sans complexité connue = exclu : demander un jeu « costaud » veut
+      // dire « ceux dont on sait qu'ils le sont » (comme pour la note).
+      if (g.complexity == null || g.complexity < f.minComplexity) return false;
     }
     if (f.minRating != null) {
       // Pas de note = exclu quand on filtre par note (contrairement aux
@@ -375,6 +387,7 @@ export function hasActiveFilters(f: LibraryFilterValues): boolean {
     f.players != null ||
     f.maxDuration != null ||
     f.maxComplexity != null ||
+    f.minComplexity != null ||
     f.minRating != null ||
     f.typeIds.length > 0 ||
     f.hideExtensions
@@ -383,8 +396,9 @@ export function hasActiveFilters(f: LibraryFilterValues): boolean {
 
 /**
  * Les filtres réglés dans le panneau, remis à zéro : il ne reste que la
- * recherche et le segment Tout / Collection / Wishlist. Les jeux qui
- * passent ce premier tri sont ceux que le panneau compte.
+ * recherche, le segment Tout / Collection / Wishlist et la complexité
+ * minimale (que le panneau ne règle pas). Les jeux qui passent ce premier
+ * tri sont ceux que le panneau compte.
  */
 export function withoutPanelFilters(
   f: LibraryFilterValues,
@@ -431,12 +445,13 @@ export function toFilterFacets(games: FilterableGame[]): FilterFacet[] {
  * (tri « Mes préférés », tableau, tout) sont omises, comme le fait la barre de
  * filtres : une même vue a toujours la même adresse.
  */
-export function libraryHref(f: LibraryFilterValues, path = "/"): string {
+export function libraryHref(f: LibraryFilterValues): string {
   const sp = new URLSearchParams();
   if (f.q) sp.set("q", f.q);
   if (f.players != null) sp.set("players", String(f.players));
   if (f.maxDuration != null) sp.set("maxDuration", String(f.maxDuration));
   if (f.maxComplexity != null) sp.set("maxComplexity", String(f.maxComplexity));
+  if (f.minComplexity != null) sp.set("minComplexity", String(f.minComplexity));
   if (f.minRating != null) sp.set("minRating", String(f.minRating));
   if (f.typeIds.length > 0) sp.set("tags", f.typeIds.join(","));
   if (f.hideExtensions) sp.set("hideExt", "1");
@@ -445,7 +460,7 @@ export function libraryHref(f: LibraryFilterValues, path = "/"): string {
   if (f.view !== "table") sp.set("view", f.view);
   if (f.status !== "all") sp.set("status", f.status);
   const qs = sp.toString();
-  return qs ? `${path}?${qs}` : path;
+  return qs ? `/?${qs}` : "/";
 }
 
 /** Un filtre actif, son libellé, et les filtres une fois retiré. */
@@ -486,6 +501,13 @@ export function describeActiveFilters(
       key: "maxComplexity",
       label: `Complexité ≤ ${f.maxComplexity.toLocaleString("fr-FR")}`,
       without: { ...f, maxComplexity: null },
+    });
+  }
+  if (f.minComplexity != null) {
+    out.push({
+      key: "minComplexity",
+      label: `Complexité ≥ ${f.minComplexity.toLocaleString("fr-FR")}`,
+      without: { ...f, minComplexity: null },
     });
   }
   if (f.minRating != null) {

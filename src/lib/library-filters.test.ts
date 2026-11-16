@@ -85,6 +85,7 @@ describe("parseLibraryFilters", () => {
       players: null,
       maxDuration: null,
       maxComplexity: null,
+      minComplexity: null,
       minRating: null,
       typeIds: [],
       hideExtensions: false,
@@ -233,6 +234,16 @@ describe("applyLibraryFilters", () => {
     expect(res).toHaveLength(2);
   });
 
+  it("filtre par complexité min, et écarte les jeux sans complexité", () => {
+    const games = [
+      makeGame({ name: "Léger", complexity: 1.5 }),
+      makeGame({ name: "Costaud", complexity: 3.4 }),
+      makeGame({ name: "Inconnu", complexity: null }),
+    ];
+    const res = applyLibraryFilters(games, { ...defaults(), minComplexity: 3 });
+    expect(res.map((g) => g.name)).toEqual(["Costaud"]);
+  });
+
   it("filtre par tags en AND (tous requis)", () => {
     const games = [
       makeGame({ types: [makeTag("t1"), makeTag("t2")] }),
@@ -290,6 +301,7 @@ describe("hasActiveFilters", () => {
     expect(hasActiveFilters({ ...defaults(), players: 4 })).toBe(true);
     expect(hasActiveFilters({ ...defaults(), maxDuration: 60 })).toBe(true);
     expect(hasActiveFilters({ ...defaults(), maxComplexity: 3 })).toBe(true);
+    expect(hasActiveFilters({ ...defaults(), minComplexity: 3 })).toBe(true);
     expect(hasActiveFilters({ ...defaults(), minRating: 4 })).toBe(true);
     expect(hasActiveFilters({ ...defaults(), typeIds: ["t1"] })).toBe(true);
     expect(hasActiveFilters({ ...defaults(), hideExtensions: true })).toBe(
@@ -574,7 +586,6 @@ describe("toFilterFacets + withoutPanelFilters", () => {
 describe("libraryHref", () => {
   it("omet les valeurs par défaut", () => {
     expect(libraryHref(defaults())).toBe("/");
-    expect(libraryHref(defaults(), "/shelf")).toBe("/shelf");
   });
 
   it("écrit le tri alphabétique, qui n'est plus le défaut", () => {
@@ -587,6 +598,7 @@ describe("libraryHref", () => {
       q: "azul",
       players: 4,
       maxComplexity: 2.5,
+      minComplexity: null,
       typeIds: ["coop", "famille"],
       hideExtensions: true,
       sort: "dormance",
@@ -609,6 +621,7 @@ describe("describeActiveFilters", () => {
       q: "root",
       players: 1,
       maxComplexity: 2.5,
+      minComplexity: null,
       typeIds: ["coop", "inconnu"],
     };
     const active = describeActiveFilters(f, tags);

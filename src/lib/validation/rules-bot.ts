@@ -20,6 +20,9 @@ export const rulesBotQuestionSchema = z.object({
       }),
     )
     .max(BOT_MAX_HISTORY * 2),
+  // Joindre aussi la vidéo de règles du jeu : plus lent, et compté dans le
+  // quota vidéo du fournisseur. Sans livret, la vidéo est jointe d'office.
+  withVideo: z.boolean().optional(),
 });
 
 export type RulesBotQuestion = z.infer<typeof rulesBotQuestionSchema>;

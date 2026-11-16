@@ -9,7 +9,14 @@ import { getPlayerAid } from "@/server/player-aid";
 import { PlayerAidEditor } from "@/components/player-aid/player-aid-editor";
 import { RulebookManager } from "@/components/player-aid/rulebook-manager";
 import { listRulebooks } from "@/server/rulebooks";
-import { deleteRulebookAction, savePlayerAidAction } from "./actions";
+import { listGameVideos } from "@/server/game-videos";
+import { isRulesBotConfigured } from "@/server/rules-bot";
+import { pickBotVideo } from "@/lib/rules-bot";
+import {
+  deleteRulebookAction,
+  draftPlayerAidAction,
+  savePlayerAidAction,
+} from "./actions";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -20,7 +27,19 @@ export default async function EditPlayerAidPage({ params }: Props) {
 
   const result = await getPlayerAid(game.id);
   const aid = result?.aid ?? null;
-  const rulebooks = await listRulebooks(game.id);
+  const [rulebooks, videos] = await Promise.all([
+    listRulebooks(game.id),
+    listGameVideos(game.id),
+  ]);
+  // Ce que le bot peut lire pour rédiger un brouillon : les livrets, sinon
+  // la vidéo de règles. null = pas de bot, ou rien à lui faire lire.
+  const draftSource = !isRulesBotConfigured()
+    ? null
+    : rulebooks.length > 0
+      ? "livret"
+      : pickBotVideo(videos)
+        ? "video"
+        : null;
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
@@ -38,12 +57,15 @@ export default async function EditPlayerAidPage({ params }: Props) {
         aid={aid}
         action={savePlayerAidAction}
         hasRulebook={rulebooks.length > 0}
+        draftSource={draftSource}
+        draftAction={draftPlayerAidAction}
       />
 
       <RulebookManager
         gameId={game.id}
         rulebooks={rulebooks}
         deleteAction={deleteRulebookAction}
+        canDraft={isRulesBotConfigured()}
       />
     </div>
   );

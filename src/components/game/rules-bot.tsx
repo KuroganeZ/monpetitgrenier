@@ -1,6 +1,8 @@
 // Le bot de règles, dans l'onglet « Règles » d'un jeu : une discussion où
 // l'on pose ses questions en cours de partie. Il répond d'après les
 // livrets (PDF), les règles maison et l'aide de jeu, en citant la page.
+// Si le jeu a une vidéo de règles, on peut la lui faire regarder aussi
+// (case à cocher : c'est plus lent) ; sans livret, il n'a qu'elle.
 //
 // La discussion vit dans la page : rien n'est enregistré, elle s'efface en
 // quittant la fiche. Chaque question renvoie les échanges précédents au
@@ -20,19 +22,27 @@ type Props = {
   gameId: string;
   gameName: string;
   hasRulebook: boolean;
+  /** Le jeu a une vidéo de règles que le bot peut regarder. */
+  hasVideo: boolean;
   /** Où ajouter un livret, quand le jeu n'en a pas. */
   addRulebookHref: string;
-  action: (input: { gameId: string; question: string; history: BotTurn[] }) => Promise<
-    { ok: true; answer: string; rulebookCount: number } | { ok: false; error: string }
-  >;
+  action: (input: {
+    gameId: string;
+    question: string;
+    history: BotTurn[];
+    withVideo: boolean;
+  }) => Promise<{ ok: true; answer: string } | { ok: false; error: string }>;
 };
 
 const EXAMPLES = ["Comment on met en place ?", "Que fait-on à son tour ?", "Comment compte-t-on les points ?"];
 
-export function RulesBot({ gameId, gameName, hasRulebook, addRulebookHref, action }: Props) {
+export function RulesBot({ gameId, gameName, hasRulebook, hasVideo, addRulebookHref, action }: Props) {
   const [turns, setTurns] = useState<BotTurn[]>([]);
   const [question, setQuestion] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Sans livret, la vidéo est la seule source : jointe d'office.
+  const [withVideo, setWithVideo] = useState(false);
+  const useVideo = hasVideo && (withVideo || !hasRulebook);
   const [pending, startTransition] = useTransition();
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -49,7 +59,7 @@ export function RulesBot({ gameId, gameName, hasRulebook, addRulebookHref, actio
     setQuestion("");
     setError(null);
     startTransition(async () => {
-      const result = await action({ gameId, question: q, history });
+      const result = await action({ gameId, question: q, history, withVideo: useVideo });
       if (result.ok) {
         setTurns((t) => [...t, { role: "bot", text: result.answer }]);
       } else {
@@ -86,12 +96,12 @@ export function RulesBot({ gameId, gameName, hasRulebook, addRulebookHref, actio
         ) : null}
       </div>
 
-      {!hasRulebook ? (
+      {!hasRulebook && !hasVideo ? (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed p-4">
           <BookMarked className="size-5 shrink-0 text-muted-foreground" aria-hidden />
           <p className="min-w-40 flex-1 text-sm text-muted-foreground">
-            Le bot répond d&apos;après le livret de règles. Ajoute le PDF de {gameName} pour
-            lui poser tes questions.
+            Le bot répond d&apos;après le livret de règles. Ajoute le PDF de {gameName} (ou
+            une vidéo de règles, plus bas) pour lui poser tes questions.
           </p>
           <Link href={addRulebookHref} className="text-sm font-medium underline underline-offset-4">
             Ajouter un livret
@@ -102,8 +112,10 @@ export function RulesBot({ gameId, gameName, hasRulebook, addRulebookHref, actio
           {turns.length === 0 ? (
             <div className="space-y-2">
               <p className="text-sm text-muted-foreground">
-                Le bot lit le livret de {gameName}, tes règles maison et l&apos;aide de jeu, et
-                cite la page. La discussion s&apos;efface en quittant la fiche.
+                {hasRulebook
+                  ? `Le bot lit le livret de ${gameName}, tes règles maison et l'aide de jeu, et cite la page.`
+                  : `Pas de livret : le bot regarde la vidéo de règles de ${gameName} et cite le minutage. C'est plus lent, et moins sûr qu'un livret.`}{" "}
+                La discussion s&apos;efface en quittant la fiche.
               </p>
               <div className="flex flex-wrap gap-2">
                 {EXAMPLES.map((ex) => (
@@ -138,7 +150,7 @@ export function RulesBot({ gameId, gameName, hasRulebook, addRulebookHref, actio
               {pending ? (
                 <li className="mr-4 flex items-center gap-2 rounded-2xl border border-paper-edge bg-paper px-3.5 py-2.5 text-sm text-paper-muted">
                   <Loader2 className="size-4 animate-spin" aria-hidden />
-                  Le bot relit le livret…
+                  {useVideo ? "Le bot regarde la vidéo, patiente un peu…" : "Le bot relit le livret…"}
                 </li>
               ) : null}
             </ol>
@@ -149,6 +161,18 @@ export function RulesBot({ gameId, gameName, hasRulebook, addRulebookHref, actio
             <p role="alert" className="text-sm text-destructive">
               {error}
             </p>
+          ) : null}
+
+          {hasRulebook && hasVideo ? (
+            <label className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={withVideo}
+                onChange={(e) => setWithVideo(e.target.checked)}
+                className="size-4 accent-primary"
+              />
+              Regarder aussi la vidéo de règles (plus lent)
+            </label>
           ) : null}
 
           <form

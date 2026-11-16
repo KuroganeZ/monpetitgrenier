@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOT_MAX_HISTORY, buildQuestionText, extractAnswer } from "./rules-bot";
+import { BOT_MAX_HISTORY, buildQuestionText, extractAnswer, pickBotVideo } from "./rules-bot";
 
 describe("buildQuestionText", () => {
   const base = {
@@ -32,6 +32,13 @@ describe("buildQuestionText", () => {
     expect(text).toContain("Joueur : Qui commence ?\nArbitre : Le plus jeune (livret, p. 3).");
   });
 
+  it("annonce la vidéo jointe, seulement s'il y en a une", () => {
+    expect(buildQuestionText(base)).not.toContain("Vidéo de règles jointe");
+    expect(buildQuestionText({ ...base, videoTitle: "Root en 10 min" })).toContain(
+      "Vidéo de règles jointe : Root en 10 min",
+    );
+  });
+
   it("ne garde que les derniers échanges", () => {
     const history = Array.from({ length: BOT_MAX_HISTORY + 4 }, (_, i) => ({
       role: "user" as const,
@@ -40,6 +47,32 @@ describe("buildQuestionText", () => {
     const text = buildQuestionText({ ...base, history });
     expect(text).not.toContain("Joueur : q3\n");
     expect(text).toContain("Joueur : q4");
+  });
+});
+
+describe("pickBotVideo", () => {
+  const V = "dQw4w9WgXcQ";
+
+  it("prend la première vraie vidéo, sans sa playlist", () => {
+    expect(
+      pickBotVideo([
+        { url: "https://www.youtube.com/playlist?list=PL1234567890abc", title: "Playlist" },
+        { url: `https://youtu.be/${V}?list=PL1234567890abc`, title: " Explication " },
+      ]),
+    ).toEqual({ url: `https://www.youtube.com/watch?v=${V}`, title: "Explication" });
+  });
+
+  it("donne un titre par défaut", () => {
+    expect(pickBotVideo([{ url: `https://www.youtube.com/watch?v=${V}`, title: null }])?.title).toBe(
+      "Vidéo de règles",
+    );
+  });
+
+  it("rend null sans vidéo jointe possible", () => {
+    expect(pickBotVideo([])).toBeNull();
+    expect(
+      pickBotVideo([{ url: "https://www.youtube.com/playlist?list=PL1234567890abc", title: null }]),
+    ).toBeNull();
   });
 });
 

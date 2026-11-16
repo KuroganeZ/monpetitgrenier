@@ -21,8 +21,10 @@ import {
   HelpCircle,
   Lightbulb,
   ListOrdered,
+  Loader2,
   Plus,
   Shapes,
+  Sparkles,
   Trash2,
   Trophy,
   Upload,
@@ -34,6 +36,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { mergeAidDraft } from "@/lib/aid-draft";
 import { aidToTemplate, templateFileName } from "@/lib/player-aid-template";
 import {
   Select,
@@ -50,6 +53,9 @@ import {
 } from "@/lib/validation/player-aid";
 
 type SaveResult = { ok: true } | { ok: false; error: string };
+type DraftResult =
+  | { ok: true; draft: PlayerAid; source: "livret" | "video" }
+  | { ok: false; error: string };
 
 type FormValues = {
   pitch: string;
@@ -267,6 +273,8 @@ export function PlayerAidEditor({
   aid,
   action,
   hasRulebook,
+  draftSource,
+  draftAction,
 }: {
   gameId: string;
   gameName: string;
@@ -274,6 +282,9 @@ export function PlayerAidEditor({
   /** Sans livret, demander une page n'aurait aucun sens. */
   hasRulebook: boolean;
   action: (gameId: string, payload: PlayerAid) => Promise<SaveResult>;
+  /** Ce que le bot lirait pour un brouillon. null = pas de brouillon. */
+  draftSource: "livret" | "video" | null;
+  draftAction: (gameId: string) => Promise<DraftResult>;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -313,6 +324,38 @@ export function PlayerAidEditor({
     } catch {
       toast.error("Fichier invalide : JSON attendu au format d'une aide de jeu.");
     }
+  }
+
+  const [isDrafting, startDrafting] = useTransition();
+  // Après un brouillon : le rappel « relis avant d'enregistrer ».
+  const [drafted, setDrafted] = useState(false);
+
+  /**
+   * Fait rédiger un brouillon par le bot et le pose dans le formulaire,
+   * sans rien écraser : seuls les champs et les listes vides sont remplis
+   * (cf. mergeAidDraft). Rien n'est enregistré.
+   */
+  function onDraft() {
+    startDrafting(async () => {
+      const result = await draftAction(gameId);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      const current = playerAidSchema.parse(toPayload(form.getValues(), base));
+      const { aid: merged, filled } = mergeAidDraft(current, result.draft);
+      if (filled === 0) {
+        toast.info("Rien à ajouter : toutes les fiches sont déjà remplies.");
+        return;
+      }
+      setBase(merged);
+      form.reset(toDefaults(merged));
+      setDrafted(true);
+      setOpenCard("explain");
+      toast.success(
+        `Brouillon posé (${filled} rubrique${filled > 1 ? "s" : ""} remplie${filled > 1 ? "s" : ""}). Relis, puis enregistre.`,
+      );
+    });
   }
 
   const setup = useFieldArray({ control, name: "setup" });
@@ -387,6 +430,38 @@ export function PlayerAidEditor({
           Ouvre une fiche, remplis-la, passe à la suivante. Celles que tu laisses
           vides n&apos;apparaîtront pas à la table.
         </p>
+
+        {draftSource ? (
+          <div className="mt-3 rounded-xl border border-mustard-300 bg-mustard-50 p-3 dark:border-mustard-300/35 dark:bg-mustard-300/10">
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="min-w-48 flex-1 text-sm text-mustard-900 dark:text-mustard-200">
+                {draftSource === "livret"
+                  ? "Le bot peut lire le livret et remplir les fiches encore vides."
+                  : "Pas de livret : le bot peut regarder la vidéo de règles et remplir les fiches encore vides."}{" "}
+                Ce que tu as déjà écrit n&apos;est jamais remplacé.
+              </p>
+              <Button type="button" onClick={onDraft} disabled={isDrafting}>
+                {isDrafting ? <Loader2 className="animate-spin" /> : <Sparkles />}
+                {isDrafting
+                  ? "Le bot lit, une à deux minutes…"
+                  : draftSource === "livret"
+                    ? "Pré-remplir depuis le livret"
+                    : "Pré-remplir depuis la vidéo"}
+              </Button>
+            </div>
+            {drafted ? (
+              <p
+                role="status"
+                className="mt-2 flex items-start gap-1.5 text-sm font-medium text-mustard-900 dark:text-mustard-200"
+              >
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                Brouillon non enregistré. Le bot peut se tromper : relis chaque
+                fiche{hasRulebook ? " (la page du livret est indiquée)" : ""},
+                corrige, puis enregistre.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
         <div className="mt-3 flex flex-wrap gap-2">
           <input

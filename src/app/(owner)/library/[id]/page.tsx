@@ -31,6 +31,7 @@ import { formatFullDate } from "@/lib/format-date";
 import { buildHref, parseGameTab } from "@/lib/game-detail-tabs";
 import { RulesBot } from "@/components/game/rules-bot";
 import { isRulesBotConfigured } from "@/server/rules-bot";
+import { pickBotVideo } from "@/lib/rules-bot";
 import {
   askRulesBotAction,
   addGameVideoAction,
@@ -192,6 +193,7 @@ export default async function LibraryGameDetailPage({
               gameId={game.id}
               gameName={game.name}
               hasRulebook={rulebooks.length > 0}
+              hasVideo={pickBotVideo(videos) !== null}
               addRulebookHref={editAidHref}
               action={askRulesBotAction}
             />

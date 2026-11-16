@@ -25,6 +25,7 @@
 import Link from "next/link";
 import {
   BookmarkPlus,
+  Check,
   Download,
   Library,
   PackagePlus,
@@ -58,6 +59,7 @@ import { SpotlightCard } from "@/components/library/spotlight-card";
 import { TonightResults } from "@/components/library/tonight-results";
 import { TonightSheet } from "@/components/library/tonight-sheet";
 import { buildEnvies, countIncomplete } from "@/lib/envies";
+import { typeSoftColorClasses } from "@/lib/type-colors";
 import {
   applyLibraryFilters,
   DEFAULT_LIBRARY_SORT,
@@ -318,7 +320,13 @@ export default async function LudothequePage({ searchParams }: Props) {
           {/* La question d'abord, tant qu'on ne cherche rien : c'est elle
               qu'on se pose en ouvrant l'app. */}
           <h1 className="text-title">
-            {discovery && spotlight ? "Ce soir, on sort quoi ?" : "Ma ludothèque"}
+            {discovery && spotlight ? (
+              <>
+                Ce soir, on sort <span className="text-primary">quoi ?</span>
+              </>
+            ) : (
+              "Ma ludothèque"
+            )}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground tabular-nums">
             {hasAnyFilter || filters.status !== "all"
@@ -395,7 +403,9 @@ export default async function LudothequePage({ searchParams }: Props) {
               <p className="mt-0.5 text-sm text-muted-foreground">
                 Combine les envies, ou laisse l&apos;app choisir.
               </p>
-              <ul className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden">
+              {/* Au téléphone la rangée défile : le fondu à droite le dit
+                  (un masque, pour ne pas dépendre de la couleur du fond). */}
+              <ul className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pr-12 pb-1 [mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)] [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 md:[mask-image:none] [&::-webkit-scrollbar]:hidden">
                 {discovery ? (
                   <li className="shrink-0">
                     <TonightSheet
@@ -414,17 +424,27 @@ export default async function LudothequePage({ searchParams }: Props) {
                       aria-current={e.active ? "true" : undefined}
                       title={e.active ? "Retirer cette envie" : undefined}
                       className={cn(
-                        buttonVariants({ variant: e.active ? "secondary" : "outline" }),
+                        buttonVariants({ variant: "outline" }),
                         "h-11 rounded-full md:h-9",
-                        e.active && "border-2 border-ink dark:border-foreground/40",
+                        // Posée : un aplat d'encre et une coche. La forme
+                        // dit l'état, pas la teinte.
+                        e.active
+                          ? "border-ink bg-ink text-ink-foreground hover:bg-ink/90 hover:text-ink-foreground dark:border-foreground dark:bg-foreground dark:text-background dark:hover:bg-foreground/90 dark:hover:text-background"
+                          : // Au repos, une envie qui est un tag prend la
+                            // teinte de sa catégorie ; les autres restent
+                            // sur papier.
+                            e.category
+                            ? typeSoftColorClasses(e.category)
+                            : null,
                       )}
                     >
+                      {e.active ? (
+                        <Check className="size-3.5" strokeWidth={3} aria-hidden />
+                      ) : null}
                       {e.emoji ? <span aria-hidden>{e.emoji}</span> : null}
                       {e.label}
-                      {e.active ? (
-                        <X className="size-3.5" aria-hidden />
-                      ) : (
-                        <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                      {e.active ? null : (
+                        <span className="text-xs font-normal opacity-70 tabular-nums">
                           {e.count}
                         </span>
                       )}
@@ -694,7 +714,18 @@ export default async function LudothequePage({ searchParams }: Props) {
                           {/* Intertitre collé en haut de l'écran pendant qu'on
                               parcourt sa section (sous l'encoche en mode app).
                               Le toucher replie ou déplie la section. */}
-                          <h3 className="sticky top-[calc(env(safe-area-inset-top)+4rem)] z-10 -mx-4 bg-ground/95 font-heading text-lg font-extrabold">
+                          {/* Les groupes notés portent un bandeau moutarde
+                              clair : la moutarde, c'est la note (les
+                              étoiles). « En attente du verdict » reste sur
+                              le fond de la page. */}
+                          <h3
+                            className={cn(
+                              "sticky top-[calc(env(safe-area-inset-top)+4rem)] z-10 -mx-4 font-heading text-lg font-extrabold",
+                              group.tier != null
+                                ? "bg-mustard-100 dark:bg-mustard-300/15"
+                                : "bg-ground/95",
+                            )}
+                          >
                             <FoldToggle
                               groupKey={group.key}
                               className="flex min-h-10 w-full items-baseline gap-2 px-4 py-1.5"
@@ -722,6 +753,13 @@ export default async function LudothequePage({ searchParams }: Props) {
                                   game={g}
                                   playCount={playCount(g.id)}
                                   neverPlayed={!g.wishlist && neverPlayed(g.id)}
+                                  // Dans la collection, c'est le compteur
+                                  // de parties qui marque les jeux déjà
+                                  // sortis : l'autocollant « À jouer », sur
+                                  // presque toutes les boîtes, ne signalait
+                                  // plus rien. Il reste au rayon « À
+                                  // ressortir ».
+                                  quietNeverPlayed
                                   hideRating={group.tier != null}
                                 />
                               ))}

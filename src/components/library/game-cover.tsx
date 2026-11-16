@@ -13,6 +13,7 @@
 //
 // Server Component : un simple lien, aucun JavaScript.
 
+import type { GameTypeCategory } from "@prisma/client";
 import { formatStars } from "@/lib/rating";
 import Link from "next/link";
 import {
@@ -28,6 +29,7 @@ import {
 } from "lucide-react";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
+import { TagList } from "@/components/game/tag-list";
 import { Badge } from "@/components/ui/badge";
 import {
   formatDurationWords,
@@ -53,6 +55,13 @@ export type CoverGame = {
   loans?: { player: { name: string } }[];
   /** Ma note (1 à 10) : affichée en étoiles sur un jeton de papier. */
   personalNote?: { rating: number | null } | null;
+  /** Les tags du jeu : le premier s'affiche en pied de carte. */
+  types?: {
+    id: string;
+    name: string;
+    category: GameTypeCategory;
+    emoji: string | null;
+  }[];
 };
 
 type Props = {
@@ -61,6 +70,12 @@ type Props = {
   playCount: number;
   /** Jamais joué : le jeu porte l'étiquette « À jouer ». */
   neverPlayed: boolean;
+  /**
+   * Jamais joué, mais sans autocollant : l'information reste pour le
+   * lecteur d'écran. Dans la collection, où presque toutes les boîtes le
+   * porteraient, c'est l'absence du compteur de parties qui le dit.
+   */
+  quietNeverPlayed?: boolean;
   /**
    * Étiquette posée sur la couverture à la place de « À jouer », par
    * exemple « 8 mois » sur l'étagère « À tester ».
@@ -80,6 +95,7 @@ export function GameCover({
   game,
   playCount,
   neverPlayed,
+  quietNeverPlayed = false,
   badge,
   hideRating = false,
   href: hrefOverride,
@@ -179,6 +195,8 @@ export function GameCover({
               <Hourglass aria-hidden />
               {badge}
             </Badge>
+          ) : neverPlayed && quietNeverPlayed ? (
+            <span className="sr-only">Jamais sorti</span>
           ) : neverPlayed ? (
             // Jamais sorti de sa boîte : l'étiquette moutarde se repère d'un
             // coup d'œil. « À jouer » tient sur une boîte de téléphone ; le
@@ -240,6 +258,11 @@ export function GameCover({
               </li>
             ) : null}
           </ul>
+          {/* Un seul tag, court : celui de la première catégorie (le type
+              de jeu), puis « +N ». La teinte dit la catégorie. */}
+          {game.types && game.types.length > 0 ? (
+            <TagList tags={game.types} max={1} size="sm" nowrap />
+          ) : null}
           {level || playCount > 0 ? (
             <p className="mt-auto flex items-center justify-between gap-1 pt-0.5 text-[11px] leading-4 font-bold">
               {level ? (
@@ -251,7 +274,9 @@ export function GameCover({
               )}
               {playCount > 0 ? (
                 <span
-                  className="shrink-0 rounded-sm bg-paper-foreground px-1 text-paper tabular-nums"
+                  // En moutarde : ce jeu est déjà sorti. Cerné d'encre
+                  // comme les autres autocollants.
+                  className="shrink-0 rounded-sm border border-ink bg-mustard-300 px-1 text-ink tabular-nums"
                   aria-label={`${playCount} partie${playCount > 1 ? "s" : ""}`}
                 >
                   ×{playCount}

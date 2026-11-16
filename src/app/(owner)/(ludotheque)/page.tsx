@@ -7,8 +7,10 @@
 //   1. « Ce soir, on sort quoi ? » et un jeu mis en avant (lib/spotlight) ;
 //   2. la prochaine soirée, en billet (s'il y en a une), et « Ce soir ? » :
 //      trois questions, et la ludothèque se trie pour ce soir (?soir=1…) ;
-//   3. des rayons par situation, qu'on fait défiler du pouce : « À ressortir »
-//      (les jeux qui dorment) et « Vite fait, 30 min max » ;
+//   3. les envies, des raccourcis vers la collection déjà filtrée (« En
+//      30 min », « À 2 », « Envie de réfléchir »… cf. lib/envies), puis le
+//      rayon « À ressortir » (les jeux qui dorment), qu'on fait défiler
+//      du pouce ;
 //   4. toute la collection, en cartes, avec recherche et filtres.
 // Les rayons montrent des jeux dès le premier écran : avant, deux
 // intertitres et une barre d'outils les repoussaient sous la ligne de
@@ -54,6 +56,7 @@ import { NextNightTicket } from "@/components/library/next-night-ticket";
 import { SpotlightCard } from "@/components/library/spotlight-card";
 import { TonightResults } from "@/components/library/tonight-results";
 import { TonightSheet } from "@/components/library/tonight-sheet";
+import { buildEnvies } from "@/lib/envies";
 import {
   applyLibraryFilters,
   DEFAULT_LIBRARY_SORT,
@@ -102,10 +105,8 @@ export const metadata = {
   title: "Ma ludothèque — Mon Petit Grenier",
 };
 
-/** Cartes par rayon (« À ressortir », « Vite fait »). */
+/** Cartes du rayon « À ressortir ». */
 const SHELF_COUNT = 8;
-/** Durée maximale d'un jeu « vite fait », en minutes. */
-const QUICK_MINUTES = 30;
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -198,18 +199,8 @@ export default async function LudothequePage({ searchParams }: Props) {
   const onShelf = owned.filter(
     (g) => g.parentGameId == null && g.loans.length === 0,
   );
-  // Rayon « Vite fait » : 30 minutes au plus, les mieux notés d'abord.
-  const quick = onShelf
-    .filter((g) => {
-      const d = g.durationMax ?? g.durationMin;
-      return d != null && d <= QUICK_MINUTES;
-    })
-    .sort(
-      (a, b) =>
-        (b.personalNote?.rating ?? 0) - (a.personalNote?.rating ?? 0) ||
-        a.name.localeCompare(b.name, "fr"),
-    );
-  const quickShelf = quick.slice(0, SHELF_COUNT);
+  // Les envies : des raccourcis vers la collection déjà filtrée.
+  const envies = discovery ? buildEnvies(allGames, allTypes, filters) : [];
   // Le jeu mis en avant : un des mieux notés parmi ceux qui ne sont pas
   // sortis récemment. Server Component : rendu par requête, lire l'heure
   // ici est correct.
@@ -246,7 +237,7 @@ export default async function LudothequePage({ searchParams }: Props) {
   // affichée (appui long). Construit côté serveur : le composant client ne
   // reçoit que ces quelques champs, pas les fiches entières.
   const quickGames: Record<string, QuickGame> = {};
-  for (const g of [...displayGames, ...revive, ...quickShelf]) {
+  for (const g of [...displayGames, ...revive]) {
     const duration = formatDuration(g.durationMin, g.durationMax);
     quickGames[g.id] = {
       id: g.id,
@@ -407,6 +398,33 @@ export default async function LudothequePage({ searchParams }: Props) {
             </div>
           ) : null}
 
+          {/* Les envies : un toucher, et la collection se filtre. Elles
+              défilent du pouce au téléphone, s'enroulent dès la tablette. */}
+          {envies.length > 0 ? (
+            <nav aria-label="Une envie ?">
+              <h2 className="font-heading text-xl font-extrabold">Une envie ?</h2>
+              <ul className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden">
+                {envies.map((e) => (
+                  <li key={e.key} className="shrink-0">
+                    <Link
+                      href={libraryHref(e.target)}
+                      className={cn(
+                        buttonVariants({ variant: "outline" }),
+                        "h-11 rounded-full md:h-9",
+                      )}
+                    >
+                      {e.emoji ? <span aria-hidden>{e.emoji}</span> : null}
+                      {e.label}
+                      <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                        {e.count}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : null}
+
           {discovery && owned.length > 0 && challenge ? (
             <ChallengeTeaser challenge={challenge} />
           ) : null}
@@ -468,31 +486,6 @@ export default async function LudothequePage({ searchParams }: Props) {
                     />
                   );
                 })}
-              </CoverQuickActions>
-            </Shelf>
-          ) : null}
-
-          {discovery && quickShelf.length > 0 ? (
-            <Shelf
-              title={`Vite fait, ${QUICK_MINUTES} min max`}
-              count={quick.length}
-              href={libraryHref({ ...filters, maxDuration: QUICK_MINUTES })}
-            >
-              <CoverQuickActions
-                games={quickGames}
-                nextNight={quickNight}
-                proposeAction={proposeGameAction}
-                className={SHELF_ROW}
-              >
-                {quickShelf.map((g) => (
-                  <GameCover
-                    key={g.id}
-                    game={g}
-                    playCount={playCount(g.id)}
-                    neverPlayed={neverPlayed(g.id)}
-                    className={SHELF_CARD}
-                  />
-                ))}
               </CoverQuickActions>
             </Shelf>
           ) : null}

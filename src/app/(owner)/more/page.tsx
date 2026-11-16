@@ -8,6 +8,7 @@ import {
   ChevronRight,
   History,
   Lightbulb,
+  MapPin,
   ListChecks,
   LogOut,
   Settings,
@@ -23,6 +24,11 @@ import { Button } from "@/components/ui/button";
 const LINKS = [
   { href: "/listes", label: "Mes listes", icon: ListChecks },
   { href: "/tri", label: "Noter mes jeux", icon: Star },
+  {
+    href: "/?sort=rangement&view=grid&status=owned",
+    label: "Où sont mes jeux ?",
+    icon: MapPin,
+  },
   { href: "/bilan", label: "Bilan", icon: Lightbulb },
   { href: "/defis", label: "Défis", icon: Target },
   { href: "/leaderboard", label: "Classements", icon: Trophy },

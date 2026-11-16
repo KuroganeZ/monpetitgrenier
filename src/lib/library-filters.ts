@@ -52,7 +52,7 @@ export type PlayStatsByGame = Map<
 
 /** Valeurs des filtres + état d'affichage de la bibliothèque/wishlist. */
 export type LibraryFilterValues = {
-  /** Recherche texte (nom, description, éditeur, designer). */
+  /** Recherche texte (nom, description, éditeur, designer, rangement). */
   q: string;
   /** Nombre de joueurs cible — match si minPlayers ≤ N ≤ maxPlayers. */
   players: number | null;
@@ -178,6 +178,8 @@ export type FilterableGame = {
   description?: string | null;
   publisher?: string | null;
   designer?: string | null;
+  /** Lieu de rangement : chercher « salon » trouve ce qui y est rangé. */
+  storageLocation?: string | null;
   wishlist: boolean;
   minPlayers: number;
   maxPlayers: number;
@@ -219,7 +221,13 @@ export function applyLibraryFilters<G extends FilterableGame>(
     // pour gain marginal sur une biblio FR de jeux étiquetés "à la main").
     if (f.q) {
       const needle = f.q.toLowerCase();
-      const haystack = [g.name, g.description, g.publisher, g.designer]
+      const haystack = [
+        g.name,
+        g.description,
+        g.publisher,
+        g.designer,
+        g.storageLocation,
+      ]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();

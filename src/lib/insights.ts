@@ -22,6 +22,12 @@ export type InsightGame = {
   playCount: number;
   /** Déjà joué avant le journal (sans date, sans partie comptée). */
   playedBefore?: boolean;
+  /** Date de la dernière partie du journal, si le jeu est sorti. */
+  lastPlayedAt?: Date | null;
+  /** Date d'entrée dans la collection. */
+  addedAt?: Date;
+  /** Note perso en demi-étoiles (1..10), null si non noté. */
+  rating?: number | null;
 };
 
 export type Insight = {
@@ -31,6 +37,7 @@ export type Insight = {
     | "meilleur-investissement"
     | "rythme"
     | "style-delaisse"
+    | "collection-dormante"
     | "collection-exploree";
   /** Ton de l'observation : positif, neutre, ou invitation à agir. */
   tone: "positif" | "neutre" | "action";
@@ -165,6 +172,24 @@ export function computeInsights(
     });
   }
 
+  // ── Part de la collection qui n'est pas sortie depuis un an ──────────
+  // Parmi les jeux qu'on a depuis au moins un an : ceux qu'on vient
+  // d'acheter n'ont pas eu le temps de dormir.
+  const yearAgo = now.getTime() - YEAR_MS;
+  const longOwned = games.filter((g) => g.addedAt && g.addedAt.getTime() <= yearAgo);
+  if (longOwned.length >= MIN_COLLECTION) {
+    const asleep = longOwned.filter((g) => isAsleep(g, yearAgo));
+    const share = Math.round((asleep.length / longOwned.length) * 100);
+    if (share >= 25) {
+      out.push({
+        id: "collection-dormante",
+        tone: "action",
+        title: `${share} % de tes jeux ne sont pas sortis depuis un an`,
+        detail: `${asleep.length} jeu${asleep.length > 1 ? "x" : ""} sur les ${longOwned.length} que tu as depuis plus d'un an. Voir plus bas ceux qui pourraient partir.`,
+      });
+    }
+  }
+
   // ── Part de la collection réellement explorée ────────────────────────
   const ratio = Math.round((played.length / games.length) * 100);
   out.push({
@@ -187,4 +212,89 @@ function countPlaysBetween(
     const t = d.getTime();
     return t >= from && t < to;
   }).length;
+}
+
+const YEAR_MS = 365 * 86_400_000;
+
+/** Pas sorti depuis `since` (ms) : jamais joué, ou dernière partie avant. */
+function isAsleep(g: InsightGame, since: number): boolean {
+  return g.lastPlayedAt ? g.lastPlayedAt.getTime() < since : true;
+}
+
+/** « 14 mois », « 2 ans ». */
+function monthsOrYears(ms: number): string {
+  const months = Math.floor(ms / (30 * 86_400_000));
+  if (months < 24) return `${months} mois`;
+  return `${Math.floor(months / 12)} ans`;
+}
+
+export type PartingCandidate = {
+  id: string;
+  name: string;
+  /** Pourquoi lui : « Jamais sorti en 14 mois », « Noté 2★, pas sorti depuis 2 ans ». */
+  reason: string;
+  /** Prix d'achat, si saisi : ce qu'une revente pourrait en partie rendre. */
+  priceCents: number | null;
+};
+
+/** En demi-étoiles : à partir de 4★, on ne propose jamais de s'en séparer. */
+const KEEP_RATING = 8;
+/** En demi-étoiles : 2,5★ et moins, le jeu n'a pas convaincu. */
+const LOW_RATING = 5;
+
+/**
+ * Les jeux qui pourraient quitter la collection : possédés depuis plus
+ * d'un an, et soit jamais sortis, soit pas sortis depuis un an, soit mal
+ * notés. Jamais un jeu noté 4★ ou plus : celui-là, on l'aime, même s'il
+ * dort. Les plus anciens sommeils d'abord, 8 au plus.
+ *
+ * Une suggestion, pas un verdict : la décision reste sur la fiche du jeu
+ * (« Je m'en suis séparé »).
+ */
+export function partingCandidates(
+  games: InsightGame[],
+  now: Date = new Date(),
+  max = 8,
+): PartingCandidate[] {
+  const yearAgo = now.getTime() - YEAR_MS;
+  return games
+    .filter((g) => g.addedAt && g.addedAt.getTime() <= yearAgo)
+    .filter((g) => (g.rating ?? 0) < KEEP_RATING)
+    .flatMap((g) => {
+      const ownedFor = monthsOrYears(now.getTime() - g.addedAt!.getTime());
+      const lowRated = g.rating != null && g.rating <= LOW_RATING;
+      const stars = lowRated ? `Noté ${String(g.rating! / 2).replace(".", ",")}★` : null;
+      const neverOut = !g.lastPlayedAt && g.playCount === 0 && !g.playedBefore;
+      let reason: string | null = null;
+      // Rang de sommeil : le plus ancien d'abord.
+      let since = g.lastPlayedAt?.getTime() ?? g.addedAt!.getTime();
+      if (neverOut) {
+        reason = `Jamais sorti en ${ownedFor}`;
+      } else if (g.lastPlayedAt && g.lastPlayedAt.getTime() < yearAgo) {
+        reason = `Pas sorti depuis ${monthsOrYears(now.getTime() - g.lastPlayedAt.getTime())}`;
+      } else if (!g.lastPlayedAt && g.playedBefore) {
+        // Joué « avant le journal » : jamais ressorti depuis qu'on le tient.
+        reason = `Pas ressorti depuis ${ownedFor}`;
+      } else if (lowRated) {
+        // Joué dans l'année, mais il n'a pas plu.
+        since = now.getTime();
+      } else {
+        return [];
+      }
+      return [
+        {
+          id: g.id,
+          name: g.name,
+          reason:
+            stars && reason
+              ? `${stars}, ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`
+              : (stars ?? reason!),
+          priceCents: g.priceCents,
+          since,
+        },
+      ];
+    })
+    .sort((a, b) => a.since - b.since || a.name.localeCompare(b.name, "fr"))
+    .slice(0, max)
+    .map(({ id, name, reason, priceCents }) => ({ id, name, reason, priceCents }));
 }

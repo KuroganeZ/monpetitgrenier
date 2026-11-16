@@ -10,9 +10,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
@@ -42,8 +43,8 @@ type Props = {
   defaultPlayers: number | null;
   /** Ouvert d'emblée (on arrive par l'ancienne page « Ce soir ? »). */
   defaultOpen?: boolean;
-  /** « cta » : le grand bouton de la ludothèque ; « edit » : « Modifier ». */
-  variant: "cta" | "edit";
+  /** « pill » : la pastille en tête des envies ; « edit » : « Modifier ». */
+  variant: "pill" | "edit";
 };
 
 export function TonightSheet({
@@ -85,29 +86,15 @@ export function TonightSheet({
 
   return (
     <>
-      {variant === "cta" ? (
-        // Compact : il partage sa ligne avec le billet de la prochaine
-        // soirée.
+      {variant === "pill" ? (
+        // En tête des envies : les envies filtrent, lui choisit et classe.
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="group flex min-h-14 w-full min-w-0 items-center gap-2.5 rounded-xl border-2 border-ink bg-card px-2.5 py-2 text-left transition-transform motion-safe:active:scale-[0.98] dark:border-foreground/20"
+          className={cn(buttonVariants(), "h-11 rounded-full md:h-9")}
         >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-            <Sparkles className="size-4" aria-hidden />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate font-heading text-sm font-bold">
-              Ce soir ?
-            </span>
-            <span className="block truncate text-xs text-muted-foreground">
-              Trier mes jeux
-            </span>
-          </span>
-          <ArrowRight
-            className="size-4 shrink-0 text-muted-foreground transition md:group-hover:translate-x-1"
-            aria-hidden
-          />
+          <Sparkles aria-hidden />
+          Choisis pour moi
         </button>
       ) : (
         <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
@@ -118,7 +105,7 @@ export function TonightSheet({
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent sheet className="max-h-[90dvh]">
           <DialogHeader className="border-b px-4 py-3">
-            <DialogTitle>Ce soir ?</DialogTitle>
+            <DialogTitle>Choisis pour moi</DialogTitle>
           </DialogHeader>
 
           <div className="space-y-5 overflow-y-auto px-4 py-4">
@@ -160,7 +147,7 @@ export function TonightSheet({
 
           <div className="border-t px-4 py-3">
             <Button type="button" onClick={submit} className="w-full">
-              Trier mes jeux
+              Proposer des jeux
             </Button>
           </div>
         </DialogContent>

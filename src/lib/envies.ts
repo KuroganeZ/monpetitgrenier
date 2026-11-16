@@ -7,10 +7,17 @@
 //   - les envies fixes (durée, nombre de joueurs, complexité, note) ;
 //   - les mécaniques et styles les plus présents dans la collection : ce
 //     sont tes tags, donc les raccourcis suivent ce que tu possèdes.
-// Une envie qui ne mène à aucun jeu n'est pas proposée.
+// Les envies se cumulent : « À 2 » puis « En 30 min » puis « Léger ». Un
+// toucher en pose une, un second la retire. Une envie qui, ajoutée aux
+// autres, ne mènerait à aucun jeu n'est pas proposée.
+//
+// Les chiffres sont honnêtes : une envie ne compte que les jeux dont on
+// connaît la durée ou la complexité (knownOnly). Les autres sont des
+// fiches à compléter (countIncomplete).
 
 import {
   applyLibraryFilters,
+  isIncomplete,
   type FilterableGame,
   type LibraryFilterValues,
 } from "@/lib/library-filters";
@@ -63,53 +70,131 @@ export type EnvieTag = {
   category: "TYPE" | "MECHANIC" | "STYLE" | "THEME";
 };
 
-/** Les filtres de la bibliothèque une fois l'envie choisie. */
-export function envieFilters(
+/** Vrai si les filtres en cours contiennent déjà cette envie. */
+export function isEnvieActive(base: LibraryFilterValues, envie: Envie): boolean {
+  const f = envie.filters;
+  return (
+    (f.players == null || base.players === f.players) &&
+    (f.maxDuration == null || base.maxDuration === f.maxDuration) &&
+    (f.maxComplexity == null || base.maxComplexity === f.maxComplexity) &&
+    (f.minComplexity == null || base.minComplexity === f.minComplexity) &&
+    (f.minRating == null || base.minRating === f.minRating) &&
+    (f.typeIds ?? []).every((id) => base.typeIds.includes(id))
+  );
+}
+
+/** Les filtres une fois l'envie ajoutée à ceux en cours. */
+export function addEnvie(
   base: LibraryFilterValues,
   envie: Envie,
 ): LibraryFilterValues {
-  // Une envie sert à choisir un jeu à sortir : la collection, sans les
-  // extensions (une extension seule ne se joue pas).
-  return { ...base, ...envie.filters, status: "owned", hideExtensions: true };
+  const { typeIds = [], ...rest } = envie.filters;
+  return {
+    ...base,
+    ...rest,
+    typeIds: [...base.typeIds, ...typeIds.filter((id) => !base.typeIds.includes(id))],
+    // Une envie sert à choisir un jeu à sortir : la collection, sans les
+    // extensions (une extension seule ne se joue pas), et seulement les
+    // jeux dont on connaît la durée et la complexité demandées.
+    status: "owned",
+    hideExtensions: true,
+    knownOnly: true,
+  };
+}
+
+/** Les filtres une fois l'envie retirée. */
+export function removeEnvie(
+  base: LibraryFilterValues,
+  envie: Envie,
+): LibraryFilterValues {
+  const f = envie.filters;
+  return {
+    ...base,
+    players: f.players != null ? null : base.players,
+    maxDuration: f.maxDuration != null ? null : base.maxDuration,
+    maxComplexity: f.maxComplexity != null ? null : base.maxComplexity,
+    minComplexity: f.minComplexity != null ? null : base.minComplexity,
+    minRating: f.minRating != null ? null : base.minRating,
+    typeIds: base.typeIds.filter((id) => !(f.typeIds ?? []).includes(id)),
+  };
 }
 
 export type EnvieChoice = Envie & {
-  /** Nombre de jeux derrière le raccourci. */
+  /** Déjà posée : un toucher la retire. */
+  active: boolean;
+  /** Nombre de jeux une fois l'envie posée (ou, active, le nombre actuel). */
   count: number;
   /** Les filtres à écrire dans l'adresse (cf. libraryHref). */
   target: LibraryFilterValues;
 };
 
 /**
- * Les envies à proposer : les fixes, puis les mécaniques et styles les
- * plus présents dans la collection. Celles qui ne mènent à aucun jeu
- * sont écartées.
+ * Les envies à proposer, compte tenu des filtres en cours : les fixes,
+ * puis les mécaniques et styles les plus présents. Une envie active mène
+ * aux filtres sans elle ; une envie inactive, aux filtres avec elle — et
+ * n'est proposée que s'il resterait au moins un jeu.
  */
 export function buildEnvies(
   games: FilterableGame[],
   tags: EnvieTag[],
   base: LibraryFilterValues,
 ): EnvieChoice[] {
-  const count = (envie: Envie) => {
-    const target = envieFilters(base, envie);
-    return { ...envie, target, count: applyLibraryFilters(games, target).length };
+  const tagEnvies: Envie[] = tags
+    .filter((t) => t.category === "MECHANIC" || t.category === "STYLE")
+    .map((t) => ({
+      key: `tag-${t.id}`,
+      label: t.name,
+      emoji: t.emoji,
+      filters: { typeIds: [t.id] },
+    }));
+  const all = [...FIXED_ENVIES, ...tagEnvies];
+  const activeKeys = new Set(
+    all.filter((e) => isEnvieActive(base, e)).map((e) => e.key),
+  );
+
+  const choice = (envie: Envie): EnvieChoice => {
+    const active = activeKeys.has(envie.key);
+    const withIt = active ? base : addEnvie(base, envie);
+    let target = withIt;
+    if (active) {
+      target = removeEnvie(base, envie);
+      // La dernière envie retirée : on rend la ludothèque entière.
+      if (activeKeys.size === 1) {
+        target = { ...target, status: "all", hideExtensions: false, knownOnly: false };
+      }
+    }
+    return {
+      ...envie,
+      active,
+      target,
+      count: applyLibraryFilters(games, withIt).length,
+    };
   };
 
-  const fixed = FIXED_ENVIES.map(count).filter((e) => e.count > 0);
+  const fixed = FIXED_ENVIES.map(choice).filter((e) => e.active || e.count > 0);
+  const fromTags = tagEnvies
+    .map(choice)
+    .filter((e) => e.active || e.count >= TAG_ENVIE_MIN_GAMES)
+    .sort(
+      (a, b) =>
+        Number(b.active) - Number(a.active) ||
+        b.count - a.count ||
+        a.label.localeCompare(b.label, "fr"),
+    );
+  const activeTags = fromTags.filter((e) => e.active);
+  const otherTags = fromTags
+    .filter((e) => !e.active)
+    .slice(0, Math.max(0, TAG_ENVIES_MAX - activeTags.length));
 
-  const fromTags = tags
-    .filter((t) => t.category === "MECHANIC" || t.category === "STYLE")
-    .map((t) =>
-      count({
-        key: `tag-${t.id}`,
-        label: t.name,
-        emoji: t.emoji,
-        filters: { typeIds: [t.id] },
-      }),
-    )
-    .filter((e) => e.count >= TAG_ENVIE_MIN_GAMES)
-    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "fr"))
-    .slice(0, TAG_ENVIES_MAX);
+  return [...fixed, ...activeTags, ...otherTags];
+}
 
-  return [...fixed, ...fromTags];
+/**
+ * Les jeux de base de la collection que les envies ne peuvent pas
+ * classer : sans durée ou sans complexité. À compléter sur leur fiche.
+ */
+export function countIncomplete(games: FilterableGame[]): number {
+  return games.filter(
+    (g) => !g.wishlist && g.parentGame == null && isIncomplete(g),
+  ).length;
 }

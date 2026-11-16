@@ -5,12 +5,13 @@
 // on ouvre l'app sur ses boîtes de jeux, et ce que disait le tableau de
 // bord vient se poser dessus, seulement quand il a quelque chose à dire :
 //   1. « Ce soir, on sort quoi ? » et un jeu mis en avant (lib/spotlight) ;
-//   2. la prochaine soirée, en billet (s'il y en a une), et « Ce soir ? » :
-//      trois questions, et la ludothèque se trie pour ce soir (?soir=1…) ;
-//   3. les envies, des raccourcis vers la collection déjà filtrée (« En
-//      30 min », « À 2 », « Envie de réfléchir »… cf. lib/envies), puis le
-//      rayon « À ressortir » (les jeux qui dorment), qu'on fait défiler
-//      du pouce ;
+//   2. la prochaine soirée, en billet (s'il y en a une) ;
+//   3. « Une envie ? » : des pastilles qui filtrent la collection et se
+//      cumulent (« À 2 » + « En 30 min » + « Léger »… cf. lib/envies), avec
+//      en tête « Choisis pour moi » : quatre questions, et l'app classe
+//      les jeux pour ce soir (?soir=1…). Les envies filtrent, lui choisit.
+//      Puis le rayon « À ressortir » (les jeux qui dorment), qu'on fait
+//      défiler du pouce ;
 //   4. toute la collection, en cartes, avec recherche et filtres.
 // Les rayons montrent des jeux dès le premier écran : avant, deux
 // intertitres et une barre d'outils les repoussaient sous la ligne de
@@ -56,7 +57,7 @@ import { NextNightTicket } from "@/components/library/next-night-ticket";
 import { SpotlightCard } from "@/components/library/spotlight-card";
 import { TonightResults } from "@/components/library/tonight-results";
 import { TonightSheet } from "@/components/library/tonight-sheet";
-import { buildEnvies } from "@/lib/envies";
+import { buildEnvies, countIncomplete } from "@/lib/envies";
 import {
   applyLibraryFilters,
   DEFAULT_LIBRARY_SORT,
@@ -199,8 +200,14 @@ export default async function LudothequePage({ searchParams }: Props) {
   const onShelf = owned.filter(
     (g) => g.parentGameId == null && g.loans.length === 0,
   );
-  // Les envies : des raccourcis vers la collection déjà filtrée.
-  const envies = discovery ? buildEnvies(allGames, allTypes, filters) : [];
+  // Les envies : des pastilles qui filtrent la collection et se cumulent.
+  // Elles restent sous les yeux tant qu'une d'elles est posée, pour en
+  // ajouter ou en retirer ; une recherche ou un autre filtre les efface.
+  const allEnvies = buildEnvies(allGames, allTypes, filters);
+  const envies =
+    discovery || allEnvies.some((e) => e.active) ? allEnvies : [];
+  // Les jeux que les envies ne savent pas classer : fiches à compléter.
+  const incompleteCount = countIncomplete(allGames);
   // Le jeu mis en avant : un des mieux notés parmi ceux qui ne sont pas
   // sortis récemment. Server Component : rendu par requête, lire l'heure
   // ici est correct.
@@ -360,10 +367,9 @@ export default async function LudothequePage({ searchParams }: Props) {
           {/* En décembre et janvier : la rétrospective de l'année. */}
           {discovery ? <RetroBanner /> : null}
 
-          {/* Le jeu mis en avant, puis les raccourcis : la prochaine
-              soirée et « Ce soir ? ». Empilés au téléphone, côte à côte à
-              l'ordinateur, où la carte seule laissait un grand vide. */}
-          {discovery && (spotlight || soonNight || owned.length > 0) ? (
+          {/* Le jeu mis en avant, puis le billet de la prochaine soirée.
+              Empilés au téléphone, côte à côte à l'ordinateur. */}
+          {discovery && (spotlight || soonNight) ? (
             <div className="grid gap-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
               {spotlight ? (
                 <SpotlightCard
@@ -375,53 +381,75 @@ export default async function LudothequePage({ searchParams }: Props) {
                   )}
                 />
               ) : null}
-              {soonNight || owned.length > 0 ? (
-                <div
-                  className={cn(
-                    "grid gap-2 md:grid-cols-1 md:content-start",
-                    soonNight && owned.length > 0
-                      ? "grid-cols-2"
-                      : "grid-cols-1",
-                  )}
-                >
-                  {soonNight ? <NextNightTicket night={soonNight} /> : null}
-                  {owned.length > 0 ? (
+              {soonNight ? <NextNightTicket night={soonNight} /> : null}
+            </div>
+          ) : null}
+
+          {/* Les envies : un toucher en pose une, un second la retire, et
+              elles se cumulent. En tête, « Choisis pour moi » : les envies
+              filtrent, lui classe les jeux pour ce soir. Elles défilent du
+              pouce au téléphone, s'enroulent dès la tablette. */}
+          {owned.length > 0 && (discovery || envies.length > 0) ? (
+            <nav aria-label="Une envie ?">
+              <h2 className="font-heading text-xl font-extrabold">Une envie ?</h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Combine les envies, ou laisse l&apos;app choisir.
+              </p>
+              <ul className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden">
+                {discovery ? (
+                  <li className="shrink-0">
                     <TonightSheet
                       initial={null}
                       defaultPlayers={typicalPlayers}
                       defaultOpen={tonight.open}
-                      variant="cta"
+                      variant="pill"
                     />
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-
-          {/* Les envies : un toucher, et la collection se filtre. Elles
-              défilent du pouce au téléphone, s'enroulent dès la tablette. */}
-          {envies.length > 0 ? (
-            <nav aria-label="Une envie ?">
-              <h2 className="font-heading text-xl font-extrabold">Une envie ?</h2>
-              <ul className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden">
+                  </li>
+                ) : null}
                 {envies.map((e) => (
                   <li key={e.key} className="shrink-0">
                     <Link
                       href={libraryHref(e.target)}
+                      scroll={false}
+                      aria-current={e.active ? "true" : undefined}
+                      title={e.active ? "Retirer cette envie" : undefined}
                       className={cn(
-                        buttonVariants({ variant: "outline" }),
+                        buttonVariants({ variant: e.active ? "secondary" : "outline" }),
                         "h-11 rounded-full md:h-9",
+                        e.active && "border-2 border-ink dark:border-foreground/40",
                       )}
                     >
                       {e.emoji ? <span aria-hidden>{e.emoji}</span> : null}
                       {e.label}
-                      <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                        {e.count}
-                      </span>
+                      {e.active ? (
+                        <X className="size-3.5" aria-hidden />
+                      ) : (
+                        <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                          {e.count}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 ))}
               </ul>
+              {discovery && incompleteCount > 0 ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {incompleteCount} jeu{incompleteCount > 1 ? "x" : ""} sans durée
+                  ou sans complexité : les envies ne{" "}
+                  {incompleteCount > 1 ? "les" : "le"} comptent pas.{" "}
+                  <Link
+                    href={libraryHref({
+                      ...filters,
+                      incomplete: true,
+                      status: "owned",
+                      hideExtensions: true,
+                    })}
+                    className="font-medium underline underline-offset-2"
+                  >
+                    Compléter {incompleteCount > 1 ? "ces fiches" : "cette fiche"}
+                  </Link>
+                </p>
+              ) : null}
             </nav>
           ) : null}
 

@@ -88,6 +88,8 @@ describe("parseLibraryFilters", () => {
       minComplexity: null,
       minRating: null,
       typeIds: [],
+      knownOnly: false,
+      incomplete: false,
       hideExtensions: false,
       view: "table",
       sort: "note",
@@ -242,6 +244,32 @@ describe("applyLibraryFilters", () => {
     ];
     const res = applyLibraryFilters(games, { ...defaults(), minComplexity: 3 });
     expect(res.map((g) => g.name)).toEqual(["Costaud"]);
+  });
+
+  it("avec knownOnly, écarte les jeux sans durée ou sans complexité", () => {
+    const games = [
+      makeGame({ name: "Court", durationMin: 20, durationMax: 30, complexity: 1.5 }),
+      makeGame({ name: "Sans durée", durationMin: null, durationMax: null, complexity: 1.5 }),
+      makeGame({ name: "Sans complexité", durationMax: 30, complexity: null }),
+    ];
+    const names = (f: Partial<LibraryFilterValues>) =>
+      applyLibraryFilters(games, { ...defaults(), ...f }).map((g) => g.name);
+    // Sans knownOnly : pas d'info, pas d'exclusion.
+    expect(names({ maxDuration: 30 })).toHaveLength(3);
+    expect(names({ maxDuration: 30, knownOnly: true })).toEqual(["Court", "Sans complexité"]);
+    expect(names({ maxComplexity: 2, knownOnly: true })).toEqual(["Court", "Sans durée"]);
+    // Seul, knownOnly ne filtre rien.
+    expect(names({ knownOnly: true })).toHaveLength(3);
+  });
+
+  it("ne garde que les fiches à compléter", () => {
+    const games = [
+      makeGame({ name: "Complet" }),
+      makeGame({ name: "Sans durée", durationMin: null, durationMax: null }),
+      makeGame({ name: "Sans complexité", complexity: null }),
+    ];
+    const res = applyLibraryFilters(games, { ...defaults(), incomplete: true });
+    expect(res.map((g) => g.name)).toEqual(["Sans durée", "Sans complexité"]);
   });
 
   it("filtre par tags en AND (tous requis)", () => {
@@ -586,6 +614,14 @@ describe("toFilterFacets + withoutPanelFilters", () => {
 describe("libraryHref", () => {
   it("omet les valeurs par défaut", () => {
     expect(libraryHref(defaults())).toBe("/");
+  });
+
+  it("n'écrit « connus » qu'avec une durée ou une complexité max", () => {
+    expect(libraryHref({ ...defaults(), knownOnly: true })).toBe("/");
+    expect(libraryHref({ ...defaults(), knownOnly: true, maxDuration: 30 })).toBe(
+      "/?maxDuration=30&connus=1",
+    );
+    expect(libraryHref({ ...defaults(), incomplete: true })).toBe("/?incomplet=1");
   });
 
   it("écrit le tri alphabétique, qui n'est plus le défaut", () => {

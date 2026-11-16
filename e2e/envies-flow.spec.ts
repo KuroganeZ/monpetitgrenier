@@ -1,5 +1,5 @@
-// Parcours « envies » : sur l'accueil, un raccourci mène à la collection
-// déjà filtrée, et sa pastille se retire d'un toucher.
+// Parcours « envies » : sur l'accueil, une pastille filtre la collection,
+// reste posée, et se retire d'un second toucher.
 //
 // Les envies remplacent le rayon « Vite fait » : ce sont de simples liens
 // vers les filtres de la ludothèque (cf. lib/envies.ts). Le jeu du seed
@@ -9,7 +9,7 @@
 import { expect, test } from "@playwright/test";
 import { E2E_OWNER } from "./global-setup";
 
-test("une envie filtre la collection, puis se retire", async ({ page }) => {
+test("une envie se pose, compte juste, puis se retire", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Email").fill(E2E_OWNER.email);
   await page.getByLabel("Mot de passe").fill(E2E_OWNER.password);
@@ -32,14 +32,31 @@ test("une envie filtre la collection, puis se retire", async ({ page }) => {
   // L'ancien rayon a disparu.
   await expect(page.getByText(/Vite fait/)).toHaveCount(0);
 
+  // « Choisis pour moi » ouvre les questions de ce soir.
+  await envies.getByRole("button", { name: "Choisis pour moi" }).click();
+  await expect(page.getByRole("dialog", { name: "Choisis pour moi" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
   await envies.getByRole("link", { name: /À 2/ }).click();
   await page.waitForURL((u) => u.searchParams.get("players") === "2");
   expect(new URL(page.url()).searchParams.get("status")).toBe("owned");
-  // On est dans les résultats : les envies s'effacent, le jeu est là.
-  await expect(envies).toHaveCount(0);
+  // L'envie reste sous les yeux, posée, et le jeu est dans les résultats.
+  const a2 = envies.getByRole("link", { name: /À 2/ });
+  await expect(a2).toHaveAttribute("aria-current", "true");
   await expect(page.getByText(gameName).first()).toBeVisible();
 
-  // La pastille « 2 joueurs » retire le filtre.
-  await page.getByRole("button", { name: /Retirer.*2 joueurs/ }).click();
+  // Le jeu n'a pas de durée : « En 30 min » ne le compte pas, et la
+  // ludothèque propose de compléter sa fiche.
+  await page.goto("/?incomplet=1&q=" + encodeURIComponent(gameName));
+  await expect(page.getByText(gameName).first()).toBeVisible();
+  await page.goto(
+    "/?maxDuration=30&connus=1&q=" + encodeURIComponent(gameName),
+  );
+  await expect(page.getByText("Aucun jeu ne correspond")).toBeVisible();
+
+  // Un second toucher retire l'envie et rend toute la ludothèque.
+  await page.goto("/?players=2&status=owned&hideExt=1");
+  await envies.getByRole("link", { name: /À 2/ }).click();
   await page.waitForURL((u) => !u.searchParams.has("players"));
+  expect(new URL(page.url()).searchParams.has("status")).toBe(false);
 });

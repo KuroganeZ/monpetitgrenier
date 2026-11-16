@@ -302,6 +302,7 @@ export function LibraryFilters({
       minComplexity: number | null;
       minRating: number | null;
       tags: string[];
+      incomplet: boolean;
       hideExt: boolean;
       view: "grid" | "table";
       sort: LibrarySort;
@@ -335,6 +336,10 @@ export function LibraryFilters({
     if ("minComplexity" in next) apply("minComplexity", next.minComplexity);
     if ("minRating" in next) apply("minRating", next.minRating);
     if ("tags" in next) apply("tags", next.tags);
+    if ("incomplet" in next) apply("incomplet", next.incomplet);
+    // « connus » ne précise que la durée max et la complexité max : sans
+    // elles, il ne reste pas dans l'adresse (cf. libraryHref).
+    if (!sp.has("maxDuration") && !sp.has("maxComplexity")) sp.delete("connus");
     if ("hideExt" in next) apply("hideExt", next.hideExt);
     // Tri par défaut → param omis, comme pour la vue.
     // Changer de tri repart dans le sens habituel.
@@ -447,6 +452,14 @@ export function LibraryFilters({
       label: `${t.emoji ? `${t.emoji} ` : ""}${t.name}`,
       section: "tags",
       onRemove: () => removeTag(t.id),
+    });
+  }
+  if (initial.incomplete) {
+    chips.push({
+      key: "incomplete",
+      label: "Fiches à compléter",
+      section: null,
+      onRemove: () => pushParams({ incomplet: false }),
     });
   }
   if (initial.hideExtensions) {

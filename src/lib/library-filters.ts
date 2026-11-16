@@ -76,6 +76,15 @@ export type LibraryFilterValues = {
    * sur le jeu. Plus restrictif que OR mais plus précis pour cibler.
    */
   typeIds: string[];
+  /**
+   * Avec une durée max ou une complexité max : écarte les jeux dont on ne
+   * connaît pas la durée ou la complexité (sans lui, ils passent : pas
+   * d'info, pas d'exclusion). Posé par les envies de l'accueil, pour que
+   * « En 30 min » ne promette que des jeux qui tiennent en 30 minutes.
+   */
+  knownOnly: boolean;
+  /** Seulement les fiches à compléter : sans durée ou sans complexité. */
+  incomplete: boolean;
   /** Si true, masque les jeux dont parentGame != null (les extensions). */
   hideExtensions: boolean;
   /** Mode d'affichage. "table" par défaut, "grid" pour les couvertures. */
@@ -149,6 +158,8 @@ export function parseLibraryFilters(
     minComplexity: readNumberParam(sp.minComplexity),
     minRating: readNumberParam(sp.minRating),
     typeIds: readStringListParam(sp.tags),
+    knownOnly: readBoolParam(sp.connus),
+    incomplete: readBoolParam(sp.incomplet),
     hideExtensions: readBoolParam(sp.hideExt),
     view: readViewParam(sp.view),
     sort: readSortParam(sp.sort),
@@ -177,6 +188,13 @@ export type FilterableGame = {
   types: { id: string }[];
   parentGame: { id: string } | null;
 };
+
+/** Une fiche à compléter : sans durée ou sans complexité. */
+export function isIncomplete(
+  g: Pick<FilterableGame, "durationMin" | "durationMax" | "complexity">,
+): boolean {
+  return (g.durationMax ?? g.durationMin) == null || g.complexity == null;
+}
 
 /**
  * Applique les filtres à une liste de jeux. Filtrage AND : un jeu doit
@@ -212,13 +230,17 @@ export function applyLibraryFilters<G extends FilterableGame>(
     }
     if (f.maxDuration != null) {
       // On regarde la durée max (ou min si max absent). Si les deux sont
-      // absents, on garde le jeu (pas d'info, pas d'exclusion).
+      // absents, on garde le jeu (pas d'info, pas d'exclusion) — sauf
+      // avec knownOnly, qui ne garde que ce dont on est sûr.
       const dur = g.durationMax ?? g.durationMin;
-      if (dur != null && dur > f.maxDuration) return false;
+      if (dur == null ? f.knownOnly : dur > f.maxDuration) return false;
     }
     if (f.maxComplexity != null) {
-      if (g.complexity != null && g.complexity > f.maxComplexity) return false;
+      if (g.complexity == null ? f.knownOnly : g.complexity > f.maxComplexity) {
+        return false;
+      }
     }
+    if (f.incomplete && !isIncomplete(g)) return false;
     if (f.minComplexity != null) {
       // Sans complexité connue = exclu : demander un jeu « costaud » veut
       // dire « ceux dont on sait qu'ils le sont » (comme pour la note).
@@ -390,6 +412,7 @@ export function hasActiveFilters(f: LibraryFilterValues): boolean {
     f.minComplexity != null ||
     f.minRating != null ||
     f.typeIds.length > 0 ||
+    f.incomplete ||
     f.hideExtensions
   );
 }
@@ -454,6 +477,11 @@ export function libraryHref(f: LibraryFilterValues): string {
   if (f.minComplexity != null) sp.set("minComplexity", String(f.minComplexity));
   if (f.minRating != null) sp.set("minRating", String(f.minRating));
   if (f.typeIds.length > 0) sp.set("tags", f.typeIds.join(","));
+  // Sans durée max ni complexité max, « connus » ne change rien : omis.
+  if (f.knownOnly && (f.maxDuration != null || f.maxComplexity != null)) {
+    sp.set("connus", "1");
+  }
+  if (f.incomplete) sp.set("incomplet", "1");
   if (f.hideExtensions) sp.set("hideExt", "1");
   if (f.sort !== DEFAULT_LIBRARY_SORT) sp.set("sort", f.sort);
   if (f.reverse) sp.set("ordre", "inverse");
@@ -524,6 +552,13 @@ export function describeActiveFilters(
       key: `tag-${id}`,
       label: `${tag.emoji ? `${tag.emoji} ` : ""}${tag.name}`,
       without: { ...f, typeIds: f.typeIds.filter((t) => t !== id) },
+    });
+  }
+  if (f.incomplete) {
+    out.push({
+      key: "incomplete",
+      label: "Fiches à compléter",
+      without: { ...f, incomplete: false },
     });
   }
   if (f.hideExtensions) {

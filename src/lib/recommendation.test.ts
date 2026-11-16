@@ -11,6 +11,8 @@
 import { describe, expect, it } from "vitest";
 import {
   computeRecommendation,
+  playerCountWarning,
+  voteLeaderWarning,
   type GameForReco,
   type ParticipantForReco,
 } from "./recommendation";
@@ -382,5 +384,59 @@ describe("computeRecommendation — choix final", () => {
     expect(r.evaluations).toHaveLength(1);
     expect(r.yesCount).toBe(2);
     expect(r.maybeCount).toBe(1);
+  });
+});
+
+describe("playerCountWarning", () => {
+  const game = { minPlayers: 2, maxPlayers: 4 };
+
+  it("ne dit rien tant que personne n'a répondu, ni si le jeu se joue", () => {
+    expect(playerCountWarning(game, 0, 0)).toBeNull();
+    expect(playerCountWarning(game, 3, 0)).toBeNull();
+    expect(playerCountWarning(game, 1, 2)).toBeNull();
+  });
+
+  it("dit pourquoi le jeu ne se jouera pas", () => {
+    expect(playerCountWarning(game, 6, 0)).toContain("Trop de monde");
+    expect(playerCountWarning(game, 1, 0)).toContain("Pas assez");
+  });
+});
+
+describe("voteLeaderWarning", () => {
+  const reco = (games: GameForReco[], yes: number, maybe = 0) =>
+    computeRecommendation({ games, participants: participants(yes, maybe) });
+
+  it("alerte quand le jeu en tête ne se joue pas à ce nombre", () => {
+    const warning = voteLeaderWarning(
+      reco(
+        [
+          makeGame({ name: "Azul", maxPlayers: 4, voteCount: 3 }),
+          makeGame({ name: "Codenames", maxPlayers: 8, voteCount: 1 }),
+        ],
+        6,
+      ),
+    );
+    expect(warning).toContain("« Azul » est en tête des votes (3 votes)");
+    expect(warning).toContain("trop de monde");
+  });
+
+  it("se tait si le jeu en tête se joue, ou si un ex æquo se joue", () => {
+    expect(voteLeaderWarning(reco([makeGame({ voteCount: 2 })], 3))).toBeNull();
+    expect(
+      voteLeaderWarning(
+        reco(
+          [
+            makeGame({ maxPlayers: 4, voteCount: 2 }),
+            makeGame({ maxPlayers: 8, voteCount: 2 }),
+          ],
+          6,
+        ),
+      ),
+    ).toBeNull();
+  });
+
+  it("se tait sans vote ou sans réponse", () => {
+    expect(voteLeaderWarning(reco([makeGame({ maxPlayers: 4 })], 6))).toBeNull();
+    expect(voteLeaderWarning(reco([makeGame({ voteCount: 2 })], 0))).toBeNull();
   });
 });

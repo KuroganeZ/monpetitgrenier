@@ -17,6 +17,7 @@ import {
   Eye,
   GlassWater,
   MapPin,
+  TriangleAlert,
   Users,
   UtensilsCrossed,
 } from "lucide-react";
@@ -38,7 +39,9 @@ import {
   nightTicketParts,
 } from "@/lib/format-date";
 import { hasNightStarted, isNightOver } from "@/lib/night-window";
-import { computeRecommendation } from "@/lib/recommendation";
+import { computeRecommendation, voteLeaderWarning } from "@/lib/recommendation";
+import { hasMaterial, NO_MATERIAL, prepParts, sortForPrep } from "@/lib/night-prep";
+import { listRulesMaterial } from "@/server/rules-material";
 import { cn } from "@/lib/utils";
 import { getNightForOwner, listGamesNotInNight } from "@/server/nights";
 import { getDatePoll } from "@/server/date-poll";
@@ -133,6 +136,21 @@ export default async function OwnerNightDetailPage({ params }: Props) {
     })),
     participants: night.participants.map((p) => ({ rsvp: p.rsvp })),
   });
+
+  // « À réviser » : ce qu'on a pour apprendre les règles de chaque jeu
+  // proposé (aide, vidéo, livret), les plus votés d'abord.
+  const material = hasStarted
+    ? new Map()
+    : await listRulesMaterial(night.nightGames.map((ng) => ng.game.id));
+  const toReview = sortForPrep(
+    night.nightGames.map((ng) => ({
+      id: ng.game.id,
+      name: ng.game.name,
+      voteCount: ng.votes.length,
+      material: material.get(ng.game.id) ?? NO_MATERIAL,
+    })),
+  );
+  const leaderWarning = voteLeaderWarning(recommendation);
 
   // Sections nommées, composées dans un ordre différent selon la phase de
   // vie de la soirée (à venir = parcours d'organisation, passée = souvenir).
@@ -278,6 +296,64 @@ export default async function OwnerNightDetailPage({ params }: Props) {
                   )?.game ?? null)
             }
           />
+          {/* Le jeu le plus voté ne se joue pas à ce nombre : à savoir
+              avant la soirée, pas à table. */}
+          {leaderWarning ? (
+            <p
+              role="status"
+              className="flex items-start gap-2 rounded-xl border border-mustard-300 bg-mustard-50 p-3 text-sm text-mustard-900 dark:border-mustard-300/35 dark:bg-mustard-300/10 dark:text-mustard-200"
+            >
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span>
+                {leaderWarning} Propose une alternative, ou préviens les
+                invités.
+              </span>
+            </p>
+          ) : null}
+          {toReview.length > 0 ? (
+            <div className="rounded-xl border bg-card p-3">
+              <h3 className="text-sm font-semibold">À réviser avant la soirée</h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Les jeux les plus votés d&apos;abord. Les invités voient les
+                mêmes règles depuis leur lien.
+              </p>
+              <ul className="mt-2 divide-y">
+                {toReview.map((g) => {
+                  const parts = prepParts(g.material);
+                  return (
+                    <li key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{g.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {hasMaterial(g.material)
+                            ? parts.join(" · ")
+                            : "Rien pour l'expliquer : ni aide, ni vidéo, ni livret."}
+                        </p>
+                      </div>
+                      {g.material.hasAid ? (
+                        <Link
+                          href={`/library/${g.id}/table`}
+                          className="text-sm font-medium underline underline-offset-4"
+                        >
+                          Mode table
+                        </Link>
+                      ) : null}
+                      <Link
+                        href={
+                          hasMaterial(g.material)
+                            ? `/library/${g.id}?onglet=regles`
+                            : `/library/${g.id}/aid/edit`
+                        }
+                        className="text-sm font-medium underline underline-offset-4"
+                      >
+                        {hasMaterial(g.material) ? "Règles" : "Préparer l'aide"}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
         </>
       ) : (
         <PhaseTitle step={null} label="Parties jouées" />

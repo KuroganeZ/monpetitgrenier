@@ -44,6 +44,9 @@ import {
   nightDateLabel,
 } from "@/lib/format-date";
 import { isNightOver } from "@/lib/night-window";
+import { hasMaterial, NO_MATERIAL } from "@/lib/night-prep";
+import { playerCountWarning } from "@/lib/recommendation";
+import { listRulesMaterial } from "@/server/rules-material";
 import { tallyAnswers } from "@/lib/date-poll";
 import {
   estimateTotalDuration,
@@ -144,6 +147,13 @@ export default async function GuestNightPage({ params }: Props) {
   // Server Component : rendu ponctuel par requête, pas de re-render
   // réactif comme côté client. new Date() est sémantiquement correct ici.
   const isOver = isNightOver(night.date, new Date());
+  // Pour chaque jeu proposé : se jouera-t-il au nombre de présents, et
+  // a-t-on de quoi en réviser les règles avant de venir ?
+  const yesCount = night.participants.filter((p) => p.rsvp === "YES").length;
+  const maybeCount = night.participants.filter((p) => p.rsvp === "MAYBE").length;
+  const material = await listRulesMaterial(
+    night.nightGames.map((ng) => ng.game.id),
+  );
 
   if (!me) {
     // Soirée terminée + jamais inscrit : inutile d'afficher le JoinForm,
@@ -508,6 +518,16 @@ export default async function GuestNightPage({ params }: Props) {
                       iKnow={ng.knownBy.some((k) => k.participant.id === me.id)}
                       canSayKnown={!isOver}
                       toggleKnownAction={toggleKnownAction}
+                      fitWarning={
+                        isOver
+                          ? null
+                          : playerCountWarning(ng.game, yesCount, maybeCount)
+                      }
+                      rulesHref={
+                        hasMaterial(material.get(ng.game.id) ?? NO_MATERIAL)
+                          ? `/n/${shareCode}/jeux/${ng.game.id}?onglet=regles`
+                          : null
+                      }
                     />
                   );
                 })}

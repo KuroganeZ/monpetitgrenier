@@ -1108,3 +1108,27 @@ export async function getGameForLibraryShare(
   const { playerAid, ...game } = row;
   return { ...game, aidShareCode: playerAid?.shareCode ?? null };
 }
+
+/** Longueur maximale des règles maison (cf. lib/validation/game.ts). */
+const RULES_MAX = 20000;
+
+/**
+ * Ajoute un paragraphe à la fin des règles maison d'un jeu. Sert à garder
+ * une réponse du bot de règles.
+ */
+export async function appendHouseRule(
+  gameId: string,
+  text: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const game = await db.game.findUnique({
+    where: { id: gameId },
+    select: { rules: true },
+  });
+  if (!game) return { ok: false, error: "Jeu introuvable." };
+  const rules = game.rules?.trim() ? `${game.rules.trim()}\n\n${text}` : text;
+  if (rules.length > RULES_MAX) {
+    return { ok: false, error: "Les règles maison sont pleines : fais un peu de place d'abord." };
+  }
+  await db.game.update({ where: { id: gameId }, data: { rules } });
+  return { ok: true };
+}

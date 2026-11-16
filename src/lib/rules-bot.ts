@@ -129,3 +129,118 @@ export function extractAnswer(body: unknown): string | null {
   }
   return null;
 }
+
+/**
+ * Un événement du flux de l'API Interactions (`stream: true`, SSE) : le
+ * contenu d'une ligne `data:`. Le texte arrive par morceaux dans les
+ * événements `step.delta` dont le delta est de type texte ; le dernier
+ * événement (`interaction.completed`) porte la réponse entière, qui sert
+ * de filet si aucun morceau n'est passé.
+ */
+export function readStreamEvent(data: string): { delta?: string; final?: string } {
+  if (!data || data === "[DONE]") return {};
+  let event: unknown;
+  try {
+    event = JSON.parse(data);
+  } catch {
+    return {};
+  }
+  if (typeof event !== "object" || event === null) return {};
+  const e = event as {
+    event_type?: unknown;
+    delta?: { type?: unknown; text?: unknown };
+    interaction?: unknown;
+  };
+  if (e.event_type === "step.delta") {
+    return e.delta?.type === "text" && typeof e.delta.text === "string"
+      ? { delta: e.delta.text }
+      : {};
+  }
+  if (e.event_type === "interaction.completed") {
+    const final = extractAnswer(e.interaction ?? event);
+    return final ? { final } : {};
+  }
+  return {};
+}
+
+/** « 4:32 » ou « 1:04:32 » → secondes. */
+function toSeconds(h: string | undefined, m: string, s: string): number {
+  return Number(h ?? 0) * 3600 + Number(m) * 60 + Number(s);
+}
+
+/**
+ * Rend les citations du bot cliquables : « (livret, p. 12) » ouvre le
+ * livret à la page 12, « (vidéo, 4:32) » la vidéo à 4 min 32. Seuls le
+ * numéro de page et le minutage deviennent des liens (Markdown).
+ *
+ * Avec plusieurs livrets, la citation doit nommer le sien (le bot le fait,
+ * cf. ses consignes) ; sinon on ne sait pas lequel ouvrir, et on ne lie pas.
+ */
+export function linkCitations(
+  text: string,
+  sources: {
+    rulebooks: { title: string; href: string }[];
+    videoUrl: string | null;
+  },
+): string {
+  return text.replace(/\(([^()\[\]]{1,160})\)/g, (whole, inner: string) => {
+    const lower = inner.toLowerCase();
+    if (sources.videoUrl && /vid[ée]o/.test(lower)) {
+      const linked = inner.replace(
+        /\b(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\b/g,
+        (time, h: string | undefined, m: string, s: string) =>
+          `[${time}](${sources.videoUrl}&t=${toSeconds(h, m, s)}s)`,
+      );
+      return `(${linked})`;
+    }
+    if (!/livret|r[èe]gles?\b|p\.\s*\d/.test(lower)) return whole;
+    const named = sources.rulebooks.filter((b) =>
+      lower.includes(b.title.toLowerCase()),
+    );
+    const book =
+      named.length === 1
+        ? named[0]
+        : sources.rulebooks.length === 1
+          ? sources.rulebooks[0]
+          : null;
+    if (!book) return whole;
+    const linked = inner.replace(
+      /\bp(?:age)?s?\.?\s*(\d{1,4})/gi,
+      (page, n: string) => `[${page}](${book.href}#page=${n})`,
+    );
+    return `(${linked})`;
+  });
+}
+
+/** Une réponse du bot, mise en forme pour les règles maison. */
+export function houseRuleFromAnswer(question: string, answer: string): string {
+  return `**${question.trim()}**\n\n${answer.trim()}`;
+}
+
+/** Ce que le bot a consommé aujourd'hui (compté par l'app, en mémoire). */
+export type BotUsage = {
+  /** Demandes envoyées au fournisseur aujourd'hui (questions et brouillons). */
+  requests: number;
+  /** Dont celles qui joignaient une vidéo. */
+  videos: number;
+  /** Plafond du jour, si on l'a réglé (BOT_DAILY_LIMIT). */
+  limit: number | null;
+  /** Heure du dernier refus « quota atteint » du jour, « 21:14 ». */
+  exhaustedAt: string | null;
+};
+
+/** L'état du quota en une ligne, ou null s'il n'y a rien à dire. */
+export function botUsageLabel(u: BotUsage): string | null {
+  if (u.exhaustedAt) {
+    return `Quota gratuit atteint à ${u.exhaustedAt}. Il se recharge en général dans la minute, sinon le lendemain.`;
+  }
+  if (u.requests === 0) return null;
+  const video =
+    u.videos > 0 ? `, dont ${u.videos} avec vidéo` : "";
+  const count = `${u.requests} demande${u.requests > 1 ? "s" : ""} au bot aujourd'hui${video}`;
+  if (u.limit == null) return `${count}.`;
+  const left = Math.max(0, u.limit - u.requests);
+  return left === 0
+    ? `${count} : le plafond du jour (${u.limit}) est atteint.`
+    : `${count} · encore ${left} avant le plafond du jour.`;
+}

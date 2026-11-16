@@ -36,7 +36,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { mergeAidDraft } from "@/lib/aid-draft";
+import {
+  draftHasCard,
+  mergeAidDraft,
+  replaceAidCard,
+  type AidCardId,
+} from "@/lib/aid-draft";
 import { aidToTemplate, templateFileName } from "@/lib/player-aid-template";
 import {
   Select,
@@ -284,7 +289,7 @@ export function PlayerAidEditor({
   action: (gameId: string, payload: PlayerAid) => Promise<SaveResult>;
   /** Ce que le bot lirait pour un brouillon. null = pas de brouillon. */
   draftSource: "livret" | "video" | null;
-  draftAction: (gameId: string) => Promise<DraftResult>;
+  draftAction: (gameId: string, card?: AidCardId) => Promise<DraftResult>;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -327,8 +332,18 @@ export function PlayerAidEditor({
   }
 
   const [isDrafting, startDrafting] = useTransition();
-  // Après un brouillon : le rappel « relis avant d'enregistrer ».
-  const [drafted, setDrafted] = useState(false);
+  // Les fiches que le bot vient d'écrire, pas encore relues : elles portent
+  // une marque « à relire » jusqu'à ce qu'on les termine.
+  const [botCards, setBotCards] = useState<AidCardId[]>([]);
+  // La fiche que le bot est en train de refaire, et celle dont on attend
+  // la confirmation (elle a du contenu : un second toucher la remplace).
+  const [redoing, setRedoing] = useState<AidCardId | null>(null);
+  const [confirmRedo, setConfirmRedo] = useState<AidCardId | null>(null);
+
+  /** Ce qui est à l'écran, saisies non enregistrées comprises. */
+  function currentAid(): PlayerAid {
+    return playerAidSchema.parse(toPayload(form.getValues(), base));
+  }
 
   /**
    * Fait rédiger un brouillon par le bot et le pose dans le formulaire,
@@ -342,20 +357,81 @@ export function PlayerAidEditor({
         toast.error(result.error);
         return;
       }
-      const current = playerAidSchema.parse(toPayload(form.getValues(), base));
-      const { aid: merged, filled } = mergeAidDraft(current, result.draft);
-      if (filled === 0) {
+      const { aid: merged, cards } = mergeAidDraft(currentAid(), result.draft);
+      if (cards.length === 0) {
         toast.info("Rien à ajouter : toutes les fiches sont déjà remplies.");
         return;
       }
       setBase(merged);
       form.reset(toDefaults(merged));
-      setDrafted(true);
+      setBotCards((marked) => [...new Set([...marked, ...cards])]);
       setOpenCard("explain");
       toast.success(
-        `Brouillon posé (${filled} rubrique${filled > 1 ? "s" : ""} remplie${filled > 1 ? "s" : ""}). Relis, puis enregistre.`,
+        `Brouillon posé sur ${cards.length} fiche${cards.length > 1 ? "s" : ""}. Relis, puis enregistre.`,
       );
     });
+  }
+
+  /**
+   * Fait refaire UNE fiche par le bot, et la remplace. Si elle a déjà du
+   * contenu, un premier toucher demande confirmation.
+   */
+  function onRedoCard(card: AidCardId) {
+    if (confirmRedo !== card && draftHasCard(currentAid(), card)) {
+      setConfirmRedo(card);
+      return;
+    }
+    setConfirmRedo(null);
+    setRedoing(card);
+    startDrafting(async () => {
+      const result = await draftAction(gameId, card);
+      setRedoing(null);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      if (!draftHasCard(result.draft, card)) {
+        toast.info("Le bot n'a rien trouvé pour cette fiche. Elle n'a pas changé.");
+        return;
+      }
+      const next = replaceAidCard(currentAid(), result.draft, card);
+      setBase(next);
+      form.reset(toDefaults(next));
+      setBotCards((marked) => [...new Set([...marked, card])]);
+      toast.success("Fiche refaite par le bot. Relis, puis enregistre.");
+    });
+  }
+
+  /** Ce que le bot apporte à une fiche : la marque « à relire », et le
+   *  bouton pour la lui faire refaire. */
+  function botTools(card: AidCardId) {
+    if (!draftSource) return null;
+    const marked = botCards.includes(card);
+    return (
+      <div className="flex flex-wrap items-center gap-2 rounded-lg bg-mustard-50 px-3 py-2 dark:bg-mustard-300/10">
+        <p className="min-w-40 flex-1 text-xs text-mustard-900 dark:text-mustard-200">
+          {marked
+            ? "Écrit par le bot, pas encore relu : il peut se tromper."
+            : "Pas satisfait de cette fiche ? Le bot peut la refaire, elle seule."}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={isDrafting}
+          onClick={() => onRedoCard(card)}
+        >
+          {redoing === card ? <Loader2 className="animate-spin" /> : <Sparkles />}
+          {redoing === card
+            ? "Le bot relit…"
+            : confirmRedo === card
+              ? "Confirmer : remplacer la fiche"
+              : draftSource === "livret"
+                ? "Refaire depuis le livret"
+                : "Refaire depuis la vidéo"}
+        </Button>
+      </div>
+    );
   }
 
   const setup = useFieldArray({ control, name: "setup" });
@@ -449,15 +525,16 @@ export function PlayerAidEditor({
                     : "Pré-remplir depuis la vidéo"}
               </Button>
             </div>
-            {drafted ? (
+            {botCards.length > 0 ? (
               <p
                 role="status"
                 className="mt-2 flex items-start gap-1.5 text-sm font-medium text-mustard-900 dark:text-mustard-200"
               >
                 <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-                Brouillon non enregistré. Le bot peut se tromper : relis chaque
-                fiche{hasRulebook ? " (la page du livret est indiquée)" : ""},
-                corrige, puis enregistre.
+                Brouillon non enregistré. Le bot peut se tromper : relis les
+                fiches marquées « à relire »
+                {hasRulebook ? " (la page du livret est indiquée)" : ""}, corrige,
+                puis enregistre.
               </p>
             ) : null}
           </div>
@@ -515,6 +592,9 @@ export function PlayerAidEditor({
         open={openCard === "explain"}
         onToggle={toggleCard}
         page={pageField("fiche-expliquer")}
+        bot={botTools("fiche-expliquer")}
+        toReview={botCards.includes("fiche-expliquer")}
+        onDone={() => setBotCards((marked) => marked.filter((c) => c !== "fiche-expliquer"))}
       >
         <div className="space-y-1.5">
           <Label htmlFor="pitch">En une phrase</Label>
@@ -542,6 +622,9 @@ export function PlayerAidEditor({
         open={openCard === "setup"}
         onToggle={toggleCard}
         page={pageField("fiche-mise-en-place")}
+        bot={botTools("fiche-mise-en-place")}
+        toReview={botCards.includes("fiche-mise-en-place")}
+        onDone={() => setBotCards((marked) => marked.filter((c) => c !== "fiche-mise-en-place"))}
       >
         {setup.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
@@ -563,6 +646,9 @@ export function PlayerAidEditor({
         open={openCard === "turn"}
         onToggle={toggleCard}
         page={pageField("fiche-tour")}
+        bot={botTools("fiche-tour")}
+        toReview={botCards.includes("fiche-tour")}
+        onDone={() => setBotCards((marked) => marked.filter((c) => c !== "fiche-tour"))}
       >
         {turn.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
@@ -584,6 +670,9 @@ export function PlayerAidEditor({
         open={openCard === "actions"}
         onToggle={toggleCard}
         page={pageField("fiche-actions")}
+        bot={botTools("fiche-actions")}
+        toReview={botCards.includes("fiche-actions")}
+        onDone={() => setBotCards((marked) => marked.filter((c) => c !== "fiche-actions"))}
       >
         {acts.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
@@ -640,6 +729,9 @@ export function PlayerAidEditor({
         open={openCard === "lexicon"}
         onToggle={toggleCard}
         page={pageField("fiche-lexique")}
+        bot={botTools("fiche-lexique")}
+        toReview={botCards.includes("fiche-lexique")}
+        onDone={() => setBotCards((marked) => marked.filter((c) => c !== "fiche-lexique"))}
       >
         {lex.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
@@ -661,6 +753,9 @@ export function PlayerAidEditor({
         open={openCard === "icons"}
         onToggle={toggleCard}
         page={pageField("fiche-icones")}
+        bot={botTools("fiche-icones")}
+        toReview={botCards.includes("fiche-icones")}
+        onDone={() => setBotCards((marked) => marked.filter((c) => c !== "fiche-icones"))}
       >
         {icons.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
@@ -685,6 +780,9 @@ export function PlayerAidEditor({
         open={openCard === "score"}
         onToggle={toggleCard}
         page={pageField("fiche-score")}
+        bot={botTools("fiche-score")}
+        toReview={botCards.includes("fiche-score")}
+        onDone={() => setBotCards((marked) => marked.filter((c) => c !== "fiche-score"))}
       >
         <div className="space-y-2 rounded-lg bg-card shadow-xs p-3">
           <div className="space-y-1.5">
@@ -715,6 +813,9 @@ export function PlayerAidEditor({
         open={openCard === "faq"}
         onToggle={toggleCard}
         page={pageField("fiche-questions")}
+        bot={botTools("fiche-questions")}
+        toReview={botCards.includes("fiche-questions")}
+        onDone={() => setBotCards((marked) => marked.filter((c) => c !== "fiche-questions"))}
       >
         {faq.fields.map((f, i) => (
           <div key={f.id} className={rowCls}>
@@ -767,6 +868,9 @@ function EditorCard({
   open,
   onToggle,
   page,
+  bot,
+  toReview = false,
+  onDone,
   children,
 }: {
   id: string;
@@ -776,6 +880,12 @@ function EditorCard({
   open: boolean;
   onToggle: (id: string) => void;
   page?: React.ReactNode;
+  /** Les outils du bot pour cette fiche (marque « à relire », refaire). */
+  bot?: React.ReactNode;
+  /** Écrite par le bot et pas encore relue. */
+  toReview?: boolean;
+  /** « Terminer cette fiche » : elle est relue. */
+  onDone?: () => void;
   children: React.ReactNode;
 }) {
   const bodyId = `fiche-${id}`;
@@ -795,6 +905,11 @@ function EditorCard({
       >
         {icon}
         <span className="min-w-0 flex-1 font-medium">{title}</span>
+        {toReview ? (
+          <span className="shrink-0 rounded-full bg-mustard-300 px-2 py-0.5 text-xs font-semibold text-mustard-950">
+            Bot · à relire
+          </span>
+        ) : null}
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
           {summary}
         </span>
@@ -807,6 +922,7 @@ function EditorCard({
         />
       </button>
       <div id={bodyId} hidden={!open} className="space-y-3 border-t p-4">
+        {bot}
         {children}
         {page}
         <div className="flex justify-end">
@@ -814,9 +930,12 @@ function EditorCard({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => onToggle(id)}
+            onClick={() => {
+              onDone?.();
+              onToggle(id);
+            }}
           >
-            Terminer cette fiche
+            {toReview ? "J'ai relu cette fiche" : "Terminer cette fiche"}
           </Button>
         </div>
       </div>

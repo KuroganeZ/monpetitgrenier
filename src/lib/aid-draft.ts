@@ -17,17 +17,26 @@ import {
   type PlayerAid,
 } from "@/lib/validation/player-aid";
 
-/** Les fiches de l'éditeur, par identifiant (cf. `pages` du schéma). */
-const CARD_IDS = [
-  "fiche-expliquer",
-  "fiche-mise-en-place",
-  "fiche-tour",
-  "fiche-actions",
-  "fiche-lexique",
-  "fiche-icones",
-  "fiche-score",
-  "fiche-questions",
-] as const;
+/**
+ * Les fiches que le bot sait rédiger, par identifiant (celui de `pages`
+ * dans le schéma), avec le nom qu'on leur donne dans la demande.
+ */
+export const AID_CARDS = {
+  "fiche-expliquer": "Expliquer le jeu (pitch, objective, explain)",
+  "fiche-mise-en-place": "Mise en place (setup)",
+  "fiche-tour": "Tour de jeu (turnOrder)",
+  "fiche-actions": "Actions (actions)",
+  "fiche-lexique": "Lexique (lexicon)",
+  "fiche-icones": "Icônes (icons)",
+  "fiche-score": "Score (scoring)",
+  "fiche-questions": "Questions (faq)",
+} as const;
+export type AidCardId = keyof typeof AID_CARDS;
+const CARD_IDS = Object.keys(AID_CARDS) as AidCardId[];
+
+export function isAidCardId(id: string): id is AidCardId {
+  return (CARD_IDS as string[]).includes(id);
+}
 
 const ACTION_CATEGORIES = ["principale", "bonus", "gratuite", "reaction", "finDeTour"];
 
@@ -68,13 +77,17 @@ Précisions :
 export function buildAidDraftText(input: {
   gameName: string;
   sourceTitles: string[];
+  /** Une seule fiche à rédiger (« refais le score »), ou toutes. */
+  card?: AidCardId;
 }): string {
   return [
     `Jeu : ${input.gameName}`,
     `Documents joints, dans l'ordre : ${input.sourceTitles
       .map((t, i) => `${i + 1}. ${t}`)
       .join(" ; ")}`,
-    "Rédige l'aide de jeu de ce jeu, au format JSON demandé.",
+    input.card
+      ? `Rédige UNIQUEMENT la fiche « ${AID_CARDS[input.card]} », avec soin et sans rien oublier d'important, au format JSON demandé. Omets toutes les autres rubriques, et ne donne dans "pages" que la page de cette fiche.`
+      : "Rédige l'aide de jeu de ce jeu, au format JSON demandé.",
   ].join("\n\n");
 }
 
@@ -127,7 +140,7 @@ export function parseAidDraft(text: string): PlayerAid | null {
     obj.pages = Object.fromEntries(
       Object.entries(obj.pages).filter(
         ([id, n]) =>
-          (CARD_IDS as readonly string[]).includes(id) &&
+          isAidCardId(id) &&
           Number.isInteger(n) &&
           (n as number) >= 1 &&
           (n as number) <= 2000,
@@ -145,24 +158,24 @@ const filled = (s: string | undefined) => Boolean(s?.trim());
 
 /**
  * Pose le brouillon sur l'aide en cours, sans rien écraser : seuls les
- * champs et les listes vides sont remplis. `filled` compte ce qui a été
- * apporté (0 = le brouillon n'avait rien de neuf).
+ * champs et les listes vides sont remplis. `cards` liste les fiches qui
+ * ont reçu quelque chose (vide = le brouillon n'avait rien de neuf).
  */
 export function mergeAidDraft(
   current: PlayerAid,
   draft: PlayerAid,
-): { aid: PlayerAid; filled: number } {
-  let count = 0;
+): { aid: PlayerAid; cards: AidCardId[] } {
+  const cards = new Set<AidCardId>();
   /** Le texte en place s'il existe, sinon celui du brouillon. */
   const text = (mine: string | undefined, theirs: string | undefined) => {
     if (filled(mine) || !filled(theirs)) return mine;
-    count++;
+    cards.add("fiche-expliquer");
     return theirs;
   };
   /** La liste en place si elle a des lignes, sinon celle du brouillon. */
-  const list = <T,>(mine: T[], theirs: T[]) => {
+  const list = <T,>(card: AidCardId, mine: T[], theirs: T[]) => {
     if (mine.length > 0 || theirs.length === 0) return mine;
-    count++;
+    cards.add(card);
     return theirs;
   };
 
@@ -176,7 +189,7 @@ export function mergeAidDraft(
   let scoring = current.scoring;
   if (!hasScoringContent(current.scoring) && hasScoringContent(draft.scoring)) {
     scoring = draft.scoring;
-    count++;
+    cards.add("fiche-score");
   }
 
   const aid: PlayerAid = {
@@ -184,15 +197,81 @@ export function mergeAidDraft(
     pitch: text(current.pitch, draft.pitch),
     objective: text(current.objective, draft.objective),
     explain,
-    setup: list(current.setup, draft.setup),
-    turnOrder: list(current.turnOrder, draft.turnOrder),
-    actions: list(current.actions, draft.actions),
-    lexicon: list(current.lexicon, draft.lexicon),
-    icons: list(current.icons, draft.icons),
-    faq: list(current.faq, draft.faq),
+    setup: list("fiche-mise-en-place", current.setup, draft.setup),
+    turnOrder: list("fiche-tour", current.turnOrder, draft.turnOrder),
+    actions: list("fiche-actions", current.actions, draft.actions),
+    lexicon: list("fiche-lexique", current.lexicon, draft.lexicon),
+    icons: list("fiche-icones", current.icons, draft.icons),
+    faq: list("fiche-questions", current.faq, draft.faq),
     scoring,
     // Une page déjà saisie reste ; les autres viennent du brouillon.
     pages: { ...draft.pages, ...current.pages },
   };
-  return { aid, filled: count };
+  return { aid, cards: [...cards] };
+}
+
+/** Vrai si le brouillon apporte quelque chose pour cette fiche. */
+export function draftHasCard(draft: PlayerAid, card: AidCardId): boolean {
+  switch (card) {
+    case "fiche-expliquer":
+      return [
+        draft.pitch,
+        draft.objective,
+        draft.explain?.win,
+        draft.explain?.turn,
+        draft.explain?.end,
+        draft.explain?.pitfalls,
+      ].some(filled);
+    case "fiche-mise-en-place":
+      return draft.setup.length > 0;
+    case "fiche-tour":
+      return draft.turnOrder.length > 0;
+    case "fiche-actions":
+      return draft.actions.length > 0;
+    case "fiche-lexique":
+      return draft.lexicon.length > 0;
+    case "fiche-icones":
+      return draft.icons.length > 0;
+    case "fiche-score":
+      return hasScoringContent(draft.scoring);
+    case "fiche-questions":
+      return draft.faq.length > 0;
+  }
+}
+
+/**
+ * Remplace UNE fiche par celle du brouillon (« refais le score ») : ici on
+ * écrase, c'est ce qui est demandé. Les autres fiches ne bougent pas.
+ */
+export function replaceAidCard(
+  current: PlayerAid,
+  draft: PlayerAid,
+  card: AidCardId,
+): PlayerAid {
+  const page = draft.pages?.[card];
+  const pages = page ? { ...current.pages, [card]: page } : current.pages;
+  switch (card) {
+    case "fiche-expliquer":
+      return {
+        ...current,
+        pitch: draft.pitch,
+        objective: draft.objective,
+        explain: draft.explain,
+        pages,
+      };
+    case "fiche-mise-en-place":
+      return { ...current, setup: draft.setup, pages };
+    case "fiche-tour":
+      return { ...current, turnOrder: draft.turnOrder, pages };
+    case "fiche-actions":
+      return { ...current, actions: draft.actions, pages };
+    case "fiche-lexique":
+      return { ...current, lexicon: draft.lexicon, pages };
+    case "fiche-icones":
+      return { ...current, icons: draft.icons, pages };
+    case "fiche-score":
+      return { ...current, scoring: draft.scoring, pages };
+    case "fiche-questions":
+      return { ...current, faq: draft.faq, pages };
+  }
 }

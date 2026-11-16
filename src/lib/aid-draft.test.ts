@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildAidDraftText, mergeAidDraft, parseAidDraft } from "./aid-draft";
+import {
+  buildAidDraftText,
+  draftHasCard,
+  mergeAidDraft,
+  parseAidDraft,
+  replaceAidCard,
+} from "./aid-draft";
 import { playerAidSchema, type PlayerAid } from "./validation/player-aid";
 
 const aid = (input: unknown = {}): PlayerAid => playerAidSchema.parse(input);
@@ -12,6 +18,17 @@ describe("buildAidDraftText", () => {
     });
     expect(text).toContain("Jeu : Azul");
     expect(text).toContain("1. Règles ; 2. Extension");
+  });
+});
+
+describe("buildAidDraftText (une fiche)", () => {
+  it("ne demande que la fiche voulue", () => {
+    const text = buildAidDraftText({
+      gameName: "Azul",
+      sourceTitles: ["Règles"],
+      card: "fiche-score",
+    });
+    expect(text).toContain("UNIQUEMENT la fiche « Score (scoring) »");
   });
 });
 
@@ -69,14 +86,18 @@ describe("mergeAidDraft", () => {
   });
 
   it("remplit une aide vide avec tout le brouillon", () => {
-    const { aid: merged, filled } = mergeAidDraft(aid(), draft);
+    const { aid: merged, cards } = mergeAidDraft(aid(), draft);
     expect(merged.pitch).toBe("Brouillon");
     expect(merged.explain).toMatchObject({ win: "Gagner", turn: "Jouer" });
     expect(merged.setup).toEqual([{ title: "Installer" }]);
     expect(merged.scoring?.main).toBe("Compter");
     expect(merged.pages).toEqual({ "fiche-tour": 5, "fiche-score": 9 });
-    // pitch, objective, win, turn, setup, faq, scoring
-    expect(filled).toBe(7);
+    expect(cards.sort()).toEqual([
+      "fiche-expliquer",
+      "fiche-mise-en-place",
+      "fiche-questions",
+      "fiche-score",
+    ]);
   });
 
   it("n'écrase jamais ce qui est déjà saisi", () => {
@@ -87,24 +108,53 @@ describe("mergeAidDraft", () => {
       scoring: { endConditions: [], main: "Mon décompte" },
       pages: { "fiche-tour": 12 },
     });
-    const { aid: merged, filled } = mergeAidDraft(current, draft);
+    const { aid: merged, cards } = mergeAidDraft(current, draft);
     expect(merged.pitch).toBe("Le mien");
     expect(merged.explain?.win).toBe("Ma version");
     expect(merged.explain?.turn).toBe("Jouer");
     expect(merged.setup).toEqual([{ title: "Ma mise en place" }]);
     expect(merged.scoring?.main).toBe("Mon décompte");
     expect(merged.pages).toEqual({ "fiche-tour": 12, "fiche-score": 9 });
-    // objective, turn, faq
-    expect(filled).toBe(3);
+    // objective et turn (fiche Expliquer), faq.
+    expect(cards.sort()).toEqual(["fiche-expliquer", "fiche-questions"]);
   });
 
-  it("compte zéro quand le brouillon n'apporte rien", () => {
-    expect(mergeAidDraft(draft, draft).filled).toBe(0);
-    expect(mergeAidDraft(aid({ pitch: "Seul" }), aid()).filled).toBe(0);
+  it("ne touche aucune fiche quand le brouillon n'apporte rien", () => {
+    expect(mergeAidDraft(draft, draft).cards).toEqual([]);
+    expect(mergeAidDraft(aid({ pitch: "Seul" }), aid()).cards).toEqual([]);
   });
 
   it("traite un champ fait d'espaces comme vide", () => {
     const { aid: merged } = mergeAidDraft(aid({ pitch: "   " }), draft);
     expect(merged.pitch).toBe("Brouillon");
+  });
+});
+
+describe("replaceAidCard", () => {
+  const current = aid({
+    pitch: "Le mien",
+    setup: [{ title: "Ma mise en place" }],
+    scoring: { endConditions: [], main: "Mon décompte" },
+    pages: { "fiche-score": 4, "fiche-tour": 2 },
+  });
+  const draft = aid({
+    pitch: "Autre",
+    setup: [{ title: "Autre mise en place" }],
+    scoring: { endConditions: ["Fin"], main: "Nouveau décompte" },
+    pages: { "fiche-score": 9 },
+  });
+
+  it("remplace la fiche demandée, et elle seule", () => {
+    const next = replaceAidCard(current, draft, "fiche-score");
+    expect(next.scoring?.main).toBe("Nouveau décompte");
+    expect(next.pitch).toBe("Le mien");
+    expect(next.setup).toEqual([{ title: "Ma mise en place" }]);
+    expect(next.pages).toEqual({ "fiche-score": 9, "fiche-tour": 2 });
+  });
+
+  it("dit si le brouillon contient la fiche", () => {
+    expect(draftHasCard(draft, "fiche-score")).toBe(true);
+    expect(draftHasCard(draft, "fiche-expliquer")).toBe(true);
+    expect(draftHasCard(draft, "fiche-lexique")).toBe(false);
   });
 });

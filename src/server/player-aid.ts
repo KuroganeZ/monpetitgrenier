@@ -154,3 +154,27 @@ export async function savePlayerAid(
     },
   });
 }
+
+/**
+ * Ajoute une question et sa réponse à la FAQ de l'aide d'un jeu (créée au
+ * besoin). Sert à garder une réponse du bot de règles. Si l'aide stockée
+ * est illisible, on refuse plutôt que de l'écraser.
+ */
+export async function appendFaqEntry(
+  gameId: string,
+  entry: { q: string; a: string },
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const row = await db.playerAid.findUnique({
+    where: { gameId },
+    select: { content: true },
+  });
+  const parsed = playerAidSchema.safeParse(row?.content ?? {});
+  if (!parsed.success) {
+    return { ok: false, error: "L'aide de ce jeu est illisible : ouvre-la pour la corriger." };
+  }
+  await savePlayerAid(gameId, {
+    ...parsed.data,
+    faq: [...parsed.data.faq, entry],
+  });
+  return { ok: true };
+}

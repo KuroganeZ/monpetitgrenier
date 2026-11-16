@@ -15,7 +15,10 @@
 //   - une vidéo YouTube publique se joint par { type: "video", uri } avec
 //     son adresse youtube.com/watch?v=… (guide « Video understanding » de
 //     l'API Interactions) : rien à télécharger. Une seule par demande, et
-//     8 h de vidéo par jour au plus sur le quota gratuit.
+//     8 h de vidéo par jour au plus sur le quota gratuit ;
+//   - avec « stream: true », la réponse arrive en SSE (guide « Streaming
+//     interactions ») : des événements step.delta dont le delta de type
+//     texte porte un morceau, puis interaction.completed.
 
 import "server-only";
 import { logger } from "@/lib/logger";
@@ -23,6 +26,7 @@ import {
   AID_DRAFT_INSTRUCTION,
   buildAidDraftText,
   parseAidDraft,
+  type AidCardId,
 } from "@/lib/aid-draft";
 import {
   BOT_MAX_RULEBOOKS,
@@ -30,14 +34,19 @@ import {
   buildQuestionText,
   extractAnswer,
   pickBotVideo,
+  readStreamEvent,
   type BotTurn,
+  type BotUsage,
 } from "@/lib/rules-bot";
 import type { PlayerAid } from "@/lib/validation/player-aid";
 import { db } from "@/lib/db";
 import { listGameVideos } from "@/server/game-videos";
 import { listRulebooksForBot, readRulebookBytes } from "@/server/rulebooks";
 
-const API = "https://generativelanguage.googleapis.com";
+// L'adresse de Google ; GEMINI_API_URL ne sert qu'à brancher un faux
+// fournisseur pour essayer le bot sans clé ni quota.
+const API =
+  process.env.GEMINI_API_URL?.trim() || "https://generativelanguage.googleapis.com";
 const API_REVISION = "2026-05-20";
 /** Le meilleur modèle du quota gratuit à la date de la doc ; réglable. */
 const DEFAULT_MODEL = "gemini-4-hydrogen";
@@ -51,6 +60,72 @@ function apiKey(): string | null {
 /** Le bot n'apparaît que si une clé est configurée (GEMINI_API_KEY). */
 export function isRulesBotConfigured(): boolean {
   return apiKey() !== null;
+}
+
+/**
+ * Ce que le bot a consommé aujourd'hui. Compté ici, en mémoire (l'app
+ * tourne dans un seul conteneur) : Google ne dit pas ce qu'il reste du
+ * quota gratuit, seulement quand il est dépassé (429). Repart de zéro au
+ * redémarrage : c'est un repère, pas une comptabilité.
+ *
+ * Rangé sur globalThis : la route du bot et les pages peuvent charger ce
+ * module chacune de leur côté, et doivent pourtant lire le même compteur.
+ */
+type Usage = { day: string; requests: number; videos: number; exhaustedAt: string | null };
+const shared = globalThis as { __mpgBotUsage?: Usage };
+const usage = (shared.__mpgBotUsage ??= {
+  day: "",
+  requests: 0,
+  videos: 0,
+  exhaustedAt: null,
+});
+
+/** Le jour et l'heure à Paris : le quota et l'affichage suivent ton fuseau. */
+function parisNow(): { day: string; time: string } {
+  const now = new Date();
+  return {
+    day: now.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" }),
+    time: now.toLocaleTimeString("fr-FR", {
+      timeZone: "Europe/Paris",
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+  };
+}
+
+function todayUsage() {
+  const { day } = parisNow();
+  if (usage.day !== day) {
+    usage.day = day;
+    usage.requests = 0;
+    usage.videos = 0;
+    usage.exhaustedAt = null;
+  }
+  return usage;
+}
+
+/** Une demande part chez le fournisseur. */
+function countRequest(withVideo: boolean) {
+  const u = todayUsage();
+  u.requests++;
+  if (withVideo) u.videos++;
+}
+
+/** Le plafond du jour qu'on s'est fixé (BOT_DAILY_LIMIT), s'il y en a un. */
+function dailyLimit(): number | null {
+  const n = Number(process.env.BOT_DAILY_LIMIT);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+/** L'état du quota, pour l'écran du bot. */
+export function getBotUsage(): BotUsage {
+  const u = todayUsage();
+  return {
+    requests: u.requests,
+    videos: u.videos,
+    limit: dailyLimit(),
+    exhaustedAt: u.exhaustedAt,
+  };
 }
 
 /** Livret → adresse du fichier chez Google, tant qu'il y est gardé. */
@@ -179,14 +254,17 @@ async function gatherSources(
   return sources;
 }
 
-/** Envoie les sources et un texte au modèle ; rend le texte de sa réponse. */
-async function generate(input: {
+type GenerateInput = {
   key: string;
   system: string;
   sources: Sources;
   text: string;
   timeoutMs: number;
-}): Promise<string | null> {
+};
+
+/** Envoie les sources et un texte au modèle ; rend la réponse HTTP. */
+async function callModel(input: GenerateInput, stream: boolean): Promise<Response> {
+  countRequest(input.sources.videoTitle !== null);
   const res = await fetch(`${API}/v1beta/interactions`, {
     method: "POST",
     headers: {
@@ -200,6 +278,7 @@ async function generate(input: {
       // Rien n'est conservé chez le fournisseur entre deux demandes.
       store: false,
       input: [...input.sources.parts, { type: "text", text: input.text }],
+      ...(stream ? { stream: true } : {}),
     }),
     signal: AbortSignal.timeout(input.timeoutMs),
   });
@@ -211,7 +290,69 @@ async function generate(input: {
     }
     throw await failure("answer", res);
   }
+  // La demande est passée : le quota n'est plus à sec.
+  todayUsage().exhaustedAt = null;
+  return res;
+}
+
+/** Envoie les sources et un texte au modèle ; rend le texte de sa réponse. */
+async function generate(input: GenerateInput): Promise<string | null> {
+  const res = await callModel(input, false);
   return extractAnswer(await res.json());
+}
+
+/**
+ * La même demande, mais la réponse arrive au fil de l'eau : un flux de
+ * texte (UTF-8) à renvoyer tel quel au navigateur. Si aucun morceau n'est
+ * passé mais que l'événement final porte la réponse, on l'envoie d'un bloc.
+ */
+async function generateStream(input: GenerateInput): Promise<ReadableStream<Uint8Array>> {
+  const res = await callModel(input, true);
+  if (!res.body) throw new BotError("answer", 0);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let buffer = "";
+  let sent = false;
+  let final: string | null = null;
+
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        // On lit jusqu'à avoir un morceau à donner, ou la fin du flux.
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) {
+            if (!sent && final) controller.enqueue(encoder.encode(final));
+            controller.close();
+            return;
+          }
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split(/\r?\n/);
+          buffer = lines.pop() ?? "";
+          let chunk = "";
+          for (const line of lines) {
+            if (!line.startsWith("data:")) continue;
+            const event = readStreamEvent(line.slice(5).trim());
+            if (event.delta) chunk += event.delta;
+            if (event.final) final = event.final;
+          }
+          if (chunk) {
+            sent = true;
+            controller.enqueue(encoder.encode(chunk));
+            return;
+          }
+        }
+      } catch (err) {
+        // Coupure en cours de réponse : ce qui est arrivé reste affiché.
+        logger.error("generateStream", { err });
+        controller.close();
+      }
+    },
+    cancel() {
+      void reader.cancel();
+    },
+  });
 }
 
 /** Le message à montrer quand le fournisseur a refusé ou n'a pas répondu. */
@@ -220,6 +361,7 @@ function explainFailure(where: string, err: unknown, hadVideo: boolean): string 
   const detail = err instanceof BotError ? err.detail : "";
   logger.error(where, { err, status, detail });
   if (status === 429) {
+    todayUsage().exhaustedAt = parisNow().time;
     return "Le quota gratuit du bot est atteint. Réessaie dans une minute.";
   }
   // Une clé invalide revient en 400 « API key not valid », pas en 401.
@@ -243,23 +385,30 @@ function explainFailure(where: string, err: unknown, hadVideo: boolean): string 
 const NO_SOURCE =
   "Ajoute d'abord un livret de règles (PDF) ou une vidéo de règles à ce jeu.";
 
-export type BotAnswer =
-  | { ok: true; answer: string; rulebookCount: number; usedVideo: boolean }
+export type BotStream =
+  | { ok: true; stream: ReadableStream<Uint8Array> }
   | { ok: false; error: string };
 
 /**
- * Pose une question sur un jeu. Joint ses livrets (et ceux de ses
- * extensions), ses règles maison et son aide de jeu — et sa vidéo de
- * règles si `withVideo`, ou s'il n'a aucun livret.
+ * Pose une question sur un jeu ; la réponse arrive au fil de l'eau. Joint
+ * ses livrets (et ceux de ses extensions), ses règles maison et son aide
+ * de jeu — et sa vidéo de règles si `withVideo`, ou s'il n'a aucun livret.
  */
 export async function askRulesBot(input: {
   gameId: string;
   question: string;
   history: BotTurn[];
   withVideo?: boolean;
-}): Promise<BotAnswer> {
+}): Promise<BotStream> {
   const key = apiKey();
   if (!key) return { ok: false, error: "Le bot de règles n'est pas configuré." };
+  const limit = dailyLimit();
+  if (limit != null && todayUsage().requests >= limit) {
+    return {
+      ok: false,
+      error: `Le plafond du jour (${limit} demandes) est atteint. Il repart demain.`,
+    };
+  }
 
   const game = await db.game.findUnique({
     where: { id: input.gameId },
@@ -273,7 +422,7 @@ export async function askRulesBot(input: {
     if (sources.parts.length === 0) return { ok: false, error: NO_SOURCE };
     hadVideo = sources.videoTitle !== null;
 
-    const answer = await generate({
+    const stream = await generateStream({
       key,
       system: BOT_SYSTEM_INSTRUCTION,
       sources,
@@ -289,13 +438,7 @@ export async function askRulesBot(input: {
       // Une vidéo est bien plus longue à lire qu'un livret.
       timeoutMs: hadVideo ? 180_000 : 90_000,
     });
-    if (!answer) return { ok: false, error: "Le bot n'a pas su répondre. Reformule ta question." };
-    return {
-      ok: true,
-      answer,
-      rulebookCount: sources.rulebookIds.length,
-      usedVideo: hadVideo,
-    };
+    return { ok: true, stream };
   } catch (err) {
     return { ok: false, error: explainFailure("askRulesBot", err, hadVideo) };
   }
@@ -309,8 +452,12 @@ export type AidDraftResult =
  * Fait rédiger un brouillon d'aide de jeu d'après les livrets du jeu — ou
  * d'après sa vidéo de règles s'il n'a aucun livret. Rien n'est enregistré :
  * le brouillon remplit l'éditeur, qui le fait relire (cf. lib/aid-draft.ts).
+ * Avec `card`, le bot ne rédige que cette fiche (« refais le score »).
  */
-export async function draftPlayerAid(gameId: string): Promise<AidDraftResult> {
+export async function draftPlayerAid(
+  gameId: string,
+  card?: AidCardId,
+): Promise<AidDraftResult> {
   const key = apiKey();
   if (!key) return { ok: false, error: "Le bot de règles n'est pas configuré." };
 
@@ -334,6 +481,7 @@ export async function draftPlayerAid(gameId: string): Promise<AidDraftResult> {
       text: buildAidDraftText({
         gameName: game.name,
         sourceTitles: hadVideo ? [sources.videoTitle!] : sources.rulebookTitles,
+        card,
       }),
       // Lire tout un livret et rédiger huit fiches prend du temps.
       timeoutMs: 180_000,

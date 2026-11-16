@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { BOT_MAX_HISTORY, buildQuestionText, extractAnswer, pickBotVideo } from "./rules-bot";
+import {
+  BOT_MAX_HISTORY,
+  botUsageLabel,
+  buildQuestionText,
+  extractAnswer,
+  houseRuleFromAnswer,
+  linkCitations,
+  pickBotVideo,
+  readStreamEvent,
+} from "./rules-bot";
 
 describe("buildQuestionText", () => {
   const base = {
@@ -99,5 +108,104 @@ describe("extractAnswer", () => {
     expect(extractAnswer({ status: "incomplete", outputs: [] })).toBeNull();
     expect(extractAnswer(null)).toBeNull();
     expect(extractAnswer("oups")).toBeNull();
+  });
+});
+
+describe("readStreamEvent", () => {
+  it("rend le morceau de texte d'un step.delta", () => {
+    expect(
+      readStreamEvent('{"event_type":"step.delta","delta":{"type":"text","text":"Trois "}}'),
+    ).toEqual({ delta: "Trois " });
+  });
+
+  it("ignore les pensées, les autres événements et le bruit", () => {
+    expect(readStreamEvent('{"event_type":"step.delta","delta":{"type":"thought","text":"…"}}')).toEqual({});
+    expect(readStreamEvent('{"event_type":"step.start"}')).toEqual({});
+    expect(readStreamEvent("[DONE]")).toEqual({});
+    expect(readStreamEvent("{pas du json")).toEqual({});
+  });
+
+  it("lit la réponse entière de l'événement final", () => {
+    expect(
+      readStreamEvent(
+        '{"event_type":"interaction.completed","interaction":{"outputs":[{"type":"text","text":"Deux cartes."}]}}',
+      ),
+    ).toEqual({ final: "Deux cartes." });
+  });
+});
+
+describe("linkCitations", () => {
+  const one = { rulebooks: [{ title: "Règles", href: "/livrets/a" }], videoUrl: null };
+
+  it("lie la page d'un livret unique", () => {
+    expect(linkCitations("On pioche 2 cartes (livret, p. 12).", one)).toBe(
+      "On pioche 2 cartes (livret, [p. 12](/livrets/a#page=12)).",
+    );
+  });
+
+  it("lie chaque page d'une citation qui en donne plusieurs", () => {
+    expect(linkCitations("(livret, p. 3 et p.7)", one)).toBe(
+      "(livret, [p. 3](/livrets/a#page=3) et [p.7](/livrets/a#page=7))",
+    );
+  });
+
+  it("avec plusieurs livrets, ne lie que celui que la citation nomme", () => {
+    const two = {
+      rulebooks: [
+        { title: "Règles", href: "/livrets/a" },
+        { title: "Extension Rivière", href: "/livrets/b" },
+      ],
+      videoUrl: null,
+    };
+    expect(linkCitations("(livret Extension Rivière, p. 4)", two)).toBe(
+      "(livret Extension Rivière, [p. 4](/livrets/b#page=4))",
+    );
+    expect(linkCitations("(livret, p. 4)", two)).toBe("(livret, p. 4)");
+  });
+
+  it("lie le minutage d'une vidéo", () => {
+    const video = { rulebooks: [], videoUrl: "https://www.youtube.com/watch?v=abc" };
+    expect(linkCitations("(vidéo, 4:32)", video)).toBe(
+      "(vidéo, [4:32](https://www.youtube.com/watch?v=abc&t=272s))",
+    );
+    expect(linkCitations("(vidéo, 1:02:03)", video)).toContain("&t=3723s");
+  });
+
+  it("laisse le reste du texte tranquille", () => {
+    const text = "Un tour (voir plus bas) dure 2:30 environ. (règle maison) (aide de jeu)";
+    expect(linkCitations(text, { ...one, videoUrl: "https://y/watch?v=a" })).toBe(text);
+    expect(linkCitations("(livret, p. 12)", { rulebooks: [], videoUrl: null })).toBe("(livret, p. 12)");
+  });
+});
+
+describe("houseRuleFromAnswer", () => {
+  it("met la question en gras au-dessus de la réponse", () => {
+    expect(houseRuleFromAnswer(" Qui commence ? ", "Le plus jeune.\n")).toBe(
+      "**Qui commence ?**\n\nLe plus jeune.",
+    );
+  });
+});
+
+describe("botUsageLabel", () => {
+  const usage = { requests: 0, videos: 0, limit: null, exhaustedAt: null };
+
+  it("ne dit rien tant qu'on n'a rien demandé", () => {
+    expect(botUsageLabel(usage)).toBeNull();
+  });
+
+  it("compte les demandes du jour, vidéos à part", () => {
+    expect(botUsageLabel({ ...usage, requests: 1 })).toBe("1 demande au bot aujourd'hui.");
+    expect(botUsageLabel({ ...usage, requests: 4, videos: 1 })).toBe(
+      "4 demandes au bot aujourd'hui, dont 1 avec vidéo.",
+    );
+  });
+
+  it("dit ce qu'il reste quand un plafond est réglé", () => {
+    expect(botUsageLabel({ ...usage, requests: 4, limit: 20 })).toContain("encore 16");
+    expect(botUsageLabel({ ...usage, requests: 20, limit: 20 })).toContain("est atteint");
+  });
+
+  it("signale le quota atteint", () => {
+    expect(botUsageLabel({ ...usage, requests: 9, exhaustedAt: "21:14" })).toContain("21:14");
   });
 });

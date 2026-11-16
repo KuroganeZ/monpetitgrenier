@@ -30,10 +30,10 @@ import { ReturnNote } from "@/components/game/return-note";
 import { formatFullDate } from "@/lib/format-date";
 import { buildHref, parseGameTab } from "@/lib/game-detail-tabs";
 import { RulesBot } from "@/components/game/rules-bot";
-import { isRulesBotConfigured } from "@/server/rules-bot";
+import { getBotUsage, isRulesBotConfigured } from "@/server/rules-bot";
 import { pickBotVideo } from "@/lib/rules-bot";
 import {
-  askRulesBotAction,
+  keepBotAnswerAction,
   addGameVideoAction,
   removeGameVideoAction,
   bringGameBackAction,
@@ -192,10 +192,14 @@ export default async function LibraryGameDetailPage({
             <RulesBot
               gameId={game.id}
               gameName={game.name}
-              hasRulebook={rulebooks.length > 0}
-              hasVideo={pickBotVideo(videos) !== null}
+              rulebooks={rulebooks.map((b) => ({
+                title: b.title,
+                href: `/livrets/${b.id}`,
+              }))}
+              videoUrl={pickBotVideo(videos)?.url ?? null}
               addRulebookHref={editAidHref}
-              action={askRulesBotAction}
+              usage={getBotUsage()}
+              keepAction={keepBotAnswerAction}
             />
           ) : null}
           <RuleVideosManager

@@ -43,9 +43,17 @@ var FRESH_MS = 2 * 60 * 1000;
 
 self.addEventListener("install", function (event) {
   event.waitUntil(
-    refreshPage(R.OFFLINE_PAGE, { force: true }).then(function () {
-      return self.skipWaiting();
-    }),
+    refreshPage(R.OFFLINE_PAGE, { force: true })
+      .then(function () {
+        // La page de repli montre Griotte endormie : son image doit être
+        // là sans réseau, même si aucun écran ne l'a encore affichée.
+        return caches.open(CACHES.static).then(function (cache) {
+          return cache.add(R.OFFLINE_IMAGE).catch(function () {});
+        });
+      })
+      .then(function () {
+        return self.skipWaiting();
+      }),
   );
 });
 

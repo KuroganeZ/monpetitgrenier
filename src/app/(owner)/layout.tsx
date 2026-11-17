@@ -18,7 +18,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
-  Dices,
   History,
   ListChecks,
   Library,
@@ -33,6 +32,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { BottomNav } from "@/components/nav/bottom-nav";
 import { OfflineSupport } from "@/components/offline/offline-support";
 import { cn } from "@/lib/utils";
+import { Mascot } from "@/components/shared/mascot";
 import { PlayerLooksProvider } from "@/components/player/player-looks";
 import { getPlayerLooks } from "@/server/players";
 
@@ -79,7 +79,8 @@ export default async function OwnerLayout({
             aria-label="Mon Petit Grenier — accueil"
             className="inline-flex shrink-0 items-center gap-2 font-heading text-xl leading-none font-extrabold tracking-wide text-primary [font-stretch:62.5%]"
           >
-            <Dices className="size-5" />
+            {/* Griotte tient l'enseigne. */}
+            <Mascot mood="joie" size={34} className="-my-2" />
             {/* Texte masqué seulement entre md et lg (voir en-tête). */}
             <span className="md:max-lg:sr-only">Mon Petit Grenier</span>
           </Link>

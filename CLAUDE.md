@@ -15,6 +15,9 @@ App web personnelle : gestion d'une collection de jeux de société + organisati
   invités via lien partagé `/n/[shareCode]` (cookie + prénom)
 - Aides de jeu par jeu (`PlayerAid`, Json validé Zod) : fiche, mode table,
   partage public `/aide/[shareCode]`
+- Mascotte : Griotte, un pion rouge à foulard moutarde (`src/lib/mascot.ts`,
+  composant `Mascot`, images dans `public/mascotte/`). Une humeur par
+  situation ; c'est aussi le visage et la voix du bot de règles
 - Tests : Vitest (logique pure), CI GitHub Actions (lint + tsc + tests)
 
 ## Conventions

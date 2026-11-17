@@ -4,7 +4,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { AlertTriangle } from "lucide-react";
+import { Mascot } from "@/components/shared/mascot";
 import { Button } from "@/components/ui/button";
 import { logger } from "@/lib/logger";
 
@@ -21,7 +21,7 @@ export default function OwnerError({
 
   return (
     <div className="flex flex-col items-center justify-center gap-4 py-20 text-center">
-      <AlertTriangle className="size-12 text-mustard-600" />
+      <Mascot mood="panique" size={104} plate />
       <div>
         <h1 className="text-xl font-semibold tracking-tight">
           Une erreur est survenue

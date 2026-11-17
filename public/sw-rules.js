@@ -14,6 +14,8 @@ var CACHED_AT_HEADER = "x-grenier-cached-at";
 
 /** La page de repli, servie pour toute page jamais ouverte quand le réseau manque. */
 var OFFLINE_PAGE = "/hors-ligne";
+// L'image de la page de repli (la mascotte endormie), gardée à l'installation.
+var OFFLINE_IMAGE = "/mascotte/dodo.webp";
 
 /** Les boîtes BGG redimensionnées gardées pour le hors ligne. Au-delà, les plus anciennes partent. */
 var MAX_IMAGES = 400;
@@ -90,7 +92,8 @@ function strategyFor(request, origin) {
     path === "/apple-icon" ||
     path === "/manifest.webmanifest" ||
     path.indexOf("/pwa/") === 0 ||
-    path.indexOf("/avatars/") === 0
+    path.indexOf("/avatars/") === 0 ||
+    path.indexOf("/mascotte/") === 0
   ) {
     return "asset";
   }
@@ -166,6 +169,7 @@ var GRENIER_OFFLINE_RULES = {
   CACHE_PREFIX: CACHE_PREFIX,
   CACHED_AT_HEADER: CACHED_AT_HEADER,
   OFFLINE_PAGE: OFFLINE_PAGE,
+  OFFLINE_IMAGE: OFFLINE_IMAGE,
   MAX_IMAGES: MAX_IMAGES,
   MAX_LIVRETS: MAX_LIVRETS,
   MAX_REWARM: MAX_REWARM,

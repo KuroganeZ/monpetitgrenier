@@ -9,7 +9,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { WifiOff } from "lucide-react";
+import { Mascot } from "@/components/shared/mascot";
 import { buttonVariants } from "@/components/ui/button";
 import { RetryButton } from "./retry-button";
 
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 export default function OfflinePage() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-ground px-6 text-center">
-      <WifiOff className="size-12 text-mustard-600" aria-hidden />
+      <Mascot mood="dodo" size={104} plate />
       <div className="max-w-sm">
         <h1 className="text-2xl font-semibold tracking-tight">
           Pas de réseau

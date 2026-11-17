@@ -119,6 +119,7 @@ describe("strategyFor", () => {
     expect(strategy("/_next/image?url=x&w=384&q=75", { mode: "no-cors" })).toBe("image");
     expect(strategy("/icon.svg", { mode: "no-cors" })).toBe("asset");
     expect(strategy("/pwa/icon-192.png", { mode: "no-cors" })).toBe("asset");
+    expect(strategy("/mascotte/dodo.webp", { mode: "no-cors" })).toBe("asset");
     expect(strategy("/livrets/b1")).toBe("livret");
   });
 

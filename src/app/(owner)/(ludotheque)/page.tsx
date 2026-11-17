@@ -549,6 +549,7 @@ export default async function LudothequePage({ searchParams }: Props) {
           {allGames.length === 0 ? (
             <EmptyState
               icon={Library}
+              mascot="joie"
               title="Ton grenier est vide, pour l'instant"
               description="Cherche ton premier jeu sur BoardGameGeek : sa fiche se remplit toute seule. Tu as déjà un compte BGG ? Importe toute ta collection d'un coup."
               action={
@@ -587,6 +588,7 @@ export default async function LudothequePage({ searchParams }: Props) {
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={SearchX}
+              mascot="loupe"
               title="Aucun jeu ne correspond"
               description={
                 activeFilters.length > 0

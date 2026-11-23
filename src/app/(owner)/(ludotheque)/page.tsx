@@ -88,6 +88,7 @@ import { ChallengeTeaser } from "@/components/challenges/challenge-teaser";
 import { closestChallenge } from "@/lib/challenges";
 import { getChallenges } from "@/server/challenges";
 import { listAidSummaries } from "@/server/player-aid";
+import { PLAYER_AID_ENABLED } from "@/lib/features";
 import {
   proposeGameAction,
   proposeGamesAction,
@@ -257,7 +258,8 @@ export default async function LudothequePage({ searchParams }: Props) {
         .join(" · "),
       href: g.wishlist ? `/wishlist/${g.id}` : `/library/${g.id}`,
       wishlist: g.wishlist,
-      hasAid: aids.has(g.id),
+      // Aide de jeu masquée (lib/features) : pas de raccourci « Mode table ».
+      hasAid: PLAYER_AID_ENABLED && aids.has(g.id),
       rating: g.personalNote?.rating ?? null,
     };
   }

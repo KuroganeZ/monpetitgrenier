@@ -327,7 +327,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
                         <p className="text-xs text-muted-foreground">
                           {hasMaterial(g.material)
                             ? parts.join(" · ")
-                            : "Rien pour l'expliquer : ni aide, ni vidéo, ni livret."}
+                            : "Rien pour l'expliquer : ni guide, ni vidéo, ni livret."}
                         </p>
                       </div>
                       {g.material.hasAid ? (
@@ -339,14 +339,10 @@ export default async function OwnerNightDetailPage({ params }: Props) {
                         </Link>
                       ) : null}
                       <Link
-                        href={
-                          hasMaterial(g.material)
-                            ? `/library/${g.id}?onglet=regles`
-                            : `/library/${g.id}/aid/edit`
-                        }
+                        href={`/library/${g.id}?onglet=regles`}
                         className="text-sm font-medium underline underline-offset-4"
                       >
-                        {hasMaterial(g.material) ? "Règles" : "Préparer l'aide"}
+                        {hasMaterial(g.material) ? "Règles" : "Préparer les règles"}
                       </Link>
                     </li>
                   );

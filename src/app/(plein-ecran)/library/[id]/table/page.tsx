@@ -20,6 +20,7 @@ import {
 import { WhoStarts } from "@/components/play/who-starts";
 import { EmptyState } from "@/components/shared/empty-state";
 import { OfflineSupport } from "@/components/offline/offline-support";
+import { PLAYER_AID_ENABLED } from "@/lib/features";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -34,6 +35,8 @@ export default async function PlayerAidTablePage({ params }: Props) {
   if (!session?.user) redirect("/login");
 
   const { id } = await params;
+  // Aide de jeu masquée (lib/features) : un ancien lien mène aux règles.
+  if (!PLAYER_AID_ENABLED) redirect(`/library/${id}?onglet=regles`);
   const game = await getGameById(id);
   if (!game) notFound();
 

@@ -12,7 +12,7 @@ import {
 } from "@/lib/validation/rules-guide";
 import { parseInline, plainText } from "./inline";
 import { fold, searchGuide } from "./search";
-import { discoveryPosition, themesByModule } from "./navigation";
+import { discoveryPosition, findSetupFiche, themesByModule } from "./navigation";
 
 const guide: RulesGuide = rulesGuideSchema.parse(example);
 const clone = () => structuredClone(example) as Record<string, unknown> & typeof example;
@@ -124,5 +124,23 @@ describe("navigation", () => {
   it("groupe les fiches par module puis catégorie", () => {
     const [group] = themesByModule(guide);
     expect(group.categories.map((c) => c.fiches.length)).toEqual([2, 1]);
+  });
+
+  it("trouve la fiche de mise en place par sa catégorie, puis par son titre", () => {
+    const g = rulesGuideSchema.parse({
+      ...clone(),
+      categories: [
+        { id: "bases", module: "base", titre: "Notions de base" },
+        { id: "actions", module: "base", titre: "Actions" },
+        { id: "mise-en-place", module: "base", titre: "Mise en place" },
+      ],
+      fiches: [...clone().fiches, { id: "setup-plateau", titre: "Le plateau", cat: "mise-en-place", essentiel: [{ t: "p", x: "x" }] }],
+    });
+    expect(findSetupFiche(g)?.id).toBe("setup-plateau");
+
+    const byTitle = clone();
+    byTitle.fiches[2].titre = "Mise en place";
+    expect(findSetupFiche(rulesGuideSchema.parse(byTitle))?.id).toBe("fin-de-partie");
+    expect(findSetupFiche(guide)).toBeNull();
   });
 });

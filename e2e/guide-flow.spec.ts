@@ -34,7 +34,9 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
 
   // Onglet Règles → import.
   await page.goto(`${gameUrl}?onglet=regles`);
-  await page.getByRole("link", { name: /Importer un guide des règles/ }).click();
+  // E2E Catan a une aide de jeu seedée : elle est masquée (lib/features).
+  await expect(page.getByRole("heading", { name: "Aides de jeu" })).toHaveCount(0);
+  await page.getByRole("link", { name: /Importer le guide/ }).click();
   await page.getByLabel("Fichier du guide (JSON)").setInputFiles(FIXTURE);
   await expect(page.getByText("Guide valide : Jeu d'exemple")).toBeVisible();
   await page.getByRole("button", { name: /Enregistrer le guide|Remplacer le guide actuel/ }).click();

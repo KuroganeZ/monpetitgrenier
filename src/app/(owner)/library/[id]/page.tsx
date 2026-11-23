@@ -10,6 +10,8 @@ import { getPlayerAid } from "@/server/player-aid";
 import { getRulesGuide } from "@/server/rules-guide";
 import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
 import { incompleteCoverage } from "@/lib/validation/rules-guide";
+import { findSetupFiche } from "@/lib/rules-guide/navigation";
+import { PLAYER_AID_ENABLED } from "@/lib/features";
 import { isPlayerAidEmpty } from "@/lib/validation/player-aid";
 import {
   getGameById,
@@ -87,7 +89,6 @@ export default async function LibraryGameDetailPage({
   // pitch s'affiche dans le hero).
   const needPlays = activeTab === "parties";
   const needLinkable = activeTab === "jeu";
-  const needGuide = activeTab === "regles";
   const [
     playStats,
     playHistory,
@@ -113,21 +114,25 @@ export default async function LibraryGameDetailPage({
       getPlayerAid(id),
       // Suggestions de « Prêter… » : inutiles si le jeu est déjà prêté.
       game.loans.length > 0 ? Promise.resolve([]) : listPlayerNames(),
-      // Le guide (jusqu'à quelques centaines de Ko) n'est lu que dans
-      // l'onglet qui affiche sa carte.
-      needGuide ? getRulesGuide(id) : Promise.resolve(null),
+      // Le guide sert à l'onglet « Règles » ET à l'encart « Prêt à jouer »
+      // (sa fiche « mise en place ») : lu à chaque visite.
+      getRulesGuide(id),
     ]);
   const activeLoan = game.loans[0];
 
+  // Page des livrets PDF (et de l'aide de jeu quand elle est active).
   const editAidHref = `/library/${id}/aid/edit`;
-  // Une aide vidée (toutes sections vides) est traitée comme absente : on
-  // ré-affiche le CTA d'ajout au lieu d'un bloc invisible sans lien d'édition.
   const [rulebooks, returnNote, videos] = await Promise.all([
     listRulebooks(id),
     getOpenReturnNote(id),
     listGameVideos(id),
   ]);
-  const hasAid = playerAid !== null && !isPlayerAidEmpty(playerAid.aid);
+  // Une aide vidée (toutes sections vides) est traitée comme absente, et
+  // une aide masquée (lib/features) aussi.
+  const hasAid =
+    PLAYER_AID_ENABLED && playerAid !== null && !isPlayerAidEmpty(playerAid.aid);
+  const setupFiche = rulesGuide ? findSetupFiche(rulesGuide.guide) : null;
+  const firstVideo = videos[0] ?? null;
 
   return (
     <div className="flex flex-col gap-8">
@@ -146,8 +151,11 @@ export default async function LibraryGameDetailPage({
         linkableGames={linkableGames}
         linkExtensionAction={linkExtensionAction}
         unlinkExtensionAction={unlinkExtensionAction}
-        tableModeHref={hasAid ? `/library/${id}/table` : null}
-        editAidHref={editAidHref}
+        readyToPlay={{
+          setupHref: setupFiche ? `/library/${id}/guide/fiche/${setupFiche.id}` : null,
+          videoUrl: firstVideo?.url ?? null,
+        }}
+        rulesBadge={rulesGuide !== null || rulebooks.length > 0}
         pitch={hasAid ? (playerAid.aid.pitch ?? null) : null}
         activeTab={activeTab}
         pathname={pathname}
@@ -215,10 +223,9 @@ export default async function LibraryGameDetailPage({
             importHref={`/library/${id}/guide/importer`}
           />
         }
-        videosPanel={
-          <>
-          {/* Le bot de règles : seulement si une clé est configurée. */}
-          {isRulesBotConfigured() ? (
+        botPanel={
+          // Le bot de règles : seulement si une clé est configurée.
+          isRulesBotConfigured() ? (
             <RulesBot
               gameId={game.id}
               gameName={game.name}
@@ -231,7 +238,17 @@ export default async function LibraryGameDetailPage({
               usage={getBotUsage()}
               keepAction={keepBotAnswerAction}
             />
-          ) : null}
+          ) : null
+        }
+        rulebooksPanel={
+          <RulebookLinks
+            rulebooks={rulebooks}
+            hrefFor={(bookId) => `/livrets/${bookId}`}
+            manageHref={editAidHref}
+            prominent
+          />
+        }
+        videosPanel={
           <RuleVideosManager
             gameId={game.id}
             gameName={game.name}
@@ -239,22 +256,11 @@ export default async function LibraryGameDetailPage({
             addAction={addGameVideoAction}
             removeAction={removeGameVideoAction}
           />
-          </>
         }
         aidPanel={
-          // L'aide vit dans l'onglet « Règles ». Passée en
-          // ReactNode : la wishlist n'en a pas, et GameDetailView n'a pas
-          // à connaître getPlayerAid.
-          hasAid || rulebooks.length > 0 ? (
-            <div className="flex flex-col gap-4">
-              {rulebooks.length > 0 ? (
-                <RulebookLinks
-                  rulebooks={rulebooks}
-                  hrefFor={(bookId) => `/livrets/${bookId}`}
-                  manageHref={hasAid ? undefined : editAidHref}
-                />
-              ) : null}
-              {hasAid ? (
+          // L'ancienne aide de jeu, masquée tant que PLAYER_AID_ENABLED est
+          // faux (lib/features) : hasAid vaut alors false.
+          hasAid ? (
             <PlayerAidView
               aid={playerAid.aid}
               rulebook={
@@ -279,8 +285,6 @@ export default async function LibraryGameDetailPage({
               // La barre d'onglets occupe déjà le haut.
               stickyTop="top-14"
             />
-              ) : null}
-            </div>
           ) : null
         }
       />

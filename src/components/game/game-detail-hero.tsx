@@ -88,13 +88,16 @@ export function GameDetailHero({
     isFavorite(game.personalNote?.rating);
 
   return (
-    <section className="animate-fade-up relative">
+    // Arrivée sur la fiche : la boîte se pose (animate-cover-in), puis
+    // l'identité monte juste après. Le reste de la fiche suit en cascade
+    // (cf. GameDetailView).
+    <section className="relative">
       {actionsSlot}
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:gap-8">
         {/* La boîte entière, carrée, sans rogner une boîte en largeur,
             dans le même cadre de papier que les cartes de la ludothèque.
             Elle laisse à sa droite la place du menu « ⋯ ». */}
-        <div className="relative w-64 max-w-[calc(100%-3.5rem)] shrink-0 sm:w-72">
+        <div className="animate-cover-in relative w-64 max-w-[calc(100%-3.5rem)] shrink-0 sm:w-72">
           <div className="rounded-2xl border border-paper-edge bg-paper p-2 shadow-[0_4px_0_var(--paper-shadow)]">
             <div className="relative aspect-square overflow-hidden rounded-xl bg-paper-tint">
               {coverSrc ? (
@@ -118,7 +121,7 @@ export function GameDetailHero({
           ) : null}
         </div>
         {/* Identité */}
-        <div className="min-w-0 flex-1 space-y-3">
+        <div className="animate-fade-up min-w-0 flex-1 space-y-3 [animation-delay:90ms]">
           <div className="space-y-1.5">
             <h1 className="text-display">{game.name}</h1>
             {game.publisher || game.designer ? (

@@ -38,6 +38,8 @@ type Props = {
   playCount?: number;
   /** Une aide de jeu existe : pastille sur « Règles ». */
   hasAid?: boolean;
+  /** Classes en plus (animation d'arrivée de la fiche). */
+  className?: string;
 };
 
 export function GameDetailTabs({
@@ -47,6 +49,7 @@ export function GameDetailTabs({
   searchParams,
   playCount = 0,
   hasAid = false,
+  className,
 }: Props) {
   // Un seul onglet ne mérite pas de barre : ce serait un mensonge
   // d'interface (rien à choisir).
@@ -58,7 +61,10 @@ export function GameDetailTabs({
       // sticky : le journal et l'aide sont longs ; revenir aux autres
       // onglets depuis le bas ne doit pas demander de tout remonter.
       // z-30 pour passer sous la bottom-nav (z-50).
-      className="sticky top-0 z-30 -mx-4 border-b bg-background/85 px-4 py-1 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:px-1.5"
+      className={cn(
+        "sticky top-0 z-30 -mx-4 border-b bg-background/85 px-4 py-1 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:px-1.5",
+        className,
+      )}
     >
       <ul className="flex items-stretch gap-1">
         {tabs.map((key) => {

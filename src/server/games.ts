@@ -745,6 +745,8 @@ export type GuestGame = {
   extensions: Array<{ id: string; name: string }>;
   /** Code de partage de l'aide, s'il en existe une. */
   aidShareCode: string | null;
+  /** Un guide des règles existe (consultable via la soirée). */
+  hasRulesGuide: boolean;
 };
 
 /**
@@ -794,10 +796,15 @@ export async function getGameForGuest(
         orderBy: { name: "asc" },
       },
       playerAid: { select: { shareCode: true } },
+      rulesGuide: { select: { id: true } },
     },
   });
   if (!row) return null;
 
-  const { playerAid, ...game } = row;
-  return { ...game, aidShareCode: playerAid?.shareCode ?? null };
+  const { playerAid, rulesGuide, ...game } = row;
+  return {
+    ...game,
+    aidShareCode: playerAid?.shareCode ?? null,
+    hasRulesGuide: rulesGuide !== null,
+  };
 }

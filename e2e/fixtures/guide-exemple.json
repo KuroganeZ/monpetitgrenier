@@ -1,0 +1,77 @@
+{
+  "formatVersion": "1",
+  "version": "2026-11-23",
+  "statut": "brouillon",
+  "jeu": {
+    "nom": "Jeu d'exemple",
+    "editionConnue": "Livret fictif, utilisé par les tests.",
+    "perimetre": "Jeu de base uniquement.",
+    "joueurs": "2 à 4",
+    "principe": ["Vous récoltez des **pommes** et les échangez contre des étoiles."],
+    "objectif": "Avoir le plus d'étoiles.",
+    "commentGagner": "La partie s'arrête quand le verger est vide. Voir [[fin-de-partie]]."
+  },
+  "modules": [{ "id": "base", "titre": "Jeu de base" }],
+  "boucle": [{ "texte": "**Récolter**, puis échanger.", "fiches": ["recolter"] }],
+  "sources": [
+    { "id": "livret", "titre": "Livret de règles fictif", "label": "Livret", "statut": "utilisé" }
+  ],
+  "categories": [
+    { "id": "bases", "module": "base", "titre": "Notions de base" },
+    { "id": "actions", "module": "base", "titre": "Actions" }
+  ],
+  "parcoursDecouverte": [
+    { "module": "base", "titre": "1. Le but", "fiches": ["but-du-jeu"] },
+    { "module": "base", "titre": "2. Jouer", "fiches": ["recolter", "fin-de-partie"] }
+  ],
+  "fiches": [
+    {
+      "id": "but-du-jeu",
+      "titre": "But du jeu",
+      "cat": "bases",
+      "accroche": "Avoir le plus d'étoiles.",
+      "essentiel": [{ "t": "p", "x": "On gagne avec le plus d'**étoiles**. Voir [[recolter|la récolte]]." }],
+      "detail": [],
+      "liens": ["fin-de-partie"],
+      "refs": [{ "doc": "livret", "section": "But du jeu", "pages": [2] }]
+    },
+    {
+      "id": "recolter",
+      "titre": "Récolter",
+      "cat": "actions",
+      "accroche": "Prendre des pommes au verger.",
+      "essentiel": [
+        { "t": "p", "x": "Prenez **2 pommes** du verger." },
+        { "t": "warn", "x": "Jamais plus de 5 pommes en main." }
+      ],
+      "detail": [
+        { "t": "p", "x": "Si le verger contient une pomme dorée, elle compte double. Le cas du panier percé est traité à part." },
+        { "t": "ex", "x": ["Alice prend deux pommes, dont une dorée."] },
+        { "t": "table", "head": ["Pommes", "Étoiles"], "rows": [["2", "1"], ["4", "3"]] }
+      ],
+      "liens": ["but-du-jeu"],
+      "refs": [{ "doc": "livret", "section": "Actions", "pages": [4, 5] }],
+      "pv": ["pv-doree"]
+    },
+    {
+      "id": "fin-de-partie",
+      "titre": "Fin de partie",
+      "cat": "bases",
+      "essentiel": [{ "t": "ol", "x": ["Le verger est vide.", "On compte les étoiles."] }],
+      "detail": [{ "t": "steps", "x": [{ "k": "A", "x": "Égalité : le plus de pommes gagne." }] }],
+      "liens": [],
+      "refs": [{ "doc": "livret", "section": "Fin", "pages": [6] }]
+    }
+  ],
+  "lexique": [
+    { "terme": "Verger", "def": "Réserve commune de pommes. Voir [[recolter]].", "fiches": ["recolter"] }
+  ],
+  "pointsAVerifier": [
+    { "id": "pv-doree", "titre": "Pomme dorée", "texte": "Le livret ne dit pas combien il y en a.", "fiches": ["recolter"] }
+  ],
+  "couverture": [
+    { "sujet": "Actions", "etat": "couvert" },
+    { "sujet": "Variante solo", "etat": "absent", "note": "Non traitée." }
+  ],
+  "quiz": [{ "id": "q1", "question": "Combien de pommes ?" }]
+}

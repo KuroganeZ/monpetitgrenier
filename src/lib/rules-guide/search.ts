@@ -1,0 +1,161 @@
+// Recherche dans un guide des règles — logique pure, exécutée côté serveur
+// (page ?q=…). Portée du prototype HTML :
+//   - insensible à la casse et aux accents ;
+//   - tolère le pluriel simple (-s / -x) ;
+//   - TOUS les mots doivent être trouvés (ET) ;
+//   - poids : titre 10 > accroche 4 > essentiel 3 > détail 1 ;
+//   - signale les résultats trouvés seulement dans le détail, pour que la
+//     fiche s'ouvre détail déplié.
+//
+// Un guide fait quelques centaines de Ko : on reconstruit l'index à chaque
+// recherche, sans cache. Simple et suffisant.
+
+import { blockTexts, type GuideBlock, type RulesGuide } from "@/lib/validation/rules-guide";
+import { plainText } from "./inline";
+
+export type SearchEntry = {
+  kind: "fiche" | "lexique";
+  /** id de fiche (kind fiche) ou index dans le lexique (kind lexique). */
+  id: string;
+  title: string;
+  summary: string;
+  essential: string;
+  detail: string;
+};
+
+export type SnippetPart = { text: string; hit: boolean };
+
+export type SearchResult = {
+  entry: SearchEntry;
+  score: number;
+  detailOnly: boolean;
+  snippet: SnippetPart[];
+};
+
+/** Minuscule, sans accents, apostrophes typographiques normalisées. */
+export function fold(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[’‘]/g, "'");
+}
+
+function variants(token: string): string[] {
+  return token.length > 3 && /[sx]$/.test(token) ? [token, token.slice(0, -1)] : [token];
+}
+
+function has(haystack: string, token: string): boolean {
+  return variants(token).some((v) => haystack.includes(v));
+}
+
+export function buildIndex(guide: RulesGuide): SearchEntry[] {
+  const titles = new Map(guide.fiches.map((f) => [f.id, f.titre]));
+  const titleOf = (id: string) => titles.get(id);
+  const text = (blocks: GuideBlock[]) =>
+    blocks.flatMap(blockTexts).map((t) => plainText(t, titleOf)).join(" ");
+
+  return [
+    ...guide.fiches.map((f) => ({
+      kind: "fiche" as const,
+      id: f.id,
+      title: f.titre,
+      summary: f.accroche ?? "",
+      essential: text(f.essentiel),
+      detail: text(f.detail),
+    })),
+    ...guide.lexique.map((l, i) => ({
+      kind: "lexique" as const,
+      id: String(i),
+      title: l.terme,
+      summary: plainText(l.def, titleOf),
+      essential: "",
+      detail: "",
+    })),
+  ];
+}
+
+/** Extrait autour de la première occurrence, occurrences marquées. */
+function snippet(entry: SearchEntry, tokens: string[]): SnippetPart[] {
+  const raw = `${entry.essential} ${entry.detail}`.trim();
+  // fold() peut changer la longueur (ligatures rares) : on travaille sur le
+  // texte replié en position et on recoupe le brut aux mêmes index, ce qui
+  // reste juste pour le français courant (accents = 1 caractère).
+  const folded = fold(raw);
+  if (folded.length !== raw.length) return [{ text: entry.summary, hit: false }];
+
+  let pos = -1;
+  for (const t of tokens) {
+    for (const v of variants(t)) {
+      const p = folded.indexOf(v);
+      if (p >= 0 && (pos < 0 || p < pos)) pos = p;
+    }
+  }
+  if (pos < 0) return [{ text: entry.summary, hit: false }];
+
+  const a = Math.max(0, pos - 60);
+  const b = Math.min(raw.length, pos + 120);
+  const seg = raw.slice(a, b);
+  const fseg = folded.slice(a, b);
+
+  const marks: [number, number][] = [];
+  for (const t of tokens) {
+    for (const v of variants(t)) {
+      let k = 0;
+      let p: number;
+      while ((p = fseg.indexOf(v, k)) >= 0) {
+        marks.push([p, p + v.length]);
+        k = p + v.length;
+      }
+    }
+  }
+  marks.sort((x, y) => x[0] - y[0]);
+
+  const parts: SnippetPart[] = [];
+  let cur = 0;
+  for (const [s, e] of marks) {
+    if (s < cur) continue;
+    if (s > cur) parts.push({ text: seg.slice(cur, s), hit: false });
+    parts.push({ text: seg.slice(s, e), hit: true });
+    cur = e;
+  }
+  if (cur < seg.length) parts.push({ text: seg.slice(cur), hit: false });
+  if (a > 0) parts.unshift({ text: "… ", hit: false });
+  if (b < raw.length) parts.push({ text: " …", hit: false });
+  return parts;
+}
+
+export function searchGuide(guide: RulesGuide, query: string): SearchResult[] {
+  const tokens = fold(query).split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return [];
+
+  const results: SearchResult[] = [];
+  for (const entry of buildIndex(guide)) {
+    const title = fold(entry.title);
+    const summary = fold(entry.summary);
+    const essential = fold(entry.essential);
+    const detail = fold(entry.detail);
+
+    let score = 0;
+    let all = true;
+    let detailOnly = true;
+    for (const t of tokens) {
+      let s = 0;
+      if (has(title, t)) s += 10;
+      if (has(summary, t)) s += 4;
+      if (has(essential, t)) s += 3;
+      if (has(detail, t)) s += 1;
+      if (s === 0) all = false;
+      if (s > 1) detailOnly = false;
+      score += s;
+    }
+    if (!all) continue;
+    results.push({
+      entry,
+      score: score + (entry.kind === "fiche" ? 0.5 : 0),
+      detailOnly,
+      snippet: snippet(entry, tokens),
+    });
+  }
+  return results.sort((a, b) => b.score - a.score);
+}

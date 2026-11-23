@@ -1,0 +1,209 @@
+// Pages secondaires d'un guide des règles : résultats de recherche,
+// lexique, sources (avec points à vérifier et couverture).
+
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
+import { fold, searchGuide } from "@/lib/rules-guide/search";
+import type { RulesGuide } from "@/lib/validation/rules-guide";
+import { GuideText } from "./guide-content";
+import { ficheHref, lexiconAnchor, type GuideLinks } from "./guide-links";
+
+export function GuideSearchResults({
+  guide,
+  links,
+  query,
+}: {
+  guide: RulesGuide;
+  links: GuideLinks;
+  query: string;
+}) {
+  const results = searchGuide(guide, query);
+
+  return (
+    <section aria-labelledby="h-resultats" className="flex flex-col gap-3">
+      <h2 id="h-resultats" className="font-heading text-xl font-semibold">
+        {results.length === 0
+          ? `Aucun résultat pour « ${query} »`
+          : `${results.length} résultat${results.length > 1 ? "s" : ""} pour « ${query} »`}
+      </h2>
+      {results.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Essaie un autre mot, ou parcours le{" "}
+          <Link href={`${links.base}#consulter`} className="underline underline-offset-2">
+            sommaire par thème
+          </Link>{" "}
+          ou le{" "}
+          <Link href={`${links.base}/lexique`} className="underline underline-offset-2">
+            lexique
+          </Link>
+          .
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {results.map(({ entry, detailOnly, snippet }) => {
+            const href =
+              entry.kind === "fiche"
+                ? ficheHref(links, entry.id, { detail: detailOnly })
+                : `${links.base}/lexique#${lexiconAnchor(Number(entry.id))}`;
+            return (
+              <li key={`${entry.kind}-${entry.id}`}>
+                <Link href={href} className="flex flex-col gap-1 rounded-lg bg-card p-3 shadow-xs hover:bg-muted">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="font-medium">{entry.title}</span>
+                    <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                  </span>
+                  <span className="flex flex-wrap gap-1 text-xs">
+                    <span className="rounded-full bg-muted px-2 py-0.5">
+                      {entry.kind === "fiche" ? "Fiche" : "Lexique"}
+                    </span>
+                    {detailOnly ? (
+                      <span className="rounded-full bg-mustard-100 px-2 py-0.5 text-mustard-900 dark:bg-mustard-900/40 dark:text-mustard-100">
+                        Trouvé dans le détail
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="text-sm text-muted-foreground">
+                    {snippet.map((part, i) =>
+                      part.hit ? (
+                        <mark key={i} className="rounded bg-mustard-200 px-0.5 text-foreground dark:bg-mustard-800">
+                          {part.text}
+                        </mark>
+                      ) : (
+                        <span key={i}>{part.text}</span>
+                      ),
+                    )}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function GuideLexicon({ guide, links }: { guide: RulesGuide; links: GuideLinks }) {
+  const entries = guide.lexique
+    .map((entry, index) => ({ entry, index }))
+    .sort((a, b) => fold(a.entry.terme).localeCompare(fold(b.entry.terme), "fr"));
+
+  return (
+    <section aria-labelledby="h-lexique" className="flex flex-col gap-3">
+      <h2 id="h-lexique" className="font-heading text-xl font-semibold">
+        Lexique
+      </h2>
+      {entries.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Ce guide n&apos;a pas de lexique.</p>
+      ) : (
+        <dl className="flex flex-col divide-y rounded-lg bg-card shadow-xs">
+          {entries.map(({ entry, index }) => (
+            <div key={index} id={lexiconAnchor(index)} className="scroll-mt-4 px-4 py-3 target:bg-mustard-50 dark:target:bg-mustard-950">
+              <dt className="font-medium">{entry.terme}</dt>
+              <dd className="text-sm">
+                <GuideText text={entry.def} links={links} />
+              </dd>
+              {entry.fiches.length > 0 ? (
+                <dd className="mt-1 flex flex-wrap gap-x-3 text-xs">
+                  {entry.fiches.map((id) => (
+                    <Link key={id} href={ficheHref(links, id)} className="text-mustard-800 underline underline-offset-2 dark:text-mustard-300">
+                      {links.titles[id] ?? id}
+                    </Link>
+                  ))}
+                </dd>
+              ) : null}
+              {entry.ref ? <dd className="mt-0.5 text-xs text-muted-foreground">{entry.ref}</dd> : null}
+            </div>
+          ))}
+        </dl>
+      )}
+    </section>
+  );
+}
+
+const ETAT_LABEL = { couvert: "Couvert", partiel: "Partiel", absent: "Non couvert" } as const;
+
+export function GuideSources({ guide, links }: { guide: RulesGuide; links: GuideLinks }) {
+  const { jeu } = guide;
+  return (
+    <div className="flex flex-col gap-6">
+      <section aria-labelledby="h-sources" className="flex flex-col gap-3">
+        <h2 id="h-sources" className="font-heading text-xl font-semibold">
+          Sources et périmètre
+        </h2>
+        {jeu.editionConnue || jeu.perimetre || jeu.choixPerimetre ? (
+          <div className="flex flex-col gap-1 rounded-lg bg-card p-4 text-sm shadow-xs">
+            {jeu.editionConnue ? <p><strong>Édition : </strong>{jeu.editionConnue}</p> : null}
+            {jeu.perimetre ? <p><strong>Périmètre : </strong>{jeu.perimetre}</p> : null}
+            {jeu.choixPerimetre ? <p className="text-muted-foreground">{jeu.choixPerimetre}</p> : null}
+          </div>
+        ) : null}
+        <ul className="flex flex-col gap-2">
+          {guide.sources.map((s) => (
+            <li key={s.id} className="rounded-lg bg-card p-4 text-sm shadow-xs">
+              <p className="font-medium">{s.titre}</p>
+              <p className="text-xs text-muted-foreground">
+                {[s.fichier, s.pages ? `${s.pages} pages` : null, s.statut].filter(Boolean).join(" · ")}
+              </p>
+              {s.role ? <p className="mt-1">{s.role}</p> : null}
+              {s.note ? <p className="mt-1 text-muted-foreground">{s.note}</p> : null}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {guide.pointsAVerifier.length > 0 ? (
+        <section aria-labelledby="h-pv" className="flex flex-col gap-3">
+          <h2 id="h-pv" className="font-heading text-lg font-semibold">
+            Points à vérifier
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {guide.pointsAVerifier.map((p) => (
+              <li key={p.id} id={p.id} className="rounded-lg border border-dashed border-mustard-400 p-3 text-sm">
+                <p className="font-medium">{p.titre}</p>
+                <p>{p.texte}</p>
+                {p.refs ? <p className="mt-1 text-xs text-muted-foreground">{p.refs}</p> : null}
+                {p.fiches.length > 0 ? (
+                  <p className="mt-1 flex flex-wrap gap-x-3 text-xs">
+                    {p.fiches.map((id) => (
+                      <Link key={id} href={ficheHref(links, id)} className="underline underline-offset-2">
+                        {links.titles[id] ?? id}
+                      </Link>
+                    ))}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {guide.couverture.length > 0 ? (
+        <section aria-labelledby="h-couverture" className="flex flex-col gap-3">
+          <h2 id="h-couverture" className="font-heading text-lg font-semibold">
+            Couverture du guide
+          </h2>
+          <ul className="flex flex-col divide-y rounded-lg bg-card text-sm shadow-xs">
+            {guide.couverture.map((c, i) => (
+              <li key={i} className="flex flex-col gap-0.5 px-4 py-2">
+                <span className="flex items-center justify-between gap-2">
+                  <span>{c.sujet}</span>
+                  <span
+                    className={
+                      c.etat === "couvert"
+                        ? "text-xs text-emerald-700 dark:text-emerald-400"
+                        : "text-xs font-semibold text-mustard-800 dark:text-mustard-300"
+                    }
+                  >
+                    {ETAT_LABEL[c.etat]}
+                  </span>
+                </span>
+                {c.note ? <span className="text-xs text-muted-foreground">{c.note}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
+}

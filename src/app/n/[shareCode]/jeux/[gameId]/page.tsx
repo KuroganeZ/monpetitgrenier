@@ -31,6 +31,7 @@ import { StatItem } from "@/components/game/game-stats-band";
 import { TagBadge } from "@/components/game/tag-badge";
 import { ExpandableText } from "@/components/shared/expandable-text";
 import { MarkdownContent } from "@/components/shared/markdown-content";
+import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
 import { GUEST_TAB_KEYS, parseGameTab } from "@/lib/game-detail-tabs";
 import { formatDuration, formatPlayersLong } from "@/lib/format-game";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -213,7 +214,7 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
         active={activeTab}
         pathname={pathname}
         searchParams={sp}
-        hasAid={game.aidShareCode != null}
+        hasAid={game.aidShareCode != null || game.hasRulesGuide}
       />
 
       <div className="animate-fade-up flex flex-col gap-6">
@@ -272,6 +273,12 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
               </section>
             ) : null}
 
+            {/* Guide des règles : consultable via le lien de la soirée,
+                même autorisation que cette fiche. */}
+            <RulesGuideCard
+              base={game.hasRulesGuide ? `${pathname}/guide` : null}
+            />
+
             {/* L'aide complète vit sur sa page publique dédiée, qui gère
                 déjà son mode table. On y renvoie plutôt que de la
                 dupliquer — et l'invité n'a ainsi jamais accès aux
@@ -298,7 +305,7 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
               </section>
             ) : null}
 
-            {!game.rules && !game.aidShareCode ? (
+            {!game.rules && !game.aidShareCode && !game.hasRulesGuide ? (
               <p className="rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm italic text-muted-foreground">
                 Pas encore de règles ni d&apos;aide de jeu pour ce jeu.
               </p>

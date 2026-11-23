@@ -1,0 +1,44 @@
+// Chargement d'un guide des règles côté INVITÉ de soirée
+// (/n/[shareCode]/jeux/[gameId]/guide/…).
+//
+// Même règle d'accès que la fiche invité : le jeu doit être proposé à la
+// soirée de ce shareCode (vérifié dans le `where` de getRulesGuideForGuest).
+// Sinon 404 — impossible d'énumérer la collection avec un lien de soirée.
+// Anti-hammering par lien + jeu, sans IP (RGPD) : quota partagé par la tablée.
+
+import { notFound } from "next/navigation";
+import { RateLimited } from "@/components/shared/rate-limited";
+import type { GuideFrame } from "@/components/rules-guide/guide-route";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { getRulesGuideForGuest } from "@/server/rules-guide";
+
+export async function loadGuestGuide(
+  shareCode: string,
+  gameId: string,
+): Promise<{ frame: GuideFrame } | { limited: React.ReactNode }> {
+  const gameHref = `/n/${shareCode}/jeux/${gameId}`;
+  const rl = checkRateLimit(`guide:${shareCode}:${gameId}`, {
+    limit: 300,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return {
+      limited: (
+        <RateLimited retryAfterMs={rl.retryAfterMs} backHref={gameHref} backLabel="Retour au jeu" />
+      ),
+    };
+  }
+
+  const result = await getRulesGuideForGuest(shareCode, gameId);
+  if (!result) notFound();
+
+  return {
+    frame: {
+      guide: result.guide,
+      gameName: result.gameName,
+      base: `${gameHref}/guide`,
+      backHref: `${gameHref}?onglet=regles`,
+      backLabel: "Retour au jeu",
+    },
+  };
+}

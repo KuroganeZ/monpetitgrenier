@@ -1,0 +1,103 @@
+// Point d'entrée commun des pages d'un guide des règles.
+//
+// Les pages propriétaire (/library/[id]/guide/…) et invité
+// (/n/[shareCode]/jeux/[gameId]/guide/…) ne diffèrent que par l'accès et les
+// liens de retour : elles chargent le guide, puis délèguent ici le rendu.
+
+import { notFound } from "next/navigation";
+import type { RulesGuide } from "@/lib/validation/rules-guide";
+import { GuideShell } from "./guide-shell";
+import { GuideHome } from "./guide-home";
+import { GuideFicheView } from "./guide-fiche";
+import { GuideLexicon, GuideSearchResults, GuideSources } from "./guide-pages";
+import { makeGuideLinks } from "./guide-links";
+
+export type GuideView =
+  | { kind: "home"; query: string }
+  | { kind: "fiche"; ficheId: string; parcours: boolean; detail: boolean }
+  | { kind: "lexique" }
+  | { kind: "sources" };
+
+export type GuideFrame = {
+  guide: RulesGuide;
+  gameName: string;
+  base: string;
+  backHref: string;
+  backLabel: string;
+  manageHref?: string;
+};
+
+type SearchParams = Record<string, string | string[] | undefined>;
+
+function first(v: string | string[] | undefined): string {
+  return (Array.isArray(v) ? v[0] : v) ?? "";
+}
+
+/** Vue « sommaire » ou « résultats » selon ?q=. */
+export function homeView(sp: SearchParams): GuideView {
+  return { kind: "home", query: first(sp.q).trim().slice(0, 100) };
+}
+
+export function ficheView(ficheId: string, sp: SearchParams): GuideView {
+  return {
+    kind: "fiche",
+    ficheId,
+    parcours: first(sp.parcours) === "1",
+    detail: first(sp.detail) === "1",
+  };
+}
+
+export function GuideRoute({ frame, view }: { frame: GuideFrame; view: GuideView }) {
+  const { guide } = frame;
+  const links = makeGuideLinks(frame.base, guide);
+
+  let section: "accueil" | "fiche" | "lexique" | "sources" = "accueil";
+  let content: React.ReactNode;
+  switch (view.kind) {
+    case "home":
+      content = view.query ? (
+        <GuideSearchResults guide={guide} links={links} query={view.query} />
+      ) : (
+        <GuideHome guide={guide} links={links} />
+      );
+      break;
+    case "fiche": {
+      const fiche = guide.fiches.find((f) => f.id === view.ficheId);
+      if (!fiche) notFound();
+      section = "fiche";
+      content = (
+        <GuideFicheView
+          guide={guide}
+          fiche={fiche}
+          links={links}
+          inParcours={view.parcours}
+          openDetail={view.detail}
+        />
+      );
+      break;
+    }
+    case "lexique":
+      section = "lexique";
+      content = <GuideLexicon guide={guide} links={links} />;
+      break;
+    case "sources":
+      section = "sources";
+      content = <GuideSources guide={guide} links={links} />;
+      break;
+  }
+
+  return (
+    <GuideShell
+      guide={guide}
+      gameName={frame.gameName}
+      base={frame.base}
+      backHref={frame.backHref}
+      backLabel={frame.backLabel}
+      manageHref={frame.manageHref}
+      section={section}
+      query={view.kind === "home" ? view.query : ""}
+    >
+      {content}
+    </GuideShell>
+  );
+}

@@ -116,6 +116,8 @@ type Props = {
    * ne pas importer getPlayerAid ici — la wishlist n'en a pas.
    */
   aidPanel?: React.ReactNode;
+  /** Carte « Guide des règles » de l'onglet Règles (même pattern). */
+  guidePanel?: React.ReactNode;
   /** « Prêter… » ou « Rendu » pour le menu ⋯ (fiche d'un jeu possédé). */
   loanControl?: React.ReactNode;
 };
@@ -142,6 +144,7 @@ export function GameDetailView({
   pathname,
   searchParams,
   aidPanel = null,
+  guidePanel = null,
   loanControl,
 }: Props) {
   const lastWinner = playHistory[0]?.winner?.name ?? null;
@@ -269,6 +272,7 @@ export function GameDetailView({
                 </div>
               </section>
             ) : null}
+            {guidePanel}
             {aidPanel}
             {/* Onglet toujours présent même sans contenu : sa position ne
                 doit pas bouger d'un jeu à l'autre. L'état vide invite à

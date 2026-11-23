@@ -1,0 +1,59 @@
+// Chargement d'un guide des règles côté PROPRIÉTAIRE (pages /library/[id]/guide/…).
+//
+// Guide absent ou illisible : on l'annonce clairement, avec le lien d'import,
+// plutôt qu'une 404 — le jeu existe, c'est son guide qui manque.
+
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, BookOpenText } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/shared/empty-state";
+import type { GuideFrame } from "@/components/rules-guide/guide-route";
+import { getGameById } from "@/server/games";
+import { getRulesGuide } from "@/server/rules-guide";
+
+export async function loadOwnerGuide(
+  id: string,
+): Promise<{ frame: GuideFrame } | { missing: React.ReactNode }> {
+  const game = await getGameById(id);
+  if (!game) notFound();
+
+  const stored = await getRulesGuide(id);
+  const ficheHref = game.wishlist ? `/wishlist/${id}` : `/library/${id}?onglet=regles`;
+  if (!stored) {
+    return {
+      missing: (
+        <div className="flex flex-col gap-5 py-4 lg:py-6">
+          <Link
+            href={ficheHref}
+            className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
+          >
+            <ArrowLeft className="size-4" aria-hidden />
+            Retour à la fiche
+          </Link>
+          <EmptyState
+            icon={BookOpenText}
+            title={`Pas encore de guide des règles pour ${game.name}`}
+            description="Les guides se préparent à partir du livret, puis s'importent ici en JSON."
+            action={
+              <Link href={`/library/${id}/guide/importer`} className={buttonVariants()}>
+                Importer un guide
+              </Link>
+            }
+          />
+        </div>
+      ),
+    };
+  }
+
+  return {
+    frame: {
+      guide: stored.guide,
+      gameName: game.name,
+      base: `/library/${id}/guide`,
+      backHref: ficheHref,
+      backLabel: "Retour à la fiche",
+      manageHref: `/library/${id}/guide/importer`,
+    },
+  };
+}

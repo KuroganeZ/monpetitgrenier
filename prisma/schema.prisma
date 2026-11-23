@@ -177,6 +177,7 @@ model Game {
   personalNote PersonalGameNote?
   nightGames   NightGame[]
   playerAid    PlayerAid?
+  rulesGuide   RulesGuide?
   plays        Play[]
   loans        Loan[]
   rulebooks    GameRulebook[]
@@ -348,6 +349,20 @@ model PlayerAid {
   // Night.shareCode (aléatoire, non dérivé d'un id). Nullable : généré à la
   // sauvegarde ; les anciennes lignes en obtiennent un au prochain save.
   shareCode String?  @unique
+  updatedAt DateTime @updatedAt
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+}
+
+/// Guide des règles d'un jeu : fiches thématiques à deux niveaux
+/// (essentiel / détail), liens internes, sources. Produit hors de l'app puis
+/// importé en JSON ; validé côté app par rulesGuideSchema (Zod). Version et
+/// statut vivent DANS le JSON (le fichier reste la seule source de vérité).
+/// Un seul guide par jeu, remplacé en entier à chaque import.
+model RulesGuide {
+  id        String   @id @default(cuid())
+  gameId    String   @unique
+  content   Json
   updatedAt DateTime @updatedAt
 
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)

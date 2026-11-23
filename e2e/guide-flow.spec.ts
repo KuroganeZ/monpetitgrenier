@@ -1,0 +1,80 @@
+// Parcours « Guide des règles » : le propriétaire importe un guide JSON sur
+// un jeu, le retrouve depuis la fiche, cherche un terme présent seulement
+// dans le détail, suit un lien interne ; puis un invité de la soirée
+// consulte le même guide via le lien de soirée.
+//
+// Le guide importé est e2e/fixtures/guide-exemple.json (fictif), le même
+// que celui des tests unitaires.
+
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+import { E2E_NIGHT_SHARECODE, E2E_OWNER } from "./global-setup";
+
+const FIXTURE = path.resolve("e2e/fixtures/guide-exemple.json");
+
+test("importer un guide, chercher, naviguer — puis le consulter en invité", async ({
+  page,
+  browser,
+}) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(E2E_OWNER.email);
+  await page.getByLabel("Mot de passe").fill(E2E_OWNER.password);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+
+  // Le jeu seedé « E2E Catan » est proposé à la soirée E2E. Son id se lit
+  // sur le lien « Nouvelle partie » (même méthode que aid-deck.spec.ts).
+  await page.goto("/parties/nouvelle");
+  const href = await page
+    .getByRole("link", { name: /E2E Catan/ })
+    .first()
+    .getAttribute("href");
+  const gameId = new URL(href ?? "", page.url()).searchParams.get("jeu")!;
+  const gameUrl = `/library/${gameId}`;
+
+  // Onglet Règles → import.
+  await page.goto(`${gameUrl}?onglet=regles`);
+  await page.getByRole("link", { name: /Importer un guide des règles/ }).click();
+  await page.getByLabel("Fichier du guide (JSON)").setInputFiles(FIXTURE);
+  await expect(page.getByText("Guide valide : Jeu d'exemple")).toBeVisible();
+  await page.getByRole("button", { name: /Enregistrer le guide|Remplacer le guide actuel/ }).click();
+  await page.waitForURL(`**/library/${gameId}/guide`);
+
+  // Guide partiel et brouillon : annoncé clairement.
+  await expect(page.getByText(/Guide partiel/)).toBeVisible();
+
+  // Retrouvé depuis la fiche.
+  await page.goto(`${gameUrl}?onglet=regles`);
+  await page.getByRole("link", { name: "Consulter une règle" }).click();
+  await expect(page.getByRole("heading", { name: "Consulter une règle" })).toBeVisible();
+
+  // Recherche d'un terme présent seulement dans le détail.
+  await page.getByLabel("Rechercher dans le guide").fill("panier percé");
+  await page.getByRole("button", { name: "Chercher" }).click();
+  await expect(page.getByText("Trouvé dans le détail")).toBeVisible();
+  await page.getByRole("link", { name: /Récolter/ }).click();
+
+  // La fiche s'ouvre détail déplié ; l'essentiel est visible d'office.
+  await expect(page.getByRole("heading", { level: 1, name: "Récolter" })).toBeVisible();
+  await expect(page.getByText("Jamais plus de 5 pommes en main.")).toBeVisible();
+  await expect(page.getByText(/panier percé/)).toBeVisible();
+  await expect(page.getByText(/Livret — Actions \(p\. 4, 5\)/)).toBeVisible();
+
+  // Lien interne « Voir aussi ».
+  await page.getByRole("navigation", { name: "Sections du guide" }).waitFor();
+  await page.getByRole("link", { name: "But du jeu" }).last().click();
+  await expect(page.getByRole("heading", { level: 1, name: "But du jeu" })).toBeVisible();
+
+  // Invité : même guide via le lien de soirée, sans compte.
+  const guest = await browser.newContext();
+  const guestPage = await guest.newPage();
+  await guestPage.goto(`/n/${E2E_NIGHT_SHARECODE}/jeux/${gameId}?onglet=regles`);
+  await guestPage.getByRole("link", { name: "Découvrir le jeu" }).click();
+  await guestPage.getByRole("link", { name: "Récolter" }).first().click();
+  await expect(guestPage.getByText("Étape 2 sur 3")).toBeVisible();
+  await guestPage.getByRole("link", { name: /Fin de partie/ }).last().click();
+  await expect(guestPage.getByRole("heading", { level: 1, name: "Fin de partie" })).toBeVisible();
+  // Pas de lien de gestion pour l'invité.
+  await expect(guestPage.getByRole("link", { name: "Remplacer le guide" })).toHaveCount(0);
+  await guest.close();
+});

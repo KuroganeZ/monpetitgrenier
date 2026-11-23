@@ -7,6 +7,9 @@ import { notFound, redirect } from "next/navigation";
 import { GameDetailView } from "@/components/game/game-detail-view";
 import { PlayerAidView } from "@/components/player-aid/player-aid-view";
 import { getPlayerAid } from "@/server/player-aid";
+import { getRulesGuide } from "@/server/rules-guide";
+import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
+import { incompleteCoverage } from "@/lib/validation/rules-guide";
 import { isPlayerAidEmpty } from "@/lib/validation/player-aid";
 import {
   getGameById,
@@ -84,7 +87,16 @@ export default async function LibraryGameDetailPage({
   // pitch s'affiche dans le hero).
   const needPlays = activeTab === "parties";
   const needLinkable = activeTab === "jeu";
-  const [playStats, playHistory, plays, linkableGames, playerAid, friendNames] =
+  const needGuide = activeTab === "regles";
+  const [
+    playStats,
+    playHistory,
+    plays,
+    linkableGames,
+    playerAid,
+    friendNames,
+    rulesGuide,
+  ] =
     await Promise.all([
       getGamePlayStats(id),
       // Le hero ne lit que playHistory[0] (dernier vainqueur) : inutile de
@@ -101,6 +113,9 @@ export default async function LibraryGameDetailPage({
       getPlayerAid(id),
       // Suggestions de « Prêter… » : inutiles si le jeu est déjà prêté.
       game.loans.length > 0 ? Promise.resolve([]) : listPlayerNames(),
+      // Le guide (jusqu'à quelques centaines de Ko) n'est lu que dans
+      // l'onglet qui affiche sa carte.
+      needGuide ? getRulesGuide(id) : Promise.resolve(null),
     ]);
   const activeLoan = game.loans[0];
 
@@ -184,6 +199,21 @@ export default async function LibraryGameDetailPage({
               action={lendGameAction}
             />
           )
+        }
+        guidePanel={
+          <RulesGuideCard
+            base={rulesGuide ? `/library/${id}/guide` : null}
+            summary={
+              rulesGuide
+                ? {
+                    fiches: rulesGuide.guide.fiches.length,
+                    draft: rulesGuide.guide.statut !== "valide",
+                    partial: incompleteCoverage(rulesGuide.guide).length > 0,
+                  }
+                : null
+            }
+            importHref={`/library/${id}/guide/importer`}
+          />
         }
         videosPanel={
           <>

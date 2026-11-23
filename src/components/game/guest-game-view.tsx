@@ -22,6 +22,7 @@ import { TagBadge } from "@/components/game/tag-badge";
 import { ExpandableText } from "@/components/shared/expandable-text";
 import { MarkdownContent } from "@/components/shared/markdown-content";
 import { RulebookLinks } from "@/components/player-aid/rulebook-links";
+import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
 import { GUEST_TAB_KEYS, type GameTabKey } from "@/lib/game-detail-tabs";
 import type { GuestGame } from "@/server/games";
 
@@ -33,6 +34,12 @@ type Props = {
   backLabel: string;
   /** Adresse d'un livret : elle dépend du lien qui ouvre la fiche. */
   rulebookHref: (bookId: string) => string;
+  /**
+   * Pages du guide des règles pour ce lien, ou null. Seul le lien de
+   * soirée en a (même autorisation que la fiche) ; la ludothèque partagée
+   * n'en a pas encore.
+   */
+  guideBase?: string | null;
   activeTab: GameTabKey;
   pathname: string;
   searchParams: Record<string, string | string[] | undefined>;
@@ -45,6 +52,7 @@ export function GuestGameView({
   backHref,
   backLabel,
   rulebookHref,
+  guideBase = null,
   activeTab,
   pathname,
   searchParams: sp,
@@ -115,7 +123,7 @@ export function GuestGameView({
         active={activeTab}
         pathname={pathname}
         searchParams={sp}
-        hasAid={game.aidShareCode != null}
+        hasAid={game.aidShareCode != null || guideBase != null}
       />
 
       <div className="animate-fade-up flex flex-col gap-6">
@@ -174,6 +182,8 @@ export function GuestGameView({
               </section>
             ) : null}
 
+            <RulesGuideCard base={guideBase} />
+
             {/* L'aide complète vit sur sa page publique dédiée, qui gère
                 déjà son mode table. On y renvoie plutôt que de la
                 dupliquer — et l'invité n'a ainsi jamais accès aux
@@ -209,7 +219,7 @@ export function GuestGameView({
 
             <RuleVideoList videos={videos} />
 
-            {!game.rules && !game.aidShareCode && videos.length === 0 ? (
+            {!game.rules && !game.aidShareCode && videos.length === 0 && !guideBase ? (
               <p className="rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm italic text-muted-foreground">
                 Pas encore de règles ni d&apos;aide de jeu pour ce jeu.
               </p>

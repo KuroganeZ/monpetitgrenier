@@ -74,6 +74,7 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
       backHref={`/n/${shareCode}/jeux`}
       backLabel="Tous les jeux de la soirée"
       rulebookHref={(bookId) => `/n/${shareCode}/livrets/${bookId}`}
+      guideBase={game.hasRulesGuide ? `${pathname}/guide` : null}
       activeTab={activeTab}
       pathname={pathname}
       searchParams={sp}

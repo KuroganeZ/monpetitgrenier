@@ -1,0 +1,13 @@
+// Guide des règles (propriétaire) : page « sources ».
+
+import { GuideRoute } from "@/components/rules-guide/guide-route";
+import { loadOwnerGuide } from "../load-guide";
+
+type Props = { params: Promise<{ id: string }> };
+
+export default async function OwnerGuideSourcesPage({ params }: Props) {
+  const { id } = await params;
+  const loaded = await loadOwnerGuide(id);
+  if ("missing" in loaded) return loaded.missing;
+  return <GuideRoute frame={loaded.frame} view={{ kind: "sources" }} />;
+}

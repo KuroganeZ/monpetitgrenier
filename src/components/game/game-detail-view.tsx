@@ -121,6 +121,8 @@ type Props = {
    * ne pas importer getPlayerAid ici — la wishlist n'en a pas.
    */
   aidPanel?: React.ReactNode;
+  /** Carte « Guide des règles » de l'onglet Règles (même pattern). */
+  guidePanel?: React.ReactNode;
   /** Vidéos des règles (onglet « Règles »), avant l'aide et les livrets. */
   videosPanel?: React.ReactNode;
   /** « Prêter… » ou « Rendu » pour le menu ⋯ (fiche d'un jeu possédé). */
@@ -154,6 +156,7 @@ export function GameDetailView({
   pathname,
   searchParams,
   aidPanel = null,
+  guidePanel = null,
   videosPanel = null,
   loanControl,
   partControl,
@@ -321,6 +324,7 @@ export function GameDetailView({
                 </div>
               </section>
             ) : null}
+            {guidePanel}
             {/* Les vidéos avant l'aide : l'aide est longue, et une vidéo
                 est souvent la façon la plus rapide d'apprendre un jeu. */}
             {videosPanel}

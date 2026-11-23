@@ -1,0 +1,279 @@
+// Schéma Zod du « Guide des règles » d'un jeu — source unique de vérité,
+// types dérivés par z.infer.
+//
+// Le guide est produit HORS de l'app (à partir des livrets officiels), puis
+// importé en JSON. Le même fichier alimente aussi les prototypes HTML
+// autonomes : les clés restent en français, telles que le prototype Arcs les
+// exporte, pour qu'aucune conversion ne soit nécessaire.
+//
+// Deux niveaux de contrôle :
+//   1. la forme (types, identifiants, blocs connus) ;
+//   2. les références croisées (superRefine) : chaque lien [[id]], chaque
+//      catégorie, source, point à vérifier ou fiche citée doit exister.
+//      Un guide aux liens cassés est REFUSÉ à l'import : c'est ce qui
+//      garantit que les liens internes fonctionnent une fois dans l'app.
+//
+// Les champs inconnus (ex. « quiz », non affiché en V1) sont conservés
+// (.loose()) : réimporter un guide ne perd rien.
+
+import { z } from "zod";
+
+/** Identifiant stable : kebab-case, utilisé dans les URL et les liens [[id]]. */
+const idSchema = z
+  .string()
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Identifiant attendu en kebab-case (a-z, 0-9, -)");
+
+const textSchema = z.string().min(1);
+
+// ─── Blocs de contenu ────────────────────────────────────────────────────
+// Le texte des blocs accepte deux syntaxes en ligne seulement :
+// **gras** et [[id-de-fiche|libellé optionnel]]. Jamais de HTML.
+
+const blockSchema = z.discriminatedUnion("t", [
+  z.object({ t: z.literal("p"), x: textSchema }),
+  z.object({ t: z.literal("warn"), x: textSchema }),
+  z.object({ t: z.literal("ul"), x: z.array(textSchema).min(1) }),
+  z.object({ t: z.literal("ol"), x: z.array(textSchema).min(1) }),
+  z.object({
+    t: z.literal("steps"),
+    x: z.array(z.object({ k: z.string(), x: textSchema })).min(1),
+  }),
+  // o = "l" : exemple tiré du livret (reformulé) ; sinon exemple pédagogique.
+  z.object({
+    t: z.literal("ex"),
+    o: z.string().optional(),
+    x: z.union([textSchema, z.array(textSchema).min(1)]),
+  }),
+  z.object({
+    t: z.literal("table"),
+    head: z.array(z.string()).min(1),
+    rows: z.array(z.array(z.string())).min(1),
+  }),
+]);
+
+const referenceSchema = z.object({
+  doc: idSchema, // id d'une source
+  section: z.string(),
+  pages: z.array(z.number().int().positive()).optional(),
+});
+
+const ficheSchema = z
+  .object({
+    id: idSchema,
+    titre: textSchema,
+    cat: idSchema,
+    accroche: z.string().optional(),
+    // L'essentiel ne peut pas être vide : une condition indispensable ne
+    // doit jamais se trouver seulement dans le détail.
+    essentiel: z.array(blockSchema).min(1, "Une fiche doit avoir un essentiel"),
+    detail: z.array(blockSchema).default([]),
+    liens: z.array(idSchema).default([]),
+    refs: z.array(referenceSchema).default([]),
+    pv: z.array(idSchema).default([]),
+  })
+  .loose();
+
+const guideShapeSchema = z
+  .object({
+    formatVersion: z.string().optional(),
+    version: z.string().optional(),
+    statut: z.enum(["brouillon", "valide"]).default("brouillon"),
+    jeu: z
+      .object({
+        nom: textSchema,
+        bggId: z.number().int().positive().optional(),
+        langue: z.string().optional(),
+        editionConnue: z.string().optional(),
+        perimetre: z.string().optional(),
+        choixPerimetre: z.string().optional(),
+        joueurs: z.string().optional(),
+        duree: z.string().optional(),
+        principe: z.array(textSchema).default([]),
+        objectif: z.string().optional(),
+        commentGagner: z.string().optional(),
+      })
+      .loose(),
+    modules: z
+      .array(
+        z.object({
+          id: idSchema,
+          titre: textSchema,
+          description: z.string().optional(),
+          avert: z.string().optional(),
+        }),
+      )
+      .default([]),
+    boucle: z
+      .array(z.object({ texte: textSchema, fiches: z.array(idSchema).default([]) }))
+      .default([]),
+    sources: z
+      .array(
+        z
+          .object({
+            id: idSchema,
+            titre: textSchema,
+            label: z.string().optional(),
+            fichier: z.string().optional(),
+            pages: z.number().int().positive().optional(),
+            statut: z.string().optional(),
+            role: z.string().optional(),
+            note: z.string().optional(),
+          })
+          .loose(),
+      )
+      .default([]),
+    categories: z
+      .array(
+        z.object({
+          id: idSchema,
+          module: idSchema.optional(),
+          titre: textSchema,
+          description: z.string().optional(),
+        }),
+      )
+      .min(1, "Au moins une catégorie"),
+    parcoursDecouverte: z
+      .array(
+        z.object({
+          module: idSchema.optional(),
+          titre: textSchema,
+          fiches: z.array(idSchema).min(1),
+        }),
+      )
+      .default([]),
+    fiches: z.array(ficheSchema).min(1, "Au moins une fiche"),
+    lexique: z
+      .array(
+        z.object({
+          terme: textSchema,
+          def: textSchema,
+          fiches: z.array(idSchema).default([]),
+          ref: z.string().optional(),
+        }),
+      )
+      .default([]),
+    pointsAVerifier: z
+      .array(
+        z.object({
+          id: idSchema,
+          titre: textSchema,
+          texte: textSchema,
+          fiches: z.array(idSchema).default([]),
+          refs: z.string().optional(),
+        }),
+      )
+      .default([]),
+    couverture: z
+      .array(
+        z.object({
+          sujet: textSchema,
+          etat: z.enum(["couvert", "partiel", "absent"]),
+          note: z.string().optional(),
+        }),
+      )
+      .default([]),
+  })
+  .loose();
+
+export const rulesGuideSchema = guideShapeSchema.superRefine((guide, ctx) => {
+  for (const issue of findBrokenReferences(guide)) {
+    ctx.addIssue({ code: "custom", message: issue });
+  }
+});
+
+export type RulesGuide = z.infer<typeof rulesGuideSchema>;
+export type GuideFiche = RulesGuide["fiches"][number];
+export type GuideBlock = z.infer<typeof blockSchema>;
+export type GuideReference = z.infer<typeof referenceSchema>;
+export type GuideSource = RulesGuide["sources"][number];
+export type GuidePointAVerifier = RulesGuide["pointsAVerifier"][number];
+
+/** Regex des liens en ligne [[id]] ou [[id|libellé]]. */
+export const INLINE_LINK_RE = /\[\[([a-z0-9-]+)(?:\|([^\]]+))?\]\]/g;
+
+/** Tous les textes d'un bloc (pour la recherche et le contrôle des liens). */
+export function blockTexts(block: GuideBlock): string[] {
+  switch (block.t) {
+    case "p":
+    case "warn":
+      return [block.x];
+    case "ul":
+    case "ol":
+      return block.x;
+    case "steps":
+      return block.x.map((s) => s.x);
+    case "ex":
+      return Array.isArray(block.x) ? block.x : [block.x];
+    case "table":
+      return [...block.head, ...block.rows.flat()];
+  }
+}
+
+/**
+ * Liste lisible des références cassées ou doublons. Vide = guide cohérent.
+ * Exportée pour les tests ; appelée par le superRefine du schéma.
+ */
+export function findBrokenReferences(
+  guide: z.output<typeof guideShapeSchema>,
+): string[] {
+  const issues: string[] = [];
+
+  const unique = (label: string, ids: string[]) => {
+    const seen = new Set<string>();
+    for (const id of ids) {
+      if (seen.has(id)) issues.push(`${label} en double : « ${id} »`);
+      seen.add(id);
+    }
+    return seen;
+  };
+
+  const fiches = unique("Fiche", guide.fiches.map((f) => f.id));
+  const cats = unique("Catégorie", guide.categories.map((c) => c.id));
+  const modules = unique("Module", guide.modules.map((m) => m.id));
+  const sources = unique("Source", guide.sources.map((s) => s.id));
+  const pvs = unique("Point à vérifier", guide.pointsAVerifier.map((p) => p.id));
+
+  const need = (set: Set<string>, id: string, where: string, kind: string) => {
+    if (!set.has(id)) issues.push(`${where} : ${kind} introuvable « ${id} »`);
+  };
+  const checkText = (text: string, where: string) => {
+    for (const m of text.matchAll(INLINE_LINK_RE)) need(fiches, m[1], where, "fiche liée");
+  };
+
+  for (const c of guide.categories) {
+    if (c.module) need(modules, c.module, `Catégorie « ${c.id} »`, "module");
+  }
+  for (const f of guide.fiches) {
+    const where = `Fiche « ${f.id} »`;
+    need(cats, f.cat, where, "catégorie");
+    for (const l of f.liens) need(fiches, l, where, "fiche liée");
+    for (const r of f.refs) need(sources, r.doc, where, "source");
+    for (const p of f.pv) need(pvs, p, where, "point à vérifier");
+    for (const b of [...f.essentiel, ...f.detail]) {
+      for (const t of blockTexts(b)) checkText(t, where);
+    }
+  }
+  for (const p of guide.parcoursDecouverte) {
+    const where = `Parcours « ${p.titre} »`;
+    if (p.module) need(modules, p.module, where, "module");
+    for (const id of p.fiches) need(fiches, id, where, "fiche");
+  }
+  for (const b of guide.boucle) {
+    checkText(b.texte, "Boucle de jeu");
+    for (const id of b.fiches) need(fiches, id, "Boucle de jeu", "fiche");
+  }
+  for (const l of guide.lexique) {
+    const where = `Lexique « ${l.terme} »`;
+    checkText(l.def, where);
+    for (const id of l.fiches) need(fiches, id, where, "fiche");
+  }
+  for (const p of guide.pointsAVerifier) {
+    for (const id of p.fiches) need(fiches, id, `Point à vérifier « ${p.id} »`, "fiche");
+  }
+  return issues;
+}
+
+/** Sujets de couverture non complets (partiel ou absent). */
+export function incompleteCoverage(guide: RulesGuide) {
+  return guide.couverture.filter((c) => c.etat !== "couvert");
+}

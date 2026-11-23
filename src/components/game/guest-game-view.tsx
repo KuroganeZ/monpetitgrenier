@@ -23,6 +23,7 @@ import { ExpandableText } from "@/components/shared/expandable-text";
 import { MarkdownContent } from "@/components/shared/markdown-content";
 import { RulebookLinks } from "@/components/player-aid/rulebook-links";
 import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
+import { PLAYER_AID_ENABLED } from "@/lib/features";
 import { GUEST_TAB_KEYS, type GameTabKey } from "@/lib/game-detail-tabs";
 import type { GuestGame } from "@/server/games";
 
@@ -57,6 +58,8 @@ export function GuestGameView({
   pathname,
   searchParams: sp,
 }: Props) {
+  // Aide de jeu masquée (lib/features) : ni carte, ni pastille.
+  const showAid = PLAYER_AID_ENABLED && game.aidShareCode != null;
   return (
     <div className="flex flex-col gap-6 py-2">
       <Link
@@ -123,7 +126,7 @@ export function GuestGameView({
         active={activeTab}
         pathname={pathname}
         searchParams={sp}
-        hasAid={game.aidShareCode != null || guideBase != null}
+        hasAid={showAid || guideBase != null || rulebooks.length > 0}
       />
 
       <div className="animate-fade-up flex flex-col gap-6">
@@ -170,11 +173,18 @@ export function GuestGameView({
 
         {activeTab === "regles" ? (
           <>
+            {/* Même ordre que la fiche du propriétaire (sans le bot, qui lui
+                est réservé) : le livret, le guide, les règles maison, la
+                vidéo. */}
+            <RulebookLinks rulebooks={rulebooks} hrefFor={rulebookHref} prominent />
+
+            <RulesGuideCard base={guideBase} />
+
             {game.rules ? (
               <section className="space-y-3">
                 <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
                   <BookOpen className="size-4" />
-                  Règles
+                  Règles maison
                 </h2>
                 <div className="rounded-xl bg-card shadow-xs p-5">
                   <MarkdownContent value={game.rules} />
@@ -182,13 +192,13 @@ export function GuestGameView({
               </section>
             ) : null}
 
-            <RulesGuideCard base={guideBase} />
+            <RuleVideoList videos={videos} />
 
             {/* L'aide complète vit sur sa page publique dédiée, qui gère
                 déjà son mode table. On y renvoie plutôt que de la
                 dupliquer — et l'invité n'a ainsi jamais accès aux
                 contrôles d'édition ni au bouton de révocation du lien. */}
-            {game.aidShareCode ? (
+            {showAid ? (
               <section className="flex flex-wrap items-center gap-4 rounded-xl border border-mustard-200 bg-gradient-to-br from-mustard-50 to-mustard-100/50 p-5 dark:border-mustard-300/35 dark:from-mustard-300/15 dark:to-mustard-300/5">
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-mustard-600 text-white shadow-sm">
                   <BookOpen className="size-5" />
@@ -210,18 +220,9 @@ export function GuestGameView({
               </section>
             ) : null}
 
-            {rulebooks.length > 0 ? (
-              <RulebookLinks
-                rulebooks={rulebooks}
-                hrefFor={rulebookHref}
-              />
-            ) : null}
-
-            <RuleVideoList videos={videos} />
-
-            {!game.rules && !game.aidShareCode && videos.length === 0 && !guideBase ? (
+            {!game.rules && !showAid && videos.length === 0 && !guideBase && rulebooks.length === 0 ? (
               <p className="rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm italic text-muted-foreground">
-                Pas encore de règles ni d&apos;aide de jeu pour ce jeu.
+                Pas encore de règles pour ce jeu.
               </p>
             ) : null}
           </>

@@ -3,6 +3,11 @@
 
 import { expect, test } from "@playwright/test";
 import { E2E_OWNER } from "./global-setup";
+import { PLAYER_AID_ENABLED } from "../src/lib/features";
+
+// L'aide de jeu est masquée (src/lib/features.ts) : ses parcours ne
+// s'exécutent que lorsqu'elle est réactivée.
+test.skip(!PLAYER_AID_ENABLED, "Aide de jeu masquée (PLAYER_AID_ENABLED = false)");
 
 test("le mode table présente l'aide en fiches", async ({ page }) => {
   await page.goto("/login");

@@ -1,5 +1,8 @@
-// Édition de l'aide de jeu d'un jeu (owner). Pré-remplie avec l'aide
-// existante (DB) ou le mock de départ le cas échéant.
+// Édition de l'aide de jeu d'un jeu (owner), et gestion de ses livrets PDF.
+//
+// L'aide de jeu est masquée (lib/features) : la page ne montre alors que
+// les livrets, sous le titre « Livrets de règles ». Le bot et l'onglet
+// Règles y renvoient pour ajouter un livret.
 
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -12,6 +15,7 @@ import { listRulebooks } from "@/server/rulebooks";
 import { listGameVideos } from "@/server/game-videos";
 import { isRulesBotConfigured } from "@/server/rules-bot";
 import { pickBotVideo } from "@/lib/rules-bot";
+import { PLAYER_AID_ENABLED } from "@/lib/features";
 import {
   deleteRulebookAction,
   draftPlayerAidAction,
@@ -44,28 +48,34 @@ export default async function EditPlayerAidPage({ params }: Props) {
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
       <Link
-        href={`/library/${id}`}
+        href={`/library/${id}?onglet=regles`}
         className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
         Retour à la fiche
       </Link>
 
-      <PlayerAidEditor
-        gameId={game.id}
-        gameName={game.name}
-        aid={aid}
-        action={savePlayerAidAction}
-        hasRulebook={rulebooks.length > 0}
-        draftSource={draftSource}
-        draftAction={draftPlayerAidAction}
-      />
+      {PLAYER_AID_ENABLED ? (
+        <PlayerAidEditor
+          gameId={game.id}
+          gameName={game.name}
+          aid={aid}
+          action={savePlayerAidAction}
+          hasRulebook={rulebooks.length > 0}
+          draftSource={draftSource}
+          draftAction={draftPlayerAidAction}
+        />
+      ) : (
+        <h1 className="text-xl font-semibold tracking-tight">
+          Livrets de règles — {game.name}
+        </h1>
+      )}
 
       <RulebookManager
         gameId={game.id}
         rulebooks={rulebooks}
         deleteAction={deleteRulebookAction}
-        canDraft={isRulesBotConfigured()}
+        canDraft={PLAYER_AID_ENABLED && isRulesBotConfigured()}
       />
     </div>
   );

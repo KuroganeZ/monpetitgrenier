@@ -100,13 +100,11 @@ type Props = {
   linkExtensionAction: LinkExtensionAction;
   unlinkExtensionAction: UnlinkExtensionAction;
   /**
-   * Lien « Mode table » (grand affichage pendant la partie) — fourni par la
-   * page hôte quand le jeu a une aide non vide. null = pas de bouton.
+   * Encart « Prêt à jouer ? » : la fiche « mise en place » du guide des
+   * règles et/ou la vidéo de règles. null (ou les deux absents) = pas
+   * d'encart.
    */
-  tableModeHref?: string | null;
-  /** Lien vers l'éditeur d'aide — affiche le CTA « Crée l'aide » si pas
-   *  d'aide. Absent (wishlist) = pas de carte aide du tout. */
-  editAidHref?: string | null;
+  readyToPlay?: { setupHref: string | null; videoUrl: string | null } | null;
   /** Pitch de l'aide de jeu — affiché en exergue sous le titre. */
   pitch?: string | null;
   /** Onglet actif, lu depuis ?onglet= par la page hôte. */
@@ -121,9 +119,17 @@ type Props = {
    * ne pas importer getPlayerAid ici — la wishlist n'en a pas.
    */
   aidPanel?: React.ReactNode;
-  /** Carte « Guide des règles » de l'onglet Règles (même pattern). */
+  /**
+   * Onglet « Règles », dans l'ordre d'affichage : une question au bot, les
+   * livrets PDF, le guide des règles, (les règles maison), les vidéos,
+   * puis l'aide de jeu si elle est active. Chaque bloc est fourni par la
+   * page hôte (pattern d'interleaving).
+   */
+  botPanel?: React.ReactNode;
+  /** Pastille sur l'onglet « Règles » : un guide ou un livret existe. */
+  rulesBadge?: boolean;
+  rulebooksPanel?: React.ReactNode;
   guidePanel?: React.ReactNode;
-  /** Vidéos des règles (onglet « Règles »), avant l'aide et les livrets. */
   videosPanel?: React.ReactNode;
   /** « Prêter… » ou « Rendu » pour le menu ⋯ (fiche d'un jeu possédé). */
   loanControl?: React.ReactNode;
@@ -149,13 +155,15 @@ export function GameDetailView({
   linkableGames,
   linkExtensionAction,
   unlinkExtensionAction,
-  tableModeHref = null,
-  editAidHref = null,
+  readyToPlay = null,
   pitch = null,
   activeTab,
   pathname,
   searchParams,
   aidPanel = null,
+  botPanel = null,
+  rulesBadge = false,
+  rulebooksPanel = null,
   guidePanel = null,
   videosPanel = null,
   loanControl,
@@ -255,7 +263,9 @@ export function GameDetailView({
 
       {/* La fiche d'abord : « on est 5, ça rentre ? » est la première
           question qu'on vient poser ici. */}
-      <GameStatsBand game={game} />
+      <div className="animate-fade-up [animation-delay:150ms]">
+        <GameStatsBand game={game} />
+      </div>
 
       {/* Liste d'envies : où l'acheter au meilleur prix. */}
       {game.wishlist ? (
@@ -265,20 +275,26 @@ export function GameDetailView({
         />
       ) : null}
 
-      <GameReadyToPlayCard
-        explainMinutes={game.explainMinutes}
-        tableModeHref={tableModeHref}
-        aidHref={href("regles")}
-        editAidHref={editAidHref}
-      />
+      {readyToPlay ? (
+        <GameReadyToPlayCard
+          explainMinutes={game.explainMinutes}
+          setupHref={readyToPlay.setupHref}
+          videoUrl={readyToPlay.videoUrl}
+          rulesHref={href("regles")}
+        />
+      ) : null}
 
+      {/* Fin de la cascade d'arrivée (classe posée sur la barre elle-même :
+          un div autour casserait son « sticky »). Pas de délai sur le
+          panneau dessous : il se rejoue à chaque changement d'onglet. */}
       <GameDetailTabs
+        className="animate-fade-up [animation-delay:260ms]"
         tabs={GAME_TAB_KEYS}
         active={activeTab}
         pathname={pathname}
         searchParams={searchParams}
         playCount={playStats.totalPlayed}
-        hasAid={tableModeHref != null}
+        hasAid={rulesBadge}
       />
 
       {/* Panneau actif. Pas de `key` : forcer le remount rejouerait
@@ -311,31 +327,30 @@ export function GameDetailView({
 
         {activeTab === "regles" ? (
           <>
-            {/* Règles maison en premier : c'est la façon dont TOI tu joues,
-                elle prime sur l'aide générique. */}
+            {/* L'ordre répond à « j'ai une question » avant « je veux tout
+                apprendre » : le bot, le livret, le guide, puis la vidéo. */}
+            {botPanel}
+            {rulebooksPanel}
+            {guidePanel}
+            {/* Règles maison : la façon dont TOI tu joues. */}
             {game.rules ? (
               <section className="space-y-3">
                 <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
                   <BookOpen className="size-4" />
-                  Règles
+                  Règles maison
                 </h2>
                 <div className="rounded-xl bg-card shadow-xs p-5">
                   <MarkdownContent value={game.rules} />
                 </div>
               </section>
             ) : null}
-            {guidePanel}
-            {/* Les vidéos avant l'aide : l'aide est longue, et une vidéo
-                est souvent la façon la plus rapide d'apprendre un jeu. */}
             {videosPanel}
             {aidPanel}
             {/* Onglet toujours présent même sans contenu : sa position ne
-                doit pas bouger d'un jeu à l'autre. L'état vide invite à
-                remplir plutôt que de laisser un trou. */}
-            {!game.rules && !aidPanel ? (
+                doit pas bouger d'un jeu à l'autre (fiche wishlist). */}
+            {!game.rules && !aidPanel && !guidePanel && !videosPanel && !rulebooksPanel ? (
               <p className="rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm italic text-muted-foreground">
-                Ni règles maison, ni aide de jeu pour l&apos;instant.
-                {editAidHref ? " Crée l'aide pour l'avoir sous la main à la table." : null}
+                Pas encore de règles pour ce jeu.
               </p>
             ) : null}
           </>

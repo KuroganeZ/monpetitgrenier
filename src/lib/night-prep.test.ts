@@ -3,7 +3,7 @@ import { hasMaterial, NO_MATERIAL, prepParts, sortForPrep } from "./night-prep";
 
 describe("prepParts", () => {
   it("nomme ce qu'on peut réviser", () => {
-    expect(prepParts({ hasAid: true, videoCount: 1, rulebookCount: 2 })).toEqual([
+    expect(prepParts({ hasAid: true, hasGuide: false, videoCount: 1, rulebookCount: 2 })).toEqual([
       "aide de jeu",
       "vidéo",
       "livret",
@@ -15,6 +15,7 @@ describe("prepParts", () => {
     expect(prepParts(NO_MATERIAL)).toEqual([]);
     expect(hasMaterial(NO_MATERIAL)).toBe(false);
     expect(hasMaterial({ ...NO_MATERIAL, rulebookCount: 1 })).toBe(true);
+    expect(prepParts({ ...NO_MATERIAL, hasGuide: true })).toEqual(["guide des règles"]);
   });
 });
 

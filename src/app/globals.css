@@ -429,6 +429,10 @@
      légèrement plus gros et se pose. Plus doux que pop, car on tape vite
      et souvent sur +/− ; un retour trop marqué fatiguerait. */
   --animate-bump: bump 260ms var(--ease-spring);
+  /* Arrivée sur une fiche jeu : la boîte « se pose » sur la table —
+     un peu plus petite, légèrement de travers, puis à plat avec un léger
+     rebond. Le reste de la fiche suit en cascade (fade-up décalés). */
+  --animate-cover-in: cover-in 620ms var(--ease-spring) both;
 
   @keyframes fade-up {
     from {
@@ -444,6 +448,15 @@
   @keyframes bump {
     from {
       transform: scale(1.18);
+    }
+  }
+  @keyframes cover-in {
+    from {
+      opacity: 0;
+      transform: translateY(18px) scale(0.86) rotate(-4deg);
+    }
+    40% {
+      opacity: 1;
     }
   }
 }
@@ -465,7 +478,8 @@ html[data-theme-switching]::view-transition-new(root) {
      spinners (animate-spin) doivent continuer à dire « ça charge ». */
   .animate-fade-up,
   .animate-pop,
-  .animate-bump {
+  .animate-bump,
+  .animate-cover-in {
     animation: none;
   }
   html {

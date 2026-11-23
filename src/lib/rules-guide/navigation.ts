@@ -86,3 +86,32 @@ export function themesByModule(guide: RulesGuide) {
   }
   return groups;
 }
+
+/** « mise en place » / « setup », sans accents ni casse. */
+const SETUP_RE = /mise[\s-]en[\s-]place|\bsetup\b/;
+
+function normalize(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+/**
+ * La fiche « mise en place » du jeu de base, pour le raccourci « Prêt à
+ * jouer » de la fiche jeu. Ordre de recherche :
+ *   1. première fiche d'une catégorie de mise en place du module de base ;
+ *   2. première fiche de mise en place, tous modules confondus ;
+ *   3. première fiche dont le titre parle de mise en place.
+ * null si le guide n'en a pas.
+ */
+export function findSetupFiche(guide: RulesGuide): GuideFiche | null {
+  const setupCats = guide.categories.filter((c) =>
+    SETUP_RE.test(normalize(`${c.id} ${c.titre}`)),
+  );
+  const inBase = setupCats.filter((c) => (c.module ?? DEFAULT_MODULE) === DEFAULT_MODULE);
+  for (const cats of [inBase, setupCats]) {
+    for (const cat of cats) {
+      const fiche = guide.fiches.find((f) => f.cat === cat.id);
+      if (fiche) return fiche;
+    }
+  }
+  return guide.fiches.find((f) => SETUP_RE.test(normalize(f.titre))) ?? null;
+}

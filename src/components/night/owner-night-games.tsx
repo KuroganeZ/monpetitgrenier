@@ -7,6 +7,7 @@
 
 "use client";
 
+import { PLAYER_AID_ENABLED } from "@/lib/features";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { NightGame } from "@prisma/client";
@@ -387,7 +388,7 @@ export function OwnerNightGames({
                           </p>
                         ) : null;
                       })()}
-                      {ng.game.playerAid ? (
+                      {PLAYER_AID_ENABLED && ng.game.playerAid ? (
                         <Link
                           href={`/library/${ng.game.id}/table`}
                           className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"

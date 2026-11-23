@@ -8,7 +8,8 @@
 
 import { ImageResponse } from "next/og";
 import { getNightByShareCode } from "@/server/nights";
-import { formatNightDate } from "@/lib/format-date";
+import { nightDateLabel } from "@/lib/format-date";
+import { Die, PWA_COLORS } from "@/lib/pwa-art";
 
 // Prisma ne marche pas en Edge runtime → on force nodejs.
 export const runtime = "nodejs";
@@ -20,10 +21,12 @@ type Props = {
   params: Promise<{ shareCode: string }>;
 };
 
-const AMBER = "#D97706";
-const AMBER_LIGHT = "#FEF3C7";
-const FOREGROUND = "#0F172A";
-const MUTED = "#64748B";
+// Palette « Grenier éclairé » en clair, comme l'icône de l'app.
+const BACKGROUND = PWA_COLORS.paper;
+const ACCENT = PWA_COLORS.accent;
+const FOREGROUND = PWA_COLORS.text;
+const MUTED = PWA_COLORS.muted;
+const VERMILLON = PWA_COLORS.vermillon;
 
 export default async function Image({ params }: Props) {
   const { shareCode } = await params;
@@ -40,7 +43,7 @@ export default async function Image({ params }: Props) {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            background: "white",
+            background: BACKGROUND,
             color: FOREGROUND,
             fontSize: 48,
             fontFamily: "sans-serif",
@@ -53,7 +56,7 @@ export default async function Image({ params }: Props) {
     );
   }
 
-  const dateStr = formatNightDate(night.date);
+  const dateStr = nightDateLabel(night);
 
   return new ImageResponse(
     (
@@ -62,16 +65,16 @@ export default async function Image({ params }: Props) {
           width: "100%",
           height: "100%",
           display: "flex",
-          background: "white",
+          background: BACKGROUND,
           fontFamily: "sans-serif",
         }}
       >
-        {/* Bande latérale amber */}
+        {/* Bande latérale vermillon */}
         <div
           style={{
             width: 24,
             height: "100%",
-            background: AMBER,
+            background: VERMILLON,
           }}
         />
 
@@ -96,40 +99,8 @@ export default async function Image({ params }: Props) {
               fontWeight: 600,
             }}
           >
-            {/* Dé amber */}
-            <div
-              style={{
-                width: 48,
-                height: 48,
-                background: AMBER,
-                borderRadius: 10,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                position: "relative",
-              }}
-            >
-              {/* 5 pips blancs */}
-              {[
-                { top: 9, left: 9 },
-                { top: 9, right: 9 },
-                { top: 21, left: 21 },
-                { bottom: 9, left: 9 },
-                { bottom: 9, right: 9 },
-              ].map((pos, i) => (
-                <div
-                  key={i}
-                  style={{
-                    position: "absolute",
-                    width: 6,
-                    height: 6,
-                    background: "white",
-                    borderRadius: "50%",
-                    ...pos,
-                  }}
-                />
-              ))}
-            </div>
+            {/* Le dé de l'icône de l'app */}
+            <Die size={48} />
             <span>Mon Petit Grenier</span>
           </div>
 
@@ -145,8 +116,8 @@ export default async function Image({ params }: Props) {
               style={{
                 display: "flex",
                 alignItems: "center",
-                background: AMBER_LIGHT,
-                color: AMBER,
+                background: ACCENT,
+                color: VERMILLON,
                 padding: "10px 20px",
                 borderRadius: 999,
                 fontSize: 22,

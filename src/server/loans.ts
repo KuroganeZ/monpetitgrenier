@@ -36,9 +36,9 @@ export async function lendGame(input: {
 }): Promise<{ id: string }> {
   const game = await db.game.findUnique({
     where: { id: input.gameId },
-    select: { wishlist: true },
+    select: { wishlist: true, partedAt: true },
   });
-  if (!game || game.wishlist) throw new GameNotLendableError();
+  if (!game || game.wishlist || game.partedAt) throw new GameNotLendableError();
 
   const player = await findOrCreatePlayer(input.borrowerName);
   try {
@@ -63,6 +63,7 @@ export async function lendGame(input: {
  */
 export async function returnLoan(
   loanId: string,
+  note: string | null = null,
 ): Promise<{ gameId: string } | null> {
   const loan = await db.loan.findUnique({
     where: { id: loanId },
@@ -72,7 +73,7 @@ export async function returnLoan(
   if (loan.returnedAt == null) {
     await db.loan.update({
       where: { id: loanId },
-      data: { returnedAt: new Date() },
+      data: { returnedAt: new Date(), returnNote: note },
     });
   }
   return { gameId: loan.gameId };
@@ -107,4 +108,31 @@ export async function listActiveLoans(): Promise<ActiveLoan[]> {
     orderBy: { lentAt: "asc" },
     select: ACTIVE_LOAN_SELECT,
   });
+}
+
+/** La dernière note de retour encore ouverte pour ce jeu, ou null. */
+export async function getOpenReturnNote(gameId: string) {
+  return db.loan.findFirst({
+    where: { gameId, returnNote: { not: null } },
+    orderBy: { returnedAt: "desc" },
+    select: {
+      id: true,
+      returnNote: true,
+      returnedAt: true,
+      player: { select: { name: true } },
+    },
+  });
+}
+
+/** « C'est réglé » : la note n'a plus lieu d'être affichée. */
+export async function clearReturnNote(
+  loanId: string,
+): Promise<{ gameId: string } | null> {
+  const loan = await db.loan.findUnique({
+    where: { id: loanId },
+    select: { gameId: true },
+  });
+  if (!loan) return null;
+  await db.loan.update({ where: { id: loanId }, data: { returnNote: null } });
+  return loan;
 }

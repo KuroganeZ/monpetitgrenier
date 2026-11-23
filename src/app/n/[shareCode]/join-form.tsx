@@ -4,6 +4,7 @@
 "use client";
 
 import { useTransition } from "react";
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -27,7 +28,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { formatNightDate } from "@/lib/format-date";
 import {
   joinNightSchema,
   type JoinNightInput,
@@ -35,9 +35,18 @@ import {
 
 type Props = {
   shareCode: string;
+  /** Prénom de l'organisateur : « Thibault t'invite ». */
+  hostName: string;
   nightTitle: string;
-  nightDate: Date;
+  nightDateLabel: string;
   nightLocation: string | null;
+  /** Le mot de l'organisateur, s'il en a laissé un. */
+  description: string | null;
+  /**
+   * Qui vient déjà et à quoi on jouera, rendu côté serveur. Avant de
+   * donner son prénom, l'invité doit savoir où il met les pieds.
+   */
+  preview?: ReactNode;
   action: (
     shareCode: string,
     input: JoinNightInput,
@@ -46,9 +55,12 @@ type Props = {
 
 export function JoinForm({
   shareCode,
+  hostName,
   nightTitle,
-  nightDate,
+  nightDateLabel,
   nightLocation,
+  description,
+  preview,
   action,
 }: Props) {
   const router = useRouter();
@@ -78,7 +90,7 @@ export function JoinForm({
       <Card className="w-full max-w-sm gap-0 overflow-hidden border-2 border-ink py-0 shadow-[4px_4px_0_var(--color-ink)] dark:border-mustard-500 dark:shadow-[4px_4px_0_black]">
         <CardHeader className="gap-1.5 border-b-2 border-dashed border-ink/40 bg-mustard-300 px-6 py-5 text-ink">
           <p className="text-[11px] font-bold uppercase tracking-[0.18em]">
-            Tu es invité·e
+            {hostName} t&apos;invite
           </p>
           <CardTitle className="font-heading text-2xl font-black leading-tight">
             {nightTitle}
@@ -86,7 +98,7 @@ export function JoinForm({
           <CardDescription className="space-y-1 text-sm text-ink/80">
             <span className="flex items-center gap-2">
               <Calendar className="size-3.5 shrink-0" />
-              <span>{formatNightDate(nightDate)}</span>
+              <span>{nightDateLabel}</span>
             </span>
             {nightLocation ? (
               <span className="flex items-center gap-2">
@@ -97,7 +109,13 @@ export function JoinForm({
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="px-6 py-6">
+        <CardContent className="space-y-5 px-6 py-6">
+          {description ? (
+            <p className="text-sm whitespace-pre-line text-foreground">
+              {description}
+            </p>
+          ) : null}
+          {preview}
           <Form {...form}>
             <form
               onSubmit={form.handleSubmit(onSubmit)}

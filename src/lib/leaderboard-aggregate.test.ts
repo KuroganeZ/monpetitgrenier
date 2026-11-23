@@ -10,10 +10,8 @@
 import { describe, expect, it } from "vitest";
 import {
   aggregatePresentGuests,
-  aggregateWinningGuests,
+  rankPlayerWinners,
   type ParticipantRow,
-  type PlayedByNightRow,
-  type WinnerRow,
 } from "./leaderboard-aggregate";
 
 function p(
@@ -24,9 +22,6 @@ function p(
   return { name, nightId, joinedAt };
 }
 
-function w(name: string | null): WinnerRow {
-  return { winnerParticipant: name == null ? null : { name } };
-}
 
 // ─── aggregatePresentGuests ──────────────────────────────────────────────────
 
@@ -92,75 +87,30 @@ describe("aggregatePresentGuests", () => {
   });
 });
 
-// ─── aggregateWinningGuests ──────────────────────────────────────────────────
+// ─── rankPlayerWinners ───────────────────────────────────────────────────────
 
-describe("aggregateWinningGuests", () => {
-  it("compte les victoires et calcule le winRate", () => {
-    const winners: WinnerRow[] = [w("Léo"), w("Léo"), w("Mia")];
-    const participants = [p("Léo", "n1"), p("Mia", "n1")];
-    const played: PlayedByNightRow[] = [{ nightId: "n1", count: 4 }];
-
-    const res = aggregateWinningGuests(winners, participants, played);
-    const leo = res.find((r) => r.name === "Léo")!;
-    expect(leo.winCount).toBe(2);
-    expect(leo.totalPlays).toBe(4);
-    expect(leo.winRate).toBe(50);
+describe("rankPlayerWinners", () => {
+  it("classe par victoires, puis par taux", () => {
+    expect(
+      rankPlayerWinners([
+        { name: "Léa", winCount: 2, totalPlays: 10 },
+        { name: "Max", winCount: 3, totalPlays: 4 },
+        { name: "Ana", winCount: 2, totalPlays: 4 },
+      ]).map((e) => [e.name, e.winRate]),
+    ).toEqual([
+      ["Max", 75],
+      ["Ana", 50],
+      ["Léa", 20],
+    ]);
   });
 
-  it("borne le winRate à 100 quand le gagnant est absent des présents", () => {
-    // Léo a gagné 2 parties mais n'a jamais répondu YES/MAYBE → totalPlays
-    // sous-estimé. Régression historique : winRate dépassait 100%.
-    const winners: WinnerRow[] = [w("Léo"), w("Léo")];
-    const participants = [p("Léo", "n1")]; // 1 soirée présent
-    const played: PlayedByNightRow[] = [{ nightId: "n1", count: 1 }];
-
-    const res = aggregateWinningGuests(winners, participants, played);
-    expect(res[0].winRate).toBe(100); // 2/1 = 200% → borné à 100
-  });
-
-  it("met winRate à 0 quand totalPlays = 0", () => {
-    const winners: WinnerRow[] = [w("Léo")];
-    const res = aggregateWinningGuests(winners, [], []);
-    expect(res[0].totalPlays).toBe(0);
-    expect(res[0].winRate).toBe(0);
-  });
-
-  it("regroupe les victoires par nom normalisé", () => {
-    const winners: WinnerRow[] = [w("léo"), w("  LÉO ")];
-    const res = aggregateWinningGuests(winners, [], []);
-    expect(res).toHaveLength(1);
-    expect(res[0].winCount).toBe(2);
-  });
-
-  it("ignore les parties sans gagnant (coop / non saisi)", () => {
-    const winners: WinnerRow[] = [w(null), w("Léo")];
-    const res = aggregateWinningGuests(winners, [], []);
-    expect(res).toHaveLength(1);
-    expect(res[0].name).toBe("Léo");
-  });
-
-  it("cumule totalPlays sur toutes les soirées où l'invité était présent", () => {
-    const winners: WinnerRow[] = [w("Léo")];
-    const participants = [p("Léo", "n1"), p("Léo", "n2")];
-    const played: PlayedByNightRow[] = [
-      { nightId: "n1", count: 3 },
-      { nightId: "n2", count: 2 },
+  it("ignore les amis sans victoire et tronque", () => {
+    const rows = [
+      { name: "A", winCount: 0, totalPlays: 5 },
+      { name: "B", winCount: 1, totalPlays: 1 },
+      { name: "C", winCount: 2, totalPlays: 2 },
     ];
-    expect(aggregateWinningGuests(winners, participants, played)[0].totalPlays).toBe(
-      5,
-    );
-  });
-
-  it("trie par winCount décroissant et tronque à take", () => {
-    const winners: WinnerRow[] = [
-      w("A"),
-      w("B"),
-      w("B"),
-      w("C"),
-      w("C"),
-      w("C"),
-    ];
-    const res = aggregateWinningGuests(winners, [], [], 2);
-    expect(res.map((r) => r.name)).toEqual(["C", "B"]);
+    expect(rankPlayerWinners(rows, 1).map((e) => e.name)).toEqual(["C"]);
+    expect(rankPlayerWinners(rows).map((e) => e.name)).toEqual(["C", "B"]);
   });
 });

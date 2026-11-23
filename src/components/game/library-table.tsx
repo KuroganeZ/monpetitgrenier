@@ -9,15 +9,26 @@
 // choisies dépassent la largeur de l'écran, le tableau défile de côté
 // dans son cadre, et la colonne du nom reste collée à gauche.
 //
-// Server Component : seule la ligne (clic) et le bouton « Colonnes » sont
-// des composants client.
+// Server Component : seuls la ligne (clic), le bouton « Colonnes » et le
+// repli des sections (cf. library-fold) sont des composants client.
 
+import { formatStars } from "@/lib/rating";
 import Link from "next/link";
-import { BookmarkPlus, Dices, Puzzle, Star } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  BookmarkPlus,
+  Check,
+  Dices,
+  Puzzle,
+  Star,
+} from "lucide-react";
 import { ComplexityDots } from "@/components/game/complexity-dots";
+import { RatingTierLabel } from "@/components/library/rating-tier-label";
 import { GameImage } from "@/components/game/game-image";
-import { LibraryColumnsPicker } from "@/components/game/library-columns-picker";
 import { LibraryTableRow } from "@/components/game/library-table-row";
+import { LibraryTableScroller } from "@/components/game/library-table-scroller";
+import { FoldBody, FoldToggle } from "@/components/library/library-fold";
 import { TagList } from "@/components/game/tag-list";
 import { Badge } from "@/components/ui/badge";
 import { formatRelativeTime } from "@/lib/format-date";
@@ -27,7 +38,9 @@ import {
   formatPlayers,
   formatPrice,
 } from "@/lib/format-game";
+import type { LibrarySort } from "@/lib/library-filters";
 import {
+  COLUMN_SORTS,
   LIBRARY_COLUMNS,
   libraryTableMinWidthRem,
   NAME_COLUMN_MIN_REM,
@@ -45,89 +58,193 @@ type Props = {
   columns: LibraryColumn[];
   /** Parties enregistrées par jeu (journal Play). */
   playStats: Map<string, PlayStats>;
+  /** Le tri en cours, pour marquer sa colonne. */
+  sort: LibrarySort;
+  reverse: boolean;
+  /** L'adresse de la ludothèque triée ainsi (un second clic inverse). */
+  sortHref: (sort: LibrarySort) => string;
 };
+
+/** Le sens naturel de chaque tri, pour aria-sort. */
+const DESCENDING: LibrarySort[] = ["note", "bgg", "parties", "prix"];
+
+/** En-tête cliquable : trie par sa colonne, puis inverse au second clic. */
+function SortHeader({
+  label,
+  sort,
+  current,
+  reverse,
+  href,
+  ghost = false,
+}: {
+  label: string;
+  sort: LibrarySort;
+  current: LibrarySort;
+  reverse: boolean;
+  href: string;
+  /** Dans la copie collante de l'en-tête : hors de la tabulation. */
+  ghost?: boolean;
+}) {
+  const active = sort === current;
+  const Arrow = DESCENDING.includes(sort) !== reverse ? ArrowDown : ArrowUp;
+  return (
+    <Link
+      href={href}
+      scroll={false}
+      tabIndex={ghost ? -1 : undefined}
+      className={cn(
+        "inline-flex min-h-8 items-center gap-1 uppercase transition hover:text-foreground",
+        active && "text-foreground",
+      )}
+    >
+      {label}
+      {active ? <Arrow className="size-3.5 shrink-0" aria-hidden /> : null}
+    </Link>
+  );
+}
+
+function ariaSort(
+  sort: LibrarySort | undefined,
+  current: LibrarySort,
+  reverse: boolean,
+): "ascending" | "descending" | undefined {
+  if (sort !== current) return undefined;
+  return DESCENDING.includes(sort) !== reverse ? "descending" : "ascending";
+}
 
 // Fond opaque pour toutes les cellules : la colonne du nom, collée à
 // gauche, passe au-dessus des autres quand on fait défiler le tableau.
 // Un fond translucide laisserait voir le texte glisser dessous.
-const CELL = "bg-card px-3 py-2 transition-colors group-hover:bg-[color-mix(in_oklab,var(--muted)_60%,var(--card))]";
+const CELL =
+  "bg-card px-3 py-2 transition-colors group-hover:bg-[color-mix(in_oklab,var(--muted)_60%,var(--card))]";
 const STICKY = "sticky left-0 z-[1]";
 const DASH = <span className="text-muted-foreground">—</span>;
 
-export function LibraryTable({ groups, columns, playStats }: Props) {
+export function LibraryTable({
+  groups,
+  columns,
+  playStats,
+  sort,
+  reverse,
+  sortHref,
+}: Props) {
   const shown = LIBRARY_COLUMNS.filter((c) => columns.includes(c.id));
-  const total = groups.reduce((n, g) => n + g.games.length, 0);
+  const minWidth = `${libraryTableMinWidthRem(columns)}rem`;
+
+  // La ligne d'en-tête, pour le tableau et pour sa copie collante (ghost) :
+  // mêmes largeurs, donc mêmes colonnes au pixel près.
+  function headerRow(ghost: boolean) {
+    return (
+      <tr>
+        <th
+          scope="col"
+          className={cn(
+            STICKY,
+            "bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] px-3 py-2 text-left font-medium",
+          )}
+          style={{ minWidth: `${NAME_COLUMN_MIN_REM}rem` }}
+          aria-sort={ghost ? undefined : ariaSort("nom", sort, reverse)}
+        >
+          <SortHeader
+            label="Jeu"
+            sort="nom"
+            current={sort}
+            reverse={reverse}
+            href={sortHref("nom")}
+            ghost={ghost}
+          />
+        </th>
+        {shown.map((c) => (
+          <th
+            key={c.id}
+            scope="col"
+            className="whitespace-nowrap bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] px-3 py-2 text-left font-medium"
+            style={{ width: `${c.widthRem}rem` }}
+            aria-sort={ghost ? undefined : ariaSort(COLUMN_SORTS[c.id], sort, reverse)}
+          >
+            {COLUMN_SORTS[c.id] ? (
+              <SortHeader
+                label={c.label}
+                sort={COLUMN_SORTS[c.id]!}
+                current={sort}
+                reverse={reverse}
+                href={sortHref(COLUMN_SORTS[c.id]!)}
+                ghost={ghost}
+              />
+            ) : (
+              c.label
+            )}
+          </th>
+        ))}
+      </tr>
+    );
+  }
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground tabular-nums">
-          {total} jeu{total > 1 ? "x" : ""}
-        </p>
-        <LibraryColumnsPicker columns={columns} />
-      </div>
-
-      <div className="overflow-x-auto rounded-lg bg-card shadow-xs">
-        <table
-          className="w-full table-fixed text-sm"
-          style={{ minWidth: `${libraryTableMinWidthRem(columns)}rem` }}
-        >
+    <LibraryTableScroller
+        header={
+          <table className="w-full table-fixed text-sm" style={{ minWidth }}>
+            <thead className="border-b text-xs uppercase tracking-wide text-muted-foreground">
+              {headerRow(true)}
+            </thead>
+          </table>
+        }
+      >
+        <table className="w-full table-fixed text-sm" style={{ minWidth }}>
           <thead className="border-b text-xs uppercase tracking-wide text-muted-foreground">
-            <tr>
-              <th
-                scope="col"
-                className={cn(
-                  STICKY,
-                  "bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] px-3 py-2 text-left font-medium",
-                )}
-                style={{ minWidth: `${NAME_COLUMN_MIN_REM}rem` }}
-              >
-                Jeu
-              </th>
-              {shown.map((c) => (
-                <th
-                  key={c.id}
-                  scope="col"
-                  className="whitespace-nowrap bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] px-3 py-2 text-left font-medium"
-                  style={{ width: `${c.widthRem}rem` }}
-                >
-                  {c.label}
-                </th>
-              ))}
-            </tr>
+            {headerRow(false)}
           </thead>
           {/* Un <tbody> par section : son intertitre est une ligne d'en-tête
               sur toute la largeur. Le libellé reste collé à gauche quand le
-              tableau défile de côté. */}
+              tableau défile de côté ; le toucher replie la section. */}
           {groups.map((group) => (
-            <tbody key={group.key} className="divide-y border-b last:border-b-0">
+            <tbody
+              key={group.key}
+              data-fold-section
+              className="divide-y border-b last:border-b-0"
+            >
               <tr>
                 <th
                   scope="colgroup"
                   colSpan={shown.length + 1}
-                  className="bg-[color-mix(in_oklab,var(--muted)_25%,var(--card))] px-0 py-1.5 text-left"
+                  // Les groupes notés : bandeau moutarde clair (la
+                  // moutarde, c'est la note).
+                  className={cn(
+                    "px-0 py-1.5 text-left",
+                    group.tier != null
+                      ? "bg-mustard-100 dark:bg-mustard-300/15"
+                      : "bg-[color-mix(in_oklab,var(--muted)_25%,var(--card))]",
+                  )}
                 >
-                  <span className="sticky left-0 inline-flex items-baseline gap-2 px-3 font-heading text-sm font-bold">
-                    {group.label}
+                  <FoldToggle
+                    groupKey={group.key}
+                    className="sticky left-0 inline-flex min-h-8 items-baseline gap-2 px-3 font-heading text-sm font-bold"
+                  >
+                    {group.tier != null ? (
+                      <RatingTierLabel tier={group.tier} label={group.label} />
+                    ) : (
+                      group.label
+                    )}
                     <span className="font-sans text-xs font-normal text-muted-foreground tabular-nums">
                       {group.games.length}
                     </span>
-                  </span>
+                  </FoldToggle>
                 </th>
               </tr>
-              {group.games.map((g) => (
-                <GameRow
-                  key={g.id}
-                  game={g}
-                  columns={shown.map((c) => c.id)}
-                  stats={playStats.get(g.id) ?? null}
-                />
-              ))}
+              <FoldBody groupKey={group.key}>
+                {group.games.map((g) => (
+                  <GameRow
+                    key={g.id}
+                    game={g}
+                    columns={shown.map((c) => c.id)}
+                    stats={playStats.get(g.id) ?? null}
+                  />
+                ))}
+              </FoldBody>
             </tbody>
           ))}
         </table>
-      </div>
-    </div>
+    </LibraryTableScroller>
   );
 }
 
@@ -147,18 +264,31 @@ function GameRow({
     : `/library/${game.id}`;
 
   return (
-    <LibraryTableRow href={detailHref} className="group cursor-pointer">
+    <LibraryTableRow
+      href={detailHref}
+      gameId={game.id}
+      gameName={game.name}
+      className="group cursor-pointer"
+    >
       <td className={cn(CELL, STICKY)}>
         <div className="flex min-h-11 items-center gap-3">
           <span className="relative size-10 shrink-0 overflow-hidden rounded-md">
-            {game.imageUrl ?? game.thumbnailUrl ? (
+            {/* Pastille de la sélection multiple (cf. LibrarySelection). */}
+            <span
+              data-select-mark
+              aria-hidden
+              className="absolute inset-0 z-10 hidden items-center justify-center rounded-md border-2 border-field bg-background/70"
+            >
+              <Check className="size-5 opacity-0" strokeWidth={3} />
+            </span>
+            {(game.imageUrl ?? game.thumbnailUrl) ? (
               <GameImage
                 imageUrl={game.imageUrl}
                 thumbnailUrl={game.thumbnailUrl}
                 sizes="40px"
               />
             ) : (
-              <span className="flex size-full items-center justify-center bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-950 dark:to-mustard-900 dark:text-mustard-300">
+              <span className="flex size-full items-center justify-center bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-300/15 dark:to-mustard-300/5 dark:text-mustard-300">
                 <Dices className="size-5 opacity-60" />
               </span>
             )}
@@ -241,30 +371,51 @@ function Cell({
 }) {
   switch (column) {
     case "joueurs":
-      return <span className="tabular-nums">{formatPlayers(game.minPlayers, game.maxPlayers)}</span>;
+      return (
+        <span className="tabular-nums">
+          {formatPlayers(game.minPlayers, game.maxPlayers)}
+        </span>
+      );
 
     case "duree":
       return formatDuration(game.durationMin, game.durationMax) ?? DASH;
 
     case "complexite":
-      return game.complexity != null ? <ComplexityDots value={game.complexity} /> : DASH;
+      return game.complexity != null ? (
+        <ComplexityDots value={game.complexity} />
+      ) : (
+        DASH
+      );
 
     case "age":
-      return game.minAge != null ? <span className="tabular-nums">{game.minAge}+</span> : DASH;
+      return game.minAge != null ? (
+        <span className="tabular-nums">{game.minAge}+</span>
+      ) : (
+        DASH
+      );
 
     case "tags":
-      // Cap à 3 en table (encore plus serré qu'en grille où on cape à 4).
-      return game.types.length > 0 ? <TagList tags={game.types} max={3} size="sm" /> : DASH;
+      // Deux tags courts sur une ligne, puis « +N » : empilés sur trois
+      // lignes, ils débordaient sur la colonne voisine et donnaient des
+      // lignes de hauteurs inégales.
+      return game.types.length > 0 ? (
+        <TagList tags={game.types} max={2} size="sm" nowrap />
+      ) : (
+        DASH
+      );
 
     case "note": {
       const rating = game.personalNote?.rating;
       return rating ? (
         <span
           className="inline-flex items-center gap-0.5 text-mustard-600"
-          aria-label={`Note perso ${rating} sur 5`}
+          aria-label={`Note perso ${formatStars(rating)} sur 5`}
         >
           <Star className="size-3.5 fill-mustard-500 text-mustard-500" />
-          <span className="text-xs font-medium">{rating}</span>
+          {/* Moutarde foncé : le 600 restait sous 4,5:1 sur la carte. */}
+          <span className="text-xs font-medium text-mustard-800 dark:text-mustard-300">
+            {formatStars(rating)}
+          </span>
         </span>
       ) : (
         DASH
@@ -280,14 +431,18 @@ function Cell({
 
     case "parties":
       return stats && stats.playCount > 0 ? (
-        <span className="font-medium text-foreground tabular-nums">{stats.playCount}</span>
+        <span className="font-medium text-foreground tabular-nums">
+          {stats.playCount}
+        </span>
       ) : (
         DASH
       );
 
     case "derniere":
       return stats?.lastPlayedAt ? (
-        <span className="whitespace-nowrap">{formatRelativeTime(stats.lastPlayedAt)}</span>
+        <span className="whitespace-nowrap">
+          {formatRelativeTime(stats.lastPlayedAt)}
+        </span>
       ) : game.playedBefore ? (
         <span className="whitespace-nowrap">Avant le journal</span>
       ) : (
@@ -296,7 +451,11 @@ function Cell({
 
     case "prix": {
       const cents = game.personalNote?.priceCents;
-      return cents != null ? <span className="tabular-nums">{formatPrice(cents)}</span> : DASH;
+      return cents != null ? (
+        <span className="tabular-nums">{formatPrice(cents)}</span>
+      ) : (
+        DASH
+      );
     }
 
     case "rangement":

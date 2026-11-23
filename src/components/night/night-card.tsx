@@ -13,7 +13,7 @@ import { MapPin } from "lucide-react";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { PlayerAvatarStack } from "@/components/player/player-avatar";
-import { formatTicketParts } from "@/lib/format-date";
+import { nightTicketParts } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import type { NightSummary } from "@/server/nights";
 
@@ -23,13 +23,15 @@ type Props = {
 };
 
 export function NightCard({ night, variant = "upcoming" }: Props) {
-  const { weekday, day, month, time } = formatTicketParts(night.date);
+  const { weekday, day, month, time } = nightTicketParts(night);
   const yesNames = night.participants
     .filter((p) => p.rsvp === "YES")
     .map((p) => p.name);
   const maybeCount = night.participants.filter(
     (p) => p.rsvp === "MAYBE",
   ).length;
+  // Pendant le sondage, « oui » ne dirait pas à quelle date.
+  const answered = night.participants.filter((p) => p.rsvp != null).length;
   const gamesCount = night._count.nightGames;
   const moreGames = gamesCount - night.nightGames.length;
   const isNext = variant === "next";
@@ -90,12 +92,13 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
           {/* Qui vient : les personnages, puis le compte en toutes lettres
               (la pile seule ne dit rien à un lecteur d'écran). */}
           <span className="flex items-center gap-2 text-sm">
-            {yesNames.length > 0 ? (
+            {yesNames.length > 0 && !night.datePending ? (
               <PlayerAvatarStack names={yesNames} size={26} max={4} />
             ) : null}
             <span className="tabular-nums">
-              {yesNames.length} oui
-              {maybeCount > 0 ? ` · ${maybeCount} peut-être` : ""}
+              {night.datePending
+                ? `${answered} réponse${answered > 1 ? "s" : ""}`
+                : `${yesNames.length} oui${maybeCount > 0 ? ` · ${maybeCount} peut-être` : ""}`}
             </span>
           </span>
 

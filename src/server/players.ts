@@ -6,7 +6,17 @@ import { Prisma } from "@prisma/client";
 import type { PlayContext, ScoreDirection } from "@prisma/client";
 import { db } from "@/lib/db";
 import { normalizePlayerName } from "@/lib/player-name";
+import {
+  currentStreak,
+  initialsFor,
+  monthChampion,
+  nextFreeLook,
+  soloInitial,
+  type AvatarColorKey,
+  type PlayerLook,
+} from "@/lib/player-look";
 import { deriveWinners } from "@/lib/score";
+import { friendGames, type FriendGame } from "@/lib/player-stats";
 
 export type PlayerSummary = {
   id: string;
@@ -60,7 +70,9 @@ export async function listPlayerNames(): Promise<string[]> {
  * lignes. On tente l'insertion et on rattrape P2002 — c'est la contrainte
  * qui tranche, pas un `findFirst` qui aurait pu être doublé entre-temps.
  */
-export async function findOrCreatePlayer(name: string): Promise<{ id: string }> {
+export async function findOrCreatePlayer(
+  name: string,
+): Promise<{ id: string }> {
   const trimmed = name.trim();
   if (trimmed === "") throw new Error("Un prénom est nécessaire.");
   const nameKey = normalizePlayerName(trimmed);
@@ -71,9 +83,22 @@ export async function findOrCreatePlayer(name: string): Promise<{ id: string }> 
   });
   if (existing) return existing;
 
+  // Un jeton à lui dès l'arrivée : le premier couple dé + couleur libre.
+  const used = await db.player.findMany({
+    select: { avatarDie: true, avatarColor: true },
+  });
+  const look = nextFreeLook(
+    used.map((u) => ({ die: u.avatarDie, color: u.avatarColor })),
+  );
+
   try {
     return await db.player.create({
-      data: { name: trimmed, nameKey },
+      data: {
+        name: trimmed,
+        nameKey,
+        avatarDie: look?.die ?? null,
+        avatarColor: look?.color ?? null,
+      },
       select: { id: true },
     });
   } catch (err) {
@@ -87,9 +112,92 @@ export async function findOrCreatePlayer(name: string): Promise<{ id: string }> 
         select: { id: true },
       });
       if (won) return won;
+      // Sinon c'est le jeton qui a été pris entre-temps : on crée l'ami
+      // sans jeton, il se choisira sur sa fiche.
+      return db.player.create({
+        data: { name: trimmed, nameKey },
+        select: { id: true },
+      });
     }
     throw err;
   }
+}
+
+/** Ce jeton (dé + couleur) est déjà celui d'un autre ami. */
+export class PlayerLookTakenError extends Error {
+  constructor(readonly other: { name: string }) {
+    super(`${other.name} a déjà ce jeton.`);
+  }
+}
+
+/** Donne son jeton à un ami : un dé et une couleur que personne d'autre n'a. */
+export async function setPlayerLook(
+  id: string,
+  look: { die: number; color: AvatarColorKey },
+): Promise<void> {
+  const other = await db.player.findFirst({
+    where: { avatarDie: look.die, avatarColor: look.color, id: { not: id } },
+    select: { name: true },
+  });
+  if (other) throw new PlayerLookTakenError(other);
+  try {
+    await db.player.update({
+      where: { id },
+      data: { avatarDie: look.die, avatarColor: look.color },
+    });
+  } catch (err) {
+    // Course perdue : l'index unique tranche.
+    if (
+      err instanceof Prisma.PrismaClientKnownRequestError &&
+      err.code === "P2002"
+    ) {
+      throw new PlayerLookTakenError({ name: "Un autre ami" });
+    }
+    throw err;
+  }
+}
+
+/**
+ * Ce que les avatars savent de chaque ami du carnet, par prénom normalisé :
+ * son jeton, son initiale, et ses signes du moment (couronne du champion
+ * du mois, série de victoires). Une seule requête, pour toute l'app du
+ * propriétaire (cf. components/player/player-looks.tsx).
+ */
+export async function getPlayerLooks(
+  now: Date,
+): Promise<Record<string, PlayerLook & { id: string; name: string }>> {
+  const players = await db.player.findMany({
+    select: {
+      id: true,
+      name: true,
+      nameKey: true,
+      avatarDie: true,
+      avatarColor: true,
+      scores: {
+        select: { won: true, play: { select: { playedAt: true } } },
+      },
+    },
+  });
+  const withResults = players.map((p) => ({
+    ...p,
+    results: p.scores.map((s) => ({ won: s.won, playedAt: s.play.playedAt })),
+  }));
+  const initials = initialsFor(players.map((p) => p.name));
+  const champion = monthChampion(withResults, now);
+  return Object.fromEntries(
+    withResults.map((p) => [
+      p.nameKey,
+      {
+        id: p.id,
+        name: p.name,
+        die: p.avatarDie,
+        color: p.avatarColor,
+        initial: initials.get(p.nameKey) ?? soloInitial(p.name),
+        crown: p.id === champion,
+        streak: currentStreak(p.results),
+      },
+    ]),
+  );
 }
 
 /**
@@ -100,9 +208,7 @@ export async function findOrCreatePlayer(name: string): Promise<{ id: string }> 
  * c'est presque toujours découvrir un doublon.
  */
 export class PlayerNameTakenError extends Error {
-  constructor(
-    readonly other: { id: string; name: string },
-  ) {
+  constructor(readonly other: { id: string; name: string }) {
     super(`Le prénom « ${other.name} » est déjà dans le carnet.`);
   }
 }
@@ -199,8 +305,12 @@ export type PlayerDetail = {
   playCount: number;
   winCount: number;
   lastPlayedAt: Date | null;
+  /** Soirées où il a dit oui (invité rattaché à cette fiche). */
+  nightCount: number;
   /** Le jeu qu'il a le plus sorti, s'il en a un net. */
   favoriteGame: { id: string; name: string; count: number } | null;
+  /** Tous ses jeux, du plus joué au moins joué (cf. friendGames). */
+  games: FriendGame[];
   recentPlays: {
     playId: string;
     playedAt: Date;
@@ -220,12 +330,15 @@ const RECENT_PLAYS = 15;
  * centaines de parties. Charger ses scores et compter en mémoire est plus
  * lisible qu'un groupBy, et ce n'est pas là que l'app ralentira.
  */
-export async function getPlayerDetail(id: string): Promise<PlayerDetail | null> {
+export async function getPlayerDetail(
+  id: string,
+): Promise<PlayerDetail | null> {
   const player = await db.player.findUnique({
     where: { id },
     select: {
       id: true,
       name: true,
+      participants: { where: { rsvp: "YES" }, select: { nightId: true } },
       scores: {
         orderBy: { play: { playedAt: "desc" } },
         select: {
@@ -235,7 +348,14 @@ export async function getPlayerDetail(id: string): Promise<PlayerDetail | null> 
             select: {
               id: true,
               playedAt: true,
-              game: { select: { id: true, name: true, thumbnailUrl: true } },
+              game: {
+                select: {
+                  id: true,
+                  name: true,
+                  imageUrl: true,
+                  thumbnailUrl: true,
+                },
+              },
             },
           },
         },
@@ -264,7 +384,11 @@ export async function getPlayerDetail(id: string): Promise<PlayerDetail | null> 
     playCount: player.scores.length,
     winCount: player.scores.filter((s) => s.won).length,
     lastPlayedAt: player.scores[0]?.play.playedAt ?? null,
+    nightCount: new Set(player.participants.map((p) => p.nightId)).size,
     favoriteGame,
+    games: friendGames(
+      player.scores.map((s) => ({ won: s.won, game: s.play.game })),
+    ),
     recentPlays: player.scores.slice(0, RECENT_PLAYS).map((s) => ({
       playId: s.play.id,
       playedAt: s.play.playedAt,
@@ -333,7 +457,9 @@ export async function suggestPlayersForGame(
 ): Promise<{ id: string; name: string }[]> {
   const lastPlay = await db.play.findFirst({
     where: { gameId, scores: { some: {} } },
-    orderBy: { playedAt: "desc" },
+    // Une partie saisie après coup n'a qu'une date : à égalité le même soir,
+    // c'est la dernière enregistrée qui compte (la revanche en dépend).
+    orderBy: [{ playedAt: "desc" }, { createdAt: "desc" }],
     select: {
       scores: {
         select: { player: { select: { id: true, name: true } } },

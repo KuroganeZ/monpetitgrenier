@@ -7,6 +7,9 @@
 // La recommandation n'est affichée que sur une soirée à venir (après coup,
 // c'est du bruit).
 
+import { RecapPrompt } from "@/components/night/recap-prompt";
+import { needsRecap } from "@/lib/night-recap";
+import { SouvenirButton } from "@/components/night/souvenir-button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -14,6 +17,7 @@ import {
   Eye,
   GlassWater,
   MapPin,
+  TriangleAlert,
   Users,
   UtensilsCrossed,
 } from "lucide-react";
@@ -31,16 +35,22 @@ import { ShareLink } from "@/components/night/share-link";
 import {
   formatNightDate,
   formatRelativeTime,
-  formatTicketParts,
+  nightDateLabel,
+  nightTicketParts,
 } from "@/lib/format-date";
 import { hasNightStarted, isNightOver } from "@/lib/night-window";
-import { computeRecommendation } from "@/lib/recommendation";
+import { computeRecommendation, voteLeaderWarning } from "@/lib/recommendation";
+import { hasMaterial, NO_MATERIAL, prepParts, sortForPrep } from "@/lib/night-prep";
+import { listRulesMaterial } from "@/server/rules-material";
 import { cn } from "@/lib/utils";
 import { getNightForOwner, listGamesNotInNight } from "@/server/nights";
+import { getDatePoll } from "@/server/date-poll";
+import { DatePollRecap } from "@/components/night/date-poll-recap";
 import { getRecommendationContext } from "@/server/recommendation-context";
 import {
   cloneNightAction,
   deleteNightAction,
+  fixNightDateAction,
   proposeGameAction,
   renameParticipantAction,
   setNightGamePlayedAction,
@@ -81,8 +91,9 @@ export default async function OwnerNightDetailPage({ params }: Props) {
   const { id } = await params;
   // Parallélisé : night.id === id, donc listGamesNotInNight(id) n'a pas
   // besoin d'attendre la résolution de night. Auth() aussi en parallèle.
-  const [night, availableGames, session, recoContext] = await Promise.all([
+  const [night, poll, availableGames, session, recoContext] = await Promise.all([
     getNightForOwner(id),
+    getDatePoll(id),
     listGamesNotInNight(id),
     auth(),
     getRecommendationContext(),
@@ -107,7 +118,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
   const maybeCount = night.participants.filter(
     (p) => p.rsvp === "MAYBE",
   ).length;
-  const ticket = formatTicketParts(night.date);
+  const ticket = nightTicketParts(night);
 
   const recommendation = computeRecommendation({
     games: night.nightGames.map((ng) => ({
@@ -126,6 +137,21 @@ export default async function OwnerNightDetailPage({ params }: Props) {
     participants: night.participants.map((p) => ({ rsvp: p.rsvp })),
   });
 
+  // « À réviser » : ce qu'on a pour apprendre les règles de chaque jeu
+  // proposé (aide, vidéo, livret), les plus votés d'abord.
+  const material = hasStarted
+    ? new Map()
+    : await listRulesMaterial(night.nightGames.map((ng) => ng.game.id));
+  const toReview = sortForPrep(
+    night.nightGames.map((ng) => ({
+      id: ng.game.id,
+      name: ng.game.name,
+      voteCount: ng.votes.length,
+      material: material.get(ng.game.id) ?? NO_MATERIAL,
+    })),
+  );
+  const leaderWarning = voteLeaderWarning(recommendation);
+
   // Sections nommées, composées dans un ordre différent selon la phase de
   // vie de la soirée (à venir = parcours d'organisation, passée = souvenir).
   const shareSection = (
@@ -134,7 +160,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
       <ShareLink
         shareCode={night.shareCode}
         title={night.title}
-        date={night.date}
+        dateLabel={nightDateLabel(night)}
         location={night.location}
       />
       {/* Relance assistée : récap (présents / sans réponse / lien) prêt à
@@ -142,7 +168,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
       {!hasStarted && night.participants.length > 0 ? (
         <CopyRecapButton
           title={night.title}
-          dateText={formatNightDate(night.date)}
+          dateText={nightDateLabel(night)}
           location={night.location}
           yes={night.participants.filter((p) => p.rsvp === "YES").map((p) => p.name)}
           maybe={night.participants.filter((p) => p.rsvp === "MAYBE").map((p) => p.name)}
@@ -160,6 +186,19 @@ export default async function OwnerNightDetailPage({ params }: Props) {
     </section>
   );
 
+  const pollSection =
+    night.datePending && poll.length > 0 ? (
+      <section key="poll" className="space-y-3">
+        <PhaseTitle step={null} label="Choisir la date" />
+        <DatePollRecap
+          nightId={night.id}
+          options={poll}
+          participants={night.participants}
+          fixAction={fixNightDateAction}
+        />
+      </section>
+    ) : null;
+
   const participantsSection = (
     <section key="participants" className="space-y-3">
       <PhaseTitle
@@ -172,7 +211,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           </span>
         }
         detail={
-          night.participants.length > 0 ? (
+          night.participants.length > 0 && !night.datePending ? (
             <span className="text-xs font-normal normal-case tracking-normal text-muted-foreground">
               {yesCount} oui · {maybeCount} peut-être
             </span>
@@ -200,7 +239,8 @@ export default async function OwnerNightDetailPage({ params }: Props) {
                       action={renameParticipantAction.bind(null, night.id, p.id)}
                     />
                   </span>
-                  <RsvpBadge rsvp={p.rsvp} />
+                  {/* Pendant le sondage, le détail par date est au-dessus. */}
+                  {night.datePending ? null : <RsvpBadge rsvp={p.rsvp} />}
                   {p.lastSeenAt ? (
                     <span className="text-xs text-muted-foreground">
                       · {formatRelativeTime(p.lastSeenAt)}
@@ -256,6 +296,64 @@ export default async function OwnerNightDetailPage({ params }: Props) {
                   )?.game ?? null)
             }
           />
+          {/* Le jeu le plus voté ne se joue pas à ce nombre : à savoir
+              avant la soirée, pas à table. */}
+          {leaderWarning ? (
+            <p
+              role="status"
+              className="flex items-start gap-2 rounded-xl border border-mustard-300 bg-mustard-50 p-3 text-sm text-mustard-900 dark:border-mustard-300/35 dark:bg-mustard-300/10 dark:text-mustard-200"
+            >
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span>
+                {leaderWarning} Propose une alternative, ou préviens les
+                invités.
+              </span>
+            </p>
+          ) : null}
+          {toReview.length > 0 ? (
+            <div className="rounded-xl border bg-card p-3">
+              <h3 className="text-sm font-semibold">À réviser avant la soirée</h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Les jeux les plus votés d&apos;abord. Les invités voient les
+                mêmes règles depuis leur lien.
+              </p>
+              <ul className="mt-2 divide-y">
+                {toReview.map((g) => {
+                  const parts = prepParts(g.material);
+                  return (
+                    <li key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{g.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {hasMaterial(g.material)
+                            ? parts.join(" · ")
+                            : "Rien pour l'expliquer : ni aide, ni vidéo, ni livret."}
+                        </p>
+                      </div>
+                      {g.material.hasAid ? (
+                        <Link
+                          href={`/library/${g.id}/table`}
+                          className="text-sm font-medium underline underline-offset-4"
+                        >
+                          Mode table
+                        </Link>
+                      ) : null}
+                      <Link
+                        href={
+                          hasMaterial(g.material)
+                            ? `/library/${g.id}?onglet=regles`
+                            : `/library/${g.id}/aid/edit`
+                        }
+                        className="text-sm font-medium underline underline-offset-4"
+                      >
+                        {hasMaterial(g.material) ? "Règles" : "Préparer l'aide"}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
         </>
       ) : (
         <PhaseTitle step={null} label="Parties jouées" />
@@ -284,6 +382,19 @@ export default async function OwnerNightDetailPage({ params }: Props) {
         initial={night.recap ?? ""}
         action={setNightRecapAction}
       />
+      {isOver && (night.recapClosedAt || night.nightGames.some((ng) => ng.wasPlayed)) ? (
+        <Link
+          href={`/nights/${night.id}/bilan`}
+          className="inline-flex w-fit items-center gap-1.5 text-sm font-medium underline underline-offset-4"
+        >
+          Revoir le bilan : jeux joués et gagnants
+        </Link>
+      ) : null}
+      {/* Le bilan en une image à partager, une fois la soirée finie et
+          au moins un jeu marqué joué (sinon la carte n'a rien à dire). */}
+      {isOver && !night.datePending && night.nightGames.some((ng) => ng.wasPlayed) ? (
+        <SouvenirButton shareCode={night.shareCode} title={night.title} />
+      ) : null}
     </section>
   ) : null;
 
@@ -338,7 +449,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           <p className="text-xs font-bold uppercase tracking-[0.18em]">
             {hasStarted ? "Soirée passée" : "Soirée à venir"}
           </p>
-          <h1 className="text-title font-semibold tracking-tight">
+          <h1 className="text-title">
             {night.title}
           </h1>
           {night.location ? (
@@ -357,7 +468,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           ) : null}
           {/* La date en toutes lettres, pour les lecteurs d'écran : le
               talon découpé en morceaux se lit mal. */}
-          <p className="sr-only">{formatNightDate(night.date)}</p>
+          <p className="sr-only">{nightDateLabel(night)}</p>
         </div>
         <NightActionsMenu
           nightId={night.id}
@@ -368,9 +479,28 @@ export default async function OwnerNightDetailPage({ params }: Props) {
         />
       </header>
 
+      {/* Soirée finie, bilan pas fait : c'est la chose à faire ici. */}
+      {needsRecap(
+        {
+          date: night.date,
+          datePending: night.datePending,
+          recapClosedAt: night.recapClosedAt,
+          anyPlayed: night.nightGames.some((ng) => ng.wasPlayed),
+        },
+        now,
+      ) ? (
+        <RecapPrompt nightId={night.id} />
+      ) : null}
+
       {hasStarted
-        ? [recapSection, prepareSection, participantsSection, shareSection]
-        : [shareSection, participantsSection, prepareSection]}
+        ? [
+            pollSection,
+            recapSection,
+            prepareSection,
+            participantsSection,
+            shareSection,
+          ]
+        : [shareSection, pollSection, participantsSection, prepareSection]}
     </div>
   );
 }

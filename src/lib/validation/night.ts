@@ -1,12 +1,18 @@
 // Validation pour le formulaire de création / édition d'une soirée.
 //
 // Convention de date :
-//   - Le client envoie la date au format ISO 8601 (avec "Z") après conversion
+//   - Le client envoie les dates au format ISO 8601 (avec "Z") après conversion
 //     depuis l'input datetime-local en TZ navigateur.
-//   - Le schéma valide juste que c'est une chaîne parsable en Date.
+//   - Le schéma valide juste que ce sont des chaînes parsables en Date.
 //   - normalizeForDb fait le `new Date()` côté serveur (toujours UTC grâce au Z).
+//
+// Une date : soirée classique. Plusieurs : sondage, les invités diront
+// lesquelles leur conviennent (cf. server/date-poll.ts).
 
 import { z } from "zod";
+
+/** Au-delà, répondre à chaque date devient une corvée. */
+export const MAX_DATE_OPTIONS = 6;
 
 export const nightFormSchema = z.object({
   title: z
@@ -14,13 +20,21 @@ export const nightFormSchema = z.object({
     .trim()
     .min(1, "Le titre est requis")
     .max(120, "120 caractères max"),
-  date: z
-    .string()
+  // Des objets, pas des chaînes : useFieldArray de React Hook Form l'exige.
+  dates: z
+    .array(
+      z.object({
+        value: z
+          .string()
+          .min(1, "La date est requise")
+          .refine(
+            (s) => !Number.isNaN(new Date(s).getTime()),
+            "Date invalide",
+          ),
+      }),
+    )
     .min(1, "La date est requise")
-    .refine(
-      (s) => !Number.isNaN(new Date(s).getTime()),
-      "Date invalide",
-    ),
+    .max(MAX_DATE_OPTIONS, `${MAX_DATE_OPTIONS} dates maximum`),
   location: z.string().trim().max(200, "200 caractères max"),
   description: z.string().trim().max(2000, "2000 caractères max"),
 });
@@ -29,20 +43,33 @@ export type NightFormValues = z.infer<typeof nightFormSchema>;
 
 export const defaultNightFormValues: NightFormValues = {
   title: "",
-  date: "",
+  dates: [{ value: "" }],
   location: "",
   description: "",
 };
 
-/** Convertit les "" en null et la date string ISO en Date avant insertion en DB. */
+/**
+ * Convertit les "" en null et les dates ISO en Date avant insertion en DB.
+ * Une même date saisie deux fois n'en fait qu'une ; s'il n'en reste qu'une,
+ * c'est une soirée classique, sans sondage.
+ */
 export function normalizeNightForDb(input: NightFormValues) {
+  const times = [
+    ...new Set(input.dates.map((d) => new Date(d.value).getTime())),
+  ].sort((a, b) => a - b);
+  const datePending = times.length > 1;
   return {
     title: input.title,
-    date: new Date(input.date),
+    date: new Date(times[times.length - 1]),
+    datePending,
+    dateOptions: datePending ? times.map((t) => new Date(t)) : [],
     location: input.location || null,
     description: input.description || null,
   };
 }
+
+/** « Fixer cette date » : l'identifiant de la date retenue. */
+export const fixNightDateSchema = z.object({ optionId: z.string().min(1) });
 
 // ─── Score de partie (sur NightGame, après wasPlayed=true) ───
 //

@@ -389,7 +389,7 @@ export function FinishedPlayForm({
         {hasResult ? (
           // fade-up à l'apparition (premier score saisi) : l'annonce
           // arrive au lieu de pousser brutalement le bouton vers le bas.
-          <p className="animate-fade-up rounded-lg bg-mustard-100 px-4 py-3 text-center font-medium text-mustard-900 dark:bg-mustard-900/40 dark:text-mustard-100">
+          <p className="animate-fade-up rounded-lg bg-mustard-100 px-4 py-3 text-center font-medium text-mustard-900 dark:bg-mustard-300/15 dark:text-mustard-100">
             {sentence}
           </p>
         ) : null}

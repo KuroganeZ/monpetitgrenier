@@ -27,25 +27,39 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ContributionsForm } from "@/components/night/contributions-form";
+import { DatePollForm } from "@/components/night/date-poll-form";
+import { InvitePreview } from "@/components/night/invite-preview";
 import { GuestProposeGameDialog } from "@/components/night/guest-propose-game-dialog";
 import { LivePoller } from "@/components/night/live-poller";
 import { NightResults } from "@/components/night/night-results";
+import type { NightPlayResult } from "@/lib/night-result";
+import { SouvenirButton } from "@/components/night/souvenir-button";
 import { ProposedGameCard } from "@/components/night/proposed-game-card";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
 import { RsvpControl } from "@/components/night/rsvp-control";
 import { EmptyState } from "@/components/shared/empty-state";
-import { formatNightDate } from "@/lib/format-date";
+import {
+  DATE_TO_CHOOSE,
+  formatNightDate,
+  nightDateLabel,
+} from "@/lib/format-date";
 import { isNightOver } from "@/lib/night-window";
+import { hasMaterial, NO_MATERIAL } from "@/lib/night-prep";
+import { playerCountWarning } from "@/lib/recommendation";
+import { listRulesMaterial } from "@/server/rules-material";
+import { tallyAnswers } from "@/lib/date-poll";
 import {
   estimateTotalDuration,
   formatMinutesAsDuration,
 } from "@/lib/format-game";
 import {
+  type NightWithDetails,
   getNightByShareCode,
   getNightForGuest,
   listGamesNotInNight,
 } from "@/server/nights";
 import { getCurrentParticipant } from "@/server/participants";
+import { getDatePoll } from "@/server/date-poll";
 import { JoinForm } from "./join-form";
 import {
   guestProposeGameAction,
@@ -53,7 +67,9 @@ import {
   joinNightAction,
   setAlternativeDateAction,
   setContributionsAction,
+  setDateAnswerAction,
   setRsvpAction,
+  toggleKnownAction,
   toggleVoteAction,
 } from "./actions";
 
@@ -70,10 +86,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const night = await getNightByShareCode(shareCode);
   if (!night) return { title: "Soirée introuvable — Mon Petit Grenier" };
 
-  const dateStr = formatNightDate(night.date);
-  const description = night.location
-    ? `Le ${dateStr} · ${night.location}`
-    : `Le ${dateStr}`;
+  const when = night.datePending
+    ? DATE_TO_CHOOSE
+    : `Le ${formatNightDate(night.date)}`;
+  const description = night.location ? `${when} · ${night.location}` : when;
   const title = `Tu es invité·e : ${night.title}`;
 
   return {
@@ -85,6 +101,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       type: "website",
     },
   };
+}
+
+/**
+ * Le bilan vu par un invité : jeux joués, gagnant et scores. Note et
+ * commentaire restent au propriétaire : ce sont ses notes à lui ; le
+ * gagnant et les scores sont à la table.
+ */
+function guestResults(night: NightWithDetails): NightPlayResult[] {
+  return night.nightGames.map((ng) => ({
+    gameName: ng.game.name,
+    wasPlayed: ng.wasPlayed,
+    winnerName: ng.winnerParticipant?.name ?? null,
+    scores: ng.playerScores.map((s) => ({
+      name: s.participant.name,
+      score: s.score,
+    })),
+    rating: null,
+    playNote: null,
+  }));
 }
 
 export default async function GuestNightPage({ params }: Props) {
@@ -104,6 +139,7 @@ export default async function GuestNightPage({ params }: Props) {
   // night.id qu'on n'a qu'après le Promise.all précédent. Coût marginal
   // (une seule requête indexée).
   const availableGames = await listGamesNotInNight(night.id);
+  const poll = night.datePending ? await getDatePoll(night.id) : [];
 
   // Terminée = début + 8 h, PAS `date < now`. Sinon toute la page bascule
   // en lecture seule à l'heure pile du début, c'est-à-dire au moment où
@@ -111,32 +147,67 @@ export default async function GuestNightPage({ params }: Props) {
   // Server Component : rendu ponctuel par requête, pas de re-render
   // réactif comme côté client. new Date() est sémantiquement correct ici.
   const isOver = isNightOver(night.date, new Date());
+  // Pour chaque jeu proposé : se jouera-t-il au nombre de présents, et
+  // a-t-on de quoi en réviser les règles avant de venir ?
+  const yesCount = night.participants.filter((p) => p.rsvp === "YES").length;
+  const maybeCount = night.participants.filter((p) => p.rsvp === "MAYBE").length;
+  const material = await listRulesMaterial(
+    night.nightGames.map((ng) => ng.game.id),
+  );
 
   if (!me) {
     // Soirée terminée + jamais inscrit : inutile d'afficher le JoinForm,
     // joinNightAction refuserait de toute façon (« terminée »).
+    //
+    // Le bilan reste lisible : un invité qui rouvre le lien sur un autre
+    // téléphone (ou en navigation privée) a perdu son cookie, mais il était
+    // peut-être là. Il voit ce qui a été joué et la carte souvenir, en
+    // lecture seule ; avant, il tombait sur une impasse.
     if (isOver) {
+      const played = night.nightGames.some((ng) => ng.wasPlayed);
       return (
-        <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-          <Calendar className="size-12 text-muted-foreground" aria-hidden />
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight">
-              {night.title}
-            </h1>
-            <p className="mt-2 text-muted-foreground">
-              Cette soirée est terminée — il n&apos;est plus possible de la
-              rejoindre.
+        <div className="flex flex-col gap-6 py-2">
+          <header className="space-y-2">
+            <p className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
+              Soirée terminée · {nightDateLabel(night)}
             </p>
-          </div>
+            <h1 className="text-title">{night.title}</h1>
+            <p className="text-sm text-muted-foreground">
+              Il n&apos;est plus possible de la rejoindre
+              {played ? ", mais voici comment elle s'est passée." : "."}
+            </p>
+          </header>
+          <NightResults results={guestResults(night)} />
+          {!night.datePending && played ? (
+            <SouvenirButton shareCode={shareCode} title={night.title} />
+          ) : null}
+          {!played ? (
+            <div className="flex flex-col items-center gap-3 py-8 text-center text-muted-foreground">
+              <Calendar className="size-10" aria-hidden />
+              <p className="text-sm">
+                L&apos;organisateur n&apos;a pas encore noté ce qui a été joué.
+              </p>
+            </div>
+          ) : null}
         </div>
       );
     }
     return (
       <JoinForm
         shareCode={shareCode}
+        hostName={night.owner.name}
         nightTitle={night.title}
-        nightDate={night.date}
+        nightDateLabel={nightDateLabel(night)}
         nightLocation={night.location}
+        description={night.description}
+        preview={
+          <InvitePreview
+            comingNames={night.participants
+              .filter((p) => p.rsvp === "YES")
+              .map((p) => p.name)}
+            games={night.nightGames.map((ng) => ng.game)}
+          />
+        }
         action={joinNightAction}
       />
     );
@@ -162,13 +233,13 @@ export default async function GuestNightPage({ params }: Props) {
       <header className="overflow-hidden rounded-xl border-2 border-ink bg-card shadow-[4px_4px_0_var(--color-ink)] dark:border-mustard-500 dark:shadow-[4px_4px_0_black]">
         <div className="space-y-1.5 border-b-2 border-dashed border-ink/40 bg-mustard-300 px-5 py-5 text-ink">
           <p className="text-[11px] font-bold uppercase tracking-[0.18em]">
-            Tu es invité·e
+            {night.owner.name} t&apos;invite
           </p>
           <h1 className="text-3xl font-black leading-tight">{night.title}</h1>
           <div className="space-y-1 text-sm text-ink/80">
             <div className="flex items-center gap-2">
               <Calendar className="size-4 shrink-0" />
-              <span>{formatNightDate(night.date)}</span>
+              <span>{nightDateLabel(night)}</span>
             </div>
             {night.location ? (
               <div className="flex items-center gap-2">
@@ -178,24 +249,27 @@ export default async function GuestNightPage({ params }: Props) {
             ) : null}
           </div>
         </div>
-        <div className="space-y-3 px-5 py-4">
-          {night.description ? (
-            <p className="text-sm text-foreground">{night.description}</p>
-          ) : null}
-          {!isOver ? (
-            <a
-              href={`/n/${shareCode}/calendar`}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              <CalendarPlus />
-              Ajouter à mon calendrier
-            </a>
-          ) : (
-            <p className="text-xs italic text-muted-foreground">
-              Cette soirée est terminée — tu ne peux plus modifier ta réponse.
-            </p>
-          )}
-        </div>
+        {/* Sans mot d'accueil, un sondage n'a rien à mettre ici. */}
+        {night.description || !night.datePending ? (
+          <div className="space-y-3 px-5 py-4">
+            {night.description ? (
+              <p className="text-sm text-foreground">{night.description}</p>
+            ) : null}
+            {night.datePending ? null : !isOver ? (
+              <a
+                href={`/n/${shareCode}/calendar`}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <CalendarPlus />
+                Ajouter à mon calendrier
+              </a>
+            ) : (
+              <p className="text-xs italic text-muted-foreground">
+                Cette soirée est terminée — tu ne peux plus modifier ta réponse.
+              </p>
+            )}
+          </div>
+        ) : null}
       </header>
 
       {/* 1. Ta présence — toujours en premier, c'est la porte d'entrée. */}
@@ -206,17 +280,41 @@ export default async function GuestNightPage({ params }: Props) {
         <Card className="py-5">
           <CardHeader className="px-5">
             <CardTitle className="text-base">{me.name}</CardTitle>
-            <CardDescription>Tu viens à cette soirée ?</CardDescription>
+            <CardDescription>
+              {night.datePending
+                ? "Quelles dates te conviennent ?"
+                : "Tu viens à cette soirée ?"}
+            </CardDescription>
           </CardHeader>
           <CardContent className="px-5">
-            <RsvpControl
-              shareCode={shareCode}
-              isOver={isOver}
-              initialRsvp={me.rsvp}
-              initialAlternativeDate={me.alternativeDate}
-              setRsvpAction={setRsvpAction}
-              setAlternativeDateAction={setAlternativeDateAction}
-            />
+            {night.datePending ? (
+              <DatePollForm
+                shareCode={shareCode}
+                disabled={isOver}
+                action={setDateAnswerAction}
+                options={poll.map((option) => {
+                  const tally = tallyAnswers(option.votes.map((v) => v.answer));
+                  return {
+                    id: option.id,
+                    label: formatNightDate(option.date),
+                    answer:
+                      option.votes.find((v) => v.participantId === me.id)
+                        ?.answer ?? null,
+                    yes: tally.yes,
+                    maybe: tally.maybe,
+                  };
+                })}
+              />
+            ) : (
+              <RsvpControl
+                shareCode={shareCode}
+                isOver={isOver}
+                initialRsvp={me.rsvp}
+                initialAlternativeDate={me.alternativeDate}
+                setRsvpAction={setRsvpAction}
+                setAlternativeDateAction={setAlternativeDateAction}
+              />
+            )}
           </CardContent>
         </Card>
       </section>
@@ -228,21 +326,11 @@ export default async function GuestNightPage({ params }: Props) {
           dans DETAILS_INCLUDE depuis toujours, et n'étaient rendus nulle
           part côté invité. */}
       {isOver ? (
-        <NightResults
-          results={night.nightGames.map((ng) => ({
-            gameName: ng.game.name,
-            wasPlayed: ng.wasPlayed,
-            winnerName: ng.winnerParticipant?.name ?? null,
-            scores: ng.playerScores.map((s) => ({
-              name: s.participant.name,
-              score: s.score,
-            })),
-            // Note et commentaire restent au propriétaire : ce sont ses
-            // notes à lui. Le gagnant et les scores sont à la table.
-            rating: null,
-            playNote: null,
-          }))}
-        />
+        <NightResults results={guestResults(night)} />
+      ) : null}
+      {/* La carte souvenir : le bilan en une image à partager. */}
+      {isOver && !night.datePending && night.nightGames.some((ng) => ng.wasPlayed) ? (
+        <SouvenirButton shareCode={shareCode} title={night.title} />
       ) : null}
 
       {/* Notes de soirée (read-only, uniquement si soirée terminée et notes présentes) */}
@@ -260,10 +348,14 @@ export default async function GuestNightPage({ params }: Props) {
       {/* Tant que pas de réponse (soirée à venir) : on invite à répondre
           avant de dévoiler le reste. */}
       {!showRest ? (
-        <div className="rounded-lg border border-mustard-300 bg-mustard-50 p-4 text-sm text-mustard-950 dark:border-mustard-800 dark:bg-mustard-950 dark:text-mustard-100">
+        <div className="rounded-lg border border-mustard-300 bg-mustard-50 p-4 text-sm text-mustard-950 dark:border-mustard-300/35 dark:bg-mustard-300/15 dark:text-mustard-100">
           <p>
             <span aria-hidden>↑ </span>Réponds à{" "}
-            <span className="font-medium">« Tu viens à cette soirée ? »</span>{" "}
+            <span className="font-medium">
+              {night.datePending
+                ? "au moins une date"
+                : "« Tu viens à cette soirée ? »"}
+            </span>{" "}
             ci-dessus pour voir les invités, les jeux proposés et le reste.
           </p>
         </div>
@@ -287,12 +379,14 @@ export default async function GuestNightPage({ params }: Props) {
                       <span className="flex items-center gap-2 font-medium">
                         {p.name}
                         {isMe ? (
-                          <span className="rounded-full bg-mustard-100 px-2 py-0.5 text-xs font-medium text-mustard-800 dark:bg-mustard-950 dark:text-mustard-200">
+                          <span className="rounded-full bg-mustard-100 px-2 py-0.5 text-xs font-medium text-mustard-800 dark:bg-mustard-300/15 dark:text-mustard-200">
                             toi
                           </span>
                         ) : null}
                       </span>
-                      <RsvpBadge rsvp={p.rsvp} />
+                      {/* Pendant le sondage, un « oui » ne dirait pas à
+                          quelle date : on attend qu'elle soit fixée. */}
+                      {night.datePending ? null : <RsvpBadge rsvp={p.rsvp} />}
                     </div>
                     {hasContrib ? (
                       <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -327,7 +421,8 @@ export default async function GuestNightPage({ params }: Props) {
                 );
                 return totalDuration != null ? (
                   <span className="text-xs font-normal normal-case tracking-normal text-muted-foreground">
-                    · ~{formatMinutesAsDuration(totalDuration)} si on joue à tout
+                    · ~{formatMinutesAsDuration(totalDuration)} si on joue à
+                    tout
                   </span>
                 ) : null;
               })()}
@@ -345,37 +440,39 @@ export default async function GuestNightPage({ params }: Props) {
             {/* CTA "Propose un jeu de la biblio" — visible si l'invité peut
                 (RSVP YES/MAYBE + soirée non terminée). Une fois proposé, le
                 CTA est remplacé par un bandeau "Tu as proposé X — Retirer". */}
-            {!isOver ? (() => {
-              const myProposedNightGame = night.nightGames.find(
-                (ng) => ng.proposedByParticipant?.id === me.id,
-              );
-              const myProposal = myProposedNightGame
-                ? {
-                    nightGameId: myProposedNightGame.id,
-                    gameName: myProposedNightGame.game.name,
-                  }
-                : null;
-              const canPropose = me.rsvp === "YES" || me.rsvp === "MAYBE";
-              const cannotProposeReason =
-                "Réponds oui ou peut-être ci-dessus pour proposer un jeu.";
-              return (
-                <GuestProposeGameDialog
-                  shareCode={shareCode}
-                  availableGames={availableGames}
-                  myProposal={myProposal}
-                  canPropose={canPropose}
-                  cannotProposeReason={cannotProposeReason}
-                  proposeAction={guestProposeGameAction}
-                  unproposeAction={guestUnproposeGameAction}
-                />
-              );
-            })() : null}
+            {!isOver
+              ? (() => {
+                  const myProposedNightGame = night.nightGames.find(
+                    (ng) => ng.proposedByParticipant?.id === me.id,
+                  );
+                  const myProposal = myProposedNightGame
+                    ? {
+                        nightGameId: myProposedNightGame.id,
+                        gameName: myProposedNightGame.game.name,
+                      }
+                    : null;
+                  const canPropose = me.rsvp === "YES" || me.rsvp === "MAYBE";
+                  const cannotProposeReason =
+                    "Réponds oui ou peut-être ci-dessus pour proposer un jeu.";
+                  return (
+                    <GuestProposeGameDialog
+                      shareCode={shareCode}
+                      availableGames={availableGames}
+                      myProposal={myProposal}
+                      canPropose={canPropose}
+                      cannotProposeReason={cannotProposeReason}
+                      proposeAction={guestProposeGameAction}
+                      unproposeAction={guestUnproposeGameAction}
+                    />
+                  );
+                })()
+              : null}
 
             {night.nightGames.length > 0 &&
             !isOver &&
             me.rsvp !== "YES" &&
             me.rsvp !== "MAYBE" ? (
-              <div className="rounded-lg border border-mustard-300 bg-mustard-50 p-4 text-sm text-mustard-950 dark:border-mustard-800 dark:bg-mustard-950 dark:text-mustard-100">
+              <div className="rounded-lg border border-mustard-300 bg-mustard-50 p-4 text-sm text-mustard-950 dark:border-mustard-300/35 dark:bg-mustard-300/15 dark:text-mustard-100">
                 <p>
                   <span aria-hidden>↑ </span>Réponds{" "}
                   <span className="font-medium">oui</span> ou{" "}
@@ -401,8 +498,7 @@ export default async function GuestNightPage({ params }: Props) {
                   const cannotVoteReason = isOver
                     ? "Cette soirée est terminée."
                     : "Réponds oui ou peut-être pour voter.";
-                  const isMyProposal =
-                    ng.proposedByParticipant?.id === me.id;
+                  const isMyProposal = ng.proposedByParticipant?.id === me.id;
                   return (
                     <ProposedGameCard
                       key={ng.id}
@@ -416,6 +512,22 @@ export default async function GuestNightPage({ params }: Props) {
                       proposedBy={ng.proposedByParticipant}
                       isMyProposal={isMyProposal}
                       toggleVoteAction={toggleVoteAction}
+                      othersWhoKnow={ng.knownBy
+                        .filter((k) => k.participant.id !== me.id)
+                        .map((k) => k.participant.name)}
+                      iKnow={ng.knownBy.some((k) => k.participant.id === me.id)}
+                      canSayKnown={!isOver}
+                      toggleKnownAction={toggleKnownAction}
+                      fitWarning={
+                        isOver
+                          ? null
+                          : playerCountWarning(ng.game, yesCount, maybeCount)
+                      }
+                      rulesHref={
+                        hasMaterial(material.get(ng.game.id) ?? NO_MATERIAL)
+                          ? `/n/${shareCode}/jeux/${ng.game.id}?onglet=regles`
+                          : null
+                      }
                     />
                   );
                 })}

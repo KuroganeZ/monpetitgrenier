@@ -22,12 +22,15 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
   await page.getByRole("button", { name: "Se connecter" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
 
-  // Le jeu seedé « E2E Catan » est proposé à la soirée E2E.
-  await page.goto(`/?q=${encodeURIComponent("E2E Catan")}`);
-  await page.getByRole("link", { name: /E2E Catan/ }).first().click();
-  await page.waitForURL(/\/library\/[^/]+$/);
-  const gameUrl = new URL(page.url()).pathname;
-  const gameId = gameUrl.split("/").pop()!;
+  // Le jeu seedé « E2E Catan » est proposé à la soirée E2E. Son id se lit
+  // sur le lien « Nouvelle partie » (même méthode que aid-deck.spec.ts).
+  await page.goto("/parties/nouvelle");
+  const href = await page
+    .getByRole("link", { name: /E2E Catan/ })
+    .first()
+    .getAttribute("href");
+  const gameId = new URL(href ?? "", page.url()).searchParams.get("jeu")!;
+  const gameUrl = `/library/${gameId}`;
 
   // Onglet Règles → import.
   await page.goto(`${gameUrl}?onglet=regles`);

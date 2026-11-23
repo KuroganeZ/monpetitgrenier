@@ -15,6 +15,9 @@ App web personnelle : gestion d'une collection de jeux de société + organisati
   invités via lien partagé `/n/[shareCode]` (cookie + prénom)
 - Aides de jeu par jeu (`PlayerAid`, Json validé Zod) : fiche, mode table,
   partage public `/aide/[shareCode]`
+- Mascotte : Griotte, un pion rouge à foulard moutarde (`src/lib/mascot.ts`,
+  composant `Mascot`, images dans `public/mascotte/`). Une humeur par
+  situation ; c'est aussi le visage et la voix du bot de règles
 - Tests : Vitest (logique pure), CI GitHub Actions (lint + tsc + tests)
 
 ## Conventions
@@ -25,13 +28,13 @@ App web personnelle : gestion d'une collection de jeux de société + organisati
 - **Couches** : seul `src/server/` touche à Prisma. Les Server Components et Server Actions appellent les fonctions de `src/server/`.
 - **Validation** : tout payload qui passe une frontière (form, route handler, API externe) est validé par un schéma Zod défini dans `src/lib/validation/`.
 - **Server Components par défaut**, Client Components seulement quand interactif.
-- **Pas de** state global (ni Redux, ni Zustand, ni TanStack Query). URL state + Server Components. Le polling soirée live est maison : endpoint léger `/n/[shareCode]/revision` + `router.refresh()` seulement si l'état a changé (`LivePoller`).
+- **Pas de** state global (ni Redux, ni Zustand, ni TanStack Query). URL state + Server Components. Seule donnée partagée par contexte React : les jetons des amis (`PlayerLooksProvider`), chargés par le layout du propriétaire et en lecture seule, pour que chaque avatar retrouve son dé et sa couleur à partir d'un prénom. Le polling soirée live est maison : endpoint léger `/n/[shareCode]/revision` + `router.refresh()` seulement si l'état a changé (`LivePoller`).
 
 ## À ne PAS faire au MVP
 
 - Pas d'auth multi-utilisateurs (juste le propriétaire connecté + invités par lien)
-- Pas de notifications, pas de WebSocket, pas d'IA
-- Pas d'upload d'images (les visuels viendront via BGG)
+- Pas de notifications, pas de WebSocket, pas d'IA. Seule exception à l'IA : le bot de règles d'un jeu (`src/server/rules-bot.ts`), réservé au propriétaire, qui lit les livrets PDF et les vidéos de règles YouTube, répond aux questions et rédige un brouillon d'aide de jeu (jamais enregistré sans relecture)
+- Pas d'upload d'images (les visuels viendront via BGG). Seule exception aux envois de fichiers : les livrets de règles en PDF (`src/server/rulebooks.ts`)
 - Pas de tRPC, pas d'ORM autre que Prisma
 - Pas d'abstraction prématurée — 3 occurrences avant de factoriser
 

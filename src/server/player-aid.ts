@@ -52,8 +52,7 @@ export async function getPlayerAid(
  * en collection → pas partagés). Null si introuvable ou contenu invalide.
  */
 /**
- * Résumé des aides non vides, indexé par gameId : pitch (pour les taglines
- * de la vue étagère) + présence (pour proposer « Mode table »). Une seule
+ * Résumé des aides non vides, indexé par gameId : pitch (l'accroche du jeu) + présence (pour proposer « Mode table »). Une seule
  * requête pour toute la collection ; contenu invalide = ignoré (loggé par
  * les lecteurs complets, pas ici).
  */
@@ -154,4 +153,28 @@ export async function savePlayerAid(
       shareCode: existing.shareCode ?? (await generateShareCode()),
     },
   });
+}
+
+/**
+ * Ajoute une question et sa réponse à la FAQ de l'aide d'un jeu (créée au
+ * besoin). Sert à garder une réponse du bot de règles. Si l'aide stockée
+ * est illisible, on refuse plutôt que de l'écraser.
+ */
+export async function appendFaqEntry(
+  gameId: string,
+  entry: { q: string; a: string },
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const row = await db.playerAid.findUnique({
+    where: { gameId },
+    select: { content: true },
+  });
+  const parsed = playerAidSchema.safeParse(row?.content ?? {});
+  if (!parsed.success) {
+    return { ok: false, error: "L'aide de ce jeu est illisible : ouvre-la pour la corriger." };
+  }
+  await savePlayerAid(gameId, {
+    ...parsed.data,
+    faq: [...parsed.data.faq, entry],
+  });
+  return { ok: true };
 }

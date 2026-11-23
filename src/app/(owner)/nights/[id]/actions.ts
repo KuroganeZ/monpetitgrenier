@@ -7,6 +7,7 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import {
   addGameToNight,
+  addGamesToNight,
   cloneNight,
   deleteNight,
   removeGameFromNight,
@@ -15,12 +16,18 @@ import {
   setNightRecap,
 } from "@/server/nights";
 import {
+  fixNightDateSchema,
   nightGameScoreSchema,
   normalizeNightGameScoreForDb,
 } from "@/lib/validation/night";
 import { joinNightSchema } from "@/lib/validation/participant";
+import { gameIdsSchema } from "@/lib/validation/bulk";
 import { renameParticipant } from "@/server/participants";
+import { fixNightDate } from "@/server/date-poll";
 import { logger } from "@/lib/logger";
+import { nightRecapSchema, type NightRecapInput } from "@/lib/validation/night-recap";
+import { closeNightRecap } from "@/server/nights";
+import { relinkParticipantAfterRename, syncNightGamePlayers } from "@/server/night-people";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -79,8 +86,11 @@ export async function renameParticipantAction(
       parsed.data.name,
     );
     if (!res.ok) return { ok: false, error: res.reason };
+    // Le nouveau prénom mène à sa fiche du carnet ; ses parties suivent.
+    await relinkParticipantAfterRename(participantId);
     revalidatePath(`/nights/${nightId}`);
     revalidatePath(`/leaderboard`);
+    revalidatePath(`/amis`);
     return { ok: true };
   } catch (err) {
     logger.error("renameParticipantAction", { err });
@@ -97,6 +107,29 @@ export async function renameParticipantAction(
  * Retourne l'id de la nouvelle soirée pour que le client puisse y
  * naviguer.
  */
+export async function fixNightDateAction(
+  nightId: string,
+  optionId: string,
+): Promise<ActionResult> {
+  const ctx = await requireOwnership(nightId);
+  if (!ctx.ok) return ctx;
+
+  const parsed = fixNightDateSchema.safeParse({ optionId });
+  if (!parsed.success) return { ok: false, error: "Date invalide." };
+
+  try {
+    const fixed = await fixNightDate(nightId, parsed.data.optionId);
+    if (!fixed) return { ok: false, error: "Cette date n'est plus proposée." };
+    revalidatePath("/");
+    revalidatePath("/nights");
+    revalidatePath(`/nights/${nightId}`);
+    return { ok: true };
+  } catch (err) {
+    logger.error("fixNightDateAction", { err });
+    return { ok: false, error: "Erreur lors de l'enregistrement. Réessaie." };
+  }
+}
+
 export async function cloneNightAction(
   sourceNightId: string,
   newDateIso: string,
@@ -144,6 +177,37 @@ export async function proposeGameAction(
     return { ok: true };
   } catch (err) {
     logger.error("proposeGameAction", { err });
+    return { ok: false, error: "Erreur lors de la proposition." };
+  }
+}
+
+/**
+ * Propose plusieurs jeux d'un coup, depuis la sélection multiple de la
+ * ludothèque. Les jeux en wishlist, prêtés ou déjà proposés sont ignorés
+ * (cf. addGamesToNight) et comptés dans `skipped`.
+ */
+export async function proposeGamesAction(
+  nightId: string,
+  gameIds: string[],
+): Promise<
+  { ok: true; updated: number; skipped: number } | { ok: false; error: string }
+> {
+  const ctx = await requireOwnership(nightId);
+  if (!ctx.ok) return ctx;
+
+  const parsed = gameIdsSchema.safeParse(gameIds);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Sélection invalide." };
+  }
+
+  try {
+    const result = await addGamesToNight(nightId, parsed.data);
+    revalidatePath(`/nights/${nightId}`);
+    revalidatePath("/nights");
+    revalidatePath("/");
+    return { ok: true, ...result };
+  } catch (err) {
+    logger.error("proposeGamesAction", { err });
     return { ok: false, error: "Erreur lors de la proposition." };
   }
 }
@@ -268,6 +332,8 @@ export async function setNightGameScoreAction(
       nightGameId,
       normalizeNightGameScoreForDb(parsed.data),
     );
+    // Le gagnant et les scores suivent dans le journal des parties.
+    await syncNightGamePlayers(nightGameId);
     revalidatePath(`/nights/${nightId}`);
     return { ok: true };
   } catch (err) {
@@ -311,5 +377,33 @@ export async function deleteNightAction(
   } catch (err) {
     logger.error("deleteNightAction", { err });
     return { ok: false, error: "Erreur lors de la suppression." };
+  }
+}
+
+/**
+ * Enregistre le bilan d'une soirée en une fois (écran « Bilan de la
+ * soirée ») : jeux joués, gagnants, jeux joués non proposés.
+ */
+export async function closeNightRecapAction(
+  nightId: string,
+  input: NightRecapInput,
+): Promise<ActionResult> {
+  const ctx = await requireOwnership(nightId);
+  if (!ctx.ok) return ctx;
+
+  const parsed = nightRecapSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Bilan invalide." };
+
+  try {
+    const result = await closeNightRecap(nightId, parsed.data);
+    if (!result.ok) return result;
+    // Le bilan nourrit le journal : accueil, historique, classements.
+    for (const path of [`/nights/${nightId}`, "/nights", "/", "/history", "/leaderboard"]) {
+      revalidatePath(path);
+    }
+    return { ok: true };
+  } catch (err) {
+    logger.error("closeNightRecapAction", { err });
+    return { ok: false, error: "Le bilan n'a pas pu être enregistré." };
   }
 }

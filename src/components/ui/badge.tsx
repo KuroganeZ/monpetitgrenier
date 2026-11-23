@@ -13,7 +13,7 @@ const badgeVariants = cva(
         secondary:
           "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
         destructive:
-          "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
+          "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 dark:bg-destructive/15 dark:focus-visible:ring-destructive/40 [a]:hover:bg-destructive/20",
         outline:
           "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
         ghost:
@@ -24,17 +24,17 @@ const badgeVariants = cva(
         // accompagnés d'une icône et d'un libellé : la couleur seule ne
         // porte pas l'information.
         owned:
-          "rounded-sm bg-sapin-100 font-semibold text-sapin-800 dark:bg-sapin-950 dark:text-sapin-200",
-        wish: "rounded-sm bg-prune-100 font-semibold text-prune-800 dark:bg-prune-950 dark:text-prune-200",
-        lent: "rounded-sm bg-ardoise-100 font-semibold text-ardoise-800 dark:bg-ardoise-950 dark:text-ardoise-200",
+          "rounded-sm bg-sapin-100 font-semibold text-sapin-800 dark:bg-sapin-300/15 dark:text-sapin-200",
+        wish: "rounded-sm bg-prune-100 font-semibold text-prune-800 dark:bg-prune-300/15 dark:text-prune-200",
+        lent: "rounded-sm bg-ardoise-100 font-semibold text-ardoise-800 dark:bg-ardoise-300/15 dark:text-ardoise-200",
         extension:
           "rounded-sm bg-secondary font-semibold text-secondary-foreground",
-        // « Jamais sorti », « À ressortir » : l'aplat moutarde cerné
+        // « Jamais sorti », « À tester » : l'aplat moutarde cerné
         // d'encre, le seul statut qui doit sauter aux yeux.
         toPlay:
           "rounded-sm border-ink bg-mustard-300 font-semibold text-ink dark:border-mustard-300",
         favorite:
-          "rounded-sm bg-vermillon-100 font-semibold text-vermillon-800 dark:bg-vermillon-950 dark:text-vermillon-200",
+          "rounded-sm bg-vermillon-100 font-semibold text-vermillon-800 dark:bg-vermillon-300/15 dark:text-vermillon-200",
       },
     },
     defaultVariants: {

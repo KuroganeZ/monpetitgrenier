@@ -33,7 +33,7 @@ export function ActionsSection({
       {byCategory.map(({ cat, items }) => (
         <div key={cat} className="flex flex-col gap-2">
           {items.map((a, i) => (
-            <div key={i} className="rounded-lg bg-card shadow-xs p-3">
+            <div key={i} className="rounded-lg bg-muted/50 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-medium">{a.name}</span>
                 <CategoryBadge category={cat} />
@@ -62,7 +62,7 @@ export function ActionsSection({
                 ) : null}
               </dl>
               {a.commonMistake ? (
-                <p className="mt-2 flex items-start gap-1.5 rounded-md bg-mustard-50 px-2 py-1 text-xs text-mustard-900 dark:bg-mustard-950 dark:text-mustard-200">
+                <p className="mt-2 flex items-start gap-1.5 rounded-md bg-mustard-50 px-2 py-1 text-xs text-mustard-900 dark:bg-mustard-300/15 dark:text-mustard-200">
                   <AlertTriangle className="mt-0.5 size-3 shrink-0" aria-hidden />
                   {a.commonMistake}
                 </p>

@@ -51,8 +51,8 @@ export function RecommendationCard({ recommendation, cover = null }: Props) {
     ? "ring-sapin-300 dark:ring-sapin-800"
     : "ring-mustard-300 dark:ring-mustard-800";
   const badgeColorClass = isFit
-    ? "bg-sapin-50 text-sapin-700 border-sapin-200 dark:bg-sapin-950 dark:text-sapin-300 dark:border-sapin-800"
-    : "bg-mustard-50 text-mustard-700 border-mustard-200 dark:bg-mustard-950 dark:text-mustard-300 dark:border-mustard-800";
+    ? "bg-sapin-50 text-sapin-700 border-sapin-200 dark:bg-sapin-300/15 dark:text-sapin-300 dark:border-sapin-300/35"
+    : "bg-mustard-50 text-mustard-700 border-mustard-200 dark:bg-mustard-300/15 dark:text-mustard-300 dark:border-mustard-300/35";
 
   return (
     <Card className={cn("py-5 ring-2", ringClass)}>
@@ -88,7 +88,7 @@ export function RecommendationCard({ recommendation, cover = null }: Props) {
         <div className="flex flex-wrap items-center gap-2">
           <Badge
             variant="secondary"
-            className="gap-1 font-normal text-vermillon-700"
+            className="gap-1 font-normal text-vermillon-700 dark:text-vermillon-300"
           >
             <Heart className="size-3 fill-vermillon-500 text-vermillon-500" />
             {chosen.voteCount} vote{chosen.voteCount > 1 ? "s" : ""}

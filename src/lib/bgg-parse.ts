@@ -45,6 +45,12 @@ export type BggSearchResult = {
   maxPlayTime?: number | null;
   /** Nombre de notes BGG : notre mesure de popularité pour trier. */
   usersRated?: number | null;
+  /**
+   * Le jeu est déjà dans le grenier (ou la wishlist). Rempli par la route
+   * /api/bgg/search à chaque requête, jamais mis en cache : la base change
+   * plus vite que BGG.
+   */
+  existing?: { id: string; wishlist: boolean } | null;
 };
 
 export type BggGameDetails = {
@@ -57,6 +63,8 @@ export type BggGameDetails = {
   usersRated: number | null;
   /** Note moyenne BGG sur 10 (2 décimales), null si personne n'a noté. */
   bggRating: number | null;
+  /** Nombres de joueurs idéaux selon le sondage BGG, croissants. */
+  bestPlayers: number[];
   description: string | null;
   imageUrl: string | null;
   thumbnailUrl: string | null;
@@ -68,6 +76,10 @@ export type BggGameDetails = {
   complexity: number | null;
   publisher: string | null;
   designer: string | null;
+  /** Catégories BGG (« Fantasy », « Economic »…), en anglais. */
+  categories: string[];
+  /** Mécaniques BGG (« Worker Placement »…), en anglais. */
+  mechanics: string[];
 };
 
 /** Item de la collection d'un utilisateur BGG (endpoint /collection). */
@@ -164,7 +176,9 @@ function repairMojibake(s: string): string {
  * &amp; est décodé EN DERNIER : « &amp;#233; » doit donner « &#233; »
  * (un texte qui parle d'entités), pas « é ».
  */
-export function decodeHtmlEntities(s: string | null | undefined): string | null {
+export function decodeHtmlEntities(
+  s: string | null | undefined,
+): string | null {
   if (!s) return null;
   const decoded = String(s)
     .replace(/&#(\d+);/g, (m, d: string) => fromCodePointSafe(Number(d), m))
@@ -258,6 +272,58 @@ export function parseSearchXml(xml: string): BggSearchResult[] {
  * Partagé par parseDetailsXml (1 jeu) et parseDetailsXmlMany (batch).
  * bggId vient de l'attribut @_id de l'item, avec repli sur `fallbackId`.
  */
+/** En dessous, le sondage dit l'avis de quelques personnes, pas un consensus. */
+const MIN_POLL_VOTES = 5;
+
+/**
+ * Lit le sondage « suggested_numplayers » : un nombre de joueurs est idéal
+ * quand « Best » y arrive strictement devant « Recommended » et « Not
+ * Recommended ». Les lignes « 4+ » sont ignorées, comme les nombres hors de
+ * ce que la boîte permet.
+ */
+function parseBestPlayers(
+  polls: unknown,
+  minPlayers: number,
+  maxPlayers: number,
+): number[] {
+  type ResultNode = { "@_value"?: unknown; "@_numvotes"?: unknown };
+  type RowNode = {
+    "@_numplayers"?: unknown;
+    result?: ResultNode | ResultNode[];
+  };
+  type PollNode = {
+    "@_name"?: unknown;
+    "@_totalvotes"?: unknown;
+    results?: RowNode | RowNode[];
+  };
+
+  const poll = toArray<PollNode>(
+    polls as PollNode | PollNode[] | undefined,
+  ).find((p) => p["@_name"] === "suggested_numplayers");
+  if (!poll || (toNumberOrNull(poll["@_totalvotes"]) ?? 0) < MIN_POLL_VOTES) {
+    return [];
+  }
+
+  return toArray<RowNode>(poll.results)
+    .flatMap((row) => {
+      const players = Number(row["@_numplayers"]);
+      if (!Number.isInteger(players)) return [];
+      if (players < minPlayers || players > maxPlayers) return [];
+
+      const votes = (value: string) =>
+        toNumberOrNull(
+          toArray<ResultNode>(row.result).find((r) => r["@_value"] === value)?.[
+            "@_numvotes"
+          ],
+        ) ?? 0;
+      const best = votes("Best");
+      return best > votes("Recommended") && best > votes("Not Recommended")
+        ? [players]
+        : [];
+    })
+    .sort((a, b) => a - b);
+}
+
 function mapDetailsItem(
   item: Record<string, unknown>,
   fallbackId: number,
@@ -268,16 +334,25 @@ function mapDetailsItem(
 
   const bggId = toNumberOrNull(item["@_id"]) ?? fallbackId;
 
-  const names = toArray<NameNode>(item.name as NameNode | NameNode[] | undefined);
+  const names = toArray<NameNode>(
+    item.name as NameNode | NameNode[] | undefined,
+  );
   const primary = names.find((n) => n["@_type"] === "primary") ?? names[0];
 
-  const links = toArray<LinkNode>(item.link as LinkNode | LinkNode[] | undefined);
+  const links = toArray<LinkNode>(
+    item.link as LinkNode | LinkNode[] | undefined,
+  );
   const designer = decodeName(
     links.find((l) => l["@_type"] === "boardgamedesigner")?.["@_value"],
   );
   const publisher = decodeName(
     links.find((l) => l["@_type"] === "boardgamepublisher")?.["@_value"],
   );
+  const linkNames = (type: string) =>
+    links
+      .filter((l) => l["@_type"] === type)
+      .map((l) => decodeName(l["@_value"]))
+      .filter((n) => n.length > 0);
   const primaryName = decodeName(primary?.["@_value"]);
   const alternateNames = names
     .filter((n) => n !== primary)
@@ -306,7 +381,8 @@ function mapDetailsItem(
   // Bornés à MAX_PLAYERS : un jeu d'ambiance annoncé « 100 joueurs » sur
   // BGG doit rester importable (le formulaire refuserait sinon de l'éditer).
   const minPlayers = clampPlayers(
-    toNumberOrNull((item.minplayers as ValueAttr | undefined)?.["@_value"]) ?? 1,
+    toNumberOrNull((item.minplayers as ValueAttr | undefined)?.["@_value"]) ??
+      1,
   );
   const maxPlayers = clampPlayers(
     toNumberOrNull((item.maxplayers as ValueAttr | undefined)?.["@_value"]) ??
@@ -333,6 +409,7 @@ function mapDetailsItem(
     isExpansion: item["@_type"] === "boardgameexpansion",
     usersRated,
     bggRating,
+    bestPlayers: parseBestPlayers(item.poll, minPlayers, maxPlayers),
     description: decodeHtmlEntities(item.description as string | undefined),
     imageUrl: typeof item.image === "string" ? (item.image as string) : null,
     thumbnailUrl:
@@ -345,6 +422,8 @@ function mapDetailsItem(
     complexity,
     publisher: publisher.length > 0 ? publisher : null,
     designer: designer.length > 0 ? designer : null,
+    categories: linkNames("boardgamecategory"),
+    mechanics: linkNames("boardgamemechanic"),
   };
 }
 

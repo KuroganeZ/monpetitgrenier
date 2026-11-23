@@ -9,12 +9,14 @@
 // Logique pure, testée : le cookie peut contenir n'importe quoi (ancienne
 // version, colonne disparue, modification à la main).
 
+import type { LibrarySort } from "@/lib/library-filters";
+
 export const LIBRARY_COLUMNS = [
   { id: "joueurs", label: "Joueurs", widthRem: 5 },
   { id: "duree", label: "Durée", widthRem: 6.5 },
   { id: "complexite", label: "Complexité", widthRem: 7 },
   { id: "age", label: "Âge", widthRem: 4.5 },
-  { id: "tags", label: "Tags", widthRem: 14 },
+  { id: "tags", label: "Tags", widthRem: 18 },
   { id: "note", label: "Note", widthRem: 4.5 },
   { id: "bgg", label: "Note BGG", widthRem: 6 },
   { id: "parties", label: "Parties", widthRem: 5 },
@@ -24,6 +26,24 @@ export const LIBRARY_COLUMNS = [
 ] as const;
 
 export type LibraryColumn = (typeof LIBRARY_COLUMNS)[number]["id"];
+
+/**
+ * Le tri qu'on obtient en cliquant sur l'en-tête d'une colonne. Les tags
+ * n'en ont pas : un jeu en a plusieurs. « Dernière partie » met les
+ * oubliés d'abord, comme le tri du même nom.
+ */
+export const COLUMN_SORTS: Partial<Record<LibraryColumn, LibrarySort>> = {
+  joueurs: "joueurs",
+  duree: "duree",
+  complexite: "complexite",
+  age: "age",
+  note: "note",
+  bgg: "bgg",
+  parties: "parties",
+  derniere: "dormance",
+  prix: "prix",
+  rangement: "rangement",
+};
 
 export const LIBRARY_COLUMN_IDS = LIBRARY_COLUMNS.map((c) => c.id) as [
   LibraryColumn,

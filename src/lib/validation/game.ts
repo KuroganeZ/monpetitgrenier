@@ -8,6 +8,7 @@
 // Cela garde le type d'entrée et de sortie identiques, ce qui simplifie RHF.
 
 import { z } from "zod";
+import type { BggGameDetails } from "@/lib/bgg-parse";
 
 /**
  * Nombre de joueurs maximum saisissable. Large exprès : certains jeux
@@ -77,7 +78,8 @@ export const gameFormSchema = z
         "Doit commencer par http:// ou https://",
       ),
 
-    rating: z.number().int().min(1).max(5).nullable(),
+    // Demi-étoiles : 1..10 (9 = 4,5 étoiles). Cf. lib/rating.ts.
+    rating: z.number().int().min(1).max(10).nullable(),
     comment: z.string().trim().max(10000, "Trop long"),
     // Prix d'achat en EUROS côté formulaire (converti en centimes pour la
     // DB par normalizeForDb). Décimales autorisées (34,90 €).
@@ -105,8 +107,13 @@ export type GameFormValues = z.infer<typeof gameFormSchema>;
 // sans passer par le formulaire d'édition. null = effacer la note.
 export const gameRatingSchema = z.object({
   gameId: z.string().min(1),
-  rating: z.number().int().min(1).max(5).nullable(),
+  // Demi-étoiles : 1..10 (9 = 4,5 étoiles). Cf. lib/rating.ts.
+  rating: z.number().int().min(1).max(10).nullable(),
 });
+
+// Jeu de base passé aux actions d'ajout (?extensionOf=) : le jeu créé
+// devient son extension. null = jeu indépendant.
+export const extensionOfSchema = z.string().min(1).max(100).nullable();
 
 // Pseudo BGG pour l'import de collection. On ne restreint pas les caractères
 // (BGG est permissif), juste présence + longueur.
@@ -138,6 +145,65 @@ export const defaultGameFormValues: GameFormValues = {
   comment: "",
   price: null,
 };
+
+/**
+ * Prérempli de l'étape « Vérifie » à partir des détails BGG.
+ *
+ * BGG n'est pas tenu par nos bornes : 0 joueur, 0 minute, 1 000 minutes,
+ * des descriptions sans fin… Tout est ramené dans ce que gameFormSchema
+ * accepte, sinon le formulaire refuserait un import qu'on n'a pas touché.
+ * Une valeur qui n'a pas de sens (0 minute) devient « non renseignée ».
+ *
+ * `name` : le nom choisi dans la recherche, souvent le titre français.
+ * Gardé seulement s'il fait partie des noms que BGG connaît pour ce jeu.
+ */
+export function bggDetailsToFormValues(
+  details: BggGameDetails,
+  options: { name?: string; wishlist?: boolean } = {},
+): GameFormValues {
+  const knownNames = [details.name, ...details.alternateNames];
+  const name =
+    options.name && knownNames.includes(options.name)
+      ? options.name
+      : details.name;
+
+  const players = (n: number) => Math.min(Math.max(n, 1), MAX_PLAYERS);
+  const minPlayers = players(details.minPlayers);
+  const maxPlayers = Math.max(players(details.maxPlayers), minPlayers);
+
+  // 0 = « BGG ne sait pas » ; au-delà de 600, on plafonne.
+  const minutes = (n: number | null) =>
+    n == null || n < 5 ? null : Math.min(n, 600);
+  const durationMin = minutes(details.minPlayTime);
+  const durationMax = minutes(details.maxPlayTime);
+
+  return {
+    ...defaultGameFormValues,
+    name: name.slice(0, 120),
+    description: (details.description ?? "").slice(0, 10000),
+    minPlayers,
+    maxPlayers,
+    durationMin,
+    durationMax:
+      durationMin != null && durationMax != null && durationMax < durationMin
+        ? durationMin
+        : durationMax,
+    // Arrondi au dixième : le champ a step=0.1, et le navigateur bloque
+    // l'envoi d'un 2,3456 (dans une section repliée, sans qu'on le voie).
+    complexity:
+      details.complexity != null && details.complexity >= 1
+        ? Math.min(Math.round(details.complexity * 10) / 10, 5)
+        : null,
+    minAge:
+      details.minAge != null && details.minAge >= 1
+        ? Math.min(details.minAge, 99)
+        : null,
+    publisher: (details.publisher ?? "").slice(0, 120),
+    designer: (details.designer ?? "").slice(0, 120),
+    imageUrl: details.imageUrl ?? "",
+    wishlist: options.wishlist ?? false,
+  };
+}
 
 /** Convertit les "" en null avant insertion en DB. */
 export function normalizeForDb(input: GameFormValues) {

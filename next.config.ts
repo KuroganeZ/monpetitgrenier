@@ -6,6 +6,29 @@ const nextConfig: NextConfig = {
   // ~1 Go à ~150 Mo. Doc : node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/output.md
   output: "standalone",
 
+  // Numéro de build du mode hors ligne : la page enregistre
+  // /sw.js?v=<ce numéro>. Chaque build donne donc un nouveau service
+  // worker, qui purge les caches du précédent (cf. public/sw.js).
+  env: {
+    NEXT_PUBLIC_SW_VERSION: Date.now().toString(36),
+  },
+
+  // Le service worker et ses règles : toujours revalidés, pour qu'un
+  // déploiement soit vu dès la visite suivante.
+  async headers() {
+    return ["/sw.js", "/sw-rules.js"].map((source) => ({
+      source,
+      headers: [{ key: "Cache-Control", value: "no-cache" }],
+    }));
+  },
+
+  // Polices des images next/og (carte souvenir, cartes de la rétro), lues sur
+  // le disque à l'exécution : le traçage ne les voit pas tout seul.
+  outputFileTracingIncludes: {
+    "/n/[shareCode]/souvenir": ["src/app/fonts/archivo-souvenir-*.ttf"],
+    "/retro/[annee]/carte/[carte]": ["src/app/fonts/archivo-souvenir-*.ttf"],
+  },
+
   // Optimiseur d'images (cf. components/game/game-image.tsx) : seules les
   // boîtes servies par BGG sont redimensionnées par le serveur.
   // Doc : node_modules/next/dist/docs/01-app/03-api-reference/02-components/image.md

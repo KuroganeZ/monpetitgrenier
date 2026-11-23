@@ -52,3 +52,7 @@ next-env.d.ts
 /playwright-report/
 /test-results/
 /blob-report/
+
+# Livrets de règles (dev local, et dossier du NAS)
+.rulebooks/
+rulebooks/

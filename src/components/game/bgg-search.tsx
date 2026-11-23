@@ -1,4 +1,4 @@
-// Recherche dans BoardGameGeek + import en un clic.
+// Recherche dans BoardGameGeek, première étape de l'ajout d'un jeu.
 //
 // - Input avec debounce (400ms)
 // - Appelle /api/bgg/search?q=... — par nom, par lien de page BGG, ou
@@ -7,55 +7,59 @@
 //   année, joueurs, durée, « Extension ». La première version n'affichait
 //   qu'un nom et une année : impossible de distinguer le jeu de base de
 //   ses vingt variantes.
-// - Liste les résultats avec un bouton "Ajouter"
-// - Sur clic : appelle importAction(bggId)
-//   - Si déjà importé : toast + bouton pour aller voir le jeu existant
-//   - Sinon : toast succès + redirect vers la fiche du nouveau jeu
+// - Chaque ligne est un lien vers l'étape « Vérifie »
+//   (/library/new/bgg/[bggId]), qui préremplit le formulaire
+// - Un jeu déjà en base (champ `existing`, posé par la route) affiche un
+//   badge « Déjà dans ton grenier » et mène à sa fiche, pas à un import
 
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { Clock, Dices, Link2, Loader2, Plus, Puzzle, Search, Users } from "lucide-react";
-import { toast } from "sonner";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  Bookmark,
+  Check,
+  ChevronRight,
+  Clock,
+  Dices,
+  Link2,
+  Loader2,
+  Puzzle,
+  Search,
+  Users,
+} from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { addGameHref } from "@/lib/add-game-href";
 import type { BggSearchResult } from "@/lib/bgg-parse";
 import { parseBggIdInput } from "@/lib/bgg-search-rank";
 import { formatDuration, formatPlayers } from "@/lib/format-game";
 
 const BGG_REGISTER_URL = "https://boardgamegeek.com/using_the_xml_api";
 
-type ImportResult =
-  | { ok: true; id: string; wishlist: boolean }
-  | { ok: false; error: string; existingId?: string };
-
 type Props = {
-  importAction: (
-    bggId: number,
-    options?: { wishlist?: boolean; name?: string },
-  ) => Promise<ImportResult>;
   /**
-   * Si true, le jeu importé sera classé en wishlist et la redirection
-   * pointera vers /wishlist/[id]. Utilisé quand on accède à /library/new
-   * avec ?wishlist=1.
+   * Si true, l'étape « Vérifie » ajoutera le jeu à la wishlist. Utilisé
+   * quand on accède à /library/new avec ?wishlist=1.
    */
   addToWishlist?: boolean;
+  /** Focus sur le champ à l'arrivée. Par défaut : oui. */
+  autoFocus?: boolean;
+  /** Id du jeu de base : le jeu choisi deviendra son extension. */
+  extensionOf?: string | null;
 };
 
 export function BggSearch({
-  importAction,
   addToWishlist = false,
+  autoFocus = true,
+  extensionOf = null,
 }: Props) {
-  const router = useRouter();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<BggSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [authBlocked, setAuthBlocked] = useState(false);
-  const [importingId, setImportingId] = useState<number | null>(null);
-  const [, startTransition] = useTransition();
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -118,67 +122,26 @@ export function BggSearch({
     return () => clearTimeout(handle);
   }, [query]);
 
-  function handleImport(r: BggSearchResult) {
-    setImportingId(r.bggId);
-    startTransition(async () => {
-      // On transmet le nom AFFICHÉ : souvent le titre français trouvé par
-      // la recherche. Le serveur ne le garde que s'il est connu de BGG.
-      const result = await importAction(r.bggId, {
-        wishlist: addToWishlist,
-        name: r.name,
-      });
-      setImportingId(null);
-
-      if (!result.ok) {
-        if (result.existingId) {
-          toast.error(result.error, {
-            action: {
-              label: "Voir le jeu",
-              // Le jeu existant peut être en collection ou en wishlist :
-              // /library/[id] redirige automatiquement vers /wishlist/[id]
-              // si besoin (cf. cross-redirect dans les pages fiche).
-              onClick: () =>
-                router.push(`/library/${result.existingId}`),
-            },
-          });
-        } else {
-          toast.error(result.error);
-        }
-        return;
-      }
-
-      toast.success(
-        result.wishlist
-          ? "Jeu ajouté à ta wishlist"
-          : "Jeu importé depuis BGG",
-      );
-      router.push(
-        result.wishlist
-          ? `/wishlist/${result.id}`
-          : `/library/${result.id}`,
-      );
-    });
-  }
-
   return (
     <div className="space-y-4">
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
         <Input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Nom du jeu, ou lien de sa page BGG"
+          placeholder="Nom du jeu ou lien BGG"
           aria-label="Chercher un jeu sur BoardGameGeek"
-          className="pl-9 pr-9"
-          autoFocus
+          // Le champ principal de la page : plus haut que les autres.
+          className="h-12 pl-11 pr-10 text-base md:h-12 md:text-base"
+          autoFocus={autoFocus}
           // Un lien collé ne doit pas être « corrigé » par le clavier.
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
         />
         {searching ? (
-          <Loader2 className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+          <Loader2 className="absolute right-3.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
         ) : null}
       </div>
 
@@ -224,7 +187,7 @@ export function BggSearch({
           <p className="text-xs text-mustard-800">
             En attendant, tu peux toujours{" "}
             <span className="font-medium">ajouter un jeu manuellement</span>{" "}
-            (lien en bas de page).
+            (lien juste en dessous).
           </p>
         </div>
       ) : null}
@@ -239,9 +202,8 @@ export function BggSearch({
             <BggResultRow
               key={r.bggId}
               result={r}
-              importing={importingId === r.bggId}
-              disabled={importingId !== null}
-              onImport={() => handleImport(r)}
+              wishlistMode={addToWishlist}
+              extensionOf={extensionOf}
             />
           ))}
         </ul>
@@ -260,9 +222,8 @@ export function BggSearch({
 
 type BggResultRowProps = {
   result: BggSearchResult;
-  importing: boolean;
-  disabled: boolean;
-  onImport: () => void;
+  wishlistMode: boolean;
+  extensionOf: string | null;
 };
 
 /**
@@ -270,25 +231,29 @@ type BggResultRowProps = {
  * homonymes — vignette, année, joueurs, durée, extension ou non, et le
  * nom principal quand on a trouvé le jeu par un autre nom.
  */
-function BggResultRow({ result: r, importing, disabled, onImport }: BggResultRowProps) {
+function BggResultRow({
+  result: r,
+  wishlistMode,
+  extensionOf,
+}: BggResultRowProps) {
   const players =
     r.minPlayers != null && r.maxPlayers != null
       ? formatPlayers(r.minPlayers, r.maxPlayers)
       : null;
   const duration = formatDuration(r.minPlayTime ?? null, r.maxPlayTime ?? null);
 
-  return (
-    <li className="flex items-center gap-3 px-3 py-3">
+  const summary = (
+    <>
       {r.thumbnailUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={r.thumbnailUrl}
           alt=""
           loading="lazy"
-          className="size-14 shrink-0 rounded-lg bg-muted object-cover"
+          className="size-12 shrink-0 rounded-md bg-muted object-cover"
         />
       ) : (
-        <span className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-muted">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted">
           <Dices className="size-5 text-muted-foreground" />
         </span>
       )}
@@ -307,12 +272,25 @@ function BggResultRow({ result: r, importing, disabled, onImport }: BggResultRow
             {r.primaryName}
           </p>
         ) : null}
-        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+          {r.existing ? (
+            r.existing.wishlist ? (
+              <Badge variant="wish">
+                <Bookmark />
+                Déjà dans tes envies
+              </Badge>
+            ) : (
+              <Badge variant="owned">
+                <Check />
+                Déjà dans ton grenier
+              </Badge>
+            )
+          ) : null}
           {r.isExpansion ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-prune-100 px-1.5 py-px font-medium text-prune-800 dark:bg-prune-950 dark:text-prune-200">
-              <Puzzle className="size-3" />
+            <Badge variant="extension">
+              <Puzzle />
               Extension
-            </span>
+            </Badge>
           ) : null}
           {players ? (
             <span className="inline-flex items-center gap-1">
@@ -328,19 +306,30 @@ function BggResultRow({ result: r, importing, disabled, onImport }: BggResultRow
           ) : null}
         </p>
       </div>
+    </>
+  );
 
-      <Button
-        type="button"
-        onClick={onImport}
-        disabled={disabled}
-        aria-label={`Ajouter ${r.name}`}
-        className="shrink-0"
+  // La ligne entière est un lien. Déjà là : vers la fiche, pas de second
+  // import (/library/[id] renvoie vers /wishlist/[id] si c'est une envie).
+  // Sinon : vers l'étape « Vérifie », avec le nom AFFICHÉ, souvent le
+  // titre français trouvé par la recherche (gardé s'il est connu de BGG).
+  const href = r.existing
+    ? `/library/${r.existing.id}`
+    : addGameHref(`/library/new/bgg/${r.bggId}`, {
+        name: r.name,
+        wishlist: wishlistMode,
+        extensionOf,
+      });
+
+  return (
+    <li>
+      <Link
+        href={href}
+        className="flex items-center gap-3 px-3 py-2.5 transition hover:bg-muted/50"
       >
-        {importing ? <Loader2 className="animate-spin" /> : <Plus />}
-        <span className="hidden sm:inline">
-          {importing ? "Ajout…" : "Ajouter"}
-        </span>
-      </Button>
+        {summary}
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+      </Link>
     </li>
   );
 }

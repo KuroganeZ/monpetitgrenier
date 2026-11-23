@@ -2,7 +2,7 @@
 //
 // Deux classements affichés côte à côte (en grille sur lg+, pile sur
 // mobile) :
-//   - Jeux les plus joués (NightGame.wasPlayed=true cumulé)
+//   - Jeux les plus joués (journal des parties, Play : soirées comprises)
 //   - Invités les plus présents (RSVP YES cumulé, groupé par nom)
 //
 // La période est un query param ?period=all|year|3months. Les compteurs
@@ -10,6 +10,7 @@
 
 import Link from "next/link";
 import { Bookmark, Crown, Gamepad2, Sword, Trophy, Users } from "lucide-react";
+import { PlayerAvatar } from "@/components/player/player-avatar";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
   getMostPlayedGames,
@@ -40,44 +41,25 @@ const PERIOD_LABELS: Record<LeaderboardPeriod, string> = {
 
 // Couleur de la médaille selon le rang. Le top 3 a un rendu différent
 // pour mettre en valeur le podium.
-function rankAccent(rank: number): {
-  bg: string;
-  text: string;
-  label: string;
-} {
-  if (rank === 1)
-    return {
-      bg: "bg-mustard-100 dark:bg-mustard-950",
-      text: "text-mustard-700 dark:text-mustard-300",
-      label: "🥇",
-    };
-  if (rank === 2)
-    return {
-      bg: "bg-slate-100 dark:bg-slate-800",
-      text: "text-slate-700 dark:text-slate-300",
-      label: "🥈",
-    };
-  if (rank === 3)
-    return {
-      bg: "bg-orange-100 dark:bg-orange-950",
-      text: "text-orange-700 dark:text-orange-300",
-      label: "🥉",
-    };
-  return {
-    bg: "bg-muted",
-    text: "text-muted-foreground",
-    label: `${rank}`,
-  };
+/**
+ * La pastille du rang : le chiffre, en capitales des titres, sur un aplat
+ * or, argent ou bronze pour le podium. Les médailles en émoji, à 14 px
+ * dans leur pastille, ne se lisaient pas.
+ */
+function rankAccent(rank: number): string {
+  if (rank === 1) return "bg-mustard-300 text-ink";
+  if (rank === 2) return "bg-ardoise-200 text-ardoise-950";
+  if (rank === 3) return "bg-vermillon-200 text-vermillon-950";
+  return "bg-muted text-muted-foreground";
 }
 
 function RankBadge({ rank }: { rank: number }) {
-  const { bg, text, label } = rankAccent(rank);
   return (
     <span
-      className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${bg} ${text}`}
+      className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full font-heading text-lg font-black tabular-nums ${rankAccent(rank)}`}
       aria-label={`Rang ${rank}`}
     >
-      {label}
+      {rank}
     </span>
   );
 }
@@ -123,8 +105,7 @@ function GameRow({
             ) : null}
           </p>
           <p className="text-xs text-muted-foreground">
-            {entry.playCount} fois joué
-            {entry.playCount > 1 ? "s" : ""}
+            {entry.playCount} partie{entry.playCount > 1 ? "s" : ""}
           </p>
         </div>
       </Link>
@@ -142,9 +123,9 @@ function GuestRow({
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <RankBadge rank={rank} />
-      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sapin-100 text-sapin-700 dark:bg-sapin-950 dark:text-sapin-300">
-        <Users className="size-4" />
-      </div>
+      {/* Le jeton de l'invité, le même que partout ailleurs : avant, une
+          icône « personnes » identique pour tous. */}
+      <PlayerAvatar name={entry.name} size={40} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{entry.name}</p>
         <p className="text-xs text-muted-foreground">
@@ -165,9 +146,7 @@ function WinnerRow({
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <RankBadge rank={rank} />
-      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-vermillon-100 text-vermillon-700 dark:bg-vermillon-950 dark:text-vermillon-300">
-        <Sword className="size-4" />
-      </div>
+      <PlayerAvatar name={entry.name} size={40} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">{entry.name}</p>
         <p className="text-xs text-muted-foreground">
@@ -200,7 +179,7 @@ export default async function LeaderboardPage({ searchParams }: Props) {
     <div className="flex flex-col gap-6 py-4 lg:py-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="flex items-center gap-2 text-title font-semibold tracking-tight">
+          <h1 className="flex items-center gap-2 text-title">
             <Trophy className="size-7 text-mustard-600" />
             Classements
           </h1>
@@ -249,8 +228,8 @@ export default async function LeaderboardPage({ searchParams }: Props) {
               title="Pas encore de jeu joué"
               description={
                 period === "all"
-                  ? "Marque tes jeux comme 'joués' à la fin d'une soirée pour les voir apparaître ici."
-                  : "Aucun jeu joué sur cette période. Change de filtre ou marque tes prochains jeux comme 'joués'."
+                  ? "Note une partie, à la maison ou en soirée, pour voir tes jeux apparaître ici."
+                  : "Aucune partie sur cette période. Change de filtre, ou note tes prochaines parties."
               }
             />
           ) : (

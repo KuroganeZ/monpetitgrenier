@@ -30,13 +30,18 @@ import { GameDetailHero } from "@/components/game/game-detail-hero";
 import { GamePlayHistory } from "@/components/game/game-play-history";
 import { GameReadyToPlayCard } from "@/components/game/game-ready-to-play-card";
 import { GameStatsBand, StatItem } from "@/components/game/game-stats-band";
+import { PriceSearchLinks } from "@/components/game/price-search-links";
 import { GameTabOverview } from "@/components/game/game-tab-overview";
 import { GameDetailTabs } from "@/components/game/game-detail-tabs";
 import {
   ToggleWishlistButton,
   type ToggleWishlistAction,
 } from "@/components/game/toggle-wishlist-button";
-import { formatRelativeTime } from "@/lib/format-date";
+import {
+  WishSettingsDialog,
+  type WishSettingsAction,
+} from "@/components/lists/wish-settings-dialog";
+import { formatFullDate, formatRelativeTime } from "@/lib/format-date";
 import { computeCostPerPlay } from "@/lib/format-game";
 import {
   GAME_TAB_KEYS,
@@ -118,8 +123,15 @@ type Props = {
   aidPanel?: React.ReactNode;
   /** Carte « Guide des règles » de l'onglet Règles (même pattern). */
   guidePanel?: React.ReactNode;
+  /** Vidéos des règles (onglet « Règles »), avant l'aide et les livrets. */
+  videosPanel?: React.ReactNode;
   /** « Prêter… » ou « Rendu » pour le menu ⋯ (fiche d'un jeu possédé). */
   loanControl?: React.ReactNode;
+  partControl?: React.ReactNode;
+  /** Un message à lire avant le reste (note de retour de prêt). */
+  notice?: React.ReactNode;
+  /** « Priorité et prix », à côté de « Je l'ai ! » (fiche wishlist). */
+  wishSettingsAction?: WishSettingsAction;
 };
 
 export function GameDetailView({
@@ -145,7 +157,11 @@ export function GameDetailView({
   searchParams,
   aidPanel = null,
   guidePanel = null,
+  videosPanel = null,
   loanControl,
+  partControl,
+  notice,
+  wishSettingsAction,
 }: Props) {
   const lastWinner = playHistory[0]?.winner?.name ?? null;
   const lastPlayedAgo = formatRelativeTime(playStats.lastPlayedAt);
@@ -182,12 +198,24 @@ export function GameDetailView({
           // Le Mode table reste dans la carte « Prêt à jouer ? » juste
           // dessous, pour ne pas l'afficher deux fois.
           game.wishlist ? (
-            <ToggleWishlistButton
-              gameId={game.id}
-              isWishlist
-              action={toggleWishlistAction}
-              prominent
-            />
+            <>
+              <ToggleWishlistButton
+                gameId={game.id}
+                isWishlist
+                action={toggleWishlistAction}
+                prominent
+              />
+              {wishSettingsAction ? (
+                <WishSettingsDialog
+                  gameId={game.id}
+                  gameName={game.name}
+                  priority={game.personalNote?.wishPriority ?? null}
+                  priceCents={game.personalNote?.priceCents ?? null}
+                  action={wishSettingsAction}
+                  trigger="button"
+                />
+              ) : null}
+            </>
           ) : (
             <Link
               href={`/parties/nouvelle?jeu=${game.id}`}
@@ -201,15 +229,41 @@ export function GameDetailView({
         actionsSlot={
           <GameDetailActionsMenu
             gameId={game.id}
+            bggId={game.bggId}
             gameName={game.name}
             isWishlist={game.wishlist}
+            isParted={game.partedAt != null}
             toggleWishlistAction={toggleWishlistAction}
             deleteAction={deleteAction}
             redirectAfterDelete={redirectAfterDelete}
             loanControl={loanControl}
+            partControl={partControl}
           />
         }
       />
+
+      {game.partedAt ? (
+        <p className="rounded-xl border bg-card p-3 text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">
+            Parti le {formatFullDate(game.partedAt)}.
+          </span>{" "}
+          Il n&apos;est plus dans ta ludothèque, ses parties restent.
+        </p>
+      ) : null}
+
+      {notice}
+
+      {/* La fiche d'abord : « on est 5, ça rentre ? » est la première
+          question qu'on vient poser ici. */}
+      <GameStatsBand game={game} />
+
+      {/* Liste d'envies : où l'acheter au meilleur prix. */}
+      {game.wishlist ? (
+        <PriceSearchLinks
+          gameName={game.name}
+          spottedPriceCents={game.personalNote?.priceCents ?? null}
+        />
+      ) : null}
 
       <GameReadyToPlayCard
         explainMinutes={game.explainMinutes}
@@ -217,8 +271,6 @@ export function GameDetailView({
         aidHref={href("regles")}
         editAidHref={editAidHref}
       />
-
-      <GameStatsBand game={game} />
 
       <GameDetailTabs
         tabs={GAME_TAB_KEYS}
@@ -273,6 +325,9 @@ export function GameDetailView({
               </section>
             ) : null}
             {guidePanel}
+            {/* Les vidéos avant l'aide : l'aide est longue, et une vidéo
+                est souvent la façon la plus rapide d'apprendre un jeu. */}
+            {videosPanel}
             {aidPanel}
             {/* Onglet toujours présent même sans contenu : sa position ne
                 doit pas bouger d'un jeu à l'autre. L'état vide invite à

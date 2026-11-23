@@ -1,11 +1,17 @@
-// Server Action pour créer un jeu depuis le formulaire client.
+// Server Actions de l'ajout d'un jeu : saisie manuelle, import BGG après
+// vérification, import d'une collection BGG entière.
 //
-// Pipeline :
+// Pipeline (createGameAction) :
 //   1. Auth check (refus si pas de session)
 //   2. Validation Zod (défense en profondeur — le client valide aussi)
 //   3. Insertion en DB via server/games.createGame()
-//   4. Invalidation du cache /library
-//   5. Retour structuré { ok, id } | { ok, error }
+//   4. Avec ?extensionOf= : liaison au jeu de base (linkAsExtension)
+//   5. Invalidation du cache /library
+//   6. Retour structuré { ok, id } | { ok, error }
+//
+// Les deux actions d'ajout reçoivent le jeu de base en premier argument,
+// lié côté page par `.bind(null, …)`. Un argument lié reste modifiable
+// par le client : il est validé comme le reste.
 
 "use server";
 
@@ -21,18 +27,44 @@ import {
 import {
   createGame,
   createGameFromBgg,
-  findExistingBggIds,
+  findGamesByBggIds,
   findGameByBggId,
+  linkExtensionToGame,
 } from "@/server/games";
-import { bggUsernameSchema, gameFormSchema } from "@/lib/validation/game";
+import {
+  bggUsernameSchema,
+  extensionOfSchema,
+  gameFormSchema,
+} from "@/lib/validation/game";
 import { logger } from "@/lib/logger";
 
+/**
+ * Lie le jeu tout juste créé à son jeu de base. Un refus (jeu de base
+ * supprimé entre-temps…) n'annule pas l'ajout : le jeu reste rangé, seul
+ * le lien manque, et il se pose aussi depuis la fiche.
+ */
+async function linkAsExtension(parentId: string, gameId: string) {
+  const result = await linkExtensionToGame(parentId, gameId);
+  if (!result.ok) {
+    logger.warn("linkAsExtension", { parentId, gameId, reason: result.reason });
+    return;
+  }
+  revalidatePath(`/library/${parentId}`);
+  revalidatePath(`/wishlist/${parentId}`);
+}
+
 export async function createGameAction(
+  extensionOf: string | null,
   input: unknown,
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const session = await auth();
   if (!session?.user?.id) {
     return { ok: false, error: "Non authentifié" };
+  }
+
+  const parent = extensionOfSchema.safeParse(extensionOf);
+  if (!parent.success) {
+    return { ok: false, error: "Jeu de base invalide" };
   }
 
   const parsed = gameFormSchema.safeParse(input);
@@ -46,6 +78,7 @@ export async function createGameAction(
 
   try {
     const { id } = await createGame(parsed.data, session.user.id);
+    if (parent.data) await linkAsExtension(parent.data, id);
     revalidatePath("/");
     revalidatePath("/wishlist");
     return { ok: true, id };
@@ -58,14 +91,21 @@ export async function createGameAction(
   }
 }
 
+/**
+ * Ajout d'un jeu BGG après l'étape « Vérifie » (/library/new/bgg/[bggId]).
+ *
+ * Le formulaire porte ce que l'utilisateur a vu et pu corriger : il est
+ * validé comme une saisie manuelle. Les détails BGG (relus depuis le cache
+ * 24 h, pas de second appel réseau en pratique) ne fournissent que ce qu'il
+ * ne voit pas : note BGG et vignette.
+ *
+ * Lié côté page : `importFromBggAction.bind(null, bggId, extensionOf)`.
+ */
 export async function importFromBggAction(
   bggId: number,
-  options: { wishlist?: boolean; name?: string } = {},
-):
-  Promise<
-    | { ok: true; id: string; wishlist: boolean }
-    | { ok: false; error: string; existingId?: string }
-  > {
+  extensionOf: string | null,
+  input: unknown,
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const session = await auth();
   if (!session?.user?.id) {
     return { ok: false, error: "Non authentifié" };
@@ -75,13 +115,25 @@ export async function importFromBggAction(
     return { ok: false, error: "ID BGG invalide" };
   }
 
-  // Dédup : si on l'a déjà importé, on retourne l'existant.
+  const parent = extensionOfSchema.safeParse(extensionOf);
+  if (!parent.success) {
+    return { ok: false, error: "Jeu de base invalide" };
+  }
+
+  const parsed = gameFormSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Données invalides",
+    };
+  }
+
+  // Dédup : le jeu a pu être ajouté entre l'ouverture de la page et l'envoi.
   const existing = await findGameByBggId(bggId);
   if (existing) {
     return {
       ok: false,
       error: `« ${existing.name} » est déjà dans ta bibliothèque.`,
-      existingId: existing.id,
     };
   }
 
@@ -90,20 +142,18 @@ export async function importFromBggAction(
     if (!details || !details.name) {
       return { ok: false, error: "Jeu introuvable sur BGG." };
     }
-    const wishlist = options.wishlist === true;
-    // Le nom qu'on a choisi dans la recherche est souvent un nom
-    // alternatif — « Les Aventuriers du Rail » plutôt que « Ticket to
-    // Ride ». On le garde, mais seulement s'il fait partie des noms que
-    // BGG connaît pour ce jeu : rien d'arbitraire n'entre en base.
-    const knownNames = [details.name, ...details.alternateNames];
-    const name =
-      typeof options.name === "string" && knownNames.includes(options.name)
-        ? options.name
-        : details.name;
-    const { id } = await createGameFromBgg({ ...details, name }, { wishlist });
+    // La vignette n'a de sens que si l'image est restée celle de BGG.
+    const keepsBggImage = parsed.data.imageUrl === (details.imageUrl ?? "");
+    const { id } = await createGame(parsed.data, session.user.id, {
+      bggId,
+      bggRating: details.bggRating,
+      bestPlayers: details.bestPlayers,
+      thumbnailUrl: keepsBggImage ? details.thumbnailUrl : null,
+    });
+    if (parent.data) await linkAsExtension(parent.data, id);
     revalidatePath("/");
     revalidatePath("/wishlist");
-    return { ok: true, id, wishlist };
+    return { ok: true, id };
   } catch (err) {
     if (err instanceof BggAuthError) {
       return { ok: false, error: err.message };
@@ -152,7 +202,7 @@ export async function importBggCollectionAction(
 
     // Dédup : exclure les jeux déjà présents (par bggId). La dédup
     // intra-collection (doublons de collid) est faite par parseCollectionXml.
-    const existingIds = await findExistingBggIds(wanted.map((c) => c.bggId));
+    const existingIds = await findGamesByBggIds(wanted.map((c) => c.bggId));
     const toImport = wanted.filter((c) => !existingIds.has(c.bggId));
     const skipped = wanted.length - toImport.length;
 

@@ -1,5 +1,6 @@
 // « Mettre à jour depuis BGG » (Paramètres) : notes BGG de tous les jeux
-// importés, et vignettes manquantes. Bouton + résumé en toast.
+// importés, vignettes manquantes, et tags des jeux qui n'en ont pas.
+// Bouton + résumé en toast.
 
 "use client";
 
@@ -10,13 +11,16 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 type Result =
-  | { ok: true; rated: number; thumbnails: number; missing: number }
+  | { ok: true; rated: number; thumbnails: number; tagged: number; missing: number }
   | { ok: false; error: string };
 
 export function BggRefreshButton({
   action,
+  disabled = false,
 }: {
   action: () => Promise<Result>;
+  /** Sans token BGG, le bouton ne peut rien faire : on le grise. */
+  disabled?: boolean;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -33,6 +37,7 @@ export function BggRefreshButton({
         r.thumbnails > 0
           ? `${r.thumbnails} vignette${r.thumbnails > 1 ? "s" : ""} récupérée${r.thumbnails > 1 ? "s" : ""}`
           : null,
+        r.tagged > 0 ? `${r.tagged} jeu${r.tagged > 1 ? "x" : ""} tagué${r.tagged > 1 ? "s" : ""}` : null,
         r.missing > 0
           ? `${r.missing} jeu${r.missing > 1 ? "x" : ""} introuvable${r.missing > 1 ? "s" : ""} sur BGG`
           : null,
@@ -43,7 +48,7 @@ export function BggRefreshButton({
   }
 
   return (
-    <Button type="button" variant="outline" onClick={run} disabled={isPending}>
+    <Button type="button" variant="outline" onClick={run} disabled={disabled || isPending}>
       <RefreshCw className={isPending ? "animate-spin" : undefined} />
       {isPending ? "Mise à jour…" : "Mettre à jour depuis BGG"}
     </Button>

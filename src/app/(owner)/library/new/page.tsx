@@ -1,22 +1,31 @@
-// Page d'ajout d'un jeu — flux BGG par défaut.
-// Saisie manuelle accessible via le sous-chemin /library/new/manual.
+// Page d'ajout d'un jeu — la recherche BGG d'abord.
+//
+// Ordre de la page, du plus courant au plus rare :
+//   1. la recherche BGG, avec le focus automatique ; un résultat mène à
+//      l'étape « Vérifie » (/library/new/bgg/[bggId]) ;
+//   2. un lien discret vers la saisie manuelle (/library/new/manual) ;
+//   3. l'import de toute une collection BGG, replié en bas de page.
 //
 // Quand on arrive avec ?wishlist=1 (par exemple depuis /wishlist),
 // l'ajout cible la wishlist : titre adapté, BggSearch en mode wishlist,
 // lien vers le formulaire manuel qui propage le flag.
+//
+// ?extensionOf=<id> (action « Ajouter une extension » du message qui suit
+// un ajout) : le prochain jeu sera lié à ce jeu de base. Le paramètre
+// suit jusqu'à l'étape « Vérifie » ou la saisie à la main.
+//
+// ?collection=1 ouvre directement l'import de collection (lien de l'état
+// vide de la ludothèque) : un fragment seul n'ouvre pas un <details> de
+// façon fiable.
 
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, PenLine } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { ArrowLeft, ChevronDown, Download, PenLine } from "lucide-react";
 import { BggSearch } from "@/components/game/bgg-search";
 import { BggCollectionImport } from "@/components/game/bgg-collection-import";
-import { importBggCollectionAction, importFromBggAction } from "./actions";
+import { ExtensionOfBanner } from "@/components/game/extension-of-banner";
+import { addGameHref } from "@/lib/add-game-href";
+import { findExtensionParent } from "@/server/games";
+import { importBggCollectionAction } from "./actions";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -25,6 +34,11 @@ type Props = {
 export default async function NewGamePage({ searchParams }: Props) {
   const sp = await searchParams;
   const wishlist = sp.wishlist === "1";
+  const collectionOpen = sp.collection === "1";
+  const parent =
+    typeof sp.extensionOf === "string"
+      ? await findExtensionParent(sp.extensionOf)
+      : null;
   const backHref = wishlist ? "/?status=wishlist" : "/";
   const backLabel = wishlist
     ? "Retour à la wishlist"
@@ -41,70 +55,77 @@ export default async function NewGamePage({ searchParams }: Props) {
       </Link>
 
       <div>
-        <h1 className="text-title font-semibold tracking-tight">
-          {wishlist ? "Ajouter à la wishlist" : "Ajouter un jeu"}
+        <h1 className="text-title">
+          {parent
+            ? "Ajouter une extension"
+            : wishlist
+              ? "Ajouter une envie"
+              : "Ajouter un jeu"}
         </h1>
         <p className="mt-1 text-muted-foreground">
-          Recherche-le sur BoardGameGeek pour importer toutes ses infos d&apos;un
-          clic.
+          {parent ? "Cherche-la" : "Cherche-le"} sur BoardGameGeek : sa fiche
+          se remplit toute seule.
         </p>
       </div>
 
-      <Card className="py-5">
-        <CardHeader className="px-5">
-          <CardTitle className="text-base">
-            Importer depuis BoardGameGeek
-          </CardTitle>
-          <CardDescription>
-            Toutes les infos (joueurs, durée, complexité, éditeur, image...)
-            seront pré-remplies.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="px-5">
-          <BggSearch
-            importAction={importFromBggAction}
-            addToWishlist={wishlist}
-          />
-        </CardContent>
-      </Card>
+      {parent ? (
+        <ExtensionOfBanner
+          parentName={parent.name}
+          cancelHref={addGameHref("/library/new", { wishlist })}
+        />
+      ) : null}
 
-      {/* Ancre visée par l'état vide de la ludothèque. */}
-      <Card id="importer-collection" className="scroll-mt-4 py-5">
-        <CardHeader className="px-5">
-          <CardTitle className="text-base">Importer ma collection</CardTitle>
-          <CardDescription>
-            Saisis ton pseudo BGG pour importer d&apos;un coup tous tes jeux
-            possédés et ta wishlist. Les jeux déjà présents sont ignorés.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="px-5">
-          <BggCollectionImport action={importBggCollectionAction} />
-        </CardContent>
-      </Card>
+      <BggSearch
+        addToWishlist={wishlist}
+        extensionOf={parent?.id ?? null}
+        // Venu pour importer sa collection : pas de focus (ni de clavier
+        // sur téléphone) sur la recherche, tout en haut.
+        autoFocus={!collectionOpen}
+      />
 
-      <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-muted-foreground">
-        <span className="h-px flex-1 bg-border" />
-        ou
-        <span className="h-px flex-1 bg-border" />
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Introuvable sur BGG ?{" "}
+        <Link
+          href={addGameHref("/library/new/manual", {
+            wishlist,
+            extensionOf: parent?.id,
+          })}
+          className="inline-flex items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline"
+        >
+          <PenLine className="size-3.5" />
+          Saisir à la main
+        </Link>
+      </p>
 
-      <Link
-        href={wishlist ? "/library/new/manual?wishlist=1" : "/library/new/manual"}
-        className="group flex items-center justify-between gap-3 rounded-xl border border-dashed bg-card px-5 py-4 transition hover:border-foreground/40 hover:bg-muted/50"
-      >
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted">
-            <PenLine className="size-4" />
-          </div>
-          <div>
-            <p className="font-medium">Saisir manuellement</p>
-            <p className="text-xs text-muted-foreground">
-              Pour un jeu introuvable sur BGG ou pour aller plus vite.
+      {/* Ancre visée par l'état vide de la ludothèque. Pas d'import de
+          collection quand on ajoute une extension. */}
+      {parent ? null : (
+        <details
+          id="importer-collection"
+          open={collectionOpen}
+          className="group mt-4 scroll-mt-4 rounded-xl bg-card shadow-xs"
+        >
+          <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+            <Download className="size-4 shrink-0 text-muted-foreground" />
+            <span className="flex-1">
+              <span className="block text-sm font-medium">
+                Importer toute ma collection BGG
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                Tes jeux possédés et ta wishlist, d&apos;un coup.
+              </span>
+            </span>
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground transition group-open:rotate-180" />
+          </summary>
+          <div className="space-y-3 border-t px-4 py-4">
+            <p className="text-sm text-muted-foreground">
+              Saisis ton pseudo BoardGameGeek. Les jeux déjà présents sont
+              ignorés.
             </p>
+            <BggCollectionImport action={importBggCollectionAction} />
           </div>
-        </div>
-        <ArrowRight className="size-4 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-foreground" />
-      </Link>
+        </details>
+      )}
     </div>
   );
 }

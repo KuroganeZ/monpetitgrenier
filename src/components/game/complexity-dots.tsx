@@ -16,6 +16,9 @@ export function ComplexityDots({ value, max = 5, className }: Props) {
   return (
     <span
       className={cn("inline-flex items-center gap-0.5", className)}
+      // Une image pour les lecteurs d'écran : sans rôle, un aria-label sur
+      // un <span> n'est pas lu (axe : aria-prohibited-attr).
+      role="img"
       aria-label={`Complexité ${value.toFixed(1)} sur ${max}`}
       title={`Complexité ${value.toFixed(1)} / ${max}`}
     >

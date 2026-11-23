@@ -14,6 +14,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyLibraryFilters,
+  DEFAULT_LIBRARY_SORT,
   describeActiveFilters,
   hasActiveFilters,
   libraryHref,
@@ -84,13 +85,30 @@ describe("parseLibraryFilters", () => {
       players: null,
       maxDuration: null,
       maxComplexity: null,
+      minComplexity: null,
       minRating: null,
       typeIds: [],
+      knownOnly: false,
+      incomplete: false,
       hideExtensions: false,
-      view: "grid",
-      sort: "nom",
+      view: "table",
+      sort: "note",
+      reverse: false,
       status: "all",
     });
+  });
+
+  it("lit l'ordre inversé, et ne le note dans l'adresse que s'il l'est", () => {
+    const f = parseLibraryFilters({ sort: "duree", ordre: "inverse" });
+    expect(f.reverse).toBe(true);
+    expect(libraryHref(f)).toBe("/?sort=duree&ordre=inverse");
+    expect(libraryHref({ ...f, reverse: false })).toBe("/?sort=duree");
+  });
+
+  it("ouvre sur « Mes préférés » et retombe dessus si le tri est inconnu", () => {
+    expect(DEFAULT_LIBRARY_SORT).toBe("note");
+    expect(parseLibraryFilters({ sort: "nimporte" }).sort).toBe("note");
+    expect(parseLibraryFilters({ sort: "nom" }).sort).toBe("nom");
   });
 
   // Le segment Tout / Collection / Wishlist écrivait ?status= dans l'URL
@@ -125,10 +143,14 @@ describe("parseLibraryFilters", () => {
     expect(parseLibraryFilters({ hideExt: "yes" }).hideExtensions).toBe(false);
   });
 
-  it("ne reconnaît que 'grid' pour la vue, sinon 'table'", () => {
+  it("ouvre sur le tableau, la grille n'est qu'explicite", () => {
     expect(parseLibraryFilters({ view: "grid" }).view).toBe("grid");
     expect(parseLibraryFilters({ view: "table" }).view).toBe("table");
-    expect(parseLibraryFilters({ view: "autre" }).view).toBe("grid");
+    expect(parseLibraryFilters({ view: "autre" }).view).toBe("table");
+    expect(libraryHref(parseLibraryFilters({}))).toBe("/");
+    expect(libraryHref(parseLibraryFilters({ view: "grid" }))).toBe(
+      "/?view=grid",
+    );
   });
 
   it("ignore les paramètres fournis sous forme de tableau", () => {
@@ -164,9 +186,9 @@ describe("applyLibraryFilters", () => {
       makeGame({ name: "Autre", publisher: "Days of Wonder" }),
       makeGame({ name: "Encore", designer: "Reiner Knizia" }),
     ];
-    expect(applyLibraryFilters(games, { ...defaults(), q: "cat" })).toHaveLength(
-      1,
-    );
+    expect(
+      applyLibraryFilters(games, { ...defaults(), q: "cat" }),
+    ).toHaveLength(1);
     expect(
       applyLibraryFilters(games, { ...defaults(), q: "days" }),
     ).toHaveLength(1);
@@ -214,6 +236,42 @@ describe("applyLibraryFilters", () => {
     expect(res).toHaveLength(2);
   });
 
+  it("filtre par complexité min, et écarte les jeux sans complexité", () => {
+    const games = [
+      makeGame({ name: "Léger", complexity: 1.5 }),
+      makeGame({ name: "Costaud", complexity: 3.4 }),
+      makeGame({ name: "Inconnu", complexity: null }),
+    ];
+    const res = applyLibraryFilters(games, { ...defaults(), minComplexity: 3 });
+    expect(res.map((g) => g.name)).toEqual(["Costaud"]);
+  });
+
+  it("avec knownOnly, écarte les jeux sans durée ou sans complexité", () => {
+    const games = [
+      makeGame({ name: "Court", durationMin: 20, durationMax: 30, complexity: 1.5 }),
+      makeGame({ name: "Sans durée", durationMin: null, durationMax: null, complexity: 1.5 }),
+      makeGame({ name: "Sans complexité", durationMax: 30, complexity: null }),
+    ];
+    const names = (f: Partial<LibraryFilterValues>) =>
+      applyLibraryFilters(games, { ...defaults(), ...f }).map((g) => g.name);
+    // Sans knownOnly : pas d'info, pas d'exclusion.
+    expect(names({ maxDuration: 30 })).toHaveLength(3);
+    expect(names({ maxDuration: 30, knownOnly: true })).toEqual(["Court", "Sans complexité"]);
+    expect(names({ maxComplexity: 2, knownOnly: true })).toEqual(["Court", "Sans durée"]);
+    // Seul, knownOnly ne filtre rien.
+    expect(names({ knownOnly: true })).toHaveLength(3);
+  });
+
+  it("ne garde que les fiches à compléter", () => {
+    const games = [
+      makeGame({ name: "Complet" }),
+      makeGame({ name: "Sans durée", durationMin: null, durationMax: null }),
+      makeGame({ name: "Sans complexité", complexity: null }),
+    ];
+    const res = applyLibraryFilters(games, { ...defaults(), incomplete: true });
+    expect(res.map((g) => g.name)).toEqual(["Sans durée", "Sans complexité"]);
+  });
+
   it("filtre par tags en AND (tous requis)", () => {
     const games = [
       makeGame({ types: [makeTag("t1"), makeTag("t2")] }),
@@ -240,7 +298,12 @@ describe("applyLibraryFilters", () => {
   it("combine plusieurs filtres en AND", () => {
     const games = [
       makeGame({ name: "Cible", minPlayers: 2, maxPlayers: 4, complexity: 2 }),
-      makeGame({ name: "Cible lourde", minPlayers: 2, maxPlayers: 4, complexity: 4 }),
+      makeGame({
+        name: "Cible lourde",
+        minPlayers: 2,
+        maxPlayers: 4,
+        complexity: 4,
+      }),
       makeGame({ name: "Autre", minPlayers: 2, maxPlayers: 4, complexity: 2 }),
     ];
     const res = applyLibraryFilters(games, {
@@ -266,9 +329,12 @@ describe("hasActiveFilters", () => {
     expect(hasActiveFilters({ ...defaults(), players: 4 })).toBe(true);
     expect(hasActiveFilters({ ...defaults(), maxDuration: 60 })).toBe(true);
     expect(hasActiveFilters({ ...defaults(), maxComplexity: 3 })).toBe(true);
+    expect(hasActiveFilters({ ...defaults(), minComplexity: 3 })).toBe(true);
     expect(hasActiveFilters({ ...defaults(), minRating: 4 })).toBe(true);
     expect(hasActiveFilters({ ...defaults(), typeIds: ["t1"] })).toBe(true);
-    expect(hasActiveFilters({ ...defaults(), hideExtensions: true })).toBe(true);
+    expect(hasActiveFilters({ ...defaults(), hideExtensions: true })).toBe(
+      true,
+    );
   });
 
   it("ignore la vue, le tri et le statut (pas des filtres)", () => {
@@ -283,13 +349,18 @@ describe("applyLibraryFilters — note perso", () => {
   const noted = (rating: number | null, name: string) =>
     makeGame({
       name,
-      personalNote: rating == null
-        ? null
-        : ({ rating } as GameWithNote["personalNote"]),
+      personalNote:
+        rating == null ? null : ({ rating } as GameWithNote["personalNote"]),
     });
 
-  it("garde les jeux dont la note est ≥ au seuil", () => {
-    const games = [noted(5, "cinq"), noted(4, "quatre"), noted(2, "deux")];
+  it("garde les jeux dont la note est ≥ au seuil (en étoiles)", () => {
+    // Notes en demi-étoiles : 10 = 5★, 8 = 4★, 7 = 3,5★, 4 = 2★.
+    const games = [
+      noted(10, "cinq"),
+      noted(8, "quatre"),
+      noted(7, "trois et demi"),
+      noted(4, "deux"),
+    ];
     const out = applyLibraryFilters(games, { ...defaults(), minRating: 4 });
     expect(out.map((g) => g.name)).toEqual(["cinq", "quatre"]);
   });
@@ -314,6 +385,47 @@ describe("sortLibraryGames", () => {
     ["b", { playCount: 1, lastPlayedAt: d("2026-01-15") }],
     // "c" absent = jamais joué
   ]);
+
+  it("trie par colonne : durée et complexité croissantes, inconnues à la fin", () => {
+    const short = makeGame({
+      id: "s",
+      name: "S",
+      durationMax: 20,
+      complexity: 3,
+    });
+    const long = makeGame({
+      id: "l",
+      name: "L",
+      durationMax: 90,
+      complexity: 1.5,
+    });
+    const unknown = makeGame({
+      id: "u",
+      name: "U",
+      durationMax: null,
+      durationMin: null,
+      complexity: null,
+    });
+    expect(
+      sortLibraryGames([unknown, long, short], "duree", stats).map((g) => g.id),
+    ).toEqual(["s", "l", "u"]);
+    expect(
+      sortLibraryGames([unknown, short, long], "complexite", stats).map(
+        (g) => g.id,
+      ),
+    ).toEqual(["l", "s", "u"]);
+  });
+
+  it("range par lieu de rangement, les jeux sans rangement à la fin", () => {
+    const salon = makeGame({ id: "s", name: "S", storageLocation: "Salon" });
+    const cave = makeGame({ id: "c", name: "C", storageLocation: "Cave" });
+    const nulle = makeGame({ id: "n", name: "N", storageLocation: null });
+    expect(
+      sortLibraryGames([nulle, salon, cave], "rangement", stats).map(
+        (g) => g.id,
+      ),
+    ).toEqual(["c", "s", "n"]);
+  });
 
   it("laisse l'ordre intact pour le tri par nom", () => {
     const games = [c, a, b];
@@ -354,9 +466,8 @@ describe("sortLibraryGames", () => {
       makeGame({
         id,
         name,
-        personalNote: rating == null
-          ? null
-          : ({ rating } as GameWithNote["personalNote"]),
+        personalNote:
+          rating == null ? null : ({ rating } as GameWithNote["personalNote"]),
       });
     const out = sortLibraryGames(
       [n("x", "X", null), n("y", "Y", 3), n("z", "Z", 5)],
@@ -364,6 +475,41 @@ describe("sortLibraryGames", () => {
       new Map(),
     );
     expect(out.map((g) => g.id)).toEqual(["z", "y", "x"]);
+  });
+
+  it("note : à note égale, le plus joué d'abord ; non notés par nom", () => {
+    const n = (id: string, rating: number | null) =>
+      makeGame({
+        id,
+        name: id,
+        personalNote:
+          rating == null ? null : ({ rating } as GameWithNote["personalNote"]),
+      });
+    const plays: PlayStatsByGame = new Map([
+      ["Brass", { playCount: 9, lastPlayedAt: d("2026-06-01") }],
+      ["Azul", { playCount: 2, lastPlayedAt: d("2026-06-01") }],
+      ["Zombicide", { playCount: 30, lastPlayedAt: d("2026-06-01") }],
+    ]);
+    const out = sortLibraryGames(
+      [
+        n("Zombicide", null),
+        n("Azul", 5),
+        n("Citadelles", 5),
+        n("Brass", 5),
+        n("Dixit", null),
+      ],
+      "note",
+      plays,
+    );
+    // 5★ : Brass (9 parties), Azul (2), Citadelles (0). Puis les non
+    // notés par nom, même si Zombicide est très joué.
+    expect(out.map((g) => g.id)).toEqual([
+      "Brass",
+      "Azul",
+      "Citadelles",
+      "Dixit",
+      "Zombicide",
+    ]);
   });
 
   it("départage par nom à égalité et ne mute pas l'entrée", () => {
@@ -379,10 +525,33 @@ describe("sortLibraryGames", () => {
 describe("toFilterFacets + withoutPanelFilters", () => {
   const games = [
     makeGame({ name: "Azul", minPlayers: 2, maxPlayers: 4, durationMax: 45 }),
-    makeGame({ name: "Root", minPlayers: 2, maxPlayers: 4, durationMax: 90, complexity: 3.8 }),
-    makeGame({ name: "Skyjo", minPlayers: 2, maxPlayers: 8, durationMax: 30, complexity: 1.1 }),
-    makeGame({ name: "Ark Nova", minPlayers: 1, maxPlayers: 4, durationMax: 150, wishlist: true }),
-    makeGame({ name: "Azul Pavillon", minPlayers: 2, maxPlayers: 4, types: [makeTag("abstrait")] }),
+    makeGame({
+      name: "Root",
+      minPlayers: 2,
+      maxPlayers: 4,
+      durationMax: 90,
+      complexity: 3.8,
+    }),
+    makeGame({
+      name: "Skyjo",
+      minPlayers: 2,
+      maxPlayers: 8,
+      durationMax: 30,
+      complexity: 1.1,
+    }),
+    makeGame({
+      name: "Ark Nova",
+      minPlayers: 1,
+      maxPlayers: 4,
+      durationMax: 150,
+      wishlist: true,
+    }),
+    makeGame({
+      name: "Azul Pavillon",
+      minPlayers: 2,
+      maxPlayers: 4,
+      types: [makeTag("abstrait")],
+    }),
   ];
 
   it("compte comme le serveur, recherche et segment compris", () => {
@@ -408,7 +577,11 @@ describe("toFilterFacets + withoutPanelFilters", () => {
 
   it("n'envoie ni description, ni éditeur, ni auteur", () => {
     const [facet] = toFilterFacets([
-      makeGame({ description: "Un long texte", publisher: "Next Move", designer: "M. Kiesling" }),
+      makeGame({
+        description: "Un long texte",
+        publisher: "Next Move",
+        designer: "M. Kiesling",
+      }),
     ]);
     expect(facet).not.toHaveProperty("description");
     expect(facet).not.toHaveProperty("publisher");
@@ -441,7 +614,18 @@ describe("toFilterFacets + withoutPanelFilters", () => {
 describe("libraryHref", () => {
   it("omet les valeurs par défaut", () => {
     expect(libraryHref(defaults())).toBe("/");
-    expect(libraryHref(defaults(), "/shelf")).toBe("/shelf");
+  });
+
+  it("n'écrit « connus » qu'avec une durée ou une complexité max", () => {
+    expect(libraryHref({ ...defaults(), knownOnly: true })).toBe("/");
+    expect(libraryHref({ ...defaults(), knownOnly: true, maxDuration: 30 })).toBe(
+      "/?maxDuration=30&connus=1",
+    );
+    expect(libraryHref({ ...defaults(), incomplete: true })).toBe("/?incomplet=1");
+  });
+
+  it("écrit le tri alphabétique, qui n'est plus le défaut", () => {
+    expect(libraryHref({ ...defaults(), sort: "nom" })).toBe("/?sort=nom");
   });
 
   it("relit exactement ce que parseLibraryFilters écrit", () => {
@@ -450,6 +634,7 @@ describe("libraryHref", () => {
       q: "azul",
       players: 4,
       maxComplexity: 2.5,
+      minComplexity: null,
       typeIds: ["coop", "famille"],
       hideExtensions: true,
       sort: "dormance",
@@ -457,7 +642,9 @@ describe("libraryHref", () => {
       status: "owned",
     };
     const qs = libraryHref(f).split("?")[1];
-    expect(parseLibraryFilters(Object.fromEntries(new URLSearchParams(qs)))).toEqual(f);
+    expect(
+      parseLibraryFilters(Object.fromEntries(new URLSearchParams(qs))),
+    ).toEqual(f);
   });
 });
 
@@ -470,6 +657,7 @@ describe("describeActiveFilters", () => {
       q: "root",
       players: 1,
       maxComplexity: 2.5,
+      minComplexity: null,
       typeIds: ["coop", "inconnu"],
     };
     const active = describeActiveFilters(f, tags);

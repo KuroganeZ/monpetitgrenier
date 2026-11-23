@@ -27,6 +27,7 @@ import { Check, Loader2, Minus, Plus, RotateCcw, Trophy } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { WhoStarts } from "@/components/play/who-starts";
 import { Input } from "@/components/ui/input";
 import { PlayerAvatar } from "@/components/player/player-avatar";
 import {
@@ -202,6 +203,8 @@ export function LivePlayForm({
     return resultSentence([...winners], names, top, direction);
   }, [entries, ranked, winners, direction]);
 
+  const playerNames = lines.map((l) => l.name.trim()).filter(Boolean);
+
   function bump(key: string, delta: number) {
     setLines((prev) =>
       prev.map((l) => (l.key === key ? { ...l, score: l.score + delta } : l)),
@@ -241,7 +244,7 @@ export function LivePlayForm({
     return (
       <div className="flex flex-col gap-6">
         {showResume && draft ? (
-          <div className="space-y-3 rounded-xl border border-mustard-300 bg-mustard-50 p-4 dark:bg-mustard-900/20">
+          <div className="space-y-3 rounded-xl border border-mustard-300 bg-mustard-50 p-4 dark:bg-mustard-300/10">
             <p className="font-medium">Une partie est en cours</p>
             <p className="text-sm text-muted-foreground">
               {draft.lines
@@ -338,6 +341,8 @@ export function LivePlayForm({
           Ajouter un joueur
         </Button>
 
+        <WhoStarts names={playerNames} />
+
         <Button
           type="button"
           size="lg"
@@ -354,6 +359,13 @@ export function LivePlayForm({
   // ─── En partie : le compteur ──────────────────────────────────────────
   return (
     <div className="flex flex-col gap-5">
+      <WhoStarts
+        names={playerNames}
+        variant="ghost"
+        size="sm"
+        className="self-end"
+      />
+
       {/* Pas de tri à l'écran : la ligne de quelqu'un ne doit pas se
           déplacer sous son doigt quand un autre marque des points. */}
       <div className="flex flex-col gap-3">
@@ -367,7 +379,7 @@ export function LivePlayForm({
                 // transition-colors : la carte du meneur se teinte en
                 // douceur au lieu de clignoter quand la tête change.
                 "rounded-xl border border-transparent bg-card p-3 shadow-xs transition-colors",
-                isLeader && "border-mustard-400 bg-mustard-50 dark:bg-mustard-900/20",
+                isLeader && "border-mustard-400 bg-mustard-50 dark:bg-mustard-300/10",
               )}
             >
               <div className="flex items-center gap-3">
@@ -464,7 +476,7 @@ export function LivePlayForm({
       ) : null}
 
       {confirming ? (
-        <div className="space-y-2 rounded-xl border border-mustard-300 bg-mustard-50 p-4 dark:bg-mustard-900/20">
+        <div className="space-y-2 rounded-xl border border-mustard-300 bg-mustard-50 p-4 dark:bg-mustard-300/10">
           <p className="text-center font-medium">{sentence}</p>
           <p className="text-center text-sm text-muted-foreground">
             On enregistre la partie&nbsp;?

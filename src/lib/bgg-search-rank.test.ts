@@ -26,6 +26,7 @@ function details(bggId: number, extra: Partial<BggGameDetails> = {}): BggGameDet
     isExpansion: false,
     usersRated: 100,
     bggRating: 7.1,
+    bestPlayers: [],
     description: null,
     imageUrl: null,
     thumbnailUrl: "https://example.com/t.jpg",
@@ -37,6 +38,8 @@ function details(bggId: number, extra: Partial<BggGameDetails> = {}): BggGameDet
     complexity: 2.3,
     publisher: null,
     designer: null,
+    categories: [],
+    mechanics: [],
     ...extra,
   };
 }

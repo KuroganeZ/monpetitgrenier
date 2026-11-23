@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { mergeBlocker, playerCountsLine, winRate } from "./player-stats";
+import {
+  friendGames,
+  mergeBlocker,
+  neverTriedGames,
+  playerCountsLine,
+  winRate,
+} from "./player-stats";
 import { mergePlayersSchema, playerNameSchema } from "./validation/player";
 
 describe("playerCountsLine", () => {
@@ -70,5 +76,44 @@ describe("mergePlayersSchema", () => {
   it("exige une cible", () => {
     const r = mergePlayersSchema.safeParse({ sourceId: "a", targetId: "" });
     expect(r.success).toBe(false);
+  });
+});
+
+describe("friendGames", () => {
+  const game = (id: string, name = id) => ({
+    id,
+    name,
+    imageUrl: null,
+    thumbnailUrl: null,
+  });
+
+  it("classe par parties, puis par victoires", () => {
+    const games = friendGames([
+      { won: false, game: game("a") },
+      { won: true, game: game("b") },
+      { won: false, game: game("b") },
+      { won: true, game: game("c") },
+      { won: true, game: game("c") },
+    ]);
+    expect(games.map((g) => [g.id, g.plays, g.wins])).toEqual([
+      ["c", 2, 2],
+      ["b", 2, 1],
+      ["a", 1, 0],
+    ]);
+  });
+});
+
+describe("neverTriedGames", () => {
+  it("garde les jeux jamais joués, tes mieux notés d'abord", () => {
+    const games = neverTriedGames(
+      [
+        { id: "joue", rating: 10, bggRating: 8 },
+        { id: "moyen", rating: 6, bggRating: 7 },
+        { id: "adore", rating: 9, bggRating: 6 },
+        { id: "sans-note", rating: null, bggRating: 8 },
+      ],
+      new Set(["joue"]),
+    );
+    expect(games.map((g) => g.id)).toEqual(["adore", "moyen", "sans-note"]);
   });
 });

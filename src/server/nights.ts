@@ -1,6 +1,9 @@
 // Accès serveur aux soirées. Seul module autorisé à toucher Prisma pour Night.
 
 import "server-only";
+import { RECAP_REMINDER_DAYS, shouldRemindRecap } from "@/lib/night-recap";
+import { syncNightGamePlayers } from "@/server/night-people";
+import type { NightRecapInput } from "@/lib/validation/night-recap";
 import { randomBytes } from "crypto";
 import type { Prisma } from "@prisma/client";
 import { PlayContext } from "@prisma/client";
@@ -43,6 +46,7 @@ export async function getNightByShareCode(shareCode: string) {
 
 export type NightWithDetails = Prisma.NightGetPayload<{
   include: {
+    owner: { select: { name: true } };
     participants: true;
     nightGames: {
       include: {
@@ -71,6 +75,10 @@ export type NightWithDetails = Prisma.NightGetPayload<{
           };
         };
         votes: { select: { participantId: true } };
+        knownBy: {
+          select: { participant: { select: { id: true; name: true } } };
+          orderBy: { createdAt: "asc" };
+        };
         proposedByParticipant: { select: { id: true; name: true } };
         winnerParticipant: { select: { id: true; name: true } };
         playerScores: {
@@ -84,6 +92,9 @@ export type NightWithDetails = Prisma.NightGetPayload<{
 }>;
 
 const DETAILS_INCLUDE = {
+  // Le prénom de l'organisateur seulement : « Thibault t'invite » sur
+  // l'accueil invité. Jamais l'email ni le reste du compte.
+  owner: { select: { name: true } },
   participants: { orderBy: { joinedAt: "asc" } },
   nightGames: {
     include: {
@@ -128,6 +139,12 @@ const DETAILS_INCLUDE = {
         },
       },
       votes: { select: { participantId: true } },
+      // « Qui connaît déjà ? » : les invités qui connaissent les règles,
+      // dans l'ordre où ils l'ont dit.
+      knownBy: {
+        select: { participant: { select: { id: true, name: true } } },
+        orderBy: { createdAt: "asc" },
+      },
       // Inclut le participant qui a proposé ce jeu (si proposé par un
       // invité, sinon null = proposé par l'owner). Affiché en
       // "Proposé par [prénom]" sur les cards côté owner et invité.
@@ -177,8 +194,9 @@ export async function getNightForGuest(
  *
  * Capture : changements de la soirée (recap/titre via updatedAt), des
  * participants (RSVP/contributions via updatedAt, inscriptions via count),
- * des jeux proposés (count + max createdAt) et des votes (count + max
- * createdAt). Retourne null si la soirée n'existe pas.
+ * des jeux proposés (count + max createdAt), des votes (count + max
+ * createdAt), des réponses au sondage de date (count + max updatedAt) et
+ * des « je connais les règles » (count + max createdAt). Retourne null si la soirée n'existe pas.
  */
 export async function getNightRevision(
   shareCode: string,
@@ -189,7 +207,7 @@ export async function getNightRevision(
   });
   if (!night) return null;
 
-  const [participants, nightGames, votes] = await Promise.all([
+  const [participants, nightGames, votes, dateVotes, known] = await Promise.all([
     db.participant.aggregate({
       where: { nightId: night.id },
       _count: { _all: true },
@@ -205,6 +223,16 @@ export async function getNightRevision(
       _count: { _all: true },
       _max: { createdAt: true },
     }),
+    db.nightDateVote.aggregate({
+      where: { option: { nightId: night.id } },
+      _count: { _all: true },
+      _max: { updatedAt: true },
+    }),
+    db.nightGameKnown.aggregate({
+      where: { nightGame: { nightId: night.id } },
+      _count: { _all: true },
+      _max: { createdAt: true },
+    }),
   ]);
 
   const ts = (d: Date | null | undefined) => (d ? d.getTime() : 0);
@@ -213,6 +241,8 @@ export async function getNightRevision(
     `${participants._count._all}:${ts(participants._max.updatedAt)}`,
     `${nightGames._count._all}:${ts(nightGames._max.createdAt)}`,
     `${votes._count._all}:${ts(votes._max.createdAt)}`,
+    `${dateVotes._count._all}:${ts(dateVotes._max.updatedAt)}`,
+    `${known._count._all}:${ts(known._max.createdAt)}`,
   ].join("|");
 }
 
@@ -260,6 +290,7 @@ export async function listGamesNotInNight(nightId: string) {
     where: {
       nightGames: { none: { nightId } },
       wishlist: false,
+      partedAt: null,
       // On ne propose que des jeux de base : une extension ne se joue pas
       // seule. Les extensions possédées sont signalées sur la fiche du jeu
       // de base dans la soirée (cf. DETAILS_INCLUDE → extensions).
@@ -309,6 +340,32 @@ export async function addGameToNight(
     data: { nightId, gameId },
     select: { id: true },
   });
+}
+
+/**
+ * Propose plusieurs jeux d'un coup (sélection multiple de la ludothèque).
+ * Seuls les jeux possédés et pas prêtés : on ne sort pas un jeu qu'on n'a
+ * pas sous la main. Ceux déjà proposés sont ignorés (skipDuplicates sur
+ * l'unique nightId + gameId).
+ */
+export async function addGamesToNight(
+  nightId: string,
+  gameIds: string[],
+): Promise<{ updated: number; skipped: number }> {
+  const playable = await db.game.findMany({
+    where: {
+      id: { in: gameIds },
+      wishlist: false,
+      partedAt: null,
+      loans: { none: { returnedAt: null } },
+    },
+    select: { id: true },
+  });
+  const { count } = await db.nightGame.createMany({
+    data: playable.map((g) => ({ nightId, gameId: g.id })),
+    skipDuplicates: true,
+  });
+  return { updated: count, skipped: gameIds.length - count };
 }
 
 /** Retire un jeu proposé d'une soirée (cascade sur les votes). */
@@ -569,8 +626,10 @@ export async function createNight(
       shareCode,
       title: data.title,
       date: data.date,
+      datePending: data.datePending,
       location: data.location,
       description: data.description,
+      dateOptions: { create: data.dateOptions.map((date) => ({ date })) },
     },
     select: { id: true },
   });
@@ -583,15 +642,27 @@ export async function updateNight(
   input: NightFormValues,
 ): Promise<{ id: string }> {
   const data = normalizeNightForDb(input);
-  await db.night.update({
-    where: { id },
-    data: {
-      title: data.title,
-      date: data.date,
-      location: data.location,
-      description: data.description,
-    },
-  });
+  await db.$transaction([
+    db.night.update({
+      where: { id },
+      data: {
+        title: data.title,
+        date: data.date,
+        datePending: data.datePending,
+        location: data.location,
+        description: data.description,
+      },
+    }),
+    // Les dates gardées conservent leurs réponses ; seules celles qu'on
+    // retire perdent les leurs.
+    db.nightDateOption.deleteMany({
+      where: { nightId: id, date: { notIn: data.dateOptions } },
+    }),
+    db.nightDateOption.createMany({
+      data: data.dateOptions.map((date) => ({ nightId: id, date })),
+      skipDuplicates: true,
+    }),
+  ]);
   return { id };
 }
 
@@ -655,16 +726,21 @@ export async function cloneNight(
 }
 
 /** Convertit une Night issue de la DB en valeurs pour pré-remplir NightForm.
- *  La date est sortie en ISO 8601 — le client la convertira en local. */
-export function nightToFormValues(night: {
-  title: string;
-  date: Date;
-  location: string | null;
-  description: string | null;
-}): NightFormValues {
+ *  Les dates sortent en ISO 8601 — le client les convertira en local. Les
+ *  dates d'un sondage en cours sont dans `optionDates`. */
+export function nightToFormValues(
+  night: {
+    title: string;
+    date: Date;
+    location: string | null;
+    description: string | null;
+  },
+  optionDates: Date[],
+): NightFormValues {
+  const dates = optionDates.length > 0 ? optionDates : [night.date];
   return {
     title: night.title,
-    date: night.date.toISOString(),
+    dates: dates.map((d) => ({ value: d.toISOString() })),
     location: night.location ?? "",
     description: night.description ?? "",
   };
@@ -699,4 +775,106 @@ export function splitNightsByStatus(nights: NightSummary[], now = new Date()) {
 
   // upcoming déjà trié asc par la query ; on retourne past inversé.
   return { upcoming, past: past.reverse() };
+}
+
+/**
+ * Enregistre le bilan d'une soirée en une fois (écran « Bilan de la
+ * soirée ») : jeux joués ou non, gagnant de chacun, jeux joués qui
+ * n'avaient pas été proposés. Puis marque le bilan comme fait.
+ *
+ * Tout passe par setNightGamePlayed : le journal des parties (Play) reste
+ * couplé à wasPlayed. Les scores chiffrés déjà saisis ne sont pas touchés ;
+ * seul le gagnant est écrit.
+ *
+ * Vérifie que chaque jeu et chaque gagnant appartiennent à cette soirée,
+ * et que les jeux ajoutés sont dans la collection. Renvoie une erreur
+ * lisible sinon, sans rien écrire.
+ */
+export async function closeNightRecap(
+  nightId: string,
+  input: NightRecapInput,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const night = await db.night.findUnique({
+    where: { id: nightId },
+    select: {
+      nightGames: { select: { id: true, gameId: true } },
+      participants: { select: { id: true } },
+    },
+  });
+  if (!night) return { ok: false, error: "Soirée introuvable." };
+
+  const nightGameIds = new Set(night.nightGames.map((ng) => ng.id));
+  const participantIds = new Set(night.participants.map((p) => p.id));
+  const winners = [...input.games, ...input.extraGames]
+    .flatMap((g) => [g.winnerParticipantId, ...g.playerParticipantIds])
+    .filter((id): id is string => id != null);
+  if (input.games.some((g) => !nightGameIds.has(g.nightGameId))) {
+    return { ok: false, error: "Un jeu n'appartient pas à cette soirée." };
+  }
+  if (winners.some((id) => !participantIds.has(id))) {
+    return { ok: false, error: "Un joueur n'est pas invité à cette soirée." };
+  }
+  const extraIds = [...new Set(input.extraGames.map((g) => g.gameId))];
+  if (extraIds.length > 0) {
+    const owned = await db.game.count({
+      where: { id: { in: extraIds }, wishlist: false, partedAt: null },
+    });
+    if (owned !== extraIds.length) {
+      return { ok: false, error: "Un jeu ajouté n'est pas dans la collection." };
+    }
+  }
+
+  for (const g of input.games) {
+    await setNightGamePlayed(g.nightGameId, g.played);
+    await db.nightGame.update({
+      where: { id: g.nightGameId },
+      data: { winnerParticipantId: g.played ? g.winnerParticipantId : null },
+    });
+    // Qui a joué, vers le journal : parties et victoires des amis.
+    if (g.played) await syncNightGamePlayers(g.nightGameId, g.playerParticipantIds);
+  }
+
+  const byGame = new Map(night.nightGames.map((ng) => [ng.gameId, ng.id]));
+  for (const g of input.extraGames) {
+    const nightGameId =
+      byGame.get(g.gameId) ?? (await addGameToNight(nightId, g.gameId)).id;
+    byGame.set(g.gameId, nightGameId);
+    await setNightGamePlayed(nightGameId, true);
+    await db.nightGame.update({
+      where: { id: nightGameId },
+      data: { winnerParticipantId: g.winnerParticipantId },
+    });
+    await syncNightGamePlayers(nightGameId, g.playerParticipantIds);
+  }
+
+  await db.night.update({
+    where: { id: nightId },
+    data: { recapClosedAt: new Date() },
+  });
+  return { ok: true };
+}
+
+/**
+ * Les soirées dont le bilan est à rappeler sur l'accueil : terminées
+ * depuis moins de RECAP_REMINDER_DAYS jours, bilan pas fait, aucun jeu
+ * coché. La plus récente d'abord.
+ */
+export async function listNightsAwaitingRecap(now: Date) {
+  const since = new Date(now.getTime() - RECAP_REMINDER_DAYS * 86_400_000);
+  const nights = await db.night.findMany({
+    where: { date: { gte: since, lte: now }, recapClosedAt: null, datePending: false },
+    orderBy: { date: "desc" },
+    select: {
+      id: true,
+      title: true,
+      date: true,
+      datePending: true,
+      recapClosedAt: true,
+      _count: { select: { nightGames: { where: { wasPlayed: true } } } },
+    },
+  });
+  return nights
+    .map((n) => ({ ...n, anyPlayed: n._count.nightGames > 0 }))
+    .filter((n) => shouldRemindRecap(n, now))
+    .map(({ id, title, date }) => ({ id, title, date }));
 }

@@ -53,6 +53,27 @@ export function formatPlayDate(date: Date): string {
   );
 }
 
+/** Date complète, sans le jour de la semaine : « 3 novembre 2026 ». */
+export function formatFullDate(date: Date): string {
+  return new Intl.DateTimeFormat("fr-FR", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Europe/Paris",
+  }).format(date);
+}
+
+/** Ce qu'on dit d'une soirée dont le sondage de date est en cours. */
+export const DATE_TO_CHOOSE = "Date à choisir";
+
+/** La date d'une soirée en toutes lettres, ou « Date à choisir ». */
+export function nightDateLabel(night: {
+  date: Date;
+  datePending: boolean;
+}): string {
+  return night.datePending ? DATE_TO_CHOOSE : formatNightDate(night.date);
+}
+
 /**
  * Convertit une Date en chaîne `YYYY-MM-DDTHH:mm` pour un input
  * `datetime-local` (toujours interprété dans la TZ du navigateur).
@@ -95,7 +116,7 @@ const DAY_MS = 86_400_000;
  * Temps écoulé, en étiquette courte posée sur une couverture :
  * « 5 j », « 3 sem. », « 8 mois », « 2 ans ».
  *
- * Volontairement grossier : sur l'étagère « À ressortir », on veut sentir
+ * Volontairement grossier : sur l'étagère « À tester », on veut sentir
  * qu'un jeu dort depuis longtemps, pas lire une date.
  */
 export function formatSinceShort(date: Date, now: Date = new Date()): string {
@@ -106,6 +127,16 @@ export function formatSinceShort(date: Date, now: Date = new Date()): string {
   if (days < 365) return `${Math.floor(days / 30)} mois`;
   const years = Math.floor(days / 365);
   return `${years} an${years > 1 ? "s" : ""}`;
+}
+
+/** Le talon d'un billet de soirée, ou un « ? » tant que la date n'est pas choisie. */
+export function nightTicketParts(night: {
+  date: Date;
+  datePending: boolean;
+}): ReturnType<typeof formatTicketParts> {
+  return night.datePending
+    ? { weekday: "Date", day: "?", month: "à choisir", time: "" }
+    : formatTicketParts(night.date);
 }
 
 /**

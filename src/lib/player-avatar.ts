@@ -1,35 +1,23 @@
-// Avatars de joueurs — une troupe de personnages, tirée du prénom.
+// Avatars de joueurs — un dé personnage par joueur, tiré de son prénom.
 //
-// Pourquoi générer plutôt qu'uploader ? Le MVP exclut l'upload d'images, et
-// c'est une bonne contrainte : pas de stockage, pas de redimensionnement,
-// pas de modération, pas de fichier orphelin quand un joueur disparaît.
-// Un prénom suffit — et le même prénom donne toujours le même personnage,
-// sur tous les appareils, sans réseau.
+// Pourquoi des images fixes plutôt qu'un upload ? Le MVP exclut l'upload
+// d'images, et c'est une bonne contrainte : pas de stockage, pas de
+// redimensionnement, pas de modération, pas de fichier orphelin quand un
+// joueur disparaît. Un prénom suffit — et le même prénom donne toujours le
+// même dé, sur tous les appareils.
 //
-// ── Le style ────────────────────────────────────────────────────────────
+// ── Les dés ─────────────────────────────────────────────────────────────
 //
-// Dessin animé américain des années 30-50, école « rubber hose » (Fleischer,
-// premiers Disney, et leur descendance moderne façon Cuphead) :
+// Vingt dés à bras et à jambes, chacun avec son humeur (lunettes noires,
+// yeux en cœur, haut-de-forme…), découpés d'une planche fournie pour le
+// projet. Ils vivent dans public/avatars/ (de-01.webp à de-20.webp, 256 px
+// de côté), cadrés en portrait : le dé et ses bras, les pieds coupés, pour
+// que le visage remplisse la vignette même à 20 px.
 //
-//   - un CONTOUR NOIR ÉPAIS sur tout, c'est la signature du style ;
-//   - des yeux en grands ovales blancs à pupille noire ;
-//   - des visages crème plutôt que des carnations réalistes ;
-//   - deux joues roses, un sourire ouvert avec la langue ;
-//   - un fond circulaire en aplat saturé.
-//
-// ── Ce qui a changé, et pourquoi ────────────────────────────────────────
-//
-// La première version dessinait des humains qui ne différaient que par la
-// coiffure. À 24 px ils devenaient une bouillie indistincte — j'avais posé
-// un plancher de taille pour contourner le problème.
-//
-// C'est la SILHOUETTE qui se lit en petit, pas le détail. Une troupe de
-// personnages (un chat, un robot, un fantôme, une tasse) se distingue à
-// n'importe quelle taille, parce que chacun a une forme extérieure qui
-// n'appartient qu'à lui. Le plancher n'a plus lieu d'être.
-//
-// Rien n'est repris d'une œuvre existante : les formes sont décrites ici en
-// primitives, et le casting est le nôtre.
+// Ils remplacent les meeples à initiale, version d'attente, et avant eux
+// des personnages assemblés au hasard (corps, chapeau, yeux, décor tirés
+// séparément), où l'on voyait les morceaux. Chaque dé est ici dessiné en
+// entier : seul le choix du dé est tiré.
 
 import { normalizePlayerName } from "@/lib/player-name";
 
@@ -44,129 +32,57 @@ function hash(seed: string): number {
 }
 
 /**
- * Suite déterministe de petits entiers tirés d'une graine.
- * Chaque appel de `pick` avance d'un cran, donc l'ordre des appels compte —
- * c'est voulu : il fige l'apparence d'un joueur une fois pour toutes.
+ * Un tirage déterministe dans une liste, à partir d'une graine.
+ *
+ * Xorshift32, puis on ramène l'état sur [0,1) plutôt que de prendre un
+ * modulo : les bits de poids FAIBLE d'un xorshift sont les moins bien
+ * mélangés, et `state % n` favorisait franchement certaines valeurs.
  */
-function makePicker(seed: string) {
+function pickFrom<T>(seed: string, options: readonly T[]): T {
   let state = hash(seed) || 1;
-  return function pick<T>(options: readonly T[]): T {
-    // Xorshift32 : suffisant pour répartir, tient en trois lignes.
-    state ^= state << 13;
-    state ^= state >>> 17;
-    state ^= state << 5;
-    state >>>= 0;
-    // On ramène l'état sur [0,1) plutôt que de prendre un modulo.
-    // Les bits de poids FAIBLE d'un xorshift sont les moins bien mélangés :
-    // avec `state % 4`, un clin d'œil sortait dans 40 % des cas au lieu de
-    // 25 %. Diviser par 2^32 fait porter le tirage sur les bits de poids
-    // fort, et la répartition redevient plate.
-    return options[Math.floor((state / 4294967296) * options.length)]!;
-  };
+  state ^= state << 13;
+  state ^= state >>> 17;
+  state ^= state << 5;
+  state >>>= 0;
+  return options[Math.floor((state / 4294967296) * options.length)]!;
 }
 
-/**
- * Fonds : aplats saturés d'affiche, jamais de dégradé.
- * Assez foncés pour que le contour noir et le crème du personnage
- * ressortent tous les deux.
- */
-export const AVATAR_BACKGROUNDS = [
-  "#E8544A", // rouge corail
-  "#F2B32E", // jaune moutarde
-  "#7B4FA8", // violet
-  "#2F8C86", // sarcelle
-  "#5C9E3F", // vert pomme
-  "#4A7BC8", // bleu
-  "#E07A2F", // orange
-  "#D9738C", // rose
-] as const;
+/** Nombre de dés sur la planche. */
+export const AVATAR_COUNT = 20;
 
-/**
- * Le casting. Chacun a une silhouette qui n'appartient qu'à lui — c'est
- * ce qui les rend reconnaissables en vignette de 24 px.
- */
-export const CHARACTERS = [
-  "chat",
-  "robot",
-  "fantome",
-  "crocodile",
-  "tasse",
-  "pingouin",
-  "chien",
-  "crane",
-  "cactus",
-  "fleur",
-  "poisson",
-  "bombe",
-] as const;
-
-/** Couvre-chefs et nœuds. Peu nombreux : le personnage porte l'identité. */
-export const ACCESSORIES = [
-  "aucun",
-  "haut-de-forme",
-  "casquette",
-  "noeud",
-  "helice",
-] as const;
-
-export const EYE_STYLES = ["grands", "clin", "etoiles", "mi-clos"] as const;
-
-/** Petits éléments de fond, comme sur une affiche. */
-export const SPARKLES = ["aucun", "etoiles", "traits"] as const;
-
-export type Character = (typeof CHARACTERS)[number];
-export type Accessory = (typeof ACCESSORIES)[number];
-export type EyeStyle = (typeof EYE_STYLES)[number];
-export type Sparkle = (typeof SPARKLES)[number];
+/** Les images des dés, servies depuis public/avatars/. */
+export const AVATAR_IMAGES = Array.from(
+  { length: AVATAR_COUNT },
+  (_, i) => `/avatars/de-${String(i + 1).padStart(2, "0")}.webp`,
+);
 
 export type AvatarTraits = {
-  background: string;
-  character: Character;
-  accessory: Accessory;
-  eyes: EyeStyle;
-  sparkle: Sparkle;
-  /** Initiale, utilisée en repli et pour l'alternative textuelle. */
+  /** Chemin de l'image du dé. */
+  image: string;
+  /** Première lettre du prénom, en capitale (alternative textuelle). */
   initial: string;
 };
 
 /**
- * Graine d'un personnage : le prénom normalisé (cf. normalizePlayerName).
- * Même prénom, même personnage — « Chloé » et « Chloe » compris.
+ * Graine d'un dé : le prénom normalisé (cf. normalizePlayerName).
+ * Même prénom, même dé — « Chloé » et « Chloe » compris.
  */
 export function avatarSeed(name: string): string {
   return normalizePlayerName(name);
 }
 
 /**
- * Traits d'un joueur. Déterministe : même prénom, même personnage, toujours.
+ * Traits d'un joueur. Déterministe : même prénom, même dé, toujours.
  *
  * Volontairement indexé sur le PRÉNOM et pas sur l'identifiant en base :
- * un invité qui rejoint trois soirées différentes garde le même visage,
+ * un invité qui rejoint trois soirées différentes garde le même dé,
  * alors que ses Participant sont trois lignes distinctes.
  */
 export function avatarTraits(name: string): AvatarTraits {
   const seed = avatarSeed(name);
-  const pick = makePicker(seed || "joueur");
-
-  const character = pick(CHARACTERS);
-  const background = pick(AVATAR_BACKGROUNDS);
-  let accessory = pick(ACCESSORIES);
-  const eyes = pick(EYE_STYLES);
-  const sparkle = pick(SPARKLES);
-
-  // Quelques personnages portent déjà quelque chose sur la tête : leur
-  // ajouter un chapeau produit un empilement illisible en vignette.
-  const teteOccupee: readonly Character[] = ["cactus", "fleur", "bombe", "poisson"];
-  if (teteOccupee.includes(character) && accessory !== "noeud") {
-    accessory = "aucun";
-  }
-
   return {
-    background,
-    character,
-    accessory,
-    eyes,
-    sparkle,
-    initial: (name.trim()[0] ?? "?").toUpperCase(),
+    image: pickFrom(seed || "joueur", AVATAR_IMAGES),
+    // Array.from : une lettre accentuée ou un émoji reste entier.
+    initial: (Array.from(name.trim())[0] ?? "?").toUpperCase(),
   };
 }

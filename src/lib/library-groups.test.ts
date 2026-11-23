@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupLibraryGames, initialOf } from "./library-groups";
+import { groupLibraryGames, initialOf, reverseGroups } from "./library-groups";
 import type { PlayStatsByGame } from "./library-filters";
 import type { GameWithNote } from "@/server/games";
 
@@ -89,16 +89,24 @@ describe("groupLibraryGames", () => {
       ({ rating }) as GameWithNote["personalNote"];
     const out = groupLibraryGames(
       [
-        game("a", { personalNote: note(5) }),
-        game("b", { personalNote: note(5) }),
+        game("a", { personalNote: note(10) }),
+        game("b", { personalNote: note(10) }),
         game("c"),
-        game("d", { personalNote: note(3) }),
+        // 3,5 étoiles : rejoint le palier « 3 ».
+        game("d", { personalNote: note(7) }),
       ],
       "note",
       new Map(),
       NOW,
     );
-    expect(labels(out)).toEqual(["★★★★★:a,b", "★★★:d", "Pas encore notés:c"]);
+    expect(labels(out)).toEqual([
+      "Les reliques sacrées:a,b",
+      "Pourquoi pas:d",
+      "En attente du verdict:c",
+    ]);
+    // Le palier accompagne le nom, pour la pastille colorée ; pas de
+    // palier pour les non notés.
+    expect(out.map((g) => g.tier)).toEqual([5, 3, undefined]);
   });
 
   it("bgg : par tranche de note, sans note à la fin", () => {
@@ -127,7 +135,12 @@ describe("groupLibraryGames", () => {
       ["une", { playCount: 1, lastPlayedAt: daysAgo(1) }],
     ]);
     const out = groupLibraryGames(
-      [game("star"), game("une"), game("avant", { playedBefore: true }), game("zero")],
+      [
+        game("star"),
+        game("une"),
+        game("avant", { playedBefore: true }),
+        game("zero"),
+      ],
       "parties",
       stats,
       NOW,
@@ -137,6 +150,29 @@ describe("groupLibraryGames", () => {
       "Une partie:une",
       "Joués avant le journal:avant",
       "Jamais joués:zero",
+    ]);
+  });
+});
+
+describe("reverseGroups", () => {
+  it("retourne les sections et les jeux de chaque section", () => {
+    const groups = groupLibraryGames(
+      [
+        game("a", { durationMax: 20 } as Partial<GameWithNote>),
+        game("b", { durationMax: 25 } as Partial<GameWithNote>),
+        game("c", { durationMax: 90 } as Partial<GameWithNote>),
+      ],
+      "duree",
+      new Map(),
+      NOW,
+    );
+    expect(labels(groups)).toEqual([
+      "30 min ou moins:a,b",
+      "Jusqu'à deux heures:c",
+    ]);
+    expect(labels(reverseGroups(groups))).toEqual([
+      "Jusqu'à deux heures:c",
+      "30 min ou moins:b,a",
     ]);
   });
 });

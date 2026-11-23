@@ -25,6 +25,7 @@ import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   Baby,
+  BookCheck,
   BookOpen,
   Clock,
   Dices,
@@ -33,8 +34,10 @@ import {
   PenLine,
   Puzzle,
   Sparkles,
+  TriangleAlert,
   Users,
 } from "lucide-react";
+import Link from "next/link";
 import type { NightGameCard } from "@/server/nights";
 import { toast } from "sonner";
 
@@ -62,6 +65,7 @@ import {
 } from "@/lib/format-game";
 
 type ToggleResult = { ok: true; voted: boolean } | { ok: false; error: string };
+type KnownResult = { ok: true; known: boolean } | { ok: false; error: string };
 
 type Props = {
   // Forme dérivée de la requête serveur, pas le modèle Game complet :
@@ -88,6 +92,20 @@ type Props = {
     shareCode: string,
     nightGameId: string,
   ) => Promise<ToggleResult>;
+  /** « Qui connaît déjà ? » : les AUTRES invités qui connaissent les règles. */
+  othersWhoKnow: string[];
+  /** L'invité courant fait partie de knownBy. */
+  iKnow: boolean;
+  /** Faux une fois la soirée terminée. */
+  canSayKnown: boolean;
+  toggleKnownAction: (
+    shareCode: string,
+    nightGameId: string,
+  ) => Promise<KnownResult>;
+  /** Pourquoi ce jeu ne se jouera pas au nombre de présents, ou null. */
+  fitWarning: string | null;
+  /** Où réviser ses règles (aide, vidéo, livret), s'il y a de quoi. */
+  rulesHref: string | null;
 };
 
 export function ProposedGameCard({
@@ -101,6 +119,12 @@ export function ProposedGameCard({
   proposedBy,
   isMyProposal,
   toggleVoteAction,
+  othersWhoKnow,
+  iKnow,
+  canSayKnown,
+  toggleKnownAction,
+  fitWarning,
+  rulesHref,
 }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -122,6 +146,28 @@ export function ProposedGameCard({
   // local plutôt que iVoted, pour que le cœur ne rebondisse pas au
   // chargement (votes déjà enregistrés) ni quand on retire son vote.
   const [heartBeats, setHeartBeats] = useState(0);
+
+  // « Je connais les règles » : même principe optimiste que le vote.
+  const [knownPending, startKnown] = useTransition();
+  const [optimisticKnown, applyKnown] = useOptimistic(
+    iKnow,
+    (_current, next: boolean) => next,
+  );
+
+  function handleKnown() {
+    startKnown(async () => {
+      applyKnown(!optimisticKnown);
+      const result = await toggleKnownAction(shareCode, nightGameId);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      router.refresh();
+    });
+  }
+
+  // La liste suit le bouton sans attendre le serveur : « toi » d'abord.
+  const knownNames = [...(optimisticKnown ? ["toi"] : []), ...othersWhoKnow];
 
   const duration = formatDuration(game.durationMin, game.durationMax);
   // Seules les extensions possédées sont signalées (pas la wishlist).
@@ -187,6 +233,57 @@ export function ProposedGameCard({
         {optimistic.voteCount}
       </span>
     </Button>
+  );
+
+  // « Je connais les règles » : un bouton discret sous le vote (ce n'est
+  // pas un choix de jeu, juste un coup de main pour l'hôte), puis qui
+  // connaît déjà. Pressé = coche sapin, comme une case remplie.
+  const knownBlock = (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {canSayKnown ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleKnown();
+          }}
+          disabled={knownPending}
+          aria-pressed={optimisticKnown}
+          className={cn(
+            "gap-1.5",
+            optimisticKnown
+              ? "bg-sapin-50 text-sapin-700 hover:bg-sapin-100 dark:bg-sapin-300/15 dark:text-sapin-300 dark:hover:bg-sapin-300/25"
+              : "text-muted-foreground",
+          )}
+        >
+          <BookCheck className="size-4" aria-hidden />
+          Je connais les règles
+        </Button>
+      ) : null}
+      {knownNames.length > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          Connu de {knownNames.join(", ")}
+        </p>
+      ) : null}
+      {rulesHref ? (
+        <Link
+          href={rulesHref}
+          onClick={(e) => e.stopPropagation()}
+          className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium underline underline-offset-4"
+        >
+          <BookOpen className="size-4" aria-hidden />
+          Réviser les règles
+        </Link>
+      ) : null}
+      {fitWarning ? (
+        <p className="flex w-full items-start gap-1.5 text-xs font-medium text-mustard-800 dark:text-mustard-300">
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          {fitWarning}
+        </p>
+      ) : null}
+    </div>
   );
 
   return (
@@ -294,7 +391,10 @@ export function ProposedGameCard({
           {/* CTA vote pleine largeur. stopPropagation pour ne pas ouvrir
               le Dialog au clic. Le titre HTML transmet la raison quand le
               vote est indisponible (soirée verrouillée, etc.). */}
-          <div className="relative z-10 pt-1">{voteButton}</div>
+          <div className="relative z-10 space-y-2 pt-1">
+            {voteButton}
+            {knownBlock}
+          </div>
         </CardContent>
       </Card>
 
@@ -313,7 +413,7 @@ export function ProposedGameCard({
               />
             </div>
           ) : (
-            <div className="-mx-6 -mt-6 mb-1 flex h-56 w-[calc(100%+3rem)] items-center justify-center rounded-t-xl bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-950 dark:to-mustard-900 dark:text-mustard-300">
+            <div className="-mx-6 -mt-6 mb-1 flex h-56 w-[calc(100%+3rem)] items-center justify-center rounded-t-xl bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-300/15 dark:to-mustard-300/5 dark:text-mustard-300">
               <Dices className="size-16 opacity-60" />
             </div>
           )}
@@ -388,13 +488,13 @@ export function ProposedGameCard({
               icon={Users}
               label="Joueurs"
               value={formatPlayersLong(game.minPlayers, game.maxPlayers)}
-              accent="bg-mustard-100 text-mustard-700 dark:bg-mustard-950 dark:text-mustard-300"
+              accent="bg-mustard-100 text-mustard-700 dark:bg-mustard-300/15 dark:text-mustard-300"
             />
             <StatCard
               icon={Clock}
               label="Durée"
               value={duration ?? "—"}
-              accent="bg-ardoise-100 text-ardoise-700 dark:bg-ardoise-950 dark:text-ardoise-300"
+              accent="bg-ardoise-100 text-ardoise-700 dark:bg-ardoise-300/15 dark:text-ardoise-300"
             />
             <StatCard
               icon={PenLine}
@@ -411,13 +511,13 @@ export function ProposedGameCard({
                   "—"
                 )
               }
-              accent="bg-prune-100 text-prune-700 dark:bg-prune-950 dark:text-prune-300"
+              accent="bg-prune-100 text-prune-700 dark:bg-prune-300/15 dark:text-prune-300"
             />
             <StatCard
               icon={Baby}
               label="Âge"
               value={game.minAge != null ? `${game.minAge}+` : "—"}
-              accent="bg-sapin-100 text-sapin-700 dark:bg-sapin-950 dark:text-sapin-300"
+              accent="bg-sapin-100 text-sapin-700 dark:bg-sapin-300/15 dark:text-sapin-300"
             />
           </div>
 
@@ -446,7 +546,10 @@ export function ProposedGameCard({
 
           {/* CTA vote en footer, même bouton qu'en bas de card pour
               cohérence visuelle et tactile. */}
-          <div className="border-t pt-3">{voteButton}</div>
+          <div className="space-y-2 border-t pt-3">
+            {voteButton}
+            {knownBlock}
+          </div>
         </DialogContent>
       </Dialog>
     </>

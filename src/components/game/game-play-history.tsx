@@ -20,6 +20,7 @@ import {
   History,
   House,
   MapPin,
+  RotateCcw,
   Sparkles,
   Star,
   Trophy,
@@ -27,6 +28,7 @@ import {
   Users,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import {
   DeletePlayButton,
   LogPlayButton,
@@ -88,7 +90,20 @@ export function GamePlayHistory({
           Historique des parties
         </h2>
         {canLog ? (
-          <LogPlayButton gameId={gameId} action={logPlayAction} />
+          <div className="flex flex-wrap justify-end gap-2">
+            {plays.length > 0 ? (
+              // La page de partie reprend d'elle-même les joueurs de la
+              // dernière fois : la revanche n'a besoin de rien de plus.
+              <Link
+                href={`/parties/en-cours?jeu=${gameId}`}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <RotateCcw />
+                Revanche
+              </Link>
+            ) : null}
+            <LogPlayButton gameId={gameId} action={logPlayAction} />
+          </div>
         ) : null}
       </div>
 
@@ -224,7 +239,7 @@ export function GamePlayHistory({
                     {session.winner ? (
                       <Badge
                         variant="secondary"
-                        className="gap-1 bg-mustard-50 font-normal text-mustard-700 dark:bg-mustard-950 dark:text-mustard-300"
+                        className="gap-1 bg-mustard-50 font-normal text-mustard-700 dark:bg-mustard-300/15 dark:text-mustard-300"
                       >
                         <Trophy className="size-3" />
                         {session.winner.name}
@@ -239,7 +254,7 @@ export function GamePlayHistory({
                           className={cn(
                             "gap-1 font-normal",
                             isWinner &&
-                              "bg-mustard-50 text-mustard-700 dark:bg-mustard-950 dark:text-mustard-300",
+                              "bg-mustard-50 text-mustard-700 dark:bg-mustard-300/15 dark:text-mustard-300",
                           )}
                         >
                           {s.participantName}

@@ -152,7 +152,7 @@ export function GuestProposeGameDialog({
   // confirmation avec un bouton "Retirer" — pas de Dialog nécessaire.
   if (myProposal) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-sapin-200 bg-sapin-50 px-4 py-3 text-sm dark:border-sapin-900 dark:bg-sapin-950">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-sapin-200 bg-sapin-50 px-4 py-3 text-sm dark:border-sapin-300/35 dark:bg-sapin-300/15">
         <p className="flex items-center gap-2 text-sapin-900 dark:text-sapin-200">
           <Sparkles className="size-4 shrink-0" />
           <span>
@@ -167,7 +167,7 @@ export function GuestProposeGameDialog({
           size="sm"
           onClick={handleUnpropose}
           disabled={isPending || !canPropose}
-          className="text-sapin-900 hover:bg-sapin-100 dark:text-sapin-200 dark:hover:bg-sapin-900"
+          className="text-sapin-900 hover:bg-sapin-100 dark:text-sapin-200 dark:hover:bg-sapin-300/25"
         >
           {isPending ? (
             <Loader2 className="animate-spin" />
@@ -267,7 +267,7 @@ export function GuestProposeGameDialog({
                         className="size-14 shrink-0 rounded-md object-cover"
                       />
                     ) : (
-                      <div className="flex size-14 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-950 dark:to-mustard-900 dark:text-mustard-300">
+                      <div className="flex size-14 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-300/15 dark:to-mustard-300/5 dark:text-mustard-300">
                         <Dices className="size-6 opacity-60" />
                       </div>
                     )}

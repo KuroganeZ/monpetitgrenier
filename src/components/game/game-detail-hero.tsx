@@ -1,5 +1,7 @@
-// Hero de la fiche jeu : image floutée en fond, boîte nette, titre,
-// statuts, pitch, ligne mémoire, actions principales, badges de rebond.
+// Hero de la fiche jeu : la boîte en grand dans son cadre de papier, le
+// nom en capitales géantes, puis statuts, pitch, ligne mémoire, actions
+// principales et badges de rebond. Tout est aligné à gauche, comme une
+// affiche ; l'ancien fond flouté et le texte centré ont disparu.
 //
 // Reste TOUJOURS visible, quel que soit l'onglet actif : c'est la réponse
 // à « je suis sur quel jeu ? ». Changer d'onglet sans repère d'identité
@@ -14,7 +16,6 @@ import {
   BookmarkPlus,
   Clock,
   Dices,
-  ExternalLink,
   Handshake,
   Puzzle,
   Trophy,
@@ -24,7 +25,10 @@ import { Badge } from "@/components/ui/badge";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { TagBadge } from "@/components/game/tag-badge";
+import { formatPrice } from "@/lib/format-game";
+import { isFavorite } from "@/lib/rating";
 import { formatLoanAge, loanAge } from "@/lib/loans";
+import { WISH_PRIORITY_LABELS } from "@/lib/wishes";
 import type { GameWithNote } from "@/server/games";
 
 type Props = {
@@ -69,59 +73,81 @@ export function GameDetailHero({
   // Jamais sorti : ni partie au journal, ni « déjà joué avant ». Sans
   // objet pour un jeu de la wishlist, qu'on n'a pas encore.
   const neverPlayed = !game.wishlist && totalPlayed === 0 && !game.playedBefore;
+  // Envie : sa priorité et le prix repéré, choses du propriétaire.
+  const wishPriority = game.wishlist ? game.personalNote?.wishPriority : null;
+  const wishPrice = game.wishlist ? game.personalNote?.priceCents : null;
   // Prêt en cours : affaire du propriétaire, pas des invités.
   const loan = showLibraryLinks ? game.loans[0] : undefined;
   const coverSrc = game.imageUrl ?? game.thumbnailUrl;
-  // Même `sizes` pour le fond flou et la boîte nette : une seule image
-  // téléchargée, via l'optimiseur (l'original BGG pèse souvent 1 à 3 Mo).
-  const coverSizes = "(min-width: 640px) 224px, 176px";
+  // Via l'optimiseur : l'original BGG pèse souvent 1 à 3 Mo.
+  const coverSizes = "(min-width: 640px) 288px, 256px";
+  // Coup de cœur (5 étoiles) : ma note, donc jamais côté invité.
+  const favorite =
+    showLibraryLinks &&
+    !game.wishlist &&
+    isFavorite(game.personalNote?.rating);
 
   return (
-    <section className="animate-fade-up relative -mx-4 overflow-hidden border-y bg-muted sm:mx-0 sm:rounded-2xl sm:border">
-      {/* Fond : la même image floutée + dégradé vers le fond de page —
-          immersif sans nuire à la lisibilité du texte. */}
-      {coverSrc ? (
-        <GameImage
-          imageUrl={game.imageUrl}
-          thumbnailUrl={game.thumbnailUrl}
-          sizes={coverSizes}
-          className="scale-110 opacity-40 blur-2xl"
-        />
-      ) : null}
-      <div className="absolute inset-0 bg-gradient-to-b from-background/30 via-background/70 to-background" />
+    <section className="animate-fade-up relative">
       {actionsSlot}
-      <div className="relative flex flex-col items-center gap-5 p-5 pt-12 sm:flex-row sm:items-end sm:gap-8 sm:p-8 sm:pt-14">
-        {/* La boîte entière, posée comme sur l'étagère : carrée, sans
-            rogner une boîte en largeur (l'ancien cadre 4:3 coupait son
-            titre). */}
-        <div className="relative aspect-square w-44 max-w-full shrink-0 overflow-hidden rounded-md bg-muted shadow-box ring-1 ring-foreground/10 sm:w-56">
-          {coverSrc ? (
-            <GameImage
-              imageUrl={game.imageUrl}
-              thumbnailUrl={game.thumbnailUrl}
-              sizes={coverSizes}
-              fit="contain"
-            />
-          ) : (
-            <GamePlaceholder name={game.name} className="size-full" />
-          )}
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:gap-8">
+        {/* La boîte entière, carrée, sans rogner une boîte en largeur,
+            dans le même cadre de papier que les cartes de la ludothèque.
+            Elle laisse à sa droite la place du menu « ⋯ ». */}
+        <div className="relative w-64 max-w-[calc(100%-3.5rem)] shrink-0 sm:w-72">
+          <div className="rounded-2xl border border-paper-edge bg-paper p-2 shadow-[0_4px_0_var(--paper-shadow)]">
+            <div className="relative aspect-square overflow-hidden rounded-xl bg-paper-tint">
+              {coverSrc ? (
+                <GameImage
+                  imageUrl={game.imageUrl}
+                  thumbnailUrl={game.thumbnailUrl}
+                  sizes={coverSizes}
+                  fit="contain"
+                />
+              ) : (
+                <GamePlaceholder name={game.name} className="size-full" />
+              )}
+            </div>
+          </div>
+          {favorite ? (
+            // Collé de travers et débordant du cadre, comme une étiquette
+            // de vidéoclub.
+            <span className="absolute top-5 -left-2 -rotate-[4deg] bg-mustard-300 px-2.5 py-1 font-heading text-sm font-extrabold tracking-wide text-paper-foreground shadow-sm">
+              Coup de cœur
+            </span>
+          ) : null}
         </div>
         {/* Identité */}
-        <div className="min-w-0 flex-1 space-y-2.5 text-center sm:text-left">
-          <h1 className="text-display font-semibold tracking-tight">
-            {game.name}
-          </h1>
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="space-y-1.5">
+            <h1 className="text-display">{game.name}</h1>
+            {game.publisher || game.designer ? (
+              <p className="text-sm text-muted-foreground">
+                {game.designer ? <>de {game.designer}</> : null}
+                {game.designer && game.publisher ? " · " : null}
+                {game.publisher ? <>{game.publisher}</> : null}
+              </p>
+            ) : null}
+          </div>
           {/* Statuts : une étiquette par fait, icône + libellé. */}
           {(showLibraryLinks && game.wishlist) ||
           loan ||
           neverPlayed ||
           game.parentGame ||
           game.extensions.length > 0 ? (
-            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:justify-start">
+            <div className="flex flex-wrap items-center gap-1.5">
               {showLibraryLinks && game.wishlist ? (
                 <Badge variant="wish">
                   <BookmarkPlus aria-hidden />
                   Wishlist
+                  {wishPriority
+                    ? ` · ${WISH_PRIORITY_LABELS[wishPriority]}`
+                    : null}
+                </Badge>
+              ) : null}
+              {showLibraryLinks && wishPrice != null ? (
+                <Badge variant="outline" className="rounded-sm tabular-nums">
+                  Prix repéré ~{formatPrice(wishPrice)}
                 </Badge>
               ) : null}
               {loan ? (
@@ -171,7 +197,7 @@ export function GameDetailHero({
 
           {/* Pitch de l'aide en exergue — la phrase qui donne envie. */}
           {pitch ? (
-            <p className="font-heading text-lg italic leading-snug text-foreground/80">
+            <p className="text-lg italic leading-snug text-foreground/80">
               « {pitch} »
             </p>
           ) : null}
@@ -183,7 +209,7 @@ export function GameDetailHero({
             <Link
               href={historyHref}
               scroll={false}
-              className="inline-flex flex-wrap items-center justify-center gap-1.5 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:justify-start"
+              className="inline-flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
             >
               <Trophy className="size-4 text-mustard-600" />
               Joué {totalPlayed} fois
@@ -202,30 +228,24 @@ export function GameDetailHero({
             <Link
               href={historyHref}
               scroll={false}
-              className="inline-flex flex-wrap items-center justify-center gap-1.5 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:justify-start"
+              className="inline-flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
             >
               <Trophy className="size-4 text-mustard-600" />
               Déjà joué, avant le journal
             </Link>
           ) : null}
 
-          {game.publisher || game.designer ? (
-            <p className="text-sm text-muted-foreground">
-              {game.designer ? <>par {game.designer}</> : null}
-              {game.designer && game.publisher ? " · " : null}
-              {game.publisher ? <>{game.publisher}</> : null}
-            </p>
-          ) : null}
-
           {primaryActions ? (
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-1 sm:justify-start">
+            <div className="flex flex-wrap items-center gap-2 pt-1">
               {primaryActions}
             </div>
           ) : null}
           {/* Badges : tags (cliquables → ludothèque filtrée),
-              chips de rebond (joueurs / durée), source. La fiche devient
+              chips de rebond (joueurs / durée), source. Les chips de rebond
+              disent « Autres jeux… » : sans ça, elles semblaient répéter
+              la bande de chiffres juste en dessous. La fiche devient
               un point de départ, pas un cul-de-sac. */}
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 sm:justify-start">
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             {game.types.map((t) =>
               showLibraryLinks ? (
                 <Link
@@ -248,7 +268,7 @@ export function GameDetailHero({
                   className="inline-flex items-center gap-1 rounded-full border border-input bg-background px-2.5 py-0.5 text-xs font-normal text-muted-foreground transition hover:bg-muted hover:text-foreground"
                 >
                   <Users className="size-3" />
-                  Jouable à {game.maxPlayers}
+                  Autres jeux à {game.maxPlayers}
                 </Link>
                 {game.durationMax != null || game.durationMin != null
                   ? (() => {
@@ -261,24 +281,15 @@ export function GameDetailHero({
                           title={`Voir les jeux en ${bucket} min ou moins`}
                           className="inline-flex items-center gap-1 rounded-full border border-input bg-background px-2.5 py-0.5 text-xs font-normal text-muted-foreground transition hover:bg-muted hover:text-foreground"
                         >
-                          <Clock className="size-3" />≤ {bucket} min
+                          <Clock className="size-3" />
+                          Autres en {bucket} min max
                         </Link>
                       );
                     })()
                   : null}
               </>
             ) : null}
-            {game.source === "BGG" && game.bggId ? (
-              <a
-                href={`https://boardgamegeek.com/boardgame/${game.bggId}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-full border border-input bg-background px-2.5 py-0.5 text-xs font-normal text-muted-foreground transition hover:bg-muted hover:text-foreground"
-              >
-                BGG
-                <ExternalLink className="size-3" />
-              </a>
-            ) : null}
+            {/* La fiche BGG est dans la fiche étiquetée, ligne « BoardGameGeek ». */}
             {showLibraryLinks && game.source === "MANUAL" ? (
               <Badge variant="outline" className="font-normal">
                 Saisie manuelle

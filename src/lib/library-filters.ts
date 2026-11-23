@@ -12,21 +12,37 @@ import type { GameWithNote } from "@/server/games";
 
 /**
  * Ordres d'affichage de la bibliothèque.
- *   - nom      : alphabétique (défaut, ordre déjà rendu par listGames)
+ *   - note     : mes préférés d'abord (défaut)
+ *   - nom      : alphabétique (ordre déjà rendu par listGames)
  *   - dormance : les oubliés d'abord (jamais sortis, puis joués « avant
  *                le journal », puis du plus ancien au plus récent)
- *   - note     : mes préférés d'abord
  *   - bgg      : les mieux notés sur BoardGameGeek d'abord
  *   - parties  : les plus joués d'abord
+ * Et ceux qu'on obtient en cliquant sur une colonne du tableau :
+ *   - joueurs, duree, complexite, age : du plus petit au plus grand
+ *   - prix : du plus cher au moins cher
+ *   - rangement : par lieu de rangement, dans l'ordre alphabétique
  */
 export const LIBRARY_SORTS = [
+  "note",
   "nom",
   "dormance",
-  "note",
   "bgg",
   "parties",
+  "joueurs",
+  "duree",
+  "complexite",
+  "age",
+  "prix",
+  "rangement",
 ] as const;
 export type LibrarySort = (typeof LIBRARY_SORTS)[number];
+
+/**
+ * Le tri à l'ouverture de la ludothèque : on retrouve ses préférés tout
+ * de suite, plutôt qu'un répertoire alphabétique. Omis de l'adresse.
+ */
+export const DEFAULT_LIBRARY_SORT: LibrarySort = "note";
 
 /** Agrégats du journal utilisés par les tris (cf. getPlayAggregates). */
 export type PlayStatsByGame = Map<
@@ -36,7 +52,7 @@ export type PlayStatsByGame = Map<
 
 /** Valeurs des filtres + état d'affichage de la bibliothèque/wishlist. */
 export type LibraryFilterValues = {
-  /** Recherche texte (nom, description, éditeur, designer). */
+  /** Recherche texte (nom, description, éditeur, designer, rangement). */
   q: string;
   /** Nombre de joueurs cible — match si minPlayers ≤ N ≤ maxPlayers. */
   players: number | null;
@@ -44,19 +60,39 @@ export type LibraryFilterValues = {
   maxDuration: number | null;
   /** Complexité max — match si complexity ≤ N. */
   maxComplexity: number | null;
-  /** Note perso minimale (1..5) — match si personalNote.rating ≥ N. */
+  /**
+   * Complexité min — match si complexity ≥ N. Posé par les envies de
+   * l'accueil (« Envie de réfléchir »), pas par le panneau « Filtres » :
+   * il se retire par sa pastille.
+   */
+  minComplexity: number | null;
+  /**
+   * Note perso minimale, en étoiles entières (1..5) — match si la note,
+   * stockée en demi-étoiles, vaut au moins N étoiles (rating ≥ 2N).
+   */
   minRating: number | null;
   /**
    * Tags requis (AND). Un jeu match si TOUS les tags cochés sont présents
    * sur le jeu. Plus restrictif que OR mais plus précis pour cibler.
    */
   typeIds: string[];
+  /**
+   * Avec une durée max ou une complexité max : écarte les jeux dont on ne
+   * connaît pas la durée ou la complexité (sans lui, ils passent : pas
+   * d'info, pas d'exclusion). Posé par les envies de l'accueil, pour que
+   * « En 30 min » ne promette que des jeux qui tiennent en 30 minutes.
+   */
+  knownOnly: boolean;
+  /** Seulement les fiches à compléter : sans durée ou sans complexité. */
+  incomplete: boolean;
   /** Si true, masque les jeux dont parentGame != null (les extensions). */
   hideExtensions: boolean;
-  /** Mode d'affichage. "grid" par défaut, "table" pour la vue dense. */
+  /** Mode d'affichage. "table" par défaut, "grid" pour les couvertures. */
   view: "grid" | "table";
-  /** Ordre d'affichage. "nom" par défaut. */
+  /** Ordre d'affichage. DEFAULT_LIBRARY_SORT (« note ») par défaut. */
   sort: LibrarySort;
+  /** Le même tri, à l'envers (second clic sur une colonne). */
+  reverse: boolean;
   /**
    * "all" (défaut), "owned" (en collection), "wishlist" (souhaité).
    * Piloté par le segment Tout / Collection / Wishlist de /library.
@@ -92,7 +128,7 @@ function readSortParam(v: string | string[] | undefined): LibrarySort {
   return typeof v === "string" &&
     (LIBRARY_SORTS as readonly string[]).includes(v)
     ? (v as LibrarySort)
-    : "nom";
+    : DEFAULT_LIBRARY_SORT;
 }
 
 function readStatusParam(
@@ -101,14 +137,10 @@ function readStatusParam(
   return v === "owned" || v === "wishlist" ? v : "all";
 }
 
-function readViewParam(
-  v: string | string[] | undefined,
-): "grid" | "table" {
-  // Les couvertures par défaut : la ludothèque est l'accueil de l'app, et
-  // ce sont les boîtes qui la rendent vivante. La liste dense reste à un
-  // toucher, pour faire l'inventaire. (Avant, la liste était le défaut :
-  // l'app s'ouvrait sans une seule image.)
-  return v === "table" ? "table" : "grid";
+function readViewParam(v: string | string[] | undefined): "grid" | "table" {
+  // Le tableau par défaut : on y trie d'un clic sur une colonne, et il
+  // montre plus de jeux à la fois. Les couvertures restent à un toucher.
+  return v === "grid" ? "grid" : "table";
 }
 
 /**
@@ -123,11 +155,15 @@ export function parseLibraryFilters(
     players: readNumberParam(sp.players),
     maxDuration: readNumberParam(sp.maxDuration),
     maxComplexity: readNumberParam(sp.maxComplexity),
+    minComplexity: readNumberParam(sp.minComplexity),
     minRating: readNumberParam(sp.minRating),
     typeIds: readStringListParam(sp.tags),
+    knownOnly: readBoolParam(sp.connus),
+    incomplete: readBoolParam(sp.incomplet),
     hideExtensions: readBoolParam(sp.hideExt),
     view: readViewParam(sp.view),
     sort: readSortParam(sp.sort),
+    reverse: sp.ordre === "inverse",
     status: readStatusParam(sp.status),
   };
 }
@@ -142,6 +178,8 @@ export type FilterableGame = {
   description?: string | null;
   publisher?: string | null;
   designer?: string | null;
+  /** Lieu de rangement : chercher « salon » trouve ce qui y est rangé. */
+  storageLocation?: string | null;
   wishlist: boolean;
   minPlayers: number;
   maxPlayers: number;
@@ -152,6 +190,13 @@ export type FilterableGame = {
   types: { id: string }[];
   parentGame: { id: string } | null;
 };
+
+/** Une fiche à compléter : sans durée ou sans complexité. */
+export function isIncomplete(
+  g: Pick<FilterableGame, "durationMin" | "durationMax" | "complexity">,
+): boolean {
+  return (g.durationMax ?? g.durationMin) == null || g.complexity == null;
+}
 
 /**
  * Applique les filtres à une liste de jeux. Filtrage AND : un jeu doit
@@ -176,7 +221,13 @@ export function applyLibraryFilters<G extends FilterableGame>(
     // pour gain marginal sur une biblio FR de jeux étiquetés "à la main").
     if (f.q) {
       const needle = f.q.toLowerCase();
-      const haystack = [g.name, g.description, g.publisher, g.designer]
+      const haystack = [
+        g.name,
+        g.description,
+        g.publisher,
+        g.designer,
+        g.storageLocation,
+      ]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
@@ -187,19 +238,28 @@ export function applyLibraryFilters<G extends FilterableGame>(
     }
     if (f.maxDuration != null) {
       // On regarde la durée max (ou min si max absent). Si les deux sont
-      // absents, on garde le jeu (pas d'info, pas d'exclusion).
+      // absents, on garde le jeu (pas d'info, pas d'exclusion) — sauf
+      // avec knownOnly, qui ne garde que ce dont on est sûr.
       const dur = g.durationMax ?? g.durationMin;
-      if (dur != null && dur > f.maxDuration) return false;
+      if (dur == null ? f.knownOnly : dur > f.maxDuration) return false;
     }
     if (f.maxComplexity != null) {
-      if (g.complexity != null && g.complexity > f.maxComplexity) return false;
+      if (g.complexity == null ? f.knownOnly : g.complexity > f.maxComplexity) {
+        return false;
+      }
+    }
+    if (f.incomplete && !isIncomplete(g)) return false;
+    if (f.minComplexity != null) {
+      // Sans complexité connue = exclu : demander un jeu « costaud » veut
+      // dire « ceux dont on sait qu'ils le sont » (comme pour la note).
+      if (g.complexity == null || g.complexity < f.minComplexity) return false;
     }
     if (f.minRating != null) {
       // Pas de note = exclu quand on filtre par note (contrairement aux
       // filtres de compatibilité où l'absence d'info n'exclut pas) :
       // demander « mes 4★+ » veut dire « ceux que j'ai notés 4 ou 5 ».
       const rating = g.personalNote?.rating;
-      if (rating == null || rating < f.minRating) return false;
+      if (rating == null || rating < f.minRating * 2) return false;
     }
     if (f.typeIds.length > 0) {
       // AND : tous les tags requis doivent être présents sur le jeu.
@@ -223,6 +283,10 @@ export function applyLibraryFilters<G extends FilterableGame>(
  *
  * Départage systématique par nom : sans lui, deux jeux à égalité (même
  * note, jamais joués…) s'afficheraient dans un ordre instable.
+ *
+ * "note" départage d'abord par nombre de parties : à note égale, le jeu
+ * qu'on sort le plus est sans doute celui qu'on préfère. Les non notés
+ * restent en ordre alphabétique, pour s'y retrouver.
  */
 export function sortLibraryGames(
   games: GameWithNote[],
@@ -249,11 +313,53 @@ export function sortLibraryGames(
       return diff !== 0 ? diff : byName(a, b);
     }
 
+    if (sort === "joueurs") {
+      return (
+        a.minPlayers - b.minPlayers ||
+        a.maxPlayers - b.maxPlayers ||
+        byName(a, b)
+      );
+    }
+
+    if (sort === "duree") {
+      const diff = ascending(duration(a), duration(b));
+      return diff !== 0 ? diff : byName(a, b);
+    }
+
+    if (sort === "complexite") {
+      const diff = ascending(a.complexity, b.complexity);
+      return diff !== 0 ? diff : byName(a, b);
+    }
+
+    if (sort === "age") {
+      const diff = ascending(a.minAge, b.minAge);
+      return diff !== 0 ? diff : byName(a, b);
+    }
+
+    if (sort === "prix") {
+      const pa = a.personalNote?.priceCents ?? -1;
+      const pb = b.personalNote?.priceCents ?? -1;
+      return pb - pa || byName(a, b);
+    }
+
+    if (sort === "rangement") {
+      // Sans rangement en dernier.
+      const la = a.storageLocation ?? "\uffff";
+      const lb = b.storageLocation ?? "\uffff";
+      return la.localeCompare(lb, "fr") || byName(a, b);
+    }
+
     if (sort === "note") {
       // Non notés en dernier (-1), pas mélangés aux 1★.
-      const diff =
-        (b.personalNote?.rating ?? -1) - (a.personalNote?.rating ?? -1);
-      return diff !== 0 ? diff : byName(a, b);
+      const ra = a.personalNote?.rating ?? null;
+      const rb = b.personalNote?.rating ?? null;
+      const diff = (rb ?? -1) - (ra ?? -1);
+      if (diff !== 0) return diff;
+      if (ra != null) {
+        const plays = (sb?.playCount ?? 0) - (sa?.playCount ?? 0);
+        if (plays !== 0) return plays;
+      }
+      return byName(a, b);
     }
 
     // dormance : jamais sortis d'abord, puis les jeux joués « avant le
@@ -268,6 +374,19 @@ export function sortLibraryGames(
     }
     return byName(a, b);
   });
+}
+
+/** Durée de référence d'un jeu : la plus longue annoncée. */
+function duration(game: GameWithNote): number | null {
+  return game.durationMax ?? game.durationMin;
+}
+
+/** Ordre croissant, les valeurs inconnues en dernier. */
+function ascending(a: number | null, b: number | null): number {
+  if (a == null && b == null) return 0;
+  if (a == null) return 1;
+  if (b == null) return -1;
+  return a - b;
 }
 
 /** 0 = jamais sorti, 1 = déjà joué sans date, 2 = dernière partie datée. */
@@ -298,16 +417,19 @@ export function hasActiveFilters(f: LibraryFilterValues): boolean {
     f.players != null ||
     f.maxDuration != null ||
     f.maxComplexity != null ||
+    f.minComplexity != null ||
     f.minRating != null ||
     f.typeIds.length > 0 ||
+    f.incomplete ||
     f.hideExtensions
   );
 }
 
 /**
  * Les filtres réglés dans le panneau, remis à zéro : il ne reste que la
- * recherche et le segment Tout / Collection / Wishlist. Les jeux qui
- * passent ce premier tri sont ceux que le panneau compte.
+ * recherche, le segment Tout / Collection / Wishlist et la complexité
+ * minimale (que le panneau ne règle pas). Les jeux qui passent ce premier
+ * tri sont ceux que le panneau compte.
  */
 export function withoutPanelFilters(
   f: LibraryFilterValues,
@@ -351,23 +473,30 @@ export function toFilterFacets(games: FilterableGame[]): FilterFacet[] {
 
 /**
  * L'adresse de la ludothèque pour ces filtres. Les valeurs par défaut
- * (tri par nom, grille, tout) sont omises, comme le fait la barre de
+ * (tri « Mes préférés », tableau, tout) sont omises, comme le fait la barre de
  * filtres : une même vue a toujours la même adresse.
  */
-export function libraryHref(f: LibraryFilterValues, path = "/"): string {
+export function libraryHref(f: LibraryFilterValues): string {
   const sp = new URLSearchParams();
   if (f.q) sp.set("q", f.q);
   if (f.players != null) sp.set("players", String(f.players));
   if (f.maxDuration != null) sp.set("maxDuration", String(f.maxDuration));
   if (f.maxComplexity != null) sp.set("maxComplexity", String(f.maxComplexity));
+  if (f.minComplexity != null) sp.set("minComplexity", String(f.minComplexity));
   if (f.minRating != null) sp.set("minRating", String(f.minRating));
   if (f.typeIds.length > 0) sp.set("tags", f.typeIds.join(","));
+  // Sans durée max ni complexité max, « connus » ne change rien : omis.
+  if (f.knownOnly && (f.maxDuration != null || f.maxComplexity != null)) {
+    sp.set("connus", "1");
+  }
+  if (f.incomplete) sp.set("incomplet", "1");
   if (f.hideExtensions) sp.set("hideExt", "1");
-  if (f.sort !== "nom") sp.set("sort", f.sort);
-  if (f.view !== "grid") sp.set("view", f.view);
+  if (f.sort !== DEFAULT_LIBRARY_SORT) sp.set("sort", f.sort);
+  if (f.reverse) sp.set("ordre", "inverse");
+  if (f.view !== "table") sp.set("view", f.view);
   if (f.status !== "all") sp.set("status", f.status);
   const qs = sp.toString();
-  return qs ? `${path}?${qs}` : path;
+  return qs ? `/?${qs}` : "/";
 }
 
 /** Un filtre actif, son libellé, et les filtres une fois retiré. */
@@ -387,7 +516,8 @@ export function describeActiveFilters(
   tags: { id: string; name: string; emoji: string | null }[],
 ): ActiveFilter[] {
   const out: ActiveFilter[] = [];
-  if (f.q) out.push({ key: "q", label: `« ${f.q} »`, without: { ...f, q: "" } });
+  if (f.q)
+    out.push({ key: "q", label: `« ${f.q} »`, without: { ...f, q: "" } });
   if (f.players != null) {
     out.push({
       key: "players",
@@ -409,6 +539,13 @@ export function describeActiveFilters(
       without: { ...f, maxComplexity: null },
     });
   }
+  if (f.minComplexity != null) {
+    out.push({
+      key: "minComplexity",
+      label: `Complexité ≥ ${f.minComplexity.toLocaleString("fr-FR")}`,
+      without: { ...f, minComplexity: null },
+    });
+  }
   if (f.minRating != null) {
     out.push({
       key: "minRating",
@@ -423,6 +560,13 @@ export function describeActiveFilters(
       key: `tag-${id}`,
       label: `${tag.emoji ? `${tag.emoji} ` : ""}${tag.name}`,
       without: { ...f, typeIds: f.typeIds.filter((t) => t !== id) },
+    });
+  }
+  if (f.incomplete) {
+    out.push({
+      key: "incomplete",
+      label: "Fiches à compléter",
+      without: { ...f, incomplete: false },
     });
   }
   if (f.hideExtensions) {

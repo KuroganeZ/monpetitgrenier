@@ -139,6 +139,9 @@ function detailsXml(): string {
         <link type="boardgamedesigner" id="11" value="Klaus Teuber" />
         <link type="boardgamepublisher" id="93" value="KOSMOS" />
         <link type="boardgamecategory" id="1" value="Negotiation" />
+        <link type="boardgamecategory" id="2" value="Economic" />
+        <link type="boardgamemechanic" id="3" value="Trading" />
+        <link type="boardgamemechanic" id="4" value="Dice Rolling" />
         <yearpublished value="1995" />
         <statistics>
           <ratings>
@@ -163,6 +166,7 @@ describe("parseDetailsXml", () => {
       isExpansion: false,
       usersRated: 120000,
       bggRating: 7.1,
+      bestPlayers: [],
       description: "Build settlements & roads.\nTrade resources.",
       imageUrl: "https://example.com/catan.jpg",
       thumbnailUrl: "https://example.com/catan-thumb.jpg",
@@ -174,6 +178,8 @@ describe("parseDetailsXml", () => {
       complexity: 2.31,
       publisher: "KOSMOS",
       designer: "Klaus Teuber",
+      categories: ["Negotiation", "Economic"],
+      mechanics: ["Trading", "Dice Rolling"],
     });
   });
 
@@ -292,9 +298,9 @@ describe("decodeHtmlEntities", () => {
   });
 
   it("décode les entités nommées courantes", () => {
-    expect(decodeHtmlEntities("&laquo;&nbsp;Oui&nbsp;&raquo; &mdash; caf&eacute;")).toBe(
-      "« Oui » — café",
-    );
+    expect(
+      decodeHtmlEntities("&laquo;&nbsp;Oui&nbsp;&raquo; &mdash; caf&eacute;"),
+    ).toBe("« Oui » — café");
   });
 
   // Les descriptions BGG sont échappées deux fois : le XML donne
@@ -305,9 +311,9 @@ describe("decodeHtmlEntities", () => {
   });
 
   it("répare un nom UTF-8 lu comme du Latin-1", () => {
-    expect(decodeHtmlEntities("Les Aventuriers du Rail &#195;&#169;dition")).toBe(
-      "Les Aventuriers du Rail édition",
-    );
+    expect(
+      decodeHtmlEntities("Les Aventuriers du Rail &#195;&#169;dition"),
+    ).toBe("Les Aventuriers du Rail édition");
     expect(decodeHtmlEntities("CafÃ© Express")).toBe("Café Express");
   });
 
@@ -419,5 +425,56 @@ describe("parseDetailsXmlMany", () => {
     </item></items>`;
     expect(parseDetailsXmlMany(single)).toHaveLength(1);
     expect(parseDetailsXmlMany(`<items></items>`)).toEqual([]);
+  });
+});
+
+describe("sondage du nombre de joueurs", () => {
+  const row = (players: string, best: number, reco: number, not: number) => `
+    <results numplayers="${players}">
+      <result value="Best" numvotes="${best}" />
+      <result value="Recommended" numvotes="${reco}" />
+      <result value="Not Recommended" numvotes="${not}" />
+    </results>`;
+
+  const xml = (rows: string, totalVotes = 120) => `
+    <items>
+      <item type="boardgame" id="42">
+        <name type="primary" value="Exemple" />
+        <minplayers value="2" />
+        <maxplayers value="5" />
+        <poll name="suggested_playerage" title="Age" totalvotes="9"></poll>
+        <poll name="suggested_numplayers" title="Players" totalvotes="${totalVotes}">
+          ${rows}
+        </poll>
+      </item>
+    </items>`;
+
+  it("retient les nombres où « Best » arrive devant", () => {
+    const rows =
+      row("1", 90, 1, 1) +
+      row("2", 5, 30, 40) +
+      row("3", 60, 20, 2) +
+      row("4", 70, 25, 3) +
+      row("5", 10, 50, 20) +
+      row("5+", 80, 1, 1);
+    expect(parseDetailsXml(xml(rows), 42)?.bestPlayers).toEqual([3, 4]);
+  });
+
+  it("ne retient pas une égalité", () => {
+    expect(parseDetailsXml(xml(row("3", 20, 20, 2)), 42)?.bestPlayers).toEqual(
+      [],
+    );
+  });
+
+  it("ignore un sondage trop peu voté", () => {
+    expect(parseDetailsXml(xml(row("3", 3, 0, 0), 3), 42)?.bestPlayers).toEqual(
+      [],
+    );
+  });
+
+  it("reste vide sans sondage", () => {
+    const noPoll = `<items><item type="boardgame" id="42">
+      <name type="primary" value="Exemple" /></item></items>`;
+    expect(parseDetailsXml(noPoll, 42)?.bestPlayers).toEqual([]);
   });
 });

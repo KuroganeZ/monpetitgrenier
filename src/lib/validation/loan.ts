@@ -29,3 +29,11 @@ export const lendGameSchema = z.object({
 });
 
 export type LendGameInput = z.infer<typeof lendGameSchema>;
+
+/** « Rendu », avec ce qu'on a remarqué au retour, facultatif. */
+export const returnLoanSchema = z.object({
+  loanId: z.string().min(1),
+  note: z.string().trim().max(200, "200 caractères maximum"),
+});
+
+export const loanIdSchema = z.string().min(1);

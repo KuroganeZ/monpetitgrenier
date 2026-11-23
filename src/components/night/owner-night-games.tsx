@@ -13,6 +13,7 @@ import type { NightGame } from "@prisma/client";
 import type { AvailableGame, NightGameCard } from "@/server/nights";
 import Link from "next/link";
 import {
+  BookCheck,
   BookOpen,
   Check,
   Circle,
@@ -62,6 +63,8 @@ type ActionResult = { ok: true } | { ok: false; error: string };
 type NightGameWithVotes = NightGame & {
   game: NightGameCard;
   votes: Array<{ participantId: string }>;
+  // « Qui connaît déjà ? » : invités qui connaissent les règles.
+  knownBy: Array<{ participant: { id: string; name: string } }>;
   // Si non-null, le jeu a été proposé par un invité (pas l'owner). Sert
   // à afficher "Proposé par X" sur la card côté owner. Reflète le champ
   // ajouté côté DB par la migration "add_guest_proposed_games".
@@ -398,7 +401,7 @@ export function OwnerNightGames({
                     {ng.wasPlayed ? (
                       <Badge
                         variant="secondary"
-                        className="gap-1 bg-sapin-50 font-normal text-sapin-700 dark:bg-sapin-950 dark:text-sapin-300"
+                        className="gap-1 bg-sapin-50 font-normal text-sapin-700 dark:bg-sapin-300/15 dark:text-sapin-300"
                       >
                         <Check className="size-3" />
                         Joué
@@ -420,7 +423,7 @@ export function OwnerNightGames({
                     ) : null}
                     <Badge
                       variant="secondary"
-                      className="gap-1 font-normal text-vermillon-700"
+                      className="gap-1 font-normal text-vermillon-700 dark:text-vermillon-300"
                     >
                       <Heart className="size-3 fill-vermillon-500 text-vermillon-500" />
                       {ng.votes.length}
@@ -432,6 +435,20 @@ export function OwnerNightGames({
                       />
                     ) : null}
                   </div>
+                  {/* Qui pourra aider à expliquer : dit par les invités
+                      eux-mêmes (« Je connais les règles »). */}
+                  {ng.knownBy.length > 0 ? (
+                    <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                      <BookCheck
+                        className="mt-px size-3.5 shrink-0 text-sapin-600 dark:text-sapin-400"
+                        aria-hidden
+                      />
+                      <span>
+                        Connu de{" "}
+                        {ng.knownBy.map((k) => k.participant.name).join(", ")}
+                      </span>
+                    </p>
+                  ) : null}
                   {hasStarted ? (
                     <div className="flex flex-wrap gap-2">
                       <Button
@@ -443,7 +460,7 @@ export function OwnerNightGames({
                         className={cn(
                           "flex-1",
                           ng.wasPlayed &&
-                            "bg-sapin-50 text-sapin-700 hover:bg-sapin-100 dark:bg-sapin-950 dark:text-sapin-300 dark:hover:bg-sapin-900",
+                            "bg-sapin-50 text-sapin-700 hover:bg-sapin-100 dark:bg-sapin-300/15 dark:text-sapin-300 dark:hover:bg-sapin-300/25",
                         )}
                       >
                         {pendingId === ng.id ? (

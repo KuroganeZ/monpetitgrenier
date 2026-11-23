@@ -64,10 +64,18 @@ const scoringSchema = z.object({
   tiebreak: z.string().optional(),
 });
 
+const explainSchema = z.object({
+  win: z.string().optional(),
+  turn: z.string().optional(),
+  end: z.string().optional(),
+  pitfalls: z.string().optional(),
+});
+
 export const playerAidSchema = z
   .object({
     pitch: z.string().optional(),
     objective: z.string().optional(),
+    explain: explainSchema.optional(),
     turnOrder: z.array(turnStepSchema).default([]),
     actions: z.array(gameActionSchema).default([]),
     faq: z.array(faqEntrySchema).default([]),
@@ -76,6 +84,8 @@ export const playerAidSchema = z
     setup: z.array(setupStepSchema).default([]),
     scoring: scoringSchema.optional(),
     tableNotes: z.array(z.string()).optional(),
+    // La page du livret où retrouver chaque fiche, par identifiant de fiche.
+    pages: z.record(z.string(), z.number().int().min(1).max(2000)).optional(),
   })
   .passthrough();
 
@@ -95,6 +105,18 @@ export function hasScoringContent(
   );
 }
 
+/** La fiche « Expliquer », dans l'ordre où on raconte le jeu. Le but reprend
+ *  `objective`, qui existait avant la fiche. Seuls les temps remplis sortent. */
+export function explainSteps(aid: PlayerAid): { label: string; text: string }[] {
+  return [
+    { label: "Le but", text: aid.objective },
+    { label: "Comment on gagne", text: aid.explain?.win },
+    { label: "Un tour", text: aid.explain?.turn },
+    { label: "La fin", text: aid.explain?.end },
+    { label: "Les pièges", text: aid.explain?.pitfalls },
+  ].flatMap(({ label, text }) => (text?.trim() ? [{ label, text }] : []));
+}
+
 /** True si l'aide n'a aucun contenu affichable (toutes sections vides).
  *  Sert à distinguer « aide absente/vidée » (→ CTA d'ajout) d'une aide réelle. */
 export function isPlayerAidEmpty(aid: PlayerAid): boolean {
@@ -105,6 +127,7 @@ export function isPlayerAidEmpty(aid: PlayerAid): boolean {
     aid.lexicon.length === 0 &&
     aid.icons.length === 0 &&
     aid.faq.length === 0 &&
+    explainSteps(aid).length === 0 &&
     !hasScoringContent(aid.scoring)
   );
 }

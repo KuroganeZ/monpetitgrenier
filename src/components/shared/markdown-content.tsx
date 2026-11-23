@@ -30,7 +30,7 @@ export function MarkdownContent({ value }: Props) {
         components={{
           // Titres
           h1: ({ children }) => (
-            <h1 className="mt-4 mb-2 text-lg font-semibold first:mt-0">
+            <h1 className="mt-4 mb-2 font-sans text-lg font-semibold normal-case font-stretch-normal first:mt-0">
               {children}
             </h1>
           ),

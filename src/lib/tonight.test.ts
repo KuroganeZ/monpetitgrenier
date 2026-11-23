@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  drawAnother,
   explainPick,
   parseTonightParams,
   pickTonight,
   tonightHref,
   tonightSummary,
+  tonightTimeLabel,
   type TonightGame,
 } from "./tonight";
 
@@ -69,6 +71,28 @@ describe("pickTonight", () => {
     expect(ids).toEqual(["classique", "neuf"]);
   });
 
+  it("« valeur sûre » : les mieux notés d'abord, les non notés entre 3★ et 2★", () => {
+    const games = [
+      game({ id: "bof", rating: 4 }),
+      game({ id: "inconnu", rating: null }),
+      game({ id: "coeur", rating: 10 }),
+      game({ id: "sympa", rating: 6 }),
+      game({ id: "neuf", neverPlayed: true, rating: 10 }),
+    ];
+    const ids = pickTonight(games, { players: 3, maxMinutes: null, mood: "tous", envie: "sur" }).map((g) => g.id);
+    // Les déjà-joués d'abord (même un 5★ jamais sorti passe après).
+    expect(ids).toEqual(["coeur", "sympa", "inconnu", "bof", "neuf"]);
+  });
+
+  it("« peu importe » ne trie pas par note", () => {
+    const games = [
+      game({ id: "simple", complexity: 1, rating: 4 }),
+      game({ id: "coeur", complexity: 3, rating: 10 }),
+    ];
+    const ids = pickTonight(games, { players: 3, maxMinutes: null, mood: "tous", envie: "tous" }).map((g) => g.id);
+    expect(ids).toEqual(["simple", "coeur"]);
+  });
+
   it("« nouveauté » remonte les jamais-sortis", () => {
     const games = [
       game({ id: "classique", neverPlayed: false }),
@@ -107,6 +131,38 @@ describe("explainPick", () => {
       kind: "decouverte",
       label: "Jamais sorti de sa boîte",
     });
+  });
+
+  it("5★ → coup de cœur, avant l'amortissement", () => {
+    const g = game({
+      id: "coeur",
+      rating: 10,
+      playCount: 1,
+      priceCents: 6000,
+      lastPlayedAt: daysAgo(10),
+    });
+    expect(explainPick(g, NOW)).toEqual({
+      kind: "coup-de-coeur",
+      label: "Coup de cœur",
+    });
+  });
+
+  it("5★ qui dort → le délai dans la même phrase", () => {
+    const g = game({ id: "coeur", rating: 10, lastPlayedAt: daysAgo(200) });
+    expect(explainPick(g, NOW)).toEqual({
+      kind: "coup-de-coeur",
+      label: "Coup de cœur, pas sorti depuis 6 mois",
+    });
+  });
+
+  it("5★ jamais sorti → reste une découverte", () => {
+    const g = game({ id: "neuf", rating: 10, neverPlayed: true });
+    expect(explainPick(g, NOW).kind).toBe("decouverte");
+  });
+
+  it("4★ → pas de coup de cœur", () => {
+    const g = game({ id: "bien", rating: 8, lastPlayedAt: daysAgo(10) });
+    expect(explainPick(g, NOW).kind).not.toBe("coup-de-coeur");
   });
 
   it("jamais joué ET payé → mentionne l'argent déjà dépensé", () => {
@@ -218,5 +274,158 @@ describe("tonightSummary", () => {
     expect(tonightSummary({ players: 1, maxMinutes: null, mood: "tous", envie: "tous" })).toBe(
       "1 joueur",
     );
+  });
+});
+
+describe("temps de mise en place", () => {
+  const query = {
+    players: 3,
+    maxMinutes: 60,
+    mood: "tous",
+    envie: "tous",
+  } as const;
+  const ids = (games: TonightGame[]) =>
+    pickTonight(games, query).map((g) => g.id);
+
+  it("compte l'installation dans le temps disponible", () => {
+    expect(
+      ids([
+        game({ id: "juste", durationMax: 50, setupMinutes: 10 }),
+        game({ id: "trop", durationMax: 50, setupMinutes: 15 }),
+      ]),
+    ).toEqual(["juste"]);
+  });
+
+  it("n'ajoute l'explication qu'à un jeu jamais joué", () => {
+    const base = { durationMax: 55, explainMinutes: 10 };
+    expect(
+      ids([
+        game({ id: "connu", ...base }),
+        game({ id: "neuf", neverPlayed: true, ...base }),
+      ]),
+    ).toEqual(["connu"]);
+  });
+
+  it("estime l'explication d'après la complexité si elle manque", () => {
+    expect(
+      ids([
+        game({ id: "leger", neverPlayed: true, durationMax: 50, complexity: 2 }),
+        game({ id: "expert", neverPlayed: true, durationMax: 50, complexity: 4 }),
+      ]),
+    ).toEqual(["leger"]);
+  });
+
+  it("n'exclut pas un jeu de durée inconnue", () => {
+    expect(
+      ids([
+        game({
+          id: "inconnu",
+          durationMin: null,
+          durationMax: null,
+          neverPlayed: true,
+          setupMinutes: 90,
+        }),
+      ]),
+    ).toEqual(["inconnu"]);
+  });
+});
+
+describe("tonightTimeLabel", () => {
+  it("dit seulement la durée pour un jeu connu sans installation", () => {
+    expect(tonightTimeLabel(game({ id: "a", durationMax: 45 }))).toBe("45 min");
+  });
+
+  it("signale une explication estimée", () => {
+    expect(
+      tonightTimeLabel(
+        game({ id: "a", durationMax: 45, neverPlayed: true, complexity: 2.3 }),
+      ),
+    ).toBe("45 min + ~10 min d'explication");
+  });
+
+  it("ne met pas de ~ sur une explication saisie", () => {
+    expect(
+      tonightTimeLabel(
+        game({ id: "a", durationMax: 45, neverPlayed: true, explainMinutes: 12 }),
+      ),
+    ).toBe("45 min + 12 min d'explication");
+  });
+
+  it("additionne installation et explication", () => {
+    expect(
+      tonightTimeLabel(
+        game({
+          id: "a",
+          durationMax: 45,
+          neverPlayed: true,
+          complexity: 3,
+          setupMinutes: 10,
+        }),
+      ),
+    ).toBe("45 min + ~25 min de mise en place");
+  });
+
+  it("dit l'installation seule pour un jeu déjà joué", () => {
+    expect(
+      tonightTimeLabel(game({ id: "a", durationMax: 45, setupMinutes: 10 })),
+    ).toBe("45 min + 10 min d'installation");
+  });
+
+  it("ne dit rien sans durée de partie", () => {
+    expect(
+      tonightTimeLabel(game({ id: "a", durationMin: null, durationMax: null })),
+    ).toBeNull();
+  });
+});
+
+describe("drawAnother", () => {
+  it("tire dans la liste au premier coup", () => {
+    expect(drawAnother(4, null, () => 0.5)).toBe(2);
+  });
+
+  it("ne retombe jamais sur le jeu précédent", () => {
+    for (const r of [0, 0.34, 0.5, 0.67, 0.999]) {
+      const next = drawAnother(4, 1, () => r);
+      expect(next).not.toBe(1);
+      expect(next).toBeGreaterThanOrEqual(0);
+      expect(next).toBeLessThan(4);
+    }
+  });
+
+  it("reste sur le seul jeu possible", () => {
+    expect(drawAnother(1, 0, () => 0.9)).toBe(0);
+  });
+});
+
+describe("nombre de joueurs idéal", () => {
+  const query = {
+    players: 4,
+    maxMinutes: null,
+    mood: "tous",
+    envie: "tous",
+  } as const;
+
+  it("fait remonter un jeu idéal à ce nombre, sans exclure les autres", () => {
+    const ids = pickTonight(
+      [
+        game({ id: "autre", bestPlayers: [2] }),
+        game({ id: "sans-sondage" }),
+        game({ id: "ideal", bestPlayers: [3, 4] }),
+      ],
+      query,
+    ).map((g) => g.id);
+    expect(ids[0]).toBe("ideal");
+    expect(ids).toHaveLength(3);
+  });
+
+  it("laisse passer l'envie du soir avant", () => {
+    const ids = pickTonight(
+      [
+        game({ id: "ideal-connu", bestPlayers: [4] }),
+        game({ id: "neuf", neverPlayed: true }),
+      ],
+      { ...query, envie: "nouveaute" },
+    ).map((g) => g.id);
+    expect(ids).toEqual(["neuf", "ideal-connu"]);
   });
 });

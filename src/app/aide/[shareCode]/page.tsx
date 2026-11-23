@@ -32,11 +32,13 @@ export default async function PublicPlayerAidPage({ params }: Props) {
   if (!result || isPlayerAidEmpty(result.aid)) notFound();
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-5 p-4">
-      <h1 className="text-xl font-semibold tracking-tight">
-        {result.gameName} — aide de jeu
-      </h1>
-      <TableModeView aid={result.aid} />
+    <div className="min-h-dvh bg-ground">
+      <div className="mx-auto flex max-w-5xl flex-col gap-5 p-4">
+        <h1 className="text-xl font-semibold tracking-tight">
+          {result.gameName} — aide de jeu
+        </h1>
+        <TableModeView aid={result.aid} />
+      </div>
     </div>
   );
 }

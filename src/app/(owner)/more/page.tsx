@@ -8,9 +8,14 @@ import {
   ChevronRight,
   History,
   Lightbulb,
+  MapPin,
   ListChecks,
   LogOut,
   Settings,
+  Share2,
+  Sparkles,
+  Star,
+  Target,
   Trophy,
 } from "lucide-react";
 import { signOut } from "@/auth";
@@ -18,9 +23,18 @@ import { Button } from "@/components/ui/button";
 
 const LINKS = [
   { href: "/listes", label: "Mes listes", icon: ListChecks },
+  { href: "/tri", label: "Noter mes jeux", icon: Star },
+  {
+    href: "/?sort=rangement&view=grid&status=owned",
+    label: "Où sont mes jeux ?",
+    icon: MapPin,
+  },
   { href: "/bilan", label: "Bilan", icon: Lightbulb },
+  { href: "/defis", label: "Défis", icon: Target },
   { href: "/leaderboard", label: "Classements", icon: Trophy },
+  { href: "/retro", label: "Rétrospective de l'année", icon: Sparkles },
   { href: "/history", label: "Historique des parties", icon: History },
+  { href: "/settings#partage", label: "Partager ma ludothèque", icon: Share2 },
   { href: "/settings", label: "Paramètres", icon: Settings },
 ];
 
@@ -32,7 +46,7 @@ export default function MorePage() {
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
-      <h1 className="text-title font-semibold tracking-tight">Plus</h1>
+      <h1 className="text-title">Plus</h1>
 
       <ul className="divide-y rounded-xl bg-card shadow-xs">
         {LINKS.map(({ href, label, icon: Icon }) => (

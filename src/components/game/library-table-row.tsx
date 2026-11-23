@@ -15,15 +15,26 @@ import { useRouter } from "next/navigation";
 
 type Props = {
   href: string;
+  /** Repères de la sélection multiple (cf. LibrarySelection). */
+  gameId: string;
+  gameName: string;
   className?: string;
   children: React.ReactNode;
 };
 
-export function LibraryTableRow({ href, className, children }: Props) {
+export function LibraryTableRow({
+  href,
+  gameId,
+  gameName,
+  className,
+  children,
+}: Props) {
   const router = useRouter();
 
   return (
     <tr
+      data-cover-id={gameId}
+      data-cover-name={gameName}
       className={className}
       onClick={(e) => {
         // Un lien ou le dépliant des extensions gère son propre clic.

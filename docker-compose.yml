@@ -136,9 +136,16 @@ services:
     restart: unless-stopped
 
     # Toutes les variables d'env viennent du .env (DATABASE_URL, AUTH_SECRET,
-    # AUTH_URL, AUTH_TRUST_HOST, OWNER_*, BGG_TOKEN).
+    # AUTH_URL, AUTH_TRUST_HOST, OWNER_*, BGG_TOKEN, GEMINI_API_KEY).
     env_file:
       - .env
+    environment:
+      RULEBOOKS_DIR: /data/rulebooks
+
+    volumes:
+      # Les livrets de règles (PDF) : un dossier du NAS, créé par deploy.sh,
+      # visible des snapshots et recopié sur le Mac par backup.sh.
+      - ./rulebooks:/data/rulebooks
 
     # Sonde de santé : interroge /api/health (app + DB) via le `fetch` global
     # de Node 22 — pas besoin de curl/wget (absents de l'image alpine).

@@ -47,3 +47,7 @@ coverage
 # Fichiers temporaires
 *.log
 .next-build-cache
+
+# Livrets de règles : jamais dans l'image.
+.rulebooks
+rulebooks

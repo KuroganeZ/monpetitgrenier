@@ -6,7 +6,7 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { Dices } from "lucide-react";
+import { Mascot } from "@/components/shared/mascot";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PurgeOfflineCache } from "@/components/offline/purge-offline-cache";
 import { loginAction, type LoginState } from "./actions";
 
 const initialState: LoginState = {};
@@ -29,10 +30,14 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-ground p-4">
-      <Card className="w-full max-w-sm py-6">
+      {/* Plus de session : les pages gardées hors ligne sont effacées. */}
+      <PurgeOfflineCache />
+      <div className="flex w-full max-w-sm flex-col items-center">
+      {/* Griotte accueille : elle déborde un peu sur la carte. */}
+      <Mascot mood="joie" size={112} className="relative z-10 -mb-5" />
+      <Card className="w-full py-6">
         <CardHeader className="px-6">
           <CardTitle className="inline-flex items-center gap-2 text-lg">
-            <Dices className="size-5 text-mustard-600" />
             Mon Petit Grenier
           </CardTitle>
           <CardDescription>Connexion propriétaire</CardDescription>
@@ -88,6 +93,7 @@ export default function LoginPage() {
           </p>
         </CardContent>
       </Card>
+      </div>
     </main>
   );
 }

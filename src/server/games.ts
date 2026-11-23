@@ -11,8 +11,14 @@ import { GameSource } from "@prisma/client";
 import type { ScoreDirection } from "@prisma/client";
 import type { GameTypeCategory } from "@prisma/client";
 import { db } from "@/lib/db";
+import { listRulebookFiles, removeRulebookFiles } from "@/server/rulebooks";
 import type { BggGameDetails } from "@/lib/bgg";
+import { suggestTagIds, type BggTagSource, type ExistingTag } from "@/lib/bgg-tags";
 import { slugify } from "@/lib/slug";
+import {
+  sortStorageLocations,
+  type StorageLocation,
+} from "@/lib/storage-locations";
 import { normalizeForDb, type GameFormValues } from "@/lib/validation/game";
 import {
   getLastPlayedAt,
@@ -50,6 +56,7 @@ const GAME_INCLUDE = {
   types: true,
   parentGame: { select: { id: true, name: true, wishlist: true } },
   extensions: {
+    where: { partedAt: null },
     include: { types: true, personalNote: true },
     orderBy: { name: "asc" as const },
   },
@@ -64,12 +71,17 @@ const GAME_INCLUDE = {
  * - `wishlist: false` → uniquement les jeux possédés (bibliothèque)
  * - `wishlist: true`  → uniquement les jeux en wishlist
  * - filtre absent     → tous les jeux confondus
+ *
+ * Jamais les jeux partis (cf. server/parted.ts) : ils ont leur liste.
  */
 export async function listGames(
   filter?: { wishlist?: boolean },
 ): Promise<GameWithNote[]> {
   return db.game.findMany({
-    where: filter?.wishlist != null ? { wishlist: filter.wishlist } : undefined,
+    where: {
+      partedAt: null,
+      ...(filter?.wishlist != null ? { wishlist: filter.wishlist } : {}),
+    },
     orderBy: { name: "asc" },
     include: GAME_INCLUDE,
   });
@@ -206,12 +218,23 @@ async function findFreeSlug(base: string): Promise<string> {
 }
 
 /**
- * Crée un jeu (manuel) et éventuellement une note personnelle associée.
- * À appeler depuis une Server Action qui a déjà fait l'auth + validation.
+ * Crée un jeu depuis le formulaire et éventuellement une note personnelle
+ * associée. À appeler depuis une Server Action qui a déjà fait l'auth +
+ * validation.
+ *
+ * `bgg` : le jeu vient de l'étape « Vérifie » d'un import BGG. Le
+ * formulaire porte ce que l'utilisateur a pu corriger ; on y ajoute ce
+ * qu'il ne voit pas (id, note BGG, vignette) pour garder le lien avec BGG.
  */
 export async function createGame(
   input: GameFormValues,
   ownerId: string,
+  bgg?: {
+    bggId: number;
+    bggRating: number | null;
+    bestPlayers: number[];
+    thumbnailUrl: string | null;
+  },
 ): Promise<{ id: string }> {
   const data = normalizeForDb(input);
   const slug = await findFreeSlug(slugify(data.name));
@@ -224,7 +247,11 @@ export async function createGame(
       data: {
         name: data.name,
         slug,
-        source: GameSource.MANUAL,
+        source: bgg ? GameSource.BGG : GameSource.MANUAL,
+        bggId: bgg?.bggId,
+        bggRating: bgg?.bggRating,
+        bestPlayers: bgg?.bestPlayers,
+        thumbnailUrl: bgg?.thumbnailUrl,
         minPlayers: data.minPlayers,
         maxPlayers: data.maxPlayers,
         durationMin: data.durationMin,
@@ -268,7 +295,8 @@ export async function createGame(
 /**
  * Met à jour un jeu existant + sa note personnelle.
  * - Si le nom change, on régénère le slug (en cherchant un slug libre).
- * - Note perso : upsert si rating/comment présent, delete sinon.
+ * - Note perso : upsert si note/commentaire/prix présent, delete sinon
+ *   (sauf si une priorité d'envie la garde en vie).
  */
 export async function updateGame(
   id: string,
@@ -334,7 +362,16 @@ export async function updateGame(
         },
       });
     } else {
-      await tx.personalGameNote.deleteMany({ where: { gameId: id } });
+      // Plus de note, de commentaire ni de prix. La priorité d'envie, qui
+      // ne passe pas par ce formulaire (Mes listes → Priorité et prix),
+      // survit : on ne supprime la ligne que si elle n'en a pas.
+      await tx.personalGameNote.deleteMany({
+        where: { gameId: id, wishPriority: null },
+      });
+      await tx.personalGameNote.updateMany({
+        where: { gameId: id },
+        data: { rating: null, comment: null, priceCents: null },
+      });
     }
   });
 
@@ -368,29 +405,96 @@ export async function setPersonalRating(
 }
 
 /** Jeux importés de BGG, pour « Mettre à jour depuis BGG ». */
+/**
+ * Résumé pour la carte BoardGameGeek des Paramètres : combien de jeux
+ * viennent de BGG, et quand le dernier a été ajouté. On n'enregistre pas
+ * la date des imports : la création du jeu le plus récent en tient lieu.
+ */
+export async function getBggSummary(): Promise<{
+  count: number;
+  lastAddedAt: Date | null;
+}> {
+  const { _count, _max } = await db.game.aggregate({
+    where: { bggId: { not: null } },
+    _count: true,
+    _max: { createdAt: true },
+  });
+  return { count: _count, lastAddedAt: _max.createdAt };
+}
+
 export async function listBggGames(): Promise<
-  Array<{ id: string; bggId: number; thumbnailUrl: string | null }>
+  Array<{ id: string; bggId: number; thumbnailUrl: string | null; tagCount: number }>
 > {
   const rows = await db.game.findMany({
     where: { bggId: { not: null } },
-    select: { id: true, bggId: true, thumbnailUrl: true },
+    select: { id: true, bggId: true, thumbnailUrl: true, _count: { select: { types: true } } },
   });
-  return rows.filter(
-    (r): r is { id: string; bggId: number; thumbnailUrl: string | null } =>
-      r.bggId !== null,
+  return rows.flatMap((r) =>
+    r.bggId === null
+      ? []
+      : [{ id: r.id, bggId: r.bggId, thumbnailUrl: r.thumbnailUrl, tagCount: r._count.types }],
   );
+}
+
+/** Les tags de la ludothèque, pour les traduire depuis BGG (lib/bgg-tags.ts). */
+export async function listTagsForBgg(): Promise<ExistingTag[]> {
+  return db.gameType.findMany({ select: { id: true, name: true, category: true } });
+}
+
+/**
+ * Tags automatiques : pose sur un jeu SANS tag ceux que BGG suggère.
+ * Un jeu déjà tagué n'est jamais touché : ses tags sont un choix. Rend le
+ * nombre de tags posés.
+ */
+export async function tagGameFromBgg(
+  gameId: string,
+  details: BggTagSource,
+  tags: ExistingTag[],
+): Promise<number> {
+  const ids = suggestTagIds(details, tags);
+  if (ids.length === 0) return 0;
+  const current = await db.game.findUnique({
+    where: { id: gameId },
+    select: { _count: { select: { types: true } } },
+  });
+  if (!current || current._count.types > 0) return 0;
+  await db.game.update({
+    where: { id: gameId },
+    data: { types: { connect: ids.map((id) => ({ id })) } },
+  });
+  return ids.length;
 }
 
 /**
  * Rafraîchit ce qui vient de BGG sans toucher aux saisies perso : la note
- * BGG, et la vignette seulement si elle manquait (jeux importés avant la
+ * BGG, les nombres de joueurs idéaux, et la vignette seulement si elle manquait (jeux importés avant la
  * colonne thumbnailUrl).
  */
 export async function updateGameFromBgg(
   id: string,
-  data: { bggRating: number | null; thumbnailUrl?: string },
+  data: {
+    bggRating: number | null;
+    bestPlayers: number[];
+    thumbnailUrl?: string;
+  },
 ): Promise<void> {
   await db.game.update({ where: { id }, data });
+}
+
+/**
+ * Jeu de base visé par `?extensionOf=` sur les pages d'ajout : le jeu
+ * qu'on ajoute deviendra son extension. null si l'id ne mène à rien ou
+ * vers une extension (profondeur 1, cf. linkExtensionToGame).
+ */
+export async function findExtensionParent(
+  id: string,
+): Promise<{ id: string; name: string } | null> {
+  const game = await db.game.findUnique({
+    where: { id },
+    select: { id: true, name: true, parentGameId: true },
+  });
+  if (!game || game.parentGameId !== null) return null;
+  return { id: game.id, name: game.name };
 }
 
 /** Jeu déjà importé depuis BGG (dédup de l'import unitaire). */
@@ -404,28 +508,32 @@ export async function findGameByBggId(
 }
 
 /**
- * Parmi une liste d'ids BGG, retourne ceux déjà présents en base.
- * Sert à la dédup de l'import de collection.
+ * Parmi une liste d'ids BGG, retourne les jeux déjà présents en base,
+ * indexés par id BGG. Sert à la dédup de l'import de collection et au
+ * badge « Déjà dans ton grenier » de la recherche.
  */
-export async function findExistingBggIds(
+export async function findGamesByBggIds(
   bggIds: number[],
-): Promise<Set<number>> {
-  if (bggIds.length === 0) return new Set();
+): Promise<Map<number, { id: string; wishlist: boolean }>> {
+  if (bggIds.length === 0) return new Map();
   const rows = await db.game.findMany({
     where: { bggId: { in: bggIds } },
-    select: { bggId: true },
+    select: { id: true, bggId: true, wishlist: true },
   });
-  return new Set(
-    rows.map((r) => r.bggId).filter((id): id is number => id !== null),
-  );
+  const byBggId = new Map<number, { id: string; wishlist: boolean }>();
+  for (const r of rows) {
+    if (r.bggId !== null) byBggId.set(r.bggId, { id: r.id, wishlist: r.wishlist });
+  }
+  return byBggId;
 }
 
 /**
- * Crée un jeu à partir des détails BGG.
+ * Crée un jeu à partir des détails BGG, sans étape de vérification.
+ * Sert à l'import de collection ; l'ajout d'un jeu seul passe par
+ * createGame (formulaire « Vérifie »).
  * Le caller doit avoir déjà vérifié qu'aucun Game avec ce bggId n'existe.
  *
- * `wishlist` permet de pré-classer le jeu dans la wishlist au moment de
- * l'import — utile quand l'import est déclenché depuis la page /wishlist.
+ * `wishlist` pré-classe le jeu dans la wishlist (envie sur BGG).
  */
 export async function createGameFromBgg(
   details: BggGameDetails,
@@ -445,6 +553,7 @@ export async function createGameFromBgg(
       durationMax: details.maxPlayTime,
       complexity: details.complexity,
       bggRating: details.bggRating,
+      bestPlayers: details.bestPlayers,
       minAge: details.minAge,
       description: details.description,
       imageUrl: details.imageUrl,
@@ -452,6 +561,8 @@ export async function createGameFromBgg(
       publisher: details.publisher,
       designer: details.designer,
       wishlist: options.wishlist ?? false,
+      // Tags suggérés par BGG, parmi ceux déjà créés (lib/bgg-tags.ts).
+      types: { connect: suggestTagIds(details, await listTagsForBgg()).map((id) => ({ id })) },
     },
     select: { id: true },
   });
@@ -551,6 +662,7 @@ export async function listGamesLinkableAsExtension(
   return db.game.findMany({
     where: {
       id: { not: parentId },
+      partedAt: null,
       // Pas un jeu qui a lui-même des extensions
       extensions: { none: {} },
     },
@@ -577,6 +689,7 @@ export async function listGamesLinkableAsParent(
   return db.game.findMany({
     where: {
       id: { not: extensionId },
+      partedAt: null,
       parentGameId: null,
     },
     select: { id: true, name: true, imageUrl: true, thumbnailUrl: true, wishlist: true },
@@ -643,6 +756,160 @@ export async function setGamePlayedBefore(
   await db.game.update({ where: { id }, data: { playedBefore } });
 }
 
+/** Bilan d'une opération en lot : ce qui a changé, ce qui a été laissé. */
+export type BulkResult = { updated: number; skipped: number };
+
+/**
+ * « Déjà joué » / « Jamais joué » sur plusieurs jeux (sélection multiple).
+ * Mêmes règles que setGamePlayedBefore : un jeu en wishlist ne peut pas
+ * être marqué joué, il est laissé de côté et compté dans `skipped`.
+ */
+export async function setGamesPlayedBefore(
+  ids: string[],
+  playedBefore: boolean,
+): Promise<BulkResult> {
+  const { count } = await db.game.updateMany({
+    where: playedBefore ? { id: { in: ids }, wishlist: false } : { id: { in: ids } },
+    data: { playedBefore },
+  });
+  return { updated: count, skipped: ids.length - count };
+}
+
+/**
+ * Ajoute (add) ou retire un tag sur plusieurs jeux. `updated` compte les
+ * jeux qui ont vraiment changé : ceux qui l'avaient déjà (ou pas) sont
+ * dans `skipped`. Lève une erreur si le tag n'existe plus.
+ */
+export async function setTagOnGames(
+  ids: string[],
+  typeId: string,
+  add: boolean,
+): Promise<BulkResult> {
+  return db.$transaction(async (tx) => {
+    const tagged = await tx.game.count({
+      where: { id: { in: ids }, types: { some: { id: typeId } } },
+    });
+    const existing = await tx.game.count({ where: { id: { in: ids } } });
+    const refs = ids.map((id) => ({ id }));
+    await tx.gameType.update({
+      where: { id: typeId },
+      data: { games: add ? { connect: refs } : { disconnect: refs } },
+    });
+    const updated = add ? existing - tagged : tagged;
+    return { updated, skipped: ids.length - updated };
+  });
+}
+
+/**
+ * Note perso posée sur plusieurs jeux d'un coup (null = effacer). Mêmes
+ * règles que setPersonalRating : pas de ligne vide créée pour effacer.
+ * En transaction : les notes existantes sont mises à jour, les autres
+ * créées.
+ */
+export async function setGamesRating(
+  ids: string[],
+  rating: number | null,
+  ownerId: string,
+): Promise<BulkResult> {
+  return db.$transaction(async (tx) => {
+    const games = await tx.game.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, personalNote: { select: { rating: true } } },
+    });
+    const changing = games.filter((g) => (g.personalNote?.rating ?? null) !== rating);
+    const withNote = changing.filter((g) => g.personalNote).map((g) => g.id);
+    const withoutNote = changing.filter((g) => !g.personalNote).map((g) => g.id);
+
+    await tx.personalGameNote.updateMany({
+      where: { gameId: { in: withNote } },
+      data: { rating },
+    });
+    if (rating != null && withoutNote.length > 0) {
+      await tx.personalGameNote.createMany({
+        data: withoutNote.map((gameId) => ({ gameId, userId: ownerId, rating })),
+      });
+    }
+    return { updated: changing.length, skipped: ids.length - changing.length };
+  });
+}
+
+/**
+ * Supprime plusieurs jeux, avec les règles de deleteGame : un jeu présent
+ * dans une soirée (à venir ou passée) est gardé et compté dans `skipped`.
+ */
+export async function deleteGames(ids: string[]): Promise<BulkResult> {
+  let updated = 0;
+  for (const id of ids) {
+    const result = await deleteGame(id);
+    if (result.ok) updated++;
+  }
+  return { updated, skipped: ids.length - updated };
+}
+
+/** Les rangements utilisés, avec leur nombre de jeux, par ordre alphabétique. */
+export async function listStorageLocations(): Promise<StorageLocation[]> {
+  const rows = await db.game.groupBy({
+    by: ["storageLocation"],
+    where: { storageLocation: { not: null }, partedAt: null },
+    _count: true,
+  });
+  return sortStorageLocations(
+    rows.flatMap((r) =>
+      r.storageLocation ? [{ name: r.storageLocation, count: r._count }] : [],
+    ),
+  );
+}
+
+/**
+ * Déplace tous les jeux rangés à `from` vers `to` : un renommage, ou une
+ * fusion si `to` est déjà un rangement (cf. lib/storage-locations.ts).
+ */
+export async function renameStorageLocation(
+  from: string,
+  to: string,
+): Promise<number> {
+  const { count } = await db.game.updateMany({
+    where: { storageLocation: from },
+    data: { storageLocation: to },
+  });
+  return count;
+}
+
+/**
+ * Range plusieurs jeux au même endroit (« étagère salon »), ou vide leur
+ * rangement (null).
+ */
+export async function setGamesStorage(
+  ids: string[],
+  storageLocation: string | null,
+): Promise<BulkResult> {
+  const { count } = await db.game.updateMany({
+    where: { id: { in: ids } },
+    data: { storageLocation },
+  });
+  return { updated: count, skipped: ids.length - count };
+}
+
+/**
+ * Passe plusieurs jeux en wishlist ou en collection. Ceux qui y sont déjà
+ * ne bougent pas ; un jeu prêté reste en collection (il est chez un ami,
+ * pas sur une liste d'envies).
+ */
+export async function setGamesWishlist(
+  ids: string[],
+  wishlist: boolean,
+): Promise<BulkResult> {
+  const { count } = await db.game.updateMany({
+    where: {
+      id: { in: ids },
+      wishlist: !wishlist,
+      ...(wishlist ? { loans: { none: { returnedAt: null } } } : {}),
+    },
+    data: { wishlist },
+  });
+  return { updated: count, skipped: ids.length - count };
+}
+
 /**
  * Supprime un jeu si possible.
  * Règles :
@@ -679,7 +946,10 @@ export async function deleteGame(
     };
   }
 
+  // Relevés avant : la suppression du jeu emporte leurs fiches en base.
+  const rulebookFiles = await listRulebookFiles([id]);
   await db.game.delete({ where: { id } });
+  await removeRulebookFiles(rulebookFiles);
   return { ok: true };
 }
 
@@ -729,6 +999,10 @@ export type GuestGame = {
   durationMin: number | null;
   durationMax: number | null;
   complexity: number | null;
+  /** Nombres de joueurs idéaux selon BGG (donnée publique). */
+  bestPlayers: number[];
+  /** Note moyenne BGG sur 10 (donnée publique). */
+  bggRating: number | null;
   minAge: number | null;
   setupMinutes: number | null;
   explainMinutes: number | null;
@@ -748,6 +1022,42 @@ export type GuestGame = {
   /** Un guide des règles existe (consultable via la soirée). */
   hasRulesGuide: boolean;
 };
+
+/**
+ * Les champs qu'un visiteur sans compte voit d'un jeu (GuestGame). Liste
+ * blanche : personalNote, storageLocation, wishlist et les parties n'y
+ * sont pas, et ne peuvent donc pas fuiter.
+ */
+const GUEST_GAME_SELECT = {
+    id: true,
+    name: true,
+    minPlayers: true,
+    maxPlayers: true,
+    durationMin: true,
+    durationMax: true,
+    complexity: true,
+    bestPlayers: true,
+    bggRating: true,
+    minAge: true,
+    setupMinutes: true,
+    explainMinutes: true,
+    description: true,
+    rules: true,
+    imageUrl: true,
+    thumbnailUrl: true,
+    publisher: true,
+    designer: true,
+    bggId: true,
+    types: true,
+    parentGame: { select: { id: true, name: true } },
+    extensions: {
+      where: { wishlist: false },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    },
+    playerAid: { select: { shareCode: true } },
+    rulesGuide: { select: { id: true } },
+  } satisfies Prisma.GameSelect;
 
 /**
  * Fiche d'un jeu pour un invité, autorisée par le shareCode de la soirée.
@@ -770,34 +1080,7 @@ export async function getGameForGuest(
       id: gameId,
       nightGames: { some: { night: { shareCode } } },
     },
-    select: {
-      id: true,
-      name: true,
-      minPlayers: true,
-      maxPlayers: true,
-      durationMin: true,
-      durationMax: true,
-      complexity: true,
-      minAge: true,
-      setupMinutes: true,
-      explainMinutes: true,
-      description: true,
-      rules: true,
-      imageUrl: true,
-      thumbnailUrl: true,
-      publisher: true,
-      designer: true,
-      bggId: true,
-      types: true,
-      parentGame: { select: { id: true, name: true } },
-      extensions: {
-        where: { wishlist: false },
-        select: { id: true, name: true },
-        orderBy: { name: "asc" },
-      },
-      playerAid: { select: { shareCode: true } },
-      rulesGuide: { select: { id: true } },
-    },
+    select: GUEST_GAME_SELECT,
   });
   if (!row) return null;
 
@@ -807,4 +1090,56 @@ export async function getGameForGuest(
     aidShareCode: playerAid?.shareCode ?? null,
     hasRulesGuide: rulesGuide !== null,
   };
+}
+
+/**
+ * Fiche d'un jeu pour un ami à qui l'on a partagé la ludothèque
+ * (/l/[shareCode]). Autorisée par User.libraryShareCode : un lien coupé ou
+ * régénéré ne donne plus rien. Seuls les jeux de la collection (ni la
+ * wishlist, ni les jeux partis) sont visibles.
+ */
+export async function getGameForLibraryShare(
+  shareCode: string,
+  gameId: string,
+): Promise<GuestGame | null> {
+  const owner = await db.user.findUnique({
+    where: { libraryShareCode: shareCode },
+    select: { id: true },
+  });
+  if (!owner) return null;
+  const row = await db.game.findFirst({
+    where: { id: gameId, wishlist: false, partedAt: null },
+    select: GUEST_GAME_SELECT,
+  });
+  if (!row) return null;
+  const { playerAid, rulesGuide, ...game } = row;
+  return {
+    ...game,
+    aidShareCode: playerAid?.shareCode ?? null,
+    hasRulesGuide: rulesGuide !== null,
+  };
+}
+
+/** Longueur maximale des règles maison (cf. lib/validation/game.ts). */
+const RULES_MAX = 20000;
+
+/**
+ * Ajoute un paragraphe à la fin des règles maison d'un jeu. Sert à garder
+ * une réponse du bot de règles.
+ */
+export async function appendHouseRule(
+  gameId: string,
+  text: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const game = await db.game.findUnique({
+    where: { id: gameId },
+    select: { rules: true },
+  });
+  if (!game) return { ok: false, error: "Jeu introuvable." };
+  const rules = game.rules?.trim() ? `${game.rules.trim()}\n\n${text}` : text;
+  if (rules.length > RULES_MAX) {
+    return { ok: false, error: "Les règles maison sont pleines : fais un peu de place d'abord." };
+  }
+  await db.game.update({ where: { id: gameId }, data: { rules } });
+  return { ok: true };
 }

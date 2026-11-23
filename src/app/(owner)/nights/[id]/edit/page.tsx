@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { auth } from "@/auth";
 import { NightForm } from "@/components/night/night-form";
+import { getDatePoll } from "@/server/date-poll";
 import { getNightForOwner, nightToFormValues } from "@/server/nights";
 import { makeUpdateNightAction } from "./actions";
 
@@ -21,7 +22,11 @@ export default async function EditNightPage({ params }: Props) {
   if (night.ownerId !== session?.user?.id) notFound();
 
   const updateAction = await makeUpdateNightAction(id);
-  const defaultValues = nightToFormValues(night);
+  const poll = await getDatePoll(id);
+  const defaultValues = nightToFormValues(
+    night,
+    poll.map((option) => option.date),
+  );
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
@@ -34,11 +39,11 @@ export default async function EditNightPage({ params }: Props) {
       </Link>
 
       <div>
-        <h1 className="text-title font-semibold tracking-tight">
+        <h1 className="text-title">
           Éditer la soirée
         </h1>
         <p className="mt-1 text-muted-foreground">
-          Modifie le titre, la date, le lieu ou la description.
+          Modifie le titre, les dates, le lieu ou la description.
         </p>
       </div>
 

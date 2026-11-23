@@ -15,20 +15,32 @@
 
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Mascot } from "@/components/shared/mascot";
+import type { MascotMood } from "@/lib/mascot";
 
 type Props = {
   icon: LucideIcon;
+  /**
+   * Griotte, à la place de l'icône : pour les états vides qui comptent
+   * (grenier vide, recherche sans résultat). Posée sur sa pastille de
+   * papier, lisible dans les deux thèmes.
+   */
+  mascot?: MascotMood;
   title: string;
   description?: string;
   action?: ReactNode;
 };
 
-export function EmptyState({ icon: Icon, title, description, action }: Props) {
+export function EmptyState({ icon: Icon, mascot, title, description, action }: Props) {
   return (
     <div className="flex flex-col items-center justify-center rounded-xl bg-card px-6 py-10 text-center shadow-xs">
-      <div className="mb-4 flex size-14 items-center justify-center rounded-xl bg-mustard-50 text-mustard-700 dark:bg-mustard-950 dark:text-mustard-300">
-        <Icon className="size-7" aria-hidden />
-      </div>
+      {mascot ? (
+        <Mascot mood={mascot} size={88} plate className="mb-4" />
+      ) : (
+        <div className="mb-4 flex size-14 items-center justify-center rounded-xl bg-mustard-50 text-mustard-700 dark:bg-muted dark:text-mustard-300">
+          <Icon className="size-7" aria-hidden />
+        </div>
+      )}
       <p className="font-heading text-lg font-semibold text-balance">{title}</p>
       {description ? (
         <p className="mt-1.5 max-w-sm text-sm text-pretty text-muted-foreground">

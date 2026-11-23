@@ -8,6 +8,7 @@ import {
   joinNightSchema,
   setAlternativeDateSchema,
   setContributionsSchema,
+  setDateAnswerSchema,
   setRsvpSchema,
 } from "@/lib/validation/participant";
 import { setParticipantCookieValue } from "@/lib/participant-cookie";
@@ -24,6 +25,9 @@ import {
   setParticipantRsvp,
 } from "@/server/participants";
 import { toggleVote } from "@/server/votes";
+import { toggleKnown } from "@/server/known-games";
+import { answerDateOption } from "@/server/date-poll";
+import { linkParticipantToCarnet } from "@/server/night-people";
 import { logger } from "@/lib/logger";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isNightOver } from "@/lib/night-window";
@@ -96,13 +100,46 @@ export async function joinNightAction(
   }
 
   try {
-    const { cookieId } = await createParticipant(night.id, parsed.data.name);
+    const { id, cookieId } = await createParticipant(night.id, parsed.data.name);
+    // L'invité rejoint la fiche de son prénom dans le carnet d'amis.
+    await linkParticipantToCarnet(id).catch((err) =>
+      logger.error("linkParticipantToCarnet", { err }),
+    );
     await setParticipantCookieValue(shareCode, cookieId);
     revalidatePath(`/n/${shareCode}`);
     return { ok: true };
   } catch (err) {
     logger.error("joinNightAction", { err });
     return { ok: false, error: "Erreur lors de la connexion. Réessaie." };
+  }
+}
+
+/** Sondage de date : Oui / Si besoin / Non pour une des dates proposées. */
+export async function setDateAnswerAction(
+  shareCode: string,
+  input: unknown,
+): Promise<ActionResult> {
+  const ctx = await requireGuestContext(shareCode);
+  if (!ctx.ok) return ctx;
+
+  const parsed = setDateAnswerSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Valeur invalide." };
+
+  try {
+    const saved = await answerDateOption({
+      nightId: ctx.nightId,
+      participantId: ctx.participant.id,
+      ...parsed.data,
+    });
+    if (!saved) {
+      return { ok: false, error: "Cette date n'est plus proposée." };
+    }
+    revalidatePath(`/n/${shareCode}`);
+    revalidatePath(`/nights/${ctx.nightId}`);
+    return { ok: true };
+  } catch (err) {
+    logger.error("setDateAnswerAction", { err });
+    return { ok: false, error: "Erreur lors de l'enregistrement." };
   }
 }
 
@@ -287,5 +324,34 @@ export async function toggleVoteAction(
   } catch (err) {
     logger.error("toggleVoteAction", { err });
     return { ok: false, error: "Erreur lors du vote." };
+  }
+}
+
+/**
+ * « Je connais les règles » sur un jeu proposé : bascule. Ouvert à tout
+ * invité inscrit, même sans réponse oui : savoir qui connaît aide l'hôte
+ * à préparer, et ça ne pèse pas sur le choix des jeux.
+ */
+export async function toggleKnownAction(
+  shareCode: string,
+  nightGameId: string,
+): Promise<{ ok: true; known: boolean } | { ok: false; error: string }> {
+  const ctx = await requireGuestContext(shareCode);
+  if (!ctx.ok) return ctx;
+
+  if (typeof nightGameId !== "string" || nightGameId.length === 0) {
+    return { ok: false, error: "Jeu invalide." };
+  }
+
+  try {
+    const result = await toggleKnown(ctx.participant.id, nightGameId, ctx.nightId);
+    if (result === "wrong-night") {
+      return { ok: false, error: "Ce jeu n'appartient pas à cette soirée." };
+    }
+    revalidatePath(`/n/${shareCode}`);
+    return { ok: true, known: result === "created" };
+  } catch (err) {
+    logger.error("toggleKnownAction", { err });
+    return { ok: false, error: "Erreur, réessaie dans un instant." };
   }
 }

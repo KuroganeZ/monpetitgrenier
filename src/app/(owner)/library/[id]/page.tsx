@@ -22,9 +22,27 @@ import { listPlays } from "@/server/plays";
 import { listPlayerNames } from "@/server/players";
 import { LendGameDialog } from "@/components/game/lend-game-dialog";
 import { ReturnLoanButton } from "@/components/game/return-loan-button";
+import { BringGameBackButton } from "@/components/game/bring-game-back-button";
+import { PartGameDialog } from "@/components/game/part-game-dialog";
+import { RulebookLinks } from "@/components/player-aid/rulebook-links";
+import { listRulebooks } from "@/server/rulebooks";
+import { listGameVideos } from "@/server/game-videos";
+import { RuleVideosManager } from "@/components/game/rule-videos";
+import { getOpenReturnNote } from "@/server/loans";
+import { ReturnNote } from "@/components/game/return-note";
+import { formatFullDate } from "@/lib/format-date";
 import { buildHref, parseGameTab } from "@/lib/game-detail-tabs";
+import { RulesBot } from "@/components/game/rules-bot";
+import { getBotUsage, isRulesBotConfigured } from "@/server/rules-bot";
+import { pickBotVideo } from "@/lib/rules-bot";
 import {
+  keepBotAnswerAction,
+  addGameVideoAction,
+  removeGameVideoAction,
+  bringGameBackAction,
+  clearReturnNoteAction,
   deleteGameAction,
+  partGameAction,
   deletePlayAction,
   lendGameAction,
   linkExtensionAction,
@@ -104,6 +122,11 @@ export default async function LibraryGameDetailPage({
   const editAidHref = `/library/${id}/aid/edit`;
   // Une aide vidée (toutes sections vides) est traitée comme absente : on
   // ré-affiche le CTA d'ajout au lieu d'un bloc invisible sans lien d'édition.
+  const [rulebooks, returnNote, videos] = await Promise.all([
+    listRulebooks(id),
+    getOpenReturnNote(id),
+    listGameVideos(id),
+  ]);
   const hasAid = playerAid !== null && !isPlayerAidEmpty(playerAid.aid);
 
   return (
@@ -129,8 +152,39 @@ export default async function LibraryGameDetailPage({
         activeTab={activeTab}
         pathname={pathname}
         searchParams={sp}
+        notice={
+          returnNote?.returnNote ? (
+            <ReturnNote
+              loanId={returnNote.id}
+              note={returnNote.returnNote}
+              context={`Revenu de chez ${returnNote.player.name}${
+                returnNote.returnedAt
+                  ? ` le ${formatFullDate(returnNote.returnedAt)}`
+                  : ""
+              }`}
+              clearAction={clearReturnNoteAction}
+            />
+          ) : null
+        }
+        partControl={
+          game.partedAt ? (
+            <BringGameBackButton
+              gameId={game.id}
+              gameName={game.name}
+              action={bringGameBackAction}
+            />
+          ) : activeLoan ? null : (
+            // Un jeu prêté doit d'abord être rendu.
+            <PartGameDialog
+              gameId={game.id}
+              gameName={game.name}
+              hasExtensions={game.extensions.some((e) => !e.wishlist)}
+              action={partGameAction}
+            />
+          )
+        }
         loanControl={
-          activeLoan ? (
+          game.partedAt ? null : activeLoan ? (
             <ReturnLoanButton
               loanId={activeLoan.id}
               gameName={game.name}
@@ -161,13 +215,56 @@ export default async function LibraryGameDetailPage({
             importHref={`/library/${id}/guide/importer`}
           />
         }
+        videosPanel={
+          <>
+          {/* Le bot de règles : seulement si une clé est configurée. */}
+          {isRulesBotConfigured() ? (
+            <RulesBot
+              gameId={game.id}
+              gameName={game.name}
+              rulebooks={rulebooks.map((b) => ({
+                title: b.title,
+                href: `/livrets/${b.id}`,
+              }))}
+              videoUrl={pickBotVideo(videos)?.url ?? null}
+              addRulebookHref={editAidHref}
+              usage={getBotUsage()}
+              keepAction={keepBotAnswerAction}
+            />
+          ) : null}
+          <RuleVideosManager
+            gameId={game.id}
+            gameName={game.name}
+            videos={videos}
+            addAction={addGameVideoAction}
+            removeAction={removeGameVideoAction}
+          />
+          </>
+        }
         aidPanel={
           // L'aide vit dans l'onglet « Règles ». Passée en
           // ReactNode : la wishlist n'en a pas, et GameDetailView n'a pas
           // à connaître getPlayerAid.
-          hasAid ? (
+          hasAid || rulebooks.length > 0 ? (
+            <div className="flex flex-col gap-4">
+              {rulebooks.length > 0 ? (
+                <RulebookLinks
+                  rulebooks={rulebooks}
+                  hrefFor={(bookId) => `/livrets/${bookId}`}
+                  manageHref={hasAid ? undefined : editAidHref}
+                />
+              ) : null}
+              {hasAid ? (
             <PlayerAidView
               aid={playerAid.aid}
+              rulebook={
+                rulebooks[0]
+                  ? {
+                      href: `/livrets/${rulebooks[0].id}`,
+                      title: rulebooks[0].title,
+                    }
+                  : undefined
+              }
               editHref={editAidHref}
               tableHref={`/library/${id}/table`}
               shareCode={playerAid.shareCode}
@@ -182,6 +279,8 @@ export default async function LibraryGameDetailPage({
               // La barre d'onglets occupe déjà le haut.
               stickyTop="top-14"
             />
+              ) : null}
+            </div>
           ) : null
         }
       />

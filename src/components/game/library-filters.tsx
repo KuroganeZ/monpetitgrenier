@@ -1,15 +1,18 @@
 // Filtres + recherche pour la bibliothèque (et /wishlist par réutilisation).
 //
-// Mise en page (pensée d'abord pour le téléphone) :
-//   - Ligne 1 : recherche (+ tri dès la tablette)
-//   - Ligne 2 : pastilles toujours visibles — « Filtres », Joueurs,
-//     Durée, Complexité, Ma note, Tags. Une pastille vide ouvre le
-//     panneau sur sa section ; une pastille active passe à l'encre, avec
-//     une croix pour la retirer d'un geste.
-//   - Ligne 3 : Tout / Collection / Wishlist + vue grille / liste /
-//     étagère (la page /shelf, qui reçoit les mêmes filtres)
-//   - Panneau « Filtres » : joueurs, durée, complexité, note, tags,
-//     extensions, tri (téléphone) — monte du bas de l'écran sur mobile
+// Mise en page (pensée d'abord pour le téléphone) : la page sert d'abord
+// à parcourir sa collection, alors la barre tient sur UNE ligne.
+//   - Ligne 1 : recherche, « Filtres » (avec le nombre de filtres actifs),
+//     la vue (grille / liste / étagère, dans un menu) et, dès la
+//     tablette, le tri.
+//   - Ligne 2, seulement s'il y en a : les filtres actifs, à l'encre,
+//     avec une croix pour les retirer d'un geste ; toucher leur libellé
+//     rouvre le panneau sur leur section.
+//   - Panneau « Filtres » : afficher (tout / collection / envies),
+//     joueurs, durée, complexité, note, tags, extensions, tri
+//     (téléphone) — monte du bas de l'écran sur mobile.
+//     Chaque section s'y replie (<details>) et son titre dit la valeur
+//     choisie (« Joueurs · 4 ») : on voit tout le réglage d'un coup d'œil.
 //
 // State : tout dans l'URL via router.replace (no scroll). Re-render
 // Server Component à chaque change → applyLibraryFilters côté serveur.
@@ -29,19 +32,20 @@
 //     que côté serveur tourne sur le brouillon.
 //   - Des boutons plutôt que des listes déroulantes : on choisit « 4
 //     joueurs » d'un toucher, sans ouvrir de menu.
+//   - Sections repliées par défaut, sauf celles déjà réglées et celle de
+//     la pastille touchée. Calculé depuis l'état À L'OUVERTURE, pas depuis
+//     le brouillon : toucher « Tous » ne referme pas la section sous le doigt.
 //   - Logique AND sur les tags : un jeu doit avoir TOUS les tags cochés
 //     (cf. lib/library-filters.ts).
 
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowDownWideNarrow,
   ChevronDown,
   LayoutGrid,
-  LibraryBig,
   Rows3,
   Search,
   SlidersHorizontal,
@@ -72,7 +76,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   applyLibraryFilters,
-  libraryHref,
+  DEFAULT_LIBRARY_SORT,
   type FilterFacet,
   type LibraryFilterValues,
   type LibrarySort,
@@ -86,15 +90,32 @@ const RATING_OPTIONS = [5, 4, 3, 2, 1];
 const STATUS_OPTIONS = [
   { value: "all", label: "Tout" },
   { value: "owned", label: "Collection" },
-  { value: "wishlist", label: "Wishlist" },
+  { value: "wishlist", label: "Envies" },
 ] as const;
 
+const STATUS_CHIPS: Record<"owned" | "wishlist", string> = {
+  owned: "Collection",
+  wishlist: "Envies",
+};
+
+const VIEW_LABELS = {
+  grid: "Grille",
+  table: "Liste",
+} as const;
+
+// L'ordre des clés est celui du menu : le tri par défaut en premier.
 const SORT_LABELS: Record<LibrarySort, string> = {
+  note: "Mes préférés d'abord",
   nom: "Nom (A→Z)",
   dormance: "Les oubliés d'abord",
-  note: "Mieux notés d'abord",
   bgg: "Mieux notés sur BGG",
   parties: "Plus joués d'abord",
+  joueurs: "Nombre de joueurs",
+  duree: "Les plus courts d'abord",
+  complexite: "Les plus légers d'abord",
+  age: "Âge minimum",
+  prix: "Les plus chers d'abord",
+  rangement: "Par rangement",
 };
 
 type AvailableType = {
@@ -106,21 +127,17 @@ type AvailableType = {
 
 /** Sections du panneau qu'une pastille peut ouvrir directement. */
 type PanelSection =
-  | "players"
-  | "duration"
-  | "complexity"
-  | "rating"
-  | "tags"
-  | "sort";
+  "status" | "players" | "duration" | "complexity" | "rating" | "tags" | "sort";
 
 /** Complexité BGG à la française : 2,5 et non 2.5. */
 function formatComplexity(n: number): string {
   return n.toLocaleString("fr-FR");
 }
 
-/** Ce que le panneau modifie (tout sauf la recherche, la vue, le statut). */
+/** Ce que le panneau modifie (tout sauf la recherche et la vue). */
 type PanelDraft = Pick<
   LibraryFilterValues,
+  | "status"
   | "sort"
   | "players"
   | "maxDuration"
@@ -131,7 +148,8 @@ type PanelDraft = Pick<
 >;
 
 const EMPTY_DRAFT: PanelDraft = {
-  sort: "nom",
+  status: "all",
+  sort: DEFAULT_LIBRARY_SORT,
   players: null,
   maxDuration: null,
   maxComplexity: null,
@@ -142,6 +160,7 @@ const EMPTY_DRAFT: PanelDraft = {
 
 function draftFrom(v: LibraryFilterValues): PanelDraft {
   return {
+    status: v.status,
     sort: v.sort,
     players: v.players,
     maxDuration: v.maxDuration,
@@ -154,6 +173,7 @@ function draftFrom(v: LibraryFilterValues): PanelDraft {
 
 function sameDraft(a: PanelDraft, b: PanelDraft): boolean {
   return (
+    a.status === b.status &&
     a.sort === b.sort &&
     a.players === b.players &&
     a.maxDuration === b.maxDuration &&
@@ -205,6 +225,12 @@ export function LibraryFilters({
   const [panelOpen, setPanelOpen] = useState(false);
   // Section vers laquelle défiler à l'ouverture (pastille touchée).
   const [focusSection, setFocusSection] = useState<PanelSection | null>(null);
+  // Réglage à l'ouverture du panneau : décide des sections dépliées. Le
+  // Dialog démonte son contenu à la fermeture, chaque ouverture repart donc
+  // de là.
+  const [panelStart, setPanelStart] = useState<PanelDraft>(() =>
+    draftFrom(initial),
+  );
   // Brouillon du panneau : copié depuis l'URL à l'ouverture, appliqué à la
   // fermeture (cf. en-tête).
   const [draft, setDraft] = useState<PanelDraft>(() => draftFrom(initial));
@@ -215,34 +241,39 @@ export function LibraryFilters({
     ...initial,
     ...draft,
     q: "",
-    status: "all",
+    status: hideStatusToggle ? "all" : draft.status,
   }).length;
 
   function openPanel(section: PanelSection | null = null) {
     setDraft(draftFrom(initial));
+    setPanelStart(draftFrom(initial));
     setFocusSection(section);
     setPanelOpen(true);
   }
 
-  // Le panneau s'ouvre sur la section de la pastille touchée : sans ça,
-  // « Tags » ouvrait le panneau en haut et il fallait la chercher. On
+  /** Section dépliée à l'ouverture : déjà réglée, ou visée par la pastille. */
+  function startsOpen(section: PanelSection, isSet: boolean): boolean {
+    return isSet || focusSection === section;
+  }
+
+  // Le panneau s'ouvre sur la section de la pastille touchée, dépliée.
+  // D'autres sections réglées peuvent l'être au-dessus : on y défile. On
   // attend la fin de l'ouverture : défiler plus tôt ne servait à rien, le
-  // Dialog remontait en haut en posant son propre focus. Le premier
-  // bouton de la section prend alors le focus, utile aussi au clavier.
+  // Dialog remontait en haut en posant son propre focus. Le titre de la
+  // section prend alors le focus, utile aussi au clavier.
   function showFocusSection(open: boolean) {
     if (!open || !focusSection) return;
     const section = document.getElementById(`filtre-${focusSection}`);
     if (!section) return;
     section.scrollIntoView({ block: "start" });
-    section
-      .querySelector<HTMLElement>("button, input")
-      ?.focus({ preventScroll: true });
+    section.querySelector("summary")?.focus({ preventScroll: true });
   }
 
   function closePanel() {
     setPanelOpen(false);
     if (draftChanged) {
       pushParams({
+        ...(hideStatusToggle ? {} : { status: draft.status }),
         sort: draft.sort,
         players: draft.players,
         maxDuration: draft.maxDuration,
@@ -268,8 +299,10 @@ export function LibraryFilters({
       players: number | null;
       maxDuration: number | null;
       maxComplexity: number | null;
+      minComplexity: number | null;
       minRating: number | null;
       tags: string[];
+      incomplet: boolean;
       hideExt: boolean;
       view: "grid" | "table";
       sort: LibrarySort;
@@ -300,13 +333,22 @@ export function LibraryFilters({
     if ("players" in next) apply("players", next.players);
     if ("maxDuration" in next) apply("maxDuration", next.maxDuration);
     if ("maxComplexity" in next) apply("maxComplexity", next.maxComplexity);
+    if ("minComplexity" in next) apply("minComplexity", next.minComplexity);
     if ("minRating" in next) apply("minRating", next.minRating);
     if ("tags" in next) apply("tags", next.tags);
+    if ("incomplet" in next) apply("incomplet", next.incomplet);
+    // « connus » ne précise que la durée max et la complexité max : sans
+    // elles, il ne reste pas dans l'adresse (cf. libraryHref).
+    if (!sp.has("maxDuration") && !sp.has("maxComplexity")) sp.delete("connus");
     if ("hideExt" in next) apply("hideExt", next.hideExt);
-    // nom = défaut → param omis, comme pour la vue.
-    if ("sort" in next) apply("sort", next.sort === "nom" ? null : next.sort);
-    // grille = défaut → on omet le param ; la liste est explicite.
-    if ("view" in next) apply("view", next.view === "grid" ? null : next.view);
+    // Tri par défaut → param omis, comme pour la vue.
+    // Changer de tri repart dans le sens habituel.
+    if ("sort" in next) {
+      apply("sort", next.sort === DEFAULT_LIBRARY_SORT ? null : next.sort);
+      apply("ordre", null);
+    }
+    // tableau = défaut → on omet le param ; la grille est explicite.
+    if ("view" in next) apply("view", next.view === "table" ? null : next.view);
     if ("status" in next)
       apply("status", next.status === "all" ? null : next.status);
     const qs = sp.toString();
@@ -343,75 +385,82 @@ export function LibraryFilters({
     initial.typeIds.includes(t.id),
   );
 
-
   // Pastilles toujours visibles, dans l'ordre du panneau. Vide : le nom
   // du filtre, qui ouvre le panneau sur sa section. Active : la valeur,
   // à l'encre, avec une croix qui retire le filtre aussitôt.
+  // Les pastilles : uniquement les filtres actifs. Les pastilles vides
+  // (« Joueurs », « Durée »…) faisaient une deuxième ligne permanente ;
+  // leurs réglages sont dans le panneau, à un toucher de « Filtres ».
   type Chip = {
     key: string;
     label: string;
     section: PanelSection | null;
-    onRemove: (() => void) | null;
-    /** Pastille vide masquée dès la tablette (le tri y est en barre). */
-    mobileOnly?: boolean;
+    onRemove: () => void;
   };
   const chips: Chip[] = [];
-  chips.push(
-    initial.players != null
-      ? {
-          key: "players",
-          label: `${initial.players} joueur${initial.players > 1 ? "s" : ""}`,
-          section: "players",
-          onRemove: () => pushParams({ players: null }),
-        }
-      : { key: "players", label: "Joueurs", section: "players", onRemove: null },
-  );
-  chips.push(
-    initial.maxDuration != null
-      ? {
-          key: "maxDuration",
-          label: `≤ ${initial.maxDuration} min`,
-          section: "duration",
-          onRemove: () => pushParams({ maxDuration: null }),
-        }
-      : { key: "maxDuration", label: "Durée", section: "duration", onRemove: null },
-  );
-  chips.push(
-    initial.maxComplexity != null
-      ? {
-          key: "maxComplexity",
-          label: `Complexité ≤ ${formatComplexity(initial.maxComplexity)}`,
-          section: "complexity",
-          onRemove: () => pushParams({ maxComplexity: null }),
-        }
-      : {
-          key: "maxComplexity",
-          label: "Complexité",
-          section: "complexity",
-          onRemove: null,
-        },
-  );
-  chips.push(
-    initial.minRating != null
-      ? {
-          key: "minRating",
-          label: `${"★".repeat(initial.minRating)} et +`,
-          section: "rating",
-          onRemove: () => pushParams({ minRating: null }),
-        }
-      : { key: "minRating", label: "Ma note", section: "rating", onRemove: null },
-  );
-  if (selectedTags.length > 0) {
-    for (const t of selectedTags) {
-      chips.push({
-        key: `tag-${t.id}`,
-        label: `${t.emoji ? `${t.emoji} ` : ""}${t.name}`,
-        section: "tags",
-        onRemove: () => removeTag(t.id),
-      });
-    }
-  } else if (availableTypes.length > 0) {
-    chips.push({ key: "tags", label: "Tags", section: "tags", onRemove: null });
+  if (!hideStatusToggle && initial.status !== "all") {
+    chips.push({
+      key: "status",
+      label: STATUS_CHIPS[initial.status],
+      section: "status",
+      onRemove: () => pushParams({ status: "all" }),
+    });
+  }
+  if (initial.players != null) {
+    chips.push({
+      key: "players",
+      label: `${initial.players} joueur${initial.players > 1 ? "s" : ""}`,
+      section: "players",
+      onRemove: () => pushParams({ players: null }),
+    });
+  }
+  if (initial.maxDuration != null) {
+    chips.push({
+      key: "maxDuration",
+      label: `≤ ${initial.maxDuration} min`,
+      section: "duration",
+      onRemove: () => pushParams({ maxDuration: null }),
+    });
+  }
+  if (initial.maxComplexity != null) {
+    chips.push({
+      key: "maxComplexity",
+      label: `Complexité ≤ ${formatComplexity(initial.maxComplexity)}`,
+      section: "complexity",
+      onRemove: () => pushParams({ maxComplexity: null }),
+    });
+  }
+  if (initial.minComplexity != null) {
+    chips.push({
+      key: "minComplexity",
+      label: `Complexité ≥ ${formatComplexity(initial.minComplexity)}`,
+      section: "complexity",
+      onRemove: () => pushParams({ minComplexity: null }),
+    });
+  }
+  if (initial.minRating != null) {
+    chips.push({
+      key: "minRating",
+      label: `${"★".repeat(initial.minRating)} et +`,
+      section: "rating",
+      onRemove: () => pushParams({ minRating: null }),
+    });
+  }
+  for (const t of selectedTags) {
+    chips.push({
+      key: `tag-${t.id}`,
+      label: `${t.emoji ? `${t.emoji} ` : ""}${t.name}`,
+      section: "tags",
+      onRemove: () => removeTag(t.id),
+    });
+  }
+  if (initial.incomplete) {
+    chips.push({
+      key: "incomplete",
+      label: "Fiches à compléter",
+      section: null,
+      onRemove: () => pushParams({ incomplet: false }),
+    });
   }
   if (initial.hideExtensions) {
     chips.push({
@@ -421,41 +470,32 @@ export function LibraryFilters({
       onRemove: () => pushParams({ hideExt: false }),
     });
   }
-  chips.push(
-    initial.sort !== "nom"
-      ? {
-          key: "sort",
-          label: SORT_LABELS[initial.sort],
-          section: "sort",
-          onRemove: () => pushParams({ sort: "nom" }),
-        }
-      : {
-          key: "sort",
-          label: "Trier",
-          section: "sort",
-          onRemove: null,
-          mobileOnly: true,
-        },
-  );
+  if (initial.sort !== DEFAULT_LIBRARY_SORT) {
+    chips.push({
+      key: "sort",
+      label: SORT_LABELS[initial.sort],
+      section: "sort",
+      onRemove: () => pushParams({ sort: DEFAULT_LIBRARY_SORT }),
+    });
+  }
 
   function resetAll() {
     setQ("");
-    // On préserve la vue et le statut : ce sont des choix d'affichage
-    // visibles en permanence, pas des filtres cachés. Le tri, lui,
-    // repart à « Nom » : il figure dans les pastilles, l'effacer avec le
-    // reste est ce qu'on attend.
+    // On préserve la vue : c'est un choix d'affichage, pas un filtre. Le
+    // statut et le tri, eux, figurent dans les pastilles : les effacer
+    // avec le reste est ce qu'on attend.
     const sp = new URLSearchParams();
     if (initial.view === "table") sp.set("view", "table");
-    if (!hideStatusToggle && initial.status !== "all") {
-      sp.set("status", initial.status);
-    }
     const qs = sp.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
 
   // Le tri vit à deux endroits : dans la barre dès la tablette (appliqué
   // aussitôt) et dans le panneau sur téléphone (dans le brouillon).
-  const sortSelect = (value: LibrarySort, onChange: (s: LibrarySort) => void) => (
+  const sortSelect = (
+    value: LibrarySort,
+    onChange: (s: LibrarySort) => void,
+  ) => (
     <Select
       value={value}
       onValueChange={(v) => onChange(v as LibrarySort)}
@@ -478,13 +518,18 @@ export function LibraryFilters({
     </Select>
   );
 
-  const filterCount = chips.filter((c) => c.onRemove).length;
+  const filterCount = chips.length;
 
   return (
-    <div className="space-y-3">
-      {/* Ligne 1 : la recherche. Sur téléphone, l'ancienne barre empilait
-          recherche, tri, vue, statut et un volet replié avant le premier
-          jeu : sur un iPhone, deux jeux visibles sans défiler. */}
+    // Collée en haut de l'écran : on doit pouvoir chercher ou filtrer sans
+    // remonter tout le tableau. Fond plein, pas de flou : sur iPhone, flouter
+    // ce qui défile dessous rendait le défilement saccadé.
+    <div
+      data-library-toolbar
+      className="sticky top-0 z-20 -mx-4 space-y-3 bg-ground px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2"
+    >
+      {/* Ligne 1 : tout tient sur une ligne. Avant, recherche, pastilles,
+          statut et vues faisaient trois lignes avant le premier jeu. */}
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -492,22 +537,12 @@ export function LibraryFilters({
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Chercher un jeu"
+            placeholder="Chercher"
             aria-label="Chercher dans ta ludothèque"
             className="pl-9"
           />
         </div>
 
-        {/* Dès la tablette, le tri reste à portée de clic : on change
-            d'ordre plus souvent qu'on n'affine un filtre. */}
-        <div className="hidden md:block">
-          {sortSelect(initial.sort, (sort) => pushParams({ sort }))}
-        </div>
-      </div>
-
-      {/* Ligne 2 : les pastilles. Sur téléphone elles défilent du pouce,
-          bord à bord ; dès la tablette, elles s'enroulent. */}
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden">
         <button
           type="button"
           onClick={() => openPanel()}
@@ -516,7 +551,10 @@ export function LibraryFilters({
               ? `Filtres, ${filterCount} actif${filterCount > 1 ? "s" : ""}`
               : "Filtres"
           }
-          className={cn(CHIP, "border-field bg-card font-semibold hover:bg-muted")}
+          className={cn(
+            CHIP,
+            "h-11 rounded-lg border-field bg-card font-semibold hover:bg-muted md:h-9",
+          )}
         >
           <SlidersHorizontal className="size-4" aria-hidden />
           Filtres
@@ -527,11 +565,59 @@ export function LibraryFilters({
           ) : null}
         </button>
 
-        {chips.map((chip) =>
-          chip.onRemove ? (
+        {/* Dès la tablette, le tri reste à portée de clic : on change
+            d'ordre plus souvent qu'on n'affine un filtre. */}
+        <div className="hidden md:block">
+          {sortSelect(initial.sort, (sort) => pushParams({ sort }))}
+        </div>
+
+        {/* La vue dans un menu : des boutons côte à côte prenaient une
+            ligne entière au téléphone. */}
+        <Select
+          value={initial.view}
+          onValueChange={(v: string | null) => {
+            if (v === "grid" || v === "table") pushParams({ view: v });
+          }}
+          items={(Object.keys(VIEW_LABELS) as (keyof typeof VIEW_LABELS)[]).map(
+            (v) => ({ value: v, label: VIEW_LABELS[v] }),
+          )}
+        >
+          <SelectTrigger
+            aria-label={`Vue : ${VIEW_LABELS[initial.view]}`}
+            title="Changer de vue"
+            className="h-11 shrink-0 px-2.5 md:h-9"
+          >
+            {initial.view === "table" ? (
+              <Rows3 className="size-4" aria-hidden />
+            ) : (
+              <LayoutGrid className="size-4" aria-hidden />
+            )}
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="grid">
+              <LayoutGrid aria-hidden />
+              {VIEW_LABELS.grid}
+            </SelectItem>
+            <SelectItem value="table">
+              <Rows3 aria-hidden />
+              {VIEW_LABELS.table}
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Ligne 2, seulement si des filtres sont actifs. Sur téléphone, les
+          pastilles défilent du pouce, bord à bord ; dès la tablette, elles
+          s'enroulent. */}
+      {chips.length > 0 ? (
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden">
+          {chips.map((chip) => (
             <span
               key={chip.key}
-              className={cn(CHIP, "gap-0 border-foreground bg-foreground p-0 text-background")}
+              className={cn(
+                CHIP,
+                "gap-0 border-foreground bg-foreground p-0 text-background",
+              )}
             >
               <button
                 type="button"
@@ -549,81 +635,19 @@ export function LibraryFilters({
                 <X className="size-3.5" aria-hidden />
               </button>
             </span>
-          ) : (
+          ))}
+
+          {chips.length > 1 ? (
             <button
-              key={chip.key}
               type="button"
-              onClick={() => openPanel(chip.section)}
-              className={cn(
-                CHIP,
-                "border-input bg-card text-foreground hover:bg-muted",
-                chip.mobileOnly && "md:hidden",
-              )}
+              onClick={resetAll}
+              className="h-9 shrink-0 px-2 text-sm text-muted-foreground underline-offset-4 hover:underline"
             >
-              {chip.label}
-              <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden />
+              Tout effacer
             </button>
-          ),
-        )}
-
-        {filterCount > 1 ? (
-          <button
-            type="button"
-            onClick={resetAll}
-            className="h-9 shrink-0 px-2 text-sm text-muted-foreground underline-offset-4 hover:underline"
-          >
-            Tout effacer
-          </button>
-        ) : null}
-      </div>
-
-      {/* Ligne 3 : quoi afficher, et comment. */}
-      <div className="flex items-center gap-2">
-        {hideStatusToggle ? (
-          <div className="flex-1" />
-        ) : (
-          <ChoiceGroup
-            label="Afficher"
-            value={initial.status}
-            options={STATUS_OPTIONS}
-            onChange={(status) => pushParams({ status })}
-            // À 375 px, trois parts égales laissaient « Collection » coller
-            // aux bords : chaque bouton prend la largeur de son libellé.
-            className="flex min-w-0 flex-1 gap-1"
-            itemClassName="w-auto flex-auto px-1.5"
-          />
-        )}
-        <div className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border bg-card p-0.5">
-          <ViewButton
-            active={initial.view === "grid"}
-            label="Vue grille"
-            onClick={() => pushParams({ view: "grid" })}
-          >
-            <LayoutGrid className="size-4" />
-          </ViewButton>
-          <ViewButton
-            active={initial.view === "table"}
-            label="Vue liste"
-            onClick={() => pushParams({ view: "table" })}
-          >
-            <Rows3 className="size-4" />
-          </ViewButton>
-          {/* L'étagère est une page plein écran : un lien, qui emporte la
-              recherche et les filtres (l'étagère ne range que la
-              collection, d'où le statut remis à « tout »). */}
-          <Link
-            href={libraryHref(
-              { ...initial, q, view: "grid", status: "all" },
-              "/shelf",
-            )}
-            aria-label="Vue étagère"
-            title="Vue étagère"
-            className={cn(VIEW_BUTTON, VIEW_BUTTON_OFF)}
-          >
-            <LibraryBig className="size-4" />
-          </Link>
+          ) : null}
         </div>
-      </div>
+      ) : null}
 
       <Dialog
         open={panelOpen}
@@ -637,12 +661,35 @@ export function LibraryFilters({
             <DialogTitle>Filtres</DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-6 overflow-y-auto px-4 py-4">
-            {/* Dans l'ordre des pastilles : ce qu'on règle le plus
-                souvent (combien on est, combien de temps) d'abord. */}
+          <div className="divide-y overflow-y-auto px-4">
+            {/* Quoi afficher : tout, la collection ou les envies. Avant, un
+                segment permanent au-dessus des jeux ; « Tout » suffit la
+                plupart du temps, et les envies ont leur page (Mes listes). */}
+            {!hideStatusToggle ? (
+              <FilterSection
+                id="filtre-status"
+                title="Afficher"
+                value={
+                  draft.status !== "all" ? STATUS_CHIPS[draft.status] : null
+                }
+                defaultOpen={startsOpen("status", panelStart.status !== "all")}
+              >
+                <ChoiceGroup
+                  label="Afficher"
+                  value={draft.status}
+                  options={STATUS_OPTIONS}
+                  onChange={(status) => editDraft({ status })}
+                />
+              </FilterSection>
+            ) : null}
+
+            {/* Ensuite, ce qu'on règle le plus souvent (combien on est,
+                combien de temps). */}
             <NumberChoice
               id="filtre-players"
+              title="Joueurs"
               legend="Nombre de joueurs"
+              defaultOpen={startsOpen("players", panelStart.players != null)}
               value={draft.players}
               options={PLAYER_OPTIONS}
               format={(n) => String(n)}
@@ -651,7 +698,12 @@ export function LibraryFilters({
             />
             <NumberChoice
               id="filtre-duration"
+              title="Durée"
               legend="Durée maximale"
+              defaultOpen={startsOpen(
+                "duration",
+                panelStart.maxDuration != null,
+              )}
               value={draft.maxDuration}
               options={DURATION_OPTIONS}
               format={(n) => `≤ ${n} min`}
@@ -659,7 +711,13 @@ export function LibraryFilters({
             />
             <NumberChoice
               id="filtre-complexity"
-              legend="Complexité maximale (échelle BGG, de 1 à 5)"
+              title="Complexité"
+              legend="Complexité maximale"
+              hint="Échelle BGG, de 1 (léger) à 5 (expert)."
+              defaultOpen={startsOpen(
+                "complexity",
+                panelStart.maxComplexity != null,
+              )}
               value={draft.maxComplexity}
               options={COMPLEXITY_OPTIONS}
               format={(n) => `≤ ${formatComplexity(n)}`}
@@ -667,7 +725,9 @@ export function LibraryFilters({
             />
             <NumberChoice
               id="filtre-rating"
-              legend="Ma note"
+              title="Ma note"
+              legend="Ma note minimale"
+              defaultOpen={startsOpen("rating", panelStart.minRating != null)}
               value={draft.minRating}
               options={RATING_OPTIONS}
               format={(n) => `${"★".repeat(n)} et +`}
@@ -675,49 +735,90 @@ export function LibraryFilters({
               onChange={(v) => editDraft({ minRating: v })}
             />
 
-            {/* Tags groupés par catégorie */}
+            {/* Tags groupés par catégorie, chacune repliable à son tour :
+                ouverte d'office si elle a un tag coché. */}
             {availableTypes.length > 0 ? (
-              <fieldset id="filtre-tags" className="scroll-mt-4 space-y-3">
-                <legend className={LEGEND}>
-                  Tags (un jeu doit avoir tous les tags cochés)
-                </legend>
-                {CATEGORY_ORDER.map((cat) => {
-                  const tagsInCat = availableTypes.filter(
-                    (t) => t.category === cat,
-                  );
-                  if (tagsInCat.length === 0) return null;
-                  return (
-                    <div key={cat} className="space-y-1.5">
-                      <p className="text-xs text-muted-foreground">
-                        {CATEGORY_EMOJIS[cat]} {CATEGORY_LABELS[cat]}
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {tagsInCat.map((t) => {
-                          const isChecked = draft.typeIds.includes(t.id);
-                          return (
-                            <button
-                              key={t.id}
-                              type="button"
-                              onClick={() => toggleTag(t.id)}
-                              aria-pressed={isChecked}
-                              className={cn(OPTION, isChecked ? OPTION_ON : OPTION_OFF)}
-                            >
-                              {t.emoji ? `${t.emoji} ` : ""}
-                              {t.name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </fieldset>
+              <FilterSection
+                id="filtre-tags"
+                title="Tags"
+                value={
+                  draft.typeIds.length > 0 ? String(draft.typeIds.length) : null
+                }
+                defaultOpen={startsOpen("tags", panelStart.typeIds.length > 0)}
+              >
+                <p className="text-xs text-muted-foreground">
+                  Un jeu doit avoir tous les tags cochés.
+                </p>
+                {/* Un filet à gauche : les catégories sont DANS « Tags ». */}
+                <div className="border-l pl-3">
+                  {CATEGORY_ORDER.map((cat) => {
+                    const tagsInCat = availableTypes.filter(
+                      (t) => t.category === cat,
+                    );
+                    if (tagsInCat.length === 0) return null;
+                    const checked = tagsInCat.filter((t) =>
+                      draft.typeIds.includes(t.id),
+                    ).length;
+                    return (
+                      <details
+                        key={cat}
+                        open={tagsInCat.some((t) =>
+                          panelStart.typeIds.includes(t.id),
+                        )}
+                        className="group/cat"
+                      >
+                        <summary className={cn(SUMMARY, "min-h-10 text-sm")}>
+                          <span>
+                            {CATEGORY_EMOJIS[cat]} {CATEGORY_LABELS[cat]}
+                          </span>
+                          {checked > 0 ? (
+                            <span className="text-muted-foreground tabular-nums">
+                              · {checked}
+                            </span>
+                          ) : null}
+                          <ChevronDown
+                            className="ml-auto size-4 shrink-0 text-muted-foreground transition group-open/cat:rotate-180"
+                            aria-hidden
+                          />
+                        </summary>
+                        <div
+                          role="group"
+                          aria-label={CATEGORY_LABELS[cat]}
+                          className="flex flex-wrap gap-1.5 pb-2"
+                        >
+                          {tagsInCat.map((t) => {
+                            const isChecked = draft.typeIds.includes(t.id);
+                            return (
+                              <button
+                                key={t.id}
+                                type="button"
+                                onClick={() => toggleTag(t.id)}
+                                aria-pressed={isChecked}
+                                className={cn(
+                                  OPTION,
+                                  isChecked ? OPTION_ON : OPTION_OFF,
+                                )}
+                              >
+                                {t.emoji ? `${t.emoji} ` : ""}
+                                {t.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </details>
+                    );
+                  })}
+                </div>
+              </FilterSection>
             ) : null}
 
             {/* Section "Type" : extensions ou non. Au futur on pourra y ajouter
                 d'autres flags binaires (wishlist mixte, expansions, etc.). */}
-            <fieldset className="space-y-2">
-              <legend className={LEGEND}>Type</legend>
+            <FilterSection
+              title="Type"
+              value={draft.hideExtensions ? "Sans extensions" : null}
+              defaultOpen={panelStart.hideExtensions}
+            >
               <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
                 <input
                   type="checkbox"
@@ -729,12 +830,24 @@ export function LibraryFilters({
                 />
                 <span>Masquer les extensions</span>
               </label>
-            </fieldset>
+            </FilterSection>
 
-            <fieldset id="filtre-sort" className="scroll-mt-4 space-y-2 md:hidden">
-              <legend className={LEGEND}>Trier par</legend>
+            <FilterSection
+              id="filtre-sort"
+              title="Trier"
+              value={
+                draft.sort !== DEFAULT_LIBRARY_SORT
+                  ? SORT_LABELS[draft.sort]
+                  : null
+              }
+              defaultOpen={startsOpen(
+                "sort",
+                panelStart.sort !== DEFAULT_LIBRARY_SORT,
+              )}
+              className="md:hidden"
+            >
               {sortSelect(draft.sort, (sort) => editDraft({ sort }))}
-            </fieldset>
+            </FilterSection>
           </div>
 
           <div className="flex items-center justify-between gap-2 border-t px-4 py-3">
@@ -765,49 +878,76 @@ export function LibraryFilters({
 const CHIP =
   "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-medium transition motion-safe:active:scale-97";
 
-/** Intitulé de section du panneau. */
-const LEGEND = "text-xs font-medium uppercase tracking-wide text-muted-foreground";
+/** Titre d'une section repliable du panneau (et d'une catégorie de tags). */
+const SUMMARY =
+  "flex cursor-pointer list-none items-center gap-1.5 select-none [&::-webkit-details-marker]:hidden";
 
 /** Une option du panneau (nombre ou tag) : 40 px de haut, pour le pouce. */
 const OPTION =
   "min-h-10 min-w-11 rounded-lg border px-3 text-sm tabular-nums transition motion-safe:active:scale-97";
-const OPTION_ON = "border-foreground bg-foreground font-semibold text-background";
+const OPTION_ON =
+  "border-foreground bg-foreground font-semibold text-background";
 const OPTION_OFF = "border-input bg-card hover:bg-muted";
 
-const VIEW_BUTTON =
-  "inline-flex size-10 items-center justify-center rounded-md transition md:size-8";
-const VIEW_BUTTON_ON = "bg-background text-foreground shadow-sm";
-const VIEW_BUTTON_OFF = "text-muted-foreground hover:text-foreground";
-
-type ViewButtonProps = {
-  active: boolean;
-  label: string;
-  onClick: () => void;
+type FilterSectionProps = {
+  /** Ancre visée par la pastille correspondante. */
+  id?: string;
+  title: string;
+  /** Valeur choisie, affichée après le titre (« Joueurs · 4 »). */
+  value: string | null;
+  defaultOpen: boolean;
+  className?: string;
   children: React.ReactNode;
 };
 
-function ViewButton({ active, label, onClick, children }: ViewButtonProps) {
+/**
+ * Une section du panneau, repliable : <details> natif, sans état. `open`
+ * ne change pas tant que le panneau reste ouvert (cf. panelStart), React
+ * ne vient donc jamais contredire le toucher.
+ */
+function FilterSection({
+  id,
+  title,
+  value,
+  defaultOpen,
+  className,
+  children,
+}: FilterSectionProps) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      aria-pressed={active}
-      title={label}
-      className={cn(VIEW_BUTTON, active ? VIEW_BUTTON_ON : VIEW_BUTTON_OFF)}
+    <details
+      id={id}
+      open={defaultOpen}
+      className={cn("group/section scroll-mt-4", className)}
     >
-      {children}
-    </button>
+      <summary className={cn(SUMMARY, "min-h-12 font-medium")}>
+        <span>{title}</span>
+        {value ? (
+          <span className="min-w-0 truncate font-normal text-muted-foreground tabular-nums">
+            · {value}
+          </span>
+        ) : null}
+        <ChevronDown
+          className="ml-auto size-4 shrink-0 text-muted-foreground transition group-open/section:rotate-180"
+          aria-hidden
+        />
+      </summary>
+      <div className="space-y-2 pb-4">{children}</div>
+    </details>
   );
 }
 
 type NumberChoiceProps<T extends number> = {
-  /** Ancre visée par la pastille correspondante. */
   id: string;
+  /** Titre court de la section (« Joueurs »). */
+  title: string;
+  /** Nom du groupe de boutons, lu par les lecteurs d'écran. */
   legend: string;
+  /** Précision sous le titre, quand l'échelle ne va pas de soi. */
+  hint?: string;
+  defaultOpen: boolean;
   value: T | null;
   options: T[];
-  /** Texte du bouton. */
+  /** Texte du bouton (et de la valeur dans le titre). */
   format: (v: T) => string;
   /** Texte lu par les lecteurs d'écran, quand le bouton est trop court. */
   describe?: (v: T) => string;
@@ -820,7 +960,10 @@ type NumberChoiceProps<T extends number> = {
  */
 function NumberChoice<T extends number>({
   id,
+  title,
   legend,
+  hint,
+  defaultOpen,
   value,
   options,
   format,
@@ -828,9 +971,14 @@ function NumberChoice<T extends number>({
   onChange,
 }: NumberChoiceProps<T>) {
   return (
-    <fieldset id={id} className="scroll-mt-4 space-y-2">
-      <legend className={LEGEND}>{legend}</legend>
-      <div className="flex flex-wrap gap-1.5">
+    <FilterSection
+      id={id}
+      title={title}
+      value={value == null ? null : format(value)}
+      defaultOpen={defaultOpen}
+    >
+      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      <div role="group" aria-label={legend} className="flex flex-wrap gap-1.5">
         <button
           type="button"
           aria-pressed={value == null}
@@ -855,6 +1003,6 @@ function NumberChoice<T extends number>({
           );
         })}
       </div>
-    </fieldset>
+    </FilterSection>
   );
 }

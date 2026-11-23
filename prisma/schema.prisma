@@ -57,6 +57,15 @@ enum ScoreDirection {
   COOP
 }
 
+/// À quel point un jeu de la wishlist fait envie (Mes listes → Envies).
+/// L'ordre de déclaration est l'ordre d'affichage : Très envie, Envie,
+/// Un jour. Libellés dans src/lib/wishes.ts.
+enum WishPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
 // ──────────────────────────────────────────────────────────────────────────
 //   Modèles
 // ──────────────────────────────────────────────────────────────────────────
@@ -67,6 +76,12 @@ model User {
   email        String   @unique
   name         String
   passwordHash String
+  /// Lien de la ludothèque partagée (/l/[code]), en lecture seule. null =
+  /// partage coupé. Code aléatoire, régénéré pour révoquer les anciens liens.
+  libraryShareCode String? @unique
+  /// Lien de la liste de cadeaux (/cadeaux/[code]) : la wishlist, où les
+  /// proches réservent un jeu. null = lien coupé. Cf. server/gift-list.ts.
+  giftListCode     String? @unique
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -91,10 +106,14 @@ model Game {
   durationMax Int? // minutes
   complexity  Float? // échelle BGG 1.0..5.0
   // Note moyenne des joueurs sur BGG (sur 10, ex. 7.84). Distincte de la
-  // note perso (PersonalGameNote.rating, 1 à 5 étoiles). Rafraîchie depuis
+  // note perso (PersonalGameNote.rating, en demi-étoiles). Rafraîchie depuis
   // Paramètres → « Mettre à jour depuis BGG ». Null = jeu manuel ou pas
   // encore assez noté sur BGG.
   bggRating   Float?
+  // Nombres de joueurs jugés idéaux par les votants BGG (sondage
+  // suggested_numplayers), ex. [3, 4]. Vide = jeu manuel, sondage trop peu
+  // voté, ou pas encore rafraîchi depuis Paramètres.
+  bestPlayers Int[]  @default([])
   minAge      Int?
 
   // Temps « logistiques » (V2 fiche-outil) : installation et explication,
@@ -129,6 +148,11 @@ model Game {
   // sorti ». Sans effet dès qu'une vraie partie existe.
   playedBefore Boolean @default(false)
 
+  // Date à laquelle le jeu a quitté la collection (vendu, donné). Null =
+  // toujours là. Il sort des listes de jeux disponibles, mais sa fiche, ses
+  // parties et ses classements restent. Cf. server/parted.ts.
+  partedAt DateTime?
+
   /// Comment on gagne à ce jeu. Réglé une fois sur le jeu, servi à chaque
   /// partie — c'est une règle du jeu, pas une décision du soir.
   scoreDirection ScoreDirection @default(HIGHEST)
@@ -156,8 +180,43 @@ model Game {
   rulesGuide   RulesGuide?
   plays        Play[]
   loans        Loan[]
+  rulebooks    GameRulebook[]
+  videos       GameVideo[]
+  giftReservation GiftReservation?
 
   @@index([parentGameId])
+}
+
+/// Un livret de règles en PDF. Le fichier est sur le disque, sous storedName
+/// (cf. server/rulebooks.ts) ; fileName ne sert qu'au téléchargement.
+model GameRulebook {
+  id         String   @id @default(cuid())
+  gameId     String
+  title      String
+  fileName   String
+  storedName String   @unique
+  sizeBytes  Int
+  uploadedAt DateTime @default(now())
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@index([gameId])
+}
+
+/// Une vidéo des règles (YouTube) : une vidéo ou une playlist. Seule
+/// l'adresse est gardée ; la lecture passe par youtube-nocookie.com, et
+/// seulement au toucher (cf. lib/youtube.ts, components/game/rule-videos.tsx).
+model GameVideo {
+  id        String   @id @default(cuid())
+  gameId    String
+  url       String
+  /// Titre donné à la main (« Explication en 10 min »), facultatif.
+  title     String?
+  createdAt DateTime @default(now())
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@index([gameId])
 }
 
 /// Une partie jouée. Source de vérité de l'historique de jeu — qu'elle
@@ -204,12 +263,21 @@ model Player {
   /// exactement le probleme que le classement contourne aujourd'hui a la main.
   nameKey String @unique
 
+  /// Son jeton : le de (1 a 20, cf. public/avatars) et la couleur du disque
+  /// (cle de AVATAR_COLORS, src/lib/player-look.ts), choisis par le
+  /// proprietaire. Null = pas encore choisi : de tire du prenom, jeton
+  /// neutre. Deux amis n'ont jamais le meme couple (index unique).
+  avatarDie   Int?
+  avatarColor String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   participants Participant[]
   scores       PlayScore[]
   loans        Loan[]
+
+  @@unique([avatarDie, avatarColor], map: "Player_avatar_look_key")
 }
 
 /// Un jeu prêté à un ami (Mes listes → Prêts).
@@ -231,6 +299,9 @@ model Loan {
   playerId   String
   lentAt     DateTime
   returnedAt DateTime?
+  // Ce qu'on a remarqué au retour (« manque 2 cartes »). Effacé une fois
+  // réglé ; affiché sur la fiche du jeu en attendant.
+  returnNote String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -323,14 +394,21 @@ model PersonalGameNote {
   userId String
   gameId String @unique
 
-  owned      Boolean @default(true)
-  rating     Int? // 1..5 — CHECK "PersonalGameNote_rating_range" (SQL)
-  comment    String?
+  owned        Boolean       @default(true)
+  // Demi-étoiles : 1..10 (9 = 4,5 étoiles). CHECK "PersonalGameNote_rating_range"
+  // (SQL, migration 20261103210000). Cf. src/lib/rating.ts.
+  rating       Int?
+  comment      String?
   // Prix d'achat en CENTIMES (entier : pas de flottant sur de l'argent).
   // Sert au coût par partie affiché sur la fiche. Null = non renseigné.
   // Donnée perso → ici plutôt que sur Game, pour survivre à un réimport BGG.
-  priceCents Int?
-  overrides  Json? // champs édités manuellement après import BGG
+  // Sur une envie, c'est le prix repéré (« ~54,90 € ») ; « Je l'ai ! » le
+  // garde tel quel, il devient le prix d'achat.
+  priceCents   Int?
+  // Priorité d'une envie. Null = pas encore classée. Gardée si le jeu
+  // passe en collection : sans effet tant qu'il n'est pas en wishlist.
+  wishPriority WishPriority?
+  overrides    Json? // champs édités manuellement après import BGG
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -345,11 +423,20 @@ model Night {
   ownerId         String
   shareCode       String   @unique
   title           String
+  // Heure de début. Tant que datePending est vrai, c'est la DERNIÈRE date
+  // proposée : la soirée reste « à venir » tant qu'une date est encore
+  // possible. Cf. server/date-poll.ts.
   date            DateTime
+  // Sondage de date en cours : la date n'est pas encore choisie.
+  datePending     Boolean  @default(false)
   location        String?
   description     String?
   // Notes ajoutées a posteriori par l'organisateur (debrief de la soirée).
   recap           String?
+  // Bilan fait (écran « Bilan de la soirée ») : jeux joués et gagnants
+  // saisis, même s'il n'y en avait aucun. Tant qu'il est vide sur une
+  // soirée récente, l'accueil le rappelle (cf. lib/night-recap.ts).
+  recapClosedAt   DateTime?
   // Compteur incrémenté à chaque GET de la page /n/[shareCode] (vue
   // invité). Métrique d'engagement basique pour aider l'owner à
   // comprendre si ses invités cliquent vraiment sur le lien.
@@ -359,10 +446,40 @@ model Night {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  owner        User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner        User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   participants Participant[]
   nightGames   NightGame[]
   plays        Play[]
+  dateOptions  NightDateOption[]
+}
+
+/// Une date proposée au sondage d'une soirée. Supprimées une fois la date
+/// fixée : les réponses sont alors devenues des RSVP.
+model NightDateOption {
+  id      String   @id @default(cuid())
+  nightId String
+  date    DateTime
+
+  night Night           @relation(fields: [nightId], references: [id], onDelete: Cascade)
+  votes NightDateVote[]
+
+  @@unique([nightId, date])
+}
+
+/// La réponse d'un invité à une date proposée. Reprend Rsvp : Oui, Si
+/// besoin (MAYBE), Non deviennent tels quels sa présence une fois la date fixée.
+model NightDateVote {
+  id            String   @id @default(cuid())
+  optionId      String
+  participantId String
+  answer        Rsvp
+  updatedAt     DateTime @updatedAt
+
+  option      NightDateOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  participant Participant     @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@unique([optionId, participantId])
+  @@index([participantId])
 }
 
 /// Personne participant à une soirée. Pas de compte : identification par cookie + prénom.
@@ -393,6 +510,8 @@ model Participant {
 
   night              Night                  @relation(fields: [nightId], references: [id], onDelete: Cascade)
   votes              Vote[]
+  knownGames         NightGameKnown[]
+  dateVotes          NightDateVote[]
   // Jeux que cet invité a lui-même proposés à la soirée (max 1 par
   // participant, enforcé côté serveur). Voir NightGame.proposedByParticipant.
   proposedNightGames NightGame[]            @relation("ProposedNightGames")
@@ -409,6 +528,10 @@ model Participant {
   /// presence a une soiree passee.
   playerId String?
   player   Player? @relation(fields: [playerId], references: [id], onDelete: SetNull)
+  // Rattaché au carnet (une fois pour toutes, cf. server/night-people.ts).
+  // Rempli même si le lien est ensuite défait : retirer un ami du carnet
+  // ne doit pas le voir recréé au prochain démarrage.
+  carnetLinkedAt DateTime?
 
   @@unique([nightId, cookieId])
   @@index([playerId])
@@ -458,6 +581,7 @@ model NightGame {
   // Restrict : on ne peut pas supprimer un Game tant qu'il est référencé par une soirée.
   game                  Game                   @relation(fields: [gameId], references: [id], onDelete: Restrict)
   votes                 Vote[]
+  knownBy               NightGameKnown[]
   proposedByParticipant Participant?           @relation("ProposedNightGames", fields: [proposedByParticipantId], references: [id], onDelete: SetNull)
   winnerParticipant     Participant?           @relation("WonNightGames", fields: [winnerParticipantId], references: [id], onDelete: SetNull)
   // Scores chiffrés par participant (1 ligne par joueur ayant un score).
@@ -496,6 +620,20 @@ model NightGamePlayerScore {
   @@index([participantId])
 }
 
+/// « Qui connaît déjà ? » : un Participant connaît les règles d'un NightGame.
+/// Même forme qu'un vote ; l'hôte sait qui l'aidera à expliquer.
+model NightGameKnown {
+  id            String   @id @default(cuid())
+  nightGameId   String
+  participantId String
+  createdAt     DateTime @default(now())
+
+  nightGame   NightGame   @relation(fields: [nightGameId], references: [id], onDelete: Cascade)
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@unique([nightGameId, participantId])
+}
+
 /// Vote d'un Participant pour un NightGame (approval voting : 0..N votes possibles).
 model Vote {
   id            String   @id @default(cuid())
@@ -507,4 +645,23 @@ model Vote {
   participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
 
   @@unique([nightGameId, participantId])
+}
+
+/// Un jeu de la wishlist réservé par un proche, via la liste de cadeaux
+/// (/cadeaux/[code]). Au plus une réservation par jeu (gameId unique).
+/// Jamais montrée au propriétaire : c'est une surprise. Elle disparaît
+/// quand le jeu quitte la wishlist (cf. server/gift-list.ts).
+model GiftReservation {
+  id        String   @id @default(cuid())
+  gameId    String   @unique
+  /// Le prénom donné par le proche (montré à lui seul).
+  name      String
+  /// Identifie le navigateur qui a réservé (cookie mpg_gift) : lui seul
+  /// peut annuler. Aléatoire, aucune donnée perso.
+  cookieId  String
+  createdAt DateTime @default(now())
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@index([cookieId])
 }

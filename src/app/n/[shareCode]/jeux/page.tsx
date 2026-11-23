@@ -132,7 +132,7 @@ function GameRow({
           />
         </span>
       ) : (
-        <div className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-950 dark:to-mustard-900 dark:text-mustard-300 sm:size-16">
+        <div className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-300/15 dark:to-mustard-300/5 dark:text-mustard-300 sm:size-16">
           <Dices className="size-6 opacity-60" />
         </div>
       )}

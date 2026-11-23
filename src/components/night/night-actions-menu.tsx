@@ -4,14 +4,14 @@
 // passaient avant tout le reste de la page. Ils servent rarement : ils
 // rejoignent un menu, comme sur la fiche jeu.
 //
-// Même <details> natif que GameDetailActionsMenu — il ne se referme pas
-// au clic extérieur (plafond accepté, un vrai dropdown demanderait un
-// composant client dédié). Pas d'attribut `open` conditionnel : ce serait
-// un mismatch d'hydratation.
+// Même <details> natif que GameDetailActionsMenu (DismissibleDetails :
+// Échap, un clic ou un focus en dehors le referment). Pas d'attribut
+// `open` conditionnel : ce serait un mismatch d'hydratation.
 
 import Link from "next/link";
 import { Edit, MoreHorizontal } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { DismissibleDetails } from "@/components/shared/dismissible-details";
 import {
   CloneNightDialog,
   type CloneNightAction,
@@ -37,7 +37,7 @@ export function NightActionsMenu({
   deleteAction,
 }: Props) {
   return (
-    <details className="absolute right-3 top-3 z-20">
+    <DismissibleDetails className="absolute right-3 top-3 z-20">
       <summary
         aria-label="Plus d'actions sur la soirée"
         className="flex size-9 cursor-pointer list-none items-center justify-center rounded-full border border-ink/20 bg-background/80 text-foreground backdrop-blur transition hover:bg-background [&::-webkit-details-marker]:hidden"
@@ -64,6 +64,6 @@ export function NightActionsMenu({
           action={deleteAction}
         />
       </div>
-    </details>
+    </DismissibleDetails>
   );
 }

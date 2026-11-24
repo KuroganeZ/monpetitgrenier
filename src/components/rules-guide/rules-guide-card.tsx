@@ -63,11 +63,11 @@ export function RulesGuideCard({ base, summary, importHref }: Props) {
         </div>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
-        <Link href={`${base}#decouvrir`} className={`${buttonVariants({ variant: "outline", size: "lg" })} w-full bg-card`}>
+        <Link href={`${base}/decouvrir`} className={`${buttonVariants({ variant: "outline", size: "lg" })} w-full bg-card`}>
           <Compass aria-hidden />
-          Découvrir le jeu
+          Apprendre le jeu
         </Link>
-        <Link href={`${base}#consulter`} className={`${buttonVariants({ size: "lg" })} w-full`}>
+        <Link href={base} className={`${buttonVariants({ size: "lg" })} w-full`}>
           <Search aria-hidden />
           Consulter une règle
         </Link>

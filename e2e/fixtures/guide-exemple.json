@@ -73,5 +73,13 @@
     { "sujet": "Actions", "etat": "couvert" },
     { "sujet": "Variante solo", "etat": "absent", "note": "Non traitée." }
   ],
-  "quiz": [{ "id": "q1", "question": "Combien de pommes ?" }]
+  "quiz": [{ "id": "q1", "question": "Combien de pommes ?" }],
+  "questionsComprehension": [
+    {
+      "question": "Le verger est vide : que se passe-t-il ?",
+      "reponse": "La partie se termine.",
+      "explication": "On compte alors les étoiles ; à égalité, le plus de pommes gagne.",
+      "fiches": ["fin-de-partie"]
+    }
+  ]
 }

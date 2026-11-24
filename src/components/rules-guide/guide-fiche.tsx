@@ -1,11 +1,14 @@
-// Une fiche du guide des règles, en deux niveaux :
-//   - L'essentiel : toujours visible (principe, conditions, coûts, limites) ;
-//   - Le détail : dans un <details> natif — clavier et lecteur d'écran
-//     gérés par le navigateur, aucun JavaScript. Ouvert d'office quand on
-//     arrive d'une recherche trouvée dans le détail (?detail=1).
+// Une fiche du guide des règles, en onglets :
+//   - L'essentiel : principe, conditions, coûts, limites (par défaut) ;
+//   - Le détail : résolution complète, timing, exceptions ;
+//   - Exemple : les exemples du détail, à part.
+// Un onglet sans contenu n'est pas proposé ; une fiche sans détail ni
+// exemple n'a pas d'onglets du tout. L'onglet est dans l'adresse (?vue=…) :
+// des liens, aucun JavaScript, et une recherche trouvée dans le détail
+// ouvre la fiche sur le détail.
 //
 // Lue depuis le parcours (?parcours=1), la fiche affiche sa progression et
-// des boutons Précédent / Suivant. Le contenu est strictement le même.
+// une barre Précédent / Suivant toujours visible en bas de l'écran.
 
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, BookMarked, HelpCircle } from "lucide-react";
@@ -14,17 +17,25 @@ import { cn } from "@/lib/utils";
 import { discoveryPosition, moduleOfFiche } from "@/lib/rules-guide/navigation";
 import type { GuideFiche, RulesGuide } from "@/lib/validation/rules-guide";
 import { GuideBlocks } from "./guide-content";
-import { ficheHref, type GuideLinks } from "./guide-links";
+import { ficheHref, themeHref, type FicheTab, type GuideLinks } from "./guide-links";
 
 type Props = {
   guide: RulesGuide;
   fiche: GuideFiche;
   links: GuideLinks;
   inParcours: boolean;
-  openDetail: boolean;
+  tab: FicheTab;
+  /** La barre de l'app occupe le bas de l'écran (mobile, propriétaire). */
+  hasBottomNav: boolean;
 };
 
-export function GuideFicheView({ guide, fiche, links, inParcours, openDetail }: Props) {
+const TAB_LABEL: Record<FicheTab, string> = {
+  essentiel: "L'essentiel",
+  detail: "Le détail",
+  exemple: "Exemple",
+};
+
+export function GuideFicheView({ guide, fiche, links, inParcours, tab, hasBottomNav }: Props) {
   const category = guide.categories.find((c) => c.id === fiche.cat);
   const mod = moduleOfFiche(guide, fiche);
   const position = inParcours ? discoveryPosition(guide, fiche.id) : null;
@@ -35,43 +46,48 @@ export function GuideFicheView({ guide, fiche, links, inParcours, openDetail }: 
     (p) => fiche.pv.includes(p.id) || p.fiches.includes(fiche.id),
   );
 
+  // Les exemples du détail ont leur onglet ; le reste du détail, le sien.
+  const examples = fiche.detail.filter((b) => b.t === "ex");
+  const detail = fiche.detail.filter((b) => b.t !== "ex");
+  const tabs: FicheTab[] = [
+    "essentiel",
+    ...(detail.length > 0 ? (["detail"] as const) : []),
+    ...(examples.length > 0 ? (["exemple"] as const) : []),
+  ];
+  // Un onglet demandé mais vide (adresse ancienne) : l'essentiel.
+  const current: FicheTab = tabs.includes(tab) ? tab : "essentiel";
+  const blocks =
+    current === "detail" ? detail : current === "exemple" ? examples : fiche.essentiel;
+
   return (
     <article className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <Link
-          href={position ? `${links.base}#decouvrir` : `${links.base}#consulter`}
+          href={
+            position
+              ? `${links.base}/decouvrir`
+              : category
+                ? themeHref(links, category.id)
+                : `${links.base}#consulter`
+          }
           className="inline-flex min-h-9 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" aria-hidden />
-          {position ? "Retour au parcours" : "Toutes les fiches"}
+          {position ? "Retour au parcours" : (category?.titre ?? "Toutes les règles")}
         </Link>
-        {mod && mod.id !== "base" ? (
+        {mod && mod.id !== "base" && mod.id !== guide.categories[0]?.module ? (
           <span className="rounded-full bg-muted px-2 py-0.5">Module : {mod.titre}</span>
         ) : null}
-        {category ? <span className="rounded-full bg-muted px-2 py-0.5">{category.titre}</span> : null}
-        {position ? (
-          <span className="rounded-full bg-mustard-100 px-2 py-0.5 text-mustard-900 dark:bg-mustard-900/40 dark:text-mustard-100">
-            Étape {position.index + 1} sur {position.total}
-          </span>
+        {position && category ? (
+          <span className="rounded-full bg-muted px-2 py-0.5">{category.titre}</span>
         ) : null}
       </div>
 
-      {position ? (
-        <div
-          role="img"
-          aria-label={`Progression : étape ${position.index + 1} sur ${position.total}`}
-          className="h-1.5 overflow-hidden rounded-full bg-muted"
-        >
-          <div
-            className="h-full rounded-full bg-mustard-500"
-            style={{ width: `${Math.round(((position.index + 1) / position.total) * 100)}%` }}
-          />
-        </div>
-      ) : null}
-
       <header>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">{fiche.titre}</h1>
-        {fiche.accroche ? <p className="mt-1 text-muted-foreground">{fiche.accroche}</p> : null}
+        <h1 className="font-heading text-3xl leading-none font-extrabold tracking-tight">
+          {fiche.titre}
+        </h1>
+        {fiche.accroche ? <p className="mt-2 text-muted-foreground">{fiche.accroche}</p> : null}
       </header>
 
       {mod?.avert ? (
@@ -80,11 +96,34 @@ export function GuideFicheView({ guide, fiche, links, inParcours, openDetail }: 
         </p>
       ) : null}
 
-      <section aria-labelledby="essentiel" className="rounded-xl bg-card p-5 shadow-xs">
-        <h2 id="essentiel" className="mb-3 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-          L&apos;essentiel
-        </h2>
-        <GuideBlocks blocks={fiche.essentiel} links={links} />
+      {tabs.length > 1 ? (
+        <nav aria-label="Niveau de lecture" className="-mt-1 flex gap-1 border-b-2 border-border">
+          {tabs.map((t) => {
+            const active = t === current;
+            return (
+              <Link
+                key={t}
+                href={ficheHref(links, fiche.id, { parcours: inParcours, vue: t })}
+                aria-current={active ? "page" : undefined}
+                // L'onglet ne fait pas défiler : on reste à hauteur de lecture.
+                scroll={false}
+                className={cn(
+                  "-mb-0.5 inline-flex min-h-11 items-center border-b-[3px] px-2.5 text-sm transition",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  active
+                    ? "border-primary font-bold text-foreground"
+                    : "border-transparent font-medium text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {TAB_LABEL[t]}
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
+
+      <section aria-label={TAB_LABEL[current]}>
+        <GuideBlocks blocks={blocks} links={links} />
       </section>
 
       {points.map((p) => (
@@ -101,20 +140,6 @@ export function GuideFicheView({ guide, fiche, links, inParcours, openDetail }: 
           </p>
         </div>
       ))}
-
-      {fiche.detail.length > 0 ? (
-        <details open={openDetail} className="group rounded-xl bg-card shadow-xs">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-5 py-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-            <span>Le détail : résolution, timing, exceptions</span>
-            <span aria-hidden className="text-muted-foreground transition group-open:rotate-90">
-              ›
-            </span>
-          </summary>
-          <div className="border-t px-5 py-4">
-            <GuideBlocks blocks={fiche.detail} links={links} />
-          </div>
-        </details>
-      ) : null}
 
       {fiche.liens.length > 0 ? (
         <section aria-labelledby="voir-aussi" className="text-sm">
@@ -157,29 +182,44 @@ export function GuideFicheView({ guide, fiche, links, inParcours, openDetail }: 
       ) : null}
 
       {position ? (
-        <nav aria-label="Parcours" className="flex flex-wrap justify-between gap-2 border-t pt-4">
+        <nav
+          aria-label="Parcours"
+          className={cn(
+            // Collée en bas de l'écran pendant la lecture, au-dessus de la
+            // barre de l'app quand il y en a une (mobile).
+            "sticky z-40 -mx-4 flex items-center justify-between gap-2 border-t bg-card/95 px-4 py-2.5 shadow-lift backdrop-blur md:mx-0 md:rounded-xl md:border",
+            hasBottomNav
+              ? "bottom-[calc(4rem+env(safe-area-inset-bottom))] md:bottom-4"
+              : "bottom-[env(safe-area-inset-bottom)] md:bottom-4",
+          )}
+        >
           {position.prev ? (
             <Link
               href={ficheHref(links, position.prev, { parcours: true })}
+              aria-label={`Précédent : ${links.titles[position.prev]}`}
               className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}
             >
               <ArrowLeft aria-hidden />
-              {links.titles[position.prev]}
+              Précédent
             </Link>
           ) : (
-            <span />
+            <span className="w-24" />
           )}
+          <span className="text-center text-xs text-muted-foreground">
+            Étape {position.index + 1} sur {position.total}
+          </span>
           {position.next ? (
             <Link
               href={ficheHref(links, position.next, { parcours: true })}
+              aria-label={`Suivant : ${links.titles[position.next]}`}
               className={cn(buttonVariants(), "min-h-11")}
             >
-              {links.titles[position.next]}
+              Suivant
               <ArrowRight aria-hidden />
             </Link>
           ) : (
-            <Link href={`${links.base}#consulter`} className={cn(buttonVariants(), "min-h-11")}>
-              Parcours terminé — consulter les règles
+            <Link href={`${links.base}/decouvrir`} className={cn(buttonVariants(), "min-h-11")}>
+              Terminé
               <ArrowRight aria-hidden />
             </Link>
           )}

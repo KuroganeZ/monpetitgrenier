@@ -21,16 +21,39 @@ export function makeGuideLinks(base: string, guide: RulesGuide): GuideLinks {
   };
 }
 
+/** Onglet d'une fiche : l'essentiel (par défaut), le détail, l'exemple. */
+export type FicheTab = "essentiel" | "detail" | "exemple";
+
 export function ficheHref(
   links: GuideLinks,
   id: string,
-  opts: { parcours?: boolean; detail?: boolean } = {},
+  opts: { parcours?: boolean; detail?: boolean; vue?: FicheTab } = {},
 ): string {
   const sp = new URLSearchParams();
   if (opts.parcours) sp.set("parcours", "1");
-  if (opts.detail) sp.set("detail", "1");
+  const vue = opts.vue ?? (opts.detail ? "detail" : "essentiel");
+  if (vue !== "essentiel") sp.set("vue", vue);
   const qs = sp.toString();
   return `${links.base}/fiche/${id}${qs ? `?${qs}` : ""}`;
+}
+
+/** Les fiches d'un thème (une catégorie) du guide. */
+export function themeHref(links: GuideLinks, catId: string): string {
+  return `${links.base}/theme/${catId}`;
+}
+
+/** Un chapitre du chemin de Griotte. */
+export function chapterHref(links: GuideLinks, chapterId: string): string {
+  return `${links.base}/chemin/${chapterId}`;
+}
+
+/**
+ * La clé de stockage (navigateur) de la progression sur le chemin d'un
+ * guide : son adresse. Ici et pas dans chemin-progress.ts (client) : le
+ * serveur la calcule aussi.
+ */
+export function cheminKey(base: string): string {
+  return `mpg-chemin:${base}`;
 }
 
 /** Ancre d'un terme du lexique (stable tant que le terme ne change pas). */

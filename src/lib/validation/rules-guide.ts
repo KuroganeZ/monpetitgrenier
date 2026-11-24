@@ -94,6 +94,26 @@ function normalizePointsAVerifier(value: unknown): unknown {
   });
 }
 
+/** Icônes possibles d'une catégorie (sommaire en tuiles). */
+export const GUIDE_ICONS = [
+  "but",
+  "tour",
+  "mise-en-place",
+  "actions",
+  "combat",
+  "cartes",
+  "plateau",
+  "ressources",
+  "des",
+  "score",
+  "fin",
+  "faction",
+  "variante",
+  "regles",
+] as const;
+export const guideIconSchema = z.enum(GUIDE_ICONS);
+export type GuideIcon = z.infer<typeof guideIconSchema>;
+
 /** Statut d'un guide : seul le propriétaire le passe à « valide », après relecture. */
 export const guideStatutSchema = z.enum(["brouillon", "valide"]);
 export type GuideStatut = z.infer<typeof guideStatutSchema>;
@@ -154,6 +174,15 @@ const guideShapeSchema = z
           module: idSchema.optional(),
           titre: textSchema,
           description: z.string().optional(),
+          // Facultatifs, pour le sommaire en tuiles : sans eux, l'app
+          // choisit une couleur et une icône (lib/rules-guide/themes.ts).
+          couleur: z
+            .string()
+            .regex(/^#[0-9a-fA-F]{6}$/, "Couleur attendue au format #rrggbb")
+            .optional(),
+          icone: guideIconSchema.optional(),
+          /** Catégorie d'une faction ou d'un personnage jouable. */
+          faction: z.boolean().optional(),
         }),
       )
       .min(1, "Au moins une catégorie"),
@@ -209,6 +238,21 @@ const guideShapeSchema = z
       .default([]),
   })
   .loose();
+
+/**
+ * Une question « Ai-je compris ? » (questionsComprehension), pour le chemin
+ * de Griotte. Volontairement HORS du schéma du guide : un guide déjà
+ * importé dont une question serait mal formée doit rester lisible. Le
+ * chemin les lit une à une et ignore celles qui ne passent pas.
+ */
+export const guideQuestionSchema = z.object({
+  question: textSchema,
+  reponse: textSchema,
+  explication: z.string().optional(),
+  fiches: z.array(idSchema).default([]),
+  refs: z.array(referenceSchema).optional().catch(undefined),
+});
+export type GuideQuestion = z.infer<typeof guideQuestionSchema>;
 
 export const rulesGuideSchema = guideShapeSchema.superRefine((guide, ctx) => {
   for (const issue of findBrokenReferences(guide)) {

@@ -29,7 +29,7 @@ export function GuideSearchResults({
       {results.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Essaie un autre mot, ou parcours le{" "}
-          <Link href={`${links.base}#consulter`} className="underline underline-offset-2">
+          <Link href={links.base} className="underline underline-offset-2">
             sommaire par thème
           </Link>{" "}
           ou le{" "}

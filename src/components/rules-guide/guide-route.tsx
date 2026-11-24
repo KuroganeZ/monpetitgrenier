@@ -25,6 +25,8 @@ export type GuideFrame = {
   backHref: string;
   backLabel: string;
   manageHref?: string;
+  /** Validation / retour en brouillon (propriétaire seulement). */
+  statutAction?: (formData: FormData) => Promise<void>;
 };
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -94,6 +96,7 @@ export function GuideRoute({ frame, view }: { frame: GuideFrame; view: GuideView
       backHref={frame.backHref}
       backLabel={frame.backLabel}
       manageHref={frame.manageHref}
+      statutAction={frame.statutAction}
       section={section}
       query={view.kind === "home" ? view.query : ""}
     >

@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import type { GuideFrame } from "@/components/rules-guide/guide-route";
 import { getGameById } from "@/server/games";
 import { getRulesGuide } from "@/server/rules-guide";
+import { setRulesGuideStatutAction } from "./actions";
 
 export async function loadOwnerGuide(
   id: string,
@@ -54,6 +55,7 @@ export async function loadOwnerGuide(
       backHref: ficheHref,
       backLabel: "Retour à la fiche",
       manageHref: `/library/${id}/guide/importer`,
+      statutAction: setRulesGuideStatutAction.bind(null, id),
     },
   };
 }

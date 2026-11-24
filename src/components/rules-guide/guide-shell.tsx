@@ -1,12 +1,13 @@
 // Cadre commun des pages d'un guide des règles : retour à la fiche, titre,
 // statut, recherche, navigation secondaire, puis le contenu et, en bas de
-// page, les avertissements (brouillon, couverture partielle).
+// page, les avertissements (brouillon, couverture partielle) et, pour le
+// propriétaire, le bouton « Marquer comme validé » / « Repasser en brouillon ».
 //
 // La recherche est un simple <form method="get"> : elle fonctionne sans
 // JavaScript et chaque recherche a son URL (?q=…).
 
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, Search } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,8 @@ type Props = {
   backLabel: string;
   /** Lien « Remplacer le guide » (propriétaire seulement). */
   manageHref?: string;
+  /** Validation / retour en brouillon (propriétaire seulement). */
+  statutAction?: (formData: FormData) => Promise<void>;
   section: GuideSection;
   query?: string;
   children: React.ReactNode;
@@ -40,6 +43,7 @@ export function GuideShell({
   backHref,
   backLabel,
   manageHref,
+  statutAction,
   section,
   query = "",
   children,
@@ -145,6 +149,35 @@ export function GuideShell({
             </Link>
           </p>
         </div>
+      ) : null}
+
+      {/* Propriétaire : valider après relecture, ou annuler la validation.
+          Un simple <form> : fonctionne sans JavaScript. */}
+      {statutAction ? (
+        draft ? (
+          <form action={statutAction} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">
+              Tu as relu ce guide et vérifié ses points à vérifier ?
+            </p>
+            <input type="hidden" name="statut" value="valide" />
+            <Button type="submit" variant="outline">
+              <CheckCircle2 aria-hidden />
+              Marquer comme validé
+            </Button>
+          </form>
+        ) : (
+          <form action={statutAction} className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            <CheckCircle2 className="size-4 text-emerald-600" aria-hidden />
+            <span>Guide validé.</span>
+            <input type="hidden" name="statut" value="brouillon" />
+            <button
+              type="submit"
+              className="min-h-11 underline underline-offset-2 transition hover:text-foreground"
+            >
+              Repasser en brouillon
+            </button>
+          </form>
+        )
       ) : null}
     </div>
   );

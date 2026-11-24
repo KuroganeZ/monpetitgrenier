@@ -777,3 +777,205 @@ html[data-theme-switching]::view-transition-new(root) {
     transition: none;
   }
 }
+
+/* ------------------------------------------------------------------
+   Animations de l'app (au-delà du chemin) — mpg-*
+   Validées sur les prototypes de l'étape 6 :
+   - mpg-burst : éclats colorés qui jaillissent d'un point (Burst) ;
+   - mpg-hop-in, mpg-bubble-in : Griotte bondit et parle (réaction au
+     « Je viens ? ») ;
+   - mpg-drum, mpg-shake : roulement de tambour avant le jeu de la soirée ;
+   - mpg-stamp, mpg-thud, mpg-splat : le tampon « Joué ! » ;
+   - mpg-odo : un compteur qui roule (Odometer) ;
+   - mpg-breathe, mpg-zz, mpg-look : les pages vides respirent.
+   ------------------------------------------------------------------ */
+.mpg-burst {
+  position: absolute;
+  left: 50%;
+  top: var(--burst-y, 50%);
+  width: var(--burst-w, 7px);
+  height: var(--burst-h, 11px);
+  pointer-events: none;
+  animation: mpg-burst var(--burst-ms, 700ms) cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes mpg-burst {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
+  70% { opacity: 1; }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--r));
+    opacity: 0;
+  }
+}
+.mpg-hop-in {
+  transform-origin: 50% 100%;
+  animation: mpg-hop-in 700ms var(--ease-spring) both;
+}
+@keyframes mpg-hop-in {
+  0% { transform: scale(0.5) translateY(14px); opacity: 0; }
+  20% { transform: scale(1.1, 0.85); }
+  55% { transform: translateY(-14px) scale(0.95, 1.08); opacity: 1; }
+  100% { transform: none; }
+}
+.mpg-bubble-in {
+  animation: mpg-bubble-in 520ms 120ms var(--ease-spring) both;
+}
+@keyframes mpg-bubble-in {
+  from { transform: translateY(10px) scale(0.9); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.mpg-drum {
+  transform-origin: 50% 100%;
+  animation: mpg-drum 260ms ease-in-out infinite alternate;
+}
+@keyframes mpg-drum {
+  from { transform: translateY(0) rotate(-4deg); }
+  to { transform: translateY(-8px) rotate(4deg); }
+}
+.mpg-shake {
+  animation: mpg-shake 900ms ease-in-out both;
+}
+@keyframes mpg-shake {
+  0%, 100% { transform: none; }
+  15%, 45%, 75% { transform: rotate(-3deg); }
+  30%, 60%, 90% { transform: rotate(3deg); }
+}
+.mpg-stamp {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  animation: mpg-stamp 520ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+@keyframes mpg-stamp {
+  0% { transform: translate(-50%, -50%) scale(2.6) rotate(-4deg); opacity: 0; }
+  55% { transform: translate(-50%, -50%) scale(0.9) rotate(-14deg); opacity: 1; }
+  100% { transform: translate(-50%, -50%) rotate(-12deg); opacity: 1; }
+}
+.mpg-thud {
+  animation: mpg-thud 420ms 250ms ease-out both;
+}
+@keyframes mpg-thud {
+  0%, 100% { transform: none; }
+  25% { transform: translateY(3px) scale(0.98); }
+  55% { transform: translateY(-2px); }
+}
+.mpg-splat {
+  animation: mpg-splat 620ms 280ms ease-out both;
+}
+@keyframes mpg-splat {
+  from { box-shadow: 0 0 0 0 rgb(184 64 47 / 0.45); }
+  to { box-shadow: 0 0 0 22px rgb(184 64 47 / 0); }
+}
+.mpg-odo {
+  display: inline-block;
+  height: 1lh;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+.mpg-odo > span {
+  display: block;
+  transition: transform 520ms var(--ease-spring);
+}
+.mpg-breathe {
+  transform-origin: 50% 100%;
+  animation: mpg-breathe 3.2s ease-in-out infinite;
+}
+@keyframes mpg-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04, 0.97); }
+}
+.mpg-zz {
+  position: absolute;
+  opacity: 0;
+  animation: mpg-zz 3s ease-out infinite;
+}
+@keyframes mpg-zz {
+  0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(22px, -46px) scale(1.2); opacity: 0; }
+}
+.mpg-look {
+  transform-origin: 50% 100%;
+  animation: mpg-look 3.6s ease-in-out infinite;
+}
+@keyframes mpg-look {
+  0%, 20%, 100% { transform: none; }
+  30%, 45% { transform: rotate(-10deg) translateX(-4px); }
+  55%, 70% { transform: rotate(9deg) translateX(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mpg-hop-in,
+  .mpg-bubble-in,
+  .mpg-drum,
+  .mpg-shake,
+  .mpg-stamp,
+  .mpg-thud,
+  .mpg-splat,
+  .mpg-breathe,
+  .mpg-look {
+    animation: none;
+  }
+  .mpg-burst,
+  .mpg-zz {
+    display: none;
+  }
+  .mpg-odo > span {
+    transition: none;
+  }
+}
+
+/* La jaquette qui vole de la ludothèque à la fiche (CoverFlight) : un
+   vol un peu plus long que le fondu par défaut, avec un léger flou à
+   mi-course qui masque la mise à l'échelle de l'image. */
+::view-transition-group(.cover-flight) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.2, 0.85, 0.25, 1.05);
+}
+::view-transition-image-pair(.cover-flight) {
+  animation-name: mpg-via-blur;
+}
+@keyframes mpg-via-blur {
+  30% {
+    filter: blur(2px);
+  }
+}
+
+/* Onglets de la fiche jeu : le surlignage glisse d'un onglet à l'autre,
+   le panneau sort d'un côté et arrive de l'autre, dans le sens de
+   l'onglet choisi (GameDetailTabs, GameDetailView). */
+::view-transition-group(.tab-pill) {
+  animation-duration: 360ms;
+  animation-timing-function: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+::view-transition-old(.tab-slide-next) {
+  animation: 180ms ease-in both mpg-tab-out-left;
+}
+::view-transition-new(.tab-slide-next) {
+  animation: 320ms cubic-bezier(0.16, 1, 0.3, 1) both mpg-tab-in-right;
+}
+::view-transition-old(.tab-slide-prev) {
+  animation: 180ms ease-in both mpg-tab-out-right;
+}
+::view-transition-new(.tab-slide-prev) {
+  animation: 320ms cubic-bezier(0.16, 1, 0.3, 1) both mpg-tab-in-left;
+}
+@keyframes mpg-tab-out-left {
+  to { transform: translateX(-40px); opacity: 0; }
+}
+@keyframes mpg-tab-out-right {
+  to { transform: translateX(40px); opacity: 0; }
+}
+@keyframes mpg-tab-in-right {
+  from { transform: translateX(40px); opacity: 0; }
+}
+@keyframes mpg-tab-in-left {
+  from { transform: translateX(-40px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

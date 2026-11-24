@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { CoverFlightTracker } from "@/components/game/cover-flight-tracker";
 import { NoPinchZoom } from "@/components/shared/no-pinch-zoom";
 import { Toaster } from "@/components/ui/sonner";
 import { IPHONE_SCREENS, splashFile, type SplashTheme } from "@/lib/pwa-art";
@@ -93,11 +94,15 @@ export default async function RootLayout({
   return (
     <html
       lang="fr"
+      // Le défilement doux (globals.css) est déclaré à Next : il le coupe
+      // le temps d'un changement de page, pour arriver directement en haut.
+      data-scroll-behavior="smooth"
       className={`${figtree.variable} ${archivo.variable} h-full antialiased ${theme}`}
     >
       <body className="min-h-full flex flex-col">
         {children}
         <NoPinchZoom />
+        <CoverFlightTracker />
         <Toaster richColors theme={theme} />
       </body>
     </html>

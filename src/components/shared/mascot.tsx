@@ -25,6 +25,8 @@ type Props = {
    */
   decorative?: boolean;
   className?: string;
+  /** Classes de l'image seule (une animation, quand elle est sur pastille). */
+  imageClassName?: string;
 };
 
 export function Mascot({
@@ -33,6 +35,7 @@ export function Mascot({
   plate = false,
   decorative = true,
   className,
+  imageClassName,
 }: Props) {
   const image = (
     <Image
@@ -41,12 +44,17 @@ export function Mascot({
       height={size}
       // 320 px et une vingtaine de Ko : l'optimiseur n'a rien à gagner.
       unoptimized
+      // Grande, elle est en tête d'écran (accueil d'un chapitre, fête de
+      // fin) et souvent le plus gros élément affiché : on la charge tout
+      // de suite plutôt qu'à l'approche (avertissement LCP de Next).
+      loading={size >= 120 ? "eager" : undefined}
       alt={decorative ? "" : mascotAlt(mood)}
       aria-hidden={decorative ? true : undefined}
       draggable={false}
       className={cn(
         "shrink-0 select-none [-webkit-touch-callout:none]",
         !plate && className,
+        imageClassName,
       )}
       style={{ width: size, height: size }}
     />

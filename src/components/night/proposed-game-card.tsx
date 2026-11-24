@@ -51,6 +51,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { MarkdownContent } from "@/components/shared/markdown-content";
+import { Mascot } from "@/components/shared/mascot";
 import { ComplexityDots } from "@/components/game/complexity-dots";
 import { StatCard } from "@/components/game/stat-card";
 import { TagBadge } from "@/components/game/tag-badge";
@@ -188,6 +189,21 @@ export function ProposedGameCard({
         toast.error(result.error);
         return;
       }
+      // Griotte confirme le vote (pas son retrait) dans un bandeau.
+      if (result.voted) {
+        toast.custom(
+          () => (
+            <div className="flex w-[min(22rem,calc(100vw-2rem))] items-center gap-3 rounded-2xl bg-sapin-700 py-2 pr-4 pl-2 text-white shadow-lg">
+              <Mascot mood="joie" size={44} />
+              <p className="text-sm leading-snug">
+                <strong>C&apos;est noté !</strong> Ton vote pour {game.name}{" "}
+                compte.
+              </p>
+            </div>
+          ),
+          { duration: 2400 },
+        );
+      }
       router.refresh();
     });
   }
@@ -223,8 +239,10 @@ export function ProposedGameCard({
       />
       <span>{optimistic.iVoted ? "Voté" : "Voter pour ce jeu"}</span>
       <span
+        key={`n-${heartBeats}`}
         className={cn(
           "ml-1 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-medium",
+          heartBeats > 0 && "animate-bump",
           optimistic.iVoted
             ? "bg-white/20 text-white"
             : "bg-muted text-muted-foreground",

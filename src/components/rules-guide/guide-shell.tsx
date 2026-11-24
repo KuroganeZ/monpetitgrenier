@@ -1,5 +1,6 @@
 // Cadre commun des pages d'un guide des règles : retour à la fiche, titre,
-// statut, recherche, navigation secondaire et avertissements.
+// statut, recherche, navigation secondaire, puis le contenu et, en bas de
+// page, les avertissements (brouillon, couverture partielle).
 //
 // La recherche est un simple <form method="get"> : elle fonctionne sans
 // JavaScript et chaque recherche a son URL (?q=…).
@@ -80,27 +81,6 @@ export function GuideShell({
         </p>
       </header>
 
-      {draft || incomplete.length > 0 ? (
-        <div
-          role="note"
-          className="flex gap-2 rounded-xl border border-mustard-300 bg-mustard-50 p-3 text-sm text-mustard-950 dark:border-mustard-800 dark:bg-mustard-950 dark:text-mustard-100"
-        >
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <p>
-            {draft ? "Guide non encore validé : en cas de doute, le livret fait foi. " : null}
-            {incomplete.length > 0 ? (
-              <>
-                Guide partiel — non couvert ou incomplet :{" "}
-                {incomplete.map((c) => c.sujet).join(", ")}.{" "}
-              </>
-            ) : null}
-            <Link href={`${base}/sources`} className="underline underline-offset-2">
-              Détails
-            </Link>
-          </p>
-        </div>
-      ) : null}
-
       <form action={base} method="get" role="search" className="flex gap-2">
         <div className="relative flex-1">
           <Search
@@ -144,6 +124,28 @@ export function GuideShell({
       </nav>
 
       {children}
+
+      {/* En bas de page : le contenu passe en premier. */}
+      {draft || incomplete.length > 0 ? (
+        <div
+          role="note"
+          className="flex gap-2 rounded-xl border border-mustard-300 bg-mustard-50 p-3 text-sm text-mustard-950 dark:border-mustard-800 dark:bg-mustard-950 dark:text-mustard-100"
+        >
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <p>
+            {draft ? "Guide non encore validé : en cas de doute, le livret fait foi. " : null}
+            {incomplete.length > 0 ? (
+              <>
+                Guide partiel — non couvert ou incomplet :{" "}
+                {incomplete.map((c) => c.sujet).join(", ")}.{" "}
+              </>
+            ) : null}
+            <Link href={`${base}/sources`} className="underline underline-offset-2">
+              Détails
+            </Link>
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }

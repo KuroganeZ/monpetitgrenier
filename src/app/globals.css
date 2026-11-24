@@ -431,8 +431,13 @@
   --animate-bump: bump 260ms var(--ease-spring);
   /* Arrivée sur une fiche jeu : la boîte « se pose » sur la table —
      un peu plus petite, légèrement de travers, puis à plat avec un léger
-     rebond. Le reste de la fiche suit en cascade (fade-up décalés). */
-  --animate-cover-in: cover-in 620ms var(--ease-spring) both;
+     rebond. Le reste de la fiche suit en cascade (animate-arrive, plus
+     lent que fade-up, avec des délais croissants). Volontairement long :
+     à 600 ms, sur téléphone, l'animation passait inaperçue. L'ampleur du
+     mouvement vient des variables --cover-in-* (plus marquée sur mobile,
+     voir plus bas). */
+  --animate-cover-in: cover-in 1000ms var(--ease-spring) both;
+  --animate-arrive: fade-up 850ms var(--ease-glide) both;
 
   @keyframes fade-up {
     from {
@@ -453,9 +458,10 @@
   @keyframes cover-in {
     from {
       opacity: 0;
-      transform: translateY(18px) scale(0.86) rotate(-4deg);
+      transform: translateY(var(--cover-in-y)) scale(var(--cover-in-scale))
+        rotate(var(--cover-in-rotate));
     }
-    40% {
+    35% {
       opacity: 1;
     }
   }
@@ -472,6 +478,22 @@ html[data-theme-switching]::view-transition-new(root) {
   mix-blend-mode: normal;
 }
 
+/* Ampleur de l'arrivée sur une fiche (cover-in). Sur téléphone la boîte
+   occupe presque toute la largeur : un petit mouvement s'y voit à peine,
+   on l'accentue. */
+:root {
+  --cover-in-y: 20px;
+  --cover-in-scale: 0.86;
+  --cover-in-rotate: -4deg;
+}
+@media (max-width: 639px) {
+  :root {
+    --cover-in-y: 48px;
+    --cover-in-scale: 0.72;
+    --cover-in-rotate: -7deg;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* Pas d'animation imposée : les éléments s'affichent directement dans
      leur état final. On vise nos trois animations, pas `*` : les
@@ -479,7 +501,8 @@ html[data-theme-switching]::view-transition-new(root) {
   .animate-fade-up,
   .animate-pop,
   .animate-bump,
-  .animate-cover-in {
+  .animate-cover-in,
+  .animate-arrive {
     animation: none;
   }
   html {

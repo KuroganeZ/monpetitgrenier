@@ -121,7 +121,7 @@ export function GameDetailHero({
           ) : null}
         </div>
         {/* Identité */}
-        <div className="animate-fade-up min-w-0 flex-1 space-y-3 [animation-delay:90ms]">
+        <div className="animate-arrive min-w-0 flex-1 space-y-3 [animation-delay:180ms]">
           <div className="space-y-1.5">
             <h1 className="text-display">{game.name}</h1>
             {game.publisher || game.designer ? (

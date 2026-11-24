@@ -34,7 +34,7 @@ export function GameReadyToPlayCard({
   if (!setupHref && !videoUrl) return null;
 
   return (
-    <section className="animate-fade-up flex flex-wrap items-center gap-4 rounded-xl border border-mustard-200 bg-gradient-to-br from-mustard-50 to-mustard-100/50 p-5 [animation-delay:210ms] dark:border-mustard-300/40 dark:from-card dark:to-card">
+    <section className="animate-arrive flex flex-wrap items-center gap-4 rounded-xl border border-mustard-200 bg-gradient-to-br from-mustard-50 to-mustard-100/50 p-5 [animation-delay:440ms] dark:border-mustard-300/40 dark:from-card dark:to-card">
       <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-mustard-600 text-white shadow-sm">
         <BookOpen className="size-5" aria-hidden />
       </span>

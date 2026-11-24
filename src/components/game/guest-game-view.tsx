@@ -23,7 +23,7 @@ import { ExpandableText } from "@/components/shared/expandable-text";
 import { MarkdownContent } from "@/components/shared/markdown-content";
 import { RulebookLinks } from "@/components/player-aid/rulebook-links";
 import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
-import { PLAYER_AID_ENABLED } from "@/lib/features";
+import { HOUSE_RULES_ENABLED, PLAYER_AID_ENABLED } from "@/lib/features";
 import { GUEST_TAB_KEYS, type GameTabKey } from "@/lib/game-detail-tabs";
 import type { GuestGame } from "@/server/games";
 
@@ -174,13 +174,13 @@ export function GuestGameView({
         {activeTab === "regles" ? (
           <>
             {/* Même ordre que la fiche du propriétaire (sans le bot, qui lui
-                est réservé) : le livret, le guide, les règles maison, la
-                vidéo. */}
+                est réservé) : le livret, le guide, (les règles maison,
+                masquées pour l'instant), la vidéo. */}
             <RulebookLinks rulebooks={rulebooks} hrefFor={rulebookHref} prominent />
 
             <RulesGuideCard base={guideBase} />
 
-            {game.rules ? (
+            {HOUSE_RULES_ENABLED && game.rules ? (
               <section className="space-y-3">
                 <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
                   <BookOpen className="size-4" />
@@ -220,7 +220,7 @@ export function GuestGameView({
               </section>
             ) : null}
 
-            {!game.rules && !showAid && videos.length === 0 && !guideBase && rulebooks.length === 0 ? (
+            {!(HOUSE_RULES_ENABLED && game.rules) && !showAid && videos.length === 0 && !guideBase && rulebooks.length === 0 ? (
               <p className="rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm italic text-muted-foreground">
                 Pas encore de règles pour ce jeu.
               </p>

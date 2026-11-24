@@ -16,6 +16,7 @@ import Link from "next/link";
 import { ArrowLeft, BookOpen, Coins, Dices } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { MarkdownContent } from "@/components/shared/markdown-content";
+import { HOUSE_RULES_ENABLED } from "@/lib/features";
 import {
   type DeleteGameAction,
 } from "@/components/game/delete-game-dialog";
@@ -263,7 +264,7 @@ export function GameDetailView({
 
       {/* La fiche d'abord : « on est 5, ça rentre ? » est la première
           question qu'on vient poser ici. */}
-      <div className="animate-fade-up [animation-delay:150ms]">
+      <div className="animate-arrive [animation-delay:320ms]">
         <GameStatsBand game={game} />
       </div>
 
@@ -288,7 +289,7 @@ export function GameDetailView({
           un div autour casserait son « sticky »). Pas de délai sur le
           panneau dessous : il se rejoue à chaque changement d'onglet. */}
       <GameDetailTabs
-        className="animate-fade-up [animation-delay:260ms]"
+        className="animate-arrive [animation-delay:560ms]"
         tabs={GAME_TAB_KEYS}
         active={activeTab}
         pathname={pathname}
@@ -332,8 +333,9 @@ export function GameDetailView({
             {botPanel}
             {rulebooksPanel}
             {guidePanel}
-            {/* Règles maison : la façon dont TOI tu joues. */}
-            {game.rules ? (
+            {/* Règles maison : masquées pour l'instant (lib/features) ; le
+                bot continue de les lire. */}
+            {HOUSE_RULES_ENABLED && game.rules ? (
               <section className="space-y-3">
                 <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
                   <BookOpen className="size-4" />
@@ -348,7 +350,7 @@ export function GameDetailView({
             {aidPanel}
             {/* Onglet toujours présent même sans contenu : sa position ne
                 doit pas bouger d'un jeu à l'autre (fiche wishlist). */}
-            {!game.rules && !aidPanel && !guidePanel && !videosPanel && !rulebooksPanel ? (
+            {!(HOUSE_RULES_ENABLED && game.rules) && !aidPanel && !guidePanel && !videosPanel && !rulebooksPanel ? (
               <p className="rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm italic text-muted-foreground">
                 Pas encore de règles pour ce jeu.
               </p>

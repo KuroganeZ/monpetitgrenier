@@ -315,8 +315,8 @@
   /* Au doigt, l'app se tient comme une app installée, pas comme une page :
      - pas d'effet élastique ni de « tirer pour rafraîchir » qui fait
        glisser toute la fenêtre hors de l'écran (overscroll-behavior) ;
-     - pas de zoom par double-tape ni par pincement (touch-action, plus le
-       viewport et NoPinchZoom pour iOS). Les livrets PDF s'ouvrent dans
+     - pas de zoom par double-tape ni par pincement (touch-action, plus
+       NoPinchZoom pour iOS). Les livrets PDF s'ouvrent dans
        la visionneuse du téléphone, hors de l'app : le zoom y reste ;
      - un appui long sur un bouton, un lien ou une image n'ouvre plus le
        menu du système et ne sélectionne pas son libellé. Le texte (règles,

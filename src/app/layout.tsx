@@ -69,10 +69,9 @@ export const viewport: Viewport = {
   // à encoche ou à Dynamic Island, l'app passait alors sous la zone de
   // l'indicateur, et les libellés de la barre étaient rognés.
   viewportFit: "cover",
-  // Pas de zoom : l'app se tient comme une app installée (cf. globals.css,
-  // « Au doigt »). iOS ignore ces deux réglages, d'où NoPinchZoom.
-  maximumScale: 1,
-  userScalable: false,
+  // Pas de `maximum-scale` ni `user-scalable=no` ici, même si l'app bloque
+  // le zoom au doigt : axe (e2e/a11y.spec.ts) les refuse. Le zoom est coupé
+  // par `touch-action` (globals.css, « Au doigt ») et, sur iOS, NoPinchZoom.
   themeColor: [
     // La barre d'adresse du navigateur prend cette couleur. Adaptative
     // light / dark selon la préférence système (la classe sur <html>

@@ -4,10 +4,12 @@
 // le livret, réfléchit quand ça en sort, s'affole en cas d'erreur.
 //
 // Une discussion où
-// l'on pose ses questions en cours de partie. Il répond d'après les
-// livrets (PDF), les règles maison et l'aide de jeu, en citant la page.
-// Si le jeu a une vidéo de règles, on peut la lui faire regarder aussi
-// (case à cocher : c'est plus lent) ; sans livret, il n'a qu'elle.
+// l'on pose ses questions en cours de partie. Il lit d'abord les écrits
+// (règles maison, guide des règles, aide de jeu), puis les livrets (PDF)
+// s'ils ne suffisent pas, en citant sa source.
+// Si le jeu a une vidéo de règles, on peut la lui faire regarder aussi,
+// le temps d'une question (case à cocher : c'est plus lent et coûteux) ;
+// sans livret, il n'a qu'elle.
 //
 // La réponse s'écrit sous nos yeux (route /library/[id]/bot, texte au fil
 // de l'eau). Ses citations sont des liens : « p. 12 » ouvre le livret à la
@@ -100,6 +102,8 @@ export function RulesBot({
   // Sans livret, la vidéo est la seule source : jointe d'office.
   const [withVideo, setWithVideo] = useState(false);
   const useVideo = hasVideo && (withVideo || !hasRulebook);
+  // La question en cours regarde-t-elle la vidéo ? (la case est déjà décochée)
+  const [watching, setWatching] = useState(false);
   // Les réponses gardées, par position dans la discussion.
   const [kept, setKept] = useState<Record<number, KeepWhere[]>>({});
   const [keeping, startKeeping] = useTransition();
@@ -118,6 +122,9 @@ export function RulesBot({
     setQuestion("");
     setError(null);
     setPending(true);
+    // La vidéo coûte cher en quota : elle ne vaut que pour cette question.
+    setWatching(useVideo);
+    setWithVideo(false);
 
     /** La question revient dans le champ : rien à retaper. */
     const giveUp = (message: string) => {
@@ -236,7 +243,7 @@ export function RulesBot({
                 <Mascot mood="dandy" size={64} />
                 <p className="min-w-0 flex-1 text-sm text-muted-foreground">
                   {hasRulebook
-                    ? `${MASCOT_NAME} lit le livret de ${gameName}, tes règles maison et l'aide de jeu, et cite la page.`
+                    ? `${MASCOT_NAME} cherche d'abord dans tes règles maison, le guide et l'aide de jeu de ${gameName}, puis dans le livret si besoin, et cite sa source.`
                     : `Pas de livret : ${MASCOT_NAME} regarde la vidéo de règles de ${gameName} et cite le minutage. C'est plus lent, et moins sûr qu'un livret.`}{" "}
                   La discussion s&apos;efface en quittant la fiche : garde les
                   réponses utiles d&apos;un toucher.
@@ -311,9 +318,9 @@ export function RulesBot({
                   <Mascot mood="loupe" size={44} />
                   <div className="flex flex-1 items-center gap-2 rounded-2xl border border-paper-edge bg-paper px-3.5 py-2.5 text-sm text-paper-muted">
                     <Loader2 className="size-4 animate-spin" aria-hidden />
-                    {useVideo
+                    {watching
                       ? `${MASCOT_NAME} regarde la vidéo, patiente un peu…`
-                      : `${MASCOT_NAME} relit le livret…`}
+                      : `${MASCOT_NAME} cherche la règle…`}
                   </div>
                 </li>
               ) : null}
@@ -338,7 +345,7 @@ export function RulesBot({
                 onChange={(e) => setWithVideo(e.target.checked)}
                 className="size-4 accent-primary"
               />
-              Regarder aussi la vidéo de règles (plus lent)
+              Regarder aussi la vidéo pour cette question (plus lent)
             </label>
           ) : null}
 

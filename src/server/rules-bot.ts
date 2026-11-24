@@ -1,7 +1,9 @@
-// Le bot de règles côté serveur : envoie les livrets d'un jeu (et, au
-// besoin, sa vidéo de règles YouTube) à Google Gemini (API Interactions,
-// quota gratuit), avec une question — ou la demande d'un brouillon d'aide
-// de jeu (lib/aid-draft.ts) — et rend la réponse. SEUL module qui parle au fournisseur : pour en changer, c'est
+// Le bot de règles côté serveur : pose une question sur un jeu à Google
+// Gemini (API Interactions, quota gratuit) en deux lectures — d'abord ses
+// écrits en texte (règles maison, extraits du guide, aide de jeu), puis,
+// s'ils ne suffisent pas, ses livrets PDF (et au besoin sa vidéo de règles
+// YouTube) — ou lui demande un brouillon d'aide de jeu (lib/aid-draft.ts),
+// et rend la réponse. SEUL module qui parle au fournisseur : pour en changer, c'est
 // ce fichier qu'on réécrit (l'écran et lib/rules-bot.ts ne bougent pas).
 //
 // Réservé au propriétaire (vérifié par la Server Action) : les conditions
@@ -31,25 +33,41 @@ import {
 import {
   BOT_MAX_RULEBOOKS,
   BOT_SYSTEM_INSTRUCTION,
+  BOT_WRITTEN_INSTRUCTION,
   buildQuestionText,
   extractAnswer,
   pickBotVideo,
   readStreamEvent,
   type BotTurn,
   type BotUsage,
+  writtenVerdict,
 } from "@/lib/rules-bot";
+import { guideExcerpt } from "@/lib/rules-guide/bot-excerpt";
 import type { PlayerAid } from "@/lib/validation/player-aid";
 import { db } from "@/lib/db";
 import { listGameVideos } from "@/server/game-videos";
 import { listRulebooksForBot, readRulebookBytes } from "@/server/rulebooks";
+import { getRulesGuide } from "@/server/rules-guide";
 
 // L'adresse de Google ; GEMINI_API_URL ne sert qu'à brancher un faux
 // fournisseur pour essayer le bot sans clé ni quota.
 const API =
   process.env.GEMINI_API_URL?.trim() || "https://generativelanguage.googleapis.com";
 const API_REVISION = "2026-05-20";
-/** Le meilleur modèle du quota gratuit à la date de la doc ; réglable. */
-const DEFAULT_MODEL = "gemini-4-hydrogen";
+/**
+ * Deux modèles, dont les quotas gratuits s'additionnent (Google les compte
+ * par modèle) : le rapide d'abord, et le second quand le premier répond
+ * « quota atteint » (429). Réglables par GEMINI_MODEL / GEMINI_FALLBACK_MODEL.
+ */
+const DEFAULT_MODEL = "gemini-3.8-flash";
+const DEFAULT_FALLBACK_MODEL = "gemini-4-hydrogen";
+
+/** Les modèles à essayer, dans l'ordre, sans doublon. */
+function models(): string[] {
+  const primary = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
+  const fallback = process.env.GEMINI_FALLBACK_MODEL?.trim() || DEFAULT_FALLBACK_MODEL;
+  return fallback === primary ? [primary] : [primary, fallback];
+}
 /** Google garde un fichier 48 h : on le renvoie un peu avant. */
 const FILE_TTL_MS = 40 * 60 * 60 * 1000;
 
@@ -262,37 +280,48 @@ type GenerateInput = {
   timeoutMs: number;
 };
 
-/** Envoie les sources et un texte au modèle ; rend la réponse HTTP. */
+/**
+ * Envoie les sources et un texte au modèle ; rend la réponse HTTP. Si le
+ * quota du premier modèle est atteint (429), la même demande part vers le
+ * second.
+ */
 async function callModel(input: GenerateInput, stream: boolean): Promise<Response> {
-  countRequest(input.sources.videoTitle !== null);
-  const res = await fetch(`${API}/v1beta/interactions`, {
-    method: "POST",
-    headers: {
-      "x-goog-api-key": input.key,
-      "Content-Type": "application/json",
-      "Api-Revision": API_REVISION,
-    },
-    body: JSON.stringify({
-      model: process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL,
-      system_instruction: input.system,
-      // Rien n'est conservé chez le fournisseur entre deux demandes.
-      store: false,
-      input: [...input.sources.parts, { type: "text", text: input.text }],
-      ...(stream ? { stream: true } : {}),
-    }),
-    signal: AbortSignal.timeout(input.timeoutMs),
-  });
-  if (!res.ok) {
-    // Un fichier expiré ou refusé : on oublie les adresses pour les
-    // renvoyer à la prochaine demande.
-    if (res.status === 400 || res.status === 403 || res.status === 404) {
-      for (const id of input.sources.rulebookIds) uploaded.delete(id);
+  const chain = models();
+  for (let i = 0; ; i++) {
+    countRequest(input.sources.videoTitle !== null);
+    const res = await fetch(`${API}/v1beta/interactions`, {
+      method: "POST",
+      headers: {
+        "x-goog-api-key": input.key,
+        "Content-Type": "application/json",
+        "Api-Revision": API_REVISION,
+      },
+      body: JSON.stringify({
+        model: chain[i],
+        system_instruction: input.system,
+        // Rien n'est conservé chez le fournisseur entre deux demandes.
+        store: false,
+        input: [...input.sources.parts, { type: "text", text: input.text }],
+        ...(stream ? { stream: true } : {}),
+      }),
+      signal: AbortSignal.timeout(input.timeoutMs),
+    });
+    if (res.status === 429 && i < chain.length - 1) {
+      logger.info("rules-bot-fallback", { from: chain[i], to: chain[i + 1] });
+      continue;
     }
-    throw await failure("answer", res);
+    if (!res.ok) {
+      // Un fichier expiré ou refusé : on oublie les adresses pour les
+      // renvoyer à la prochaine demande.
+      if (res.status === 400 || res.status === 403 || res.status === 404) {
+        for (const id of input.sources.rulebookIds) uploaded.delete(id);
+      }
+      throw await failure("answer", res);
+    }
+    // La demande est passée : le quota n'est plus à sec.
+    todayUsage().exhaustedAt = null;
+    return res;
   }
-  // La demande est passée : le quota n'est plus à sec.
-  todayUsage().exhaustedAt = null;
-  return res;
 }
 
 /** Envoie les sources et un texte au modèle ; rend le texte de sa réponse. */
@@ -390,9 +419,55 @@ export type BotStream =
   | { ok: false; error: string };
 
 /**
- * Pose une question sur un jeu ; la réponse arrive au fil de l'eau. Joint
- * ses livrets (et ceux de ses extensions), ses règles maison et son aide
- * de jeu — et sa vidéo de règles si `withVideo`, ou s'il n'a aucun livret.
+ * Première lecture : la réponse de Griotte d'après les seuls écrits. On lit
+ * le début du flux pour savoir si elle demande le livret ; si oui, on
+ * l'abandonne (null), sinon on rend un flux qui redonne ce début puis la
+ * suite.
+ */
+async function answerFromWritten(input: GenerateInput): Promise<ReadableStream<Uint8Array> | null> {
+  const stream = await generateStream(input);
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  const head: Uint8Array[] = [];
+  let soFar = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (value) {
+      head.push(value);
+      soFar += decoder.decode(value, { stream: true });
+    }
+    const verdict = writtenVerdict(soFar, done);
+    if (verdict === "rulebook") {
+      void reader.cancel();
+      return null;
+    }
+    if (verdict === "answer") {
+      return new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const chunk of head) controller.enqueue(chunk);
+          if (done) controller.close();
+        },
+        async pull(controller) {
+          const next = await reader.read();
+          if (next.done) controller.close();
+          else controller.enqueue(next.value);
+        },
+        cancel() {
+          void reader.cancel();
+        },
+      });
+    }
+  }
+}
+
+/**
+ * Pose une question sur un jeu ; la réponse arrive au fil de l'eau.
+ *   1. Sans vidéo demandée, Griotte lit d'abord les écrits du jeu en texte
+ *      (règles maison, extraits utiles du guide des règles, aide de jeu) :
+ *      rapide, et léger pour le quota.
+ *   2. S'ils ne suffisent pas, ou si la vidéo est demandée : ses livrets
+ *      (et ceux de ses extensions), et sa vidéo de règles si `withVideo`,
+ *      ou s'il n'a aucun livret.
  */
 export async function askRulesBot(input: {
   gameId: string;
@@ -415,9 +490,37 @@ export async function askRulesBot(input: {
     select: { name: true, rules: true, playerAid: { select: { content: true } } },
   });
   if (!game) return { ok: false, error: "Jeu introuvable." };
+  const aid = game.playerAid ? JSON.stringify(game.playerAid.content) : null;
 
   let hadVideo = false;
   try {
+    // 1. Les écrits seuls, si le jeu en a et qu'on n'a pas demandé la vidéo.
+    if (!input.withVideo) {
+      const stored = await getRulesGuide(input.gameId);
+      const previous =
+        [...input.history].reverse().find((t) => t.role === "user")?.text ?? null;
+      const guide = stored ? guideExcerpt(stored.guide, input.question, previous) : null;
+      if (guide || aid || game.rules?.trim()) {
+        const stream = await answerFromWritten({
+          key,
+          system: BOT_WRITTEN_INSTRUCTION,
+          sources: { parts: [], rulebookIds: [], rulebookTitles: [], videoTitle: null },
+          text: buildQuestionText({
+            gameName: game.name,
+            rulebookTitles: [],
+            houseRules: game.rules,
+            guide,
+            aid,
+            history: input.history,
+            question: input.question,
+          }),
+          timeoutMs: 60_000,
+        });
+        if (stream) return { ok: true, stream };
+      }
+    }
+
+    // 2. Les livrets (et la vidéo).
     const sources = await gatherSources(key, input.gameId, input.withVideo ?? false);
     if (sources.parts.length === 0) return { ok: false, error: NO_SOURCE };
     hadVideo = sources.videoTitle !== null;
@@ -431,7 +534,7 @@ export async function askRulesBot(input: {
         rulebookTitles: sources.rulebookTitles,
         videoTitle: sources.videoTitle,
         houseRules: game.rules,
-        aid: game.playerAid ? JSON.stringify(game.playerAid.content) : null,
+        aid,
         history: input.history,
         question: input.question,
       }),

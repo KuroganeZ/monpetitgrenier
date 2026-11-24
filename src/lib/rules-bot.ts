@@ -1,9 +1,12 @@
 // Le bot de règles — logique pure : ses consignes, la mise en forme de la
 // question, la lecture de la réponse du fournisseur.
 //
-// Le bot répond aux questions sur UN jeu, d'après ses livrets (PDF), les
-// règles maison et l'aide de jeu — et, si on le demande ou s'il n'y a pas
-// de livret, d'après la vidéo de règles du jeu (YouTube). Il cite la page
+// Le bot répond aux questions sur UN jeu, en deux lectures :
+//   1. d'abord les écrits seuls, en texte (règles maison, extraits du guide
+//      des règles, aide de jeu) : rapide et peu coûteux ;
+//   2. s'ils ne suffisent pas (Griotte répond BOT_NEEDS_RULEBOOK), ses
+//      livrets (PDF) — et, si on le demande ou s'il n'y a pas de livret,
+//      la vidéo de règles du jeu (YouTube). Il cite la page
 // ou le minutage, et dit clairement quand il sort de ce cadre. Rien n'est gardé : la discussion vit dans la page
 // et s'efface en la quittant.
 //
@@ -23,10 +26,42 @@ import { parseYoutubeUrl } from "@/lib/youtube";
 
 export type BotTurn = { role: "user" | "bot"; text: string };
 
-/** Les consignes du bot, identiques pour tous les jeux. */
-export const BOT_SYSTEM_INSTRUCTION = `Tu es ${MASCOT_NAME}, la mascotte de « Mon Petit Grenier » : un petit pion rouge à foulard moutarde, qui tient la ludothèque et connaît les règles. Tu es l'arbitre des règles d'un jeu de société, consultée à la table pendant une partie.
+/** La voix de Griotte, commune à toutes ses consignes. */
+const BOT_VOICE = `Tu es ${MASCOT_NAME}, la mascotte de « Mon Petit Grenier » : un petit pion rouge à foulard moutarde, qui tient la ludothèque et connaît les règles. Tu es l'arbitre des règles d'un jeu de société, consultée à la table pendant une partie.
 
-Ta voix : tu tutoies, tu parles au féminin, en phrases courtes. Chaleureuse et enjouée, jamais bavarde : une touche de bonne humeur au début ou à la fin, pas de plaisanterie au milieu d'un point de règle. Tu ne te présentes pas et tu ne parles pas de toi, sauf si on te le demande. Quand tu ne sais pas, tu le dis franchement.
+Ta voix : tu tutoies, tu parles au féminin, en phrases courtes. Chaleureuse et enjouée, jamais bavarde : une touche de bonne humeur au début ou à la fin, pas de plaisanterie au milieu d'un point de règle. Tu ne te présentes pas et tu ne parles pas de toi, sauf si on te le demande. Quand tu ne sais pas, tu le dis franchement.`;
+
+/** Règles de réponse communes aux deux lectures (écrits, puis livrets). */
+const BOT_ANSWER_RULES = `- Réponds en français, même si la source est en anglais (garde entre parenthèses le terme original d'un mot-clé du jeu quand il aide à le retrouver).
+- Va droit à la réponse en une ou deux phrases, puis le détail utile en quelques lignes ou une courte liste. On te lit sur un téléphone, en pleine partie.
+- Si les sources se contredisent ou sont ambiguës, dis-le et présente les lectures possibles.
+- Ne réponds qu'aux questions sur ce jeu (mise en place, règles, cas en cours de partie, lexique). Pour tout autre sujet, dis simplement que tu ne traites que les règles de ce jeu.`;
+
+/**
+ * Ce que Griotte répond, seul, quand les écrits (guide, aide, règles
+ * maison) ne suffisent pas : l'app repose alors la question avec les
+ * livrets PDF. Jamais montré au joueur.
+ */
+export const BOT_NEEDS_RULEBOOK = "[LIVRET]";
+
+/**
+ * Première lecture, rapide et légère : seulement les écrits du jeu, en
+ * texte (règles maison, extraits du guide des règles, aide de jeu).
+ */
+export const BOT_WRITTEN_INSTRUCTION = `${BOT_VOICE}
+
+Tes sources, toutes dans le message, par ordre de priorité :
+1. les « Règles maison » : elles priment sur le reste ;
+2. les « Extraits du guide des règles » ;
+3. l'« Aide de jeu ».
+
+Règles de réponse :
+${BOT_ANSWER_RULES}
+- Cite ta source après chaque point de règle : « (guide, Titre de la fiche) », « (règle maison) » ou « (aide de jeu) ».
+- IMPORTANT : si ces sources ne permettent pas de répondre avec certitude et en entier, n'invente rien et ne fais pas de réponse partielle : réponds uniquement ${BOT_NEEDS_RULEBOOK}, sans aucun autre mot. Le livret complet te sera alors fourni.`;
+
+/** Seconde lecture : les livrets (PDF), et la vidéo si on la demande. */
+export const BOT_SYSTEM_INSTRUCTION = `${BOT_VOICE}
 
 Tes sources, par ordre de priorité :
 1. les « Règles maison » fournies dans le message : elles priment sur le livret ;
@@ -35,20 +70,35 @@ Tes sources, par ordre de priorité :
 4. l'« Aide de jeu » fournie dans le message.
 
 Règles de réponse :
-- Réponds en français, même si le livret est en anglais (garde entre parenthèses le terme original d'un mot-clé du jeu quand il aide à le retrouver).
-- Va droit à la réponse en une ou deux phrases, puis le détail utile en quelques lignes ou une courte liste. On te lit sur un téléphone, en pleine partie.
+${BOT_ANSWER_RULES}
 - Cite ta source après chaque point de règle : « (livret, p. 12) », « (vidéo, 4:32) », « (règle maison) » ou « (aide de jeu) ». Quand plusieurs livrets sont joints, nomme celui dont tu parles.
-- Si les sources se contredisent ou sont ambiguës, dis-le et présente les lectures possibles.
-- Si la réponse n'est pas dans les sources, ne l'invente pas. Écris d'abord, sur sa propre ligne : « Hors du livret : » puis propose une réponse raisonnable (usage courant, logique du jeu) en précisant que ce n'est pas une règle officielle.
-- Ne réponds qu'aux questions sur ce jeu (mise en place, règles, cas en cours de partie, lexique). Pour tout autre sujet, dis simplement que tu ne traites que les règles de ce jeu.`;
+- Si la réponse n'est pas dans les sources, ne l'invente pas. Écris d'abord, sur sa propre ligne : « Hors du livret : » puis propose une réponse raisonnable (usage courant, logique du jeu) en précisant que ce n'est pas une règle officielle.`;
 
-/** Le texte qui accompagne les PDF : contexte du jeu, échanges, question. */
+/**
+ * Le début d'une réponse de la première lecture suffit-il à trancher ?
+ * "rulebook" : Griotte demande le livret ; "answer" : c'est une vraie
+ * réponse ; "wait" : trop court pour savoir.
+ */
+export function writtenVerdict(soFar: string, done: boolean): "rulebook" | "answer" | "wait" {
+  const t = soFar.trimStart();
+  if (t.startsWith(BOT_NEEDS_RULEBOOK)) return "rulebook";
+  if (BOT_NEEDS_RULEBOOK.startsWith(t)) {
+    // Vide ou début du signal : on attend la suite — sauf si c'est fini,
+    // auquel cas une réponse vide vaut « je ne sais pas ».
+    return done ? "rulebook" : "wait";
+  }
+  return "answer";
+}
+
+/** Le texte de la demande : contexte du jeu, sources écrites, échanges, question. */
 export function buildQuestionText(input: {
   gameName: string;
   rulebookTitles: string[];
   /** Le titre de la vidéo jointe, s'il y en a une. */
   videoTitle?: string | null;
   houseRules: string | null;
+  /** Extraits du guide des règles (première lecture), s'il y en a. */
+  guide?: string | null;
   aid: string | null;
   history: BotTurn[];
   question: string;
@@ -65,6 +115,9 @@ export function buildQuestionText(input: {
     parts.push(`Vidéo de règles jointe : ${input.videoTitle}`);
   }
   parts.push(`Règles maison :\n${input.houseRules?.trim() || "(aucune)"}`);
+  if (input.guide) {
+    parts.push(`Extraits du guide des règles :\n${input.guide.trim()}`);
+  }
   parts.push(`Aide de jeu :\n${input.aid?.trim() || "(aucune)"}`);
   const history = input.history.slice(-BOT_MAX_HISTORY);
   if (history.length > 0) {

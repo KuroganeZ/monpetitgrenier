@@ -40,6 +40,17 @@ const nextConfig: NextConfig = {
     // redimensionnée un mois au lieu de 4 heures.
     minimumCacheTTL: 60 * 60 * 24 * 30,
   },
+
+  // Les guides des règles s'importent par Server Action (JSON entier dans
+  // le corps de la requête). La limite par défaut, 1 Mo, est trop juste
+  // pour un jeu à nombreuses factions (Root complet : plusieurs centaines
+  // de Ko, sérialisation comprise).
+  // Doc : node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/serverActions.md
+  experimental: {
+    serverActions: {
+      bodySizeLimit: "4mb",
+    },
+  },
 };
 
 export default nextConfig;

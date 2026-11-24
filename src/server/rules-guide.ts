@@ -9,7 +9,11 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
-import { rulesGuideSchema, type RulesGuide } from "@/lib/validation/rules-guide";
+import {
+  rulesGuideSchema,
+  type GuideStatut,
+  type RulesGuide,
+} from "@/lib/validation/rules-guide";
 
 export type StoredRulesGuide = { guide: RulesGuide; updatedAt: Date };
 
@@ -67,6 +71,20 @@ export async function saveRulesGuide(gameId: string, guide: RulesGuide): Promise
     create: { gameId, content },
     update: { content },
   });
+}
+
+/**
+ * Change le statut d'un guide existant (brouillon ↔ validé) sans toucher
+ * au reste du contenu. false si le jeu n'a pas de guide lisible.
+ */
+export async function setRulesGuideStatut(
+  gameId: string,
+  statut: GuideStatut,
+): Promise<boolean> {
+  const stored = await getRulesGuide(gameId);
+  if (!stored) return false;
+  await saveRulesGuide(gameId, { ...stored.guide, statut });
+  return true;
 }
 
 export async function deleteRulesGuide(gameId: string): Promise<void> {

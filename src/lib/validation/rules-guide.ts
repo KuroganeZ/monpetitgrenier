@@ -94,11 +94,15 @@ function normalizePointsAVerifier(value: unknown): unknown {
   });
 }
 
+/** Statut d'un guide : seul le propriétaire le passe à « valide », après relecture. */
+export const guideStatutSchema = z.enum(["brouillon", "valide"]);
+export type GuideStatut = z.infer<typeof guideStatutSchema>;
+
 const guideShapeSchema = z
   .object({
     formatVersion: z.string().optional(),
     version: z.string().optional(),
-    statut: z.enum(["brouillon", "valide"]).default("brouillon"),
+    statut: guideStatutSchema.default("brouillon"),
     jeu: z
       .object({
         nom: textSchema,

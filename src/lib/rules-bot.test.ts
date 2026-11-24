@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BOT_MAX_HISTORY,
+  BOT_NEEDS_RULEBOOK,
   botUsageLabel,
   buildQuestionText,
   extractAnswer,
@@ -8,6 +9,7 @@ import {
   linkCitations,
   pickBotVideo,
   readStreamEvent,
+  writtenVerdict,
 } from "./rules-bot";
 
 describe("buildQuestionText", () => {
@@ -45,6 +47,13 @@ describe("buildQuestionText", () => {
     expect(buildQuestionText(base)).not.toContain("Vidéo de règles jointe");
     expect(buildQuestionText({ ...base, videoTitle: "Root en 10 min" })).toContain(
       "Vidéo de règles jointe : Root en 10 min",
+    );
+  });
+
+  it("joint les extraits du guide, seulement s'il y en a", () => {
+    expect(buildQuestionText(base)).not.toContain("Extraits du guide");
+    expect(buildQuestionText({ ...base, guide: "### Tour\nTrois phases." })).toContain(
+      "Extraits du guide des règles :\n### Tour\nTrois phases.",
     );
   });
 
@@ -207,5 +216,26 @@ describe("botUsageLabel", () => {
 
   it("signale le quota atteint", () => {
     expect(botUsageLabel({ ...usage, requests: 9, exhaustedAt: "21:14" })).toContain("21:14");
+  });
+});
+
+describe("writtenVerdict", () => {
+  it("repère le signal « livret » même précédé d'espaces", () => {
+    expect(writtenVerdict(`  ${BOT_NEEDS_RULEBOOK}`, false)).toBe("rulebook");
+    expect(writtenVerdict(`${BOT_NEEDS_RULEBOOK}\n`, true)).toBe("rulebook");
+  });
+
+  it("attend tant que le début peut encore être le signal", () => {
+    expect(writtenVerdict("", false)).toBe("wait");
+    expect(writtenVerdict("[LIV", false)).toBe("wait");
+  });
+
+  it("traite une réponse vide et terminée comme « livret »", () => {
+    expect(writtenVerdict("  ", true)).toBe("rulebook");
+  });
+
+  it("laisse passer une vraie réponse dès les premiers caractères", () => {
+    expect(writtenVerdict("Oui !", false)).toBe("answer");
+    expect(writtenVerdict("[[recolter]] d'abord", false)).toBe("answer");
   });
 });

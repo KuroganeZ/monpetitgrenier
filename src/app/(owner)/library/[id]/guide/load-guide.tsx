@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import type { GuideFrame } from "@/components/rules-guide/guide-route";
 import { getGameById } from "@/server/games";
 import { getRulesGuide } from "@/server/rules-guide";
+import { isRulesBotConfigured } from "@/server/rules-bot";
 import { setRulesGuideStatutAction } from "./actions";
 
 export async function loadOwnerGuide(
@@ -57,6 +58,11 @@ export async function loadOwnerGuide(
       manageHref: `/library/${id}/guide/importer`,
       statutAction: setRulesGuideStatutAction.bind(null, id),
       hasBottomNav: true,
+      // Griotte vit dans l'onglet Règles de la fiche (pas en wishlist).
+      botHref:
+        isRulesBotConfigured() && !game.wishlist
+          ? `/library/${id}?onglet=regles#bot-regles`
+          : undefined,
     },
   };
 }

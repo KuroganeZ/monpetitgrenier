@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { incompleteCoverage, type RulesGuide } from "@/lib/validation/rules-guide";
 
-export type GuideSection = "accueil" | "decouvrir" | "lexique" | "sources" | "fiche";
+export type GuideSection = "accueil" | "partie" | "decouvrir" | "lexique" | "sources" | "fiche";
 
 type Props = {
   guide: RulesGuide;
@@ -32,9 +32,9 @@ type Props = {
 
 const NAV: { key: GuideSection; label: string; path: string }[] = [
   { key: "accueil", label: "Les règles", path: "" },
+  { key: "partie", label: "En partie", path: "/partie" },
   { key: "decouvrir", label: "Découvrir", path: "/decouvrir" },
   { key: "lexique", label: "Lexique", path: "/lexique" },
-  { key: "sources", label: "Sources", path: "/sources" },
 ];
 
 export function GuideShell({
@@ -53,6 +53,10 @@ export function GuideShell({
   const draft = guide.statut !== "valide";
   // Sur une fiche, le titre de la fiche est le h1 de la page.
   const Title = section === "fiche" ? "p" : "h1";
+  // Le grand en-tête et la recherche : sur le sommaire seulement. Ailleurs,
+  // une ligne, pour que le contenu arrive tout de suite (« En partie » a sa
+  // propre recherche, en grand ; une loupe y mène depuis les autres pages).
+  const compact = section !== "accueil";
 
   return (
     <div className="flex flex-col gap-5 py-4 lg:py-6">
@@ -74,37 +78,50 @@ export function GuideShell({
         ) : null}
       </div>
 
-      <header className="flex flex-col gap-1">
-        <p className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
-          Guide des règles
-        </p>
-        <Title className="font-heading text-2xl font-semibold tracking-tight">{gameName}</Title>
-        <p className="text-xs text-muted-foreground">
-          {draft ? "Brouillon" : "Validé"}
-          {guide.version ? ` · version ${guide.version}` : null}
-          {` · ${guide.fiches.length} fiches`}
-        </p>
-      </header>
+      {compact ? (
+        <header className="flex items-baseline gap-2">
+          <p className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Guide des règles
+          </p>
+          <Title className="min-w-0 truncate font-heading text-lg font-semibold tracking-tight">
+            {gameName}
+          </Title>
+        </header>
+      ) : (
+        <>
+          <header className="flex flex-col gap-1">
+            <p className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+              Guide des règles
+            </p>
+            <Title className="font-heading text-2xl font-semibold tracking-tight">{gameName}</Title>
+            <p className="text-xs text-muted-foreground">
+              {draft ? "Brouillon" : "Validé"}
+              {guide.version ? ` · version ${guide.version}` : null}
+              {` · ${guide.fiches.length} fiches`}
+            </p>
+          </header>
 
-      <form action={base} method="get" role="search" className="flex gap-2">
-        <div className="relative flex-1">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <Input
-            type="search"
-            name="q"
-            defaultValue={query}
-            placeholder="Une action, un terme, une règle…"
-            aria-label="Rechercher dans le guide"
-            className="h-11 pl-9"
-          />
-        </div>
-        <Button type="submit" className="h-11">
-          Chercher
-        </Button>
-      </form>
+          <form action={base} method="get" role="search" className="flex gap-2">
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                type="search"
+                name="q"
+                defaultValue={query}
+                placeholder="Une action, un terme, une règle…"
+                aria-label="Rechercher dans le guide"
+                className="h-11 pl-9"
+              />
+            </div>
+            <Button type="submit" className="h-11">
+              Chercher
+            </Button>
+          </form>
+        </>
+      )}
 
       <nav aria-label="Sections du guide" className="-mx-1 flex gap-1 overflow-x-auto px-1">
         {NAV.map((item) => {
@@ -126,9 +143,25 @@ export function GuideShell({
             </Link>
           );
         })}
+        {compact && section !== "partie" ? (
+          <Link
+            href={`${base}/partie#chercher`}
+            aria-label="Rechercher dans le guide"
+            className="ml-auto inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Search className="size-4" aria-hidden />
+          </Link>
+        ) : null}
       </nav>
 
       {children}
+
+      <Link
+        href={`${base}/sources`}
+        className="w-fit text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+      >
+        Sources, périmètre et points à vérifier
+      </Link>
 
       {/* En bas de page : le contenu passe en premier. */}
       {draft || incomplete.length > 0 ? (

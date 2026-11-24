@@ -78,6 +78,12 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
   await page.getByRole("link", { name: "But du jeu" }).last().click();
   await expect(page.getByRole("heading", { level: 1, name: "But du jeu" })).toBeVisible();
 
+  // « En partie » : la boucle de jeu mène à sa fiche.
+  await page.getByRole("navigation", { name: "Sections du guide" }).getByRole("link", { name: "En partie" }).click();
+  await expect(page.getByRole("heading", { name: "Mon tour" })).toBeVisible();
+  await page.getByRole("link", { name: /Récolter, puis échanger/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Récolter" })).toBeVisible();
+
   // Invité : même guide via le lien de soirée, sans compte.
   const guest = await browser.newContext();
   const guestPage = await guest.newPage();
@@ -87,6 +93,10 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
   await expect(guestPage.getByText("Étape 2 sur 3")).toBeVisible();
   await guestPage.getByRole("link", { name: /Fin de partie/ }).last().click();
   await expect(guestPage.getByRole("heading", { level: 1, name: "Fin de partie" })).toBeVisible();
+  // « En partie » sans Griotte : le bot est réservé au propriétaire.
+  await guestPage.getByRole("navigation", { name: "Sections du guide" }).getByRole("link", { name: "En partie" }).click();
+  await expect(guestPage.getByRole("heading", { name: "Mon tour" })).toBeVisible();
+  await expect(guestPage.getByRole("link", { name: /Demande à Griotte/ })).toHaveCount(0);
   // Pas de lien de gestion pour l'invité.
   await expect(guestPage.getByRole("link", { name: "Remplacer le guide" })).toHaveCount(0);
   await guest.close();

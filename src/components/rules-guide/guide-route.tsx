@@ -8,6 +8,7 @@ import { notFound } from "next/navigation";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
 import { GuideShell, type GuideSection } from "./guide-shell";
 import { GuideDiscover, GuideHome, GuideTheme } from "./guide-home";
+import { GuidePlay } from "./guide-play";
 import { GuideFicheView } from "./guide-fiche";
 import { GuideLexicon, GuideSearchResults, GuideSources } from "./guide-pages";
 import { makeGuideLinks, type FicheTab } from "./guide-links";
@@ -15,6 +16,7 @@ import { makeGuideLinks, type FicheTab } from "./guide-links";
 export type GuideView =
   | { kind: "home"; query: string }
   | { kind: "fiche"; ficheId: string; parcours: boolean; tab: FicheTab }
+  | { kind: "partie" }
   | { kind: "decouvrir" }
   | { kind: "theme"; catId: string }
   | { kind: "lexique" }
@@ -31,6 +33,8 @@ export type GuideFrame = {
   statutAction?: (formData: FormData) => Promise<void>;
   /** La barre de navigation de l'app est en bas de l'écran (mobile). */
   hasBottomNav?: boolean;
+  /** Où poser une question à Griotte (propriétaire, bot configuré). */
+  botHref?: string;
 };
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -89,6 +93,10 @@ export function GuideRoute({ frame, view }: { frame: GuideFrame; view: GuideView
       );
       break;
     }
+    case "partie":
+      section = "partie";
+      content = <GuidePlay guide={guide} links={links} botHref={frame.botHref} />;
+      break;
     case "decouvrir":
       section = "decouvrir";
       content = <GuideDiscover guide={guide} links={links} />;

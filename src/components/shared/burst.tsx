@@ -16,6 +16,7 @@ export function Burst({
   spread = 54,
   top = "50%",
   big = false,
+  delay = 0,
   className,
 }: {
   pieces?: number;
@@ -25,6 +26,8 @@ export function Burst({
   top?: string;
   /** Confettis (plus gros, plus lents) plutôt qu'étincelles. */
   big?: boolean;
+  /** Attente avant le jaillissement, en millisecondes. */
+  delay?: number;
   className?: string;
 }) {
   return (
@@ -39,7 +42,7 @@ export function Burst({
             style={
               {
                 backgroundColor: COLORS[k % COLORS.length],
-                animationDelay: `${(k % 5) * 30}ms`,
+                animationDelay: `${delay + (k % 5) * 30}ms`,
                 "--burst-y": top,
                 "--burst-w": big ? "10px" : "7px",
                 "--burst-h": big ? "16px" : "11px",

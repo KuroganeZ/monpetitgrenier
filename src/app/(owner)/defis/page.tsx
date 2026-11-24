@@ -7,8 +7,9 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CircleCheck, Target } from "lucide-react";
+import { ArrowRight, Target } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { ChallengeMedal } from "@/components/challenges/challenge-medal";
 import { ChallengeProgress } from "@/components/challenges/challenge-progress";
 import { parisYear, type Challenge } from "@/lib/challenges";
 import { cn } from "@/lib/utils";
@@ -74,7 +75,7 @@ function ChallengeCard({ challenge: c }: { challenge: Challenge }) {
           className="flex items-center gap-1.5 font-heading text-lg leading-tight font-bold"
         >
           {c.done ? (
-            <CircleCheck className="size-5 shrink-0 text-sapin-600 dark:text-sapin-400" aria-label="Atteint" />
+            <ChallengeMedal id={c.id} title={c.title} />
           ) : null}
           {c.title}
         </h2>

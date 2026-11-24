@@ -31,7 +31,11 @@ test("ouvrir la rétro de l'année et récupérer une carte en image", async ({
 
     await page.goto(`/retro/${year}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Rétro ${year}`);
+    // Mode histoire : une carte à la fois ; on avance jusqu'au jeu de l'année.
     const card = page.getByRole("article", { name: /^Le jeu de l'année/ });
+    for (let i = 0; i < 6 && !(await card.isVisible()); i++) {
+      await page.getByRole("button", { name: "Carte suivante" }).click();
+    }
     await expect(card.getByRole("heading", { name: "E2E Catan" })).toBeVisible();
 
     const res = await page.request.get(`/retro/${year}/carte/jeux`);

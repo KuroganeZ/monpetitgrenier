@@ -18,6 +18,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { ViewTransition } from "react";
 import { notFound } from "next/navigation";
 import {
   Card,
@@ -31,6 +32,7 @@ import { DatePollForm } from "@/components/night/date-poll-form";
 import { InvitePreview } from "@/components/night/invite-preview";
 import { GuestProposeGameDialog } from "@/components/night/guest-propose-game-dialog";
 import { LivePoller } from "@/components/night/live-poller";
+import { PullToRefresh } from "@/components/night/pull-to-refresh";
 import { NightResults } from "@/components/night/night-results";
 import type { NightPlayResult } from "@/lib/night-result";
 import { SouvenirButton } from "@/components/night/souvenir-button";
@@ -222,7 +224,8 @@ export default async function GuestNightPage({ params }: Props) {
   const myContrib = Boolean(me.foodContribution || me.drinkContribution);
 
   return (
-    <div className="flex flex-col gap-8 py-2">
+    // Tirer la page vers le bas la met à jour (PullToRefresh).
+    <PullToRefresh className="flex flex-col gap-8 py-2">
       {/* Polling live des changements (RSVP, votes, nouveaux jeux) — pause
           quand l'onglet est en arrière-plan. */}
       {!isOver ? <LivePoller shareCode={shareCode} /> : null}
@@ -490,7 +493,13 @@ export default async function GuestNightPage({ params }: Props) {
               />
             ) : (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {night.nightGames.map((ng) => {
+                {/* Les plus votés d'abord (à égalité, l'ordre des
+                    propositions). Quand un vote change le classement, les
+                    cartes glissent à leur nouvelle place (View Transition,
+                    à chaque mise à jour du LivePoller). */}
+                {[...night.nightGames]
+                  .sort((a, b) => b.votes.length - a.votes.length)
+                  .map((ng) => {
                   const iVoted = ng.votes.some(
                     (v) => v.participantId === me.id,
                   );
@@ -501,8 +510,13 @@ export default async function GuestNightPage({ params }: Props) {
                     : "Réponds oui ou peut-être pour voter.";
                   const isMyProposal = ng.proposedByParticipant?.id === me.id;
                   return (
-                    <ProposedGameCard
+                    <ViewTransition
                       key={ng.id}
+                      name={`proposed-${ng.id}`}
+                      update="vote-move"
+                      default="none"
+                    >
+                    <ProposedGameCard
                       game={ng.game}
                       nightGameId={ng.id}
                       shareCode={shareCode}
@@ -530,6 +544,7 @@ export default async function GuestNightPage({ params }: Props) {
                           : null
                       }
                     />
+                    </ViewTransition>
                   );
                 })}
               </div>
@@ -571,6 +586,6 @@ export default async function GuestNightPage({ params }: Props) {
           ) : null}
         </>
       ) : null}
-    </div>
+    </PullToRefresh>
   );
 }

@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PlayerAvatar } from "@/components/player/player-avatar";
+import { PlayPodium, type PodiumPlayer } from "@/components/play/play-podium";
 import {
   SCORE_DIRECTION_LABELS,
   deriveWinners,
@@ -156,6 +157,24 @@ export function FinishedPlayForm({
     return resultSentence([...winners], names, top, direction);
   }, [entries, ranked, winners, direction]);
 
+  // Le podium affiché après l'enregistrement (PlayPodium), figé au moment
+  // de l'envoi.
+  const [podium, setPodium] = useState<{ players: PodiumPlayer[]; sentence: string } | null>(null);
+
+  /** Le classement pour le podium, ou null : coopératif ou moins de deux scores. */
+  function podiumPlayers(): PodiumPlayer[] | null {
+    if (direction === "COOP") return null;
+    const scored = ranked
+      .filter((e) => e.name.trim() !== "" && e.score != null)
+      .map((e) => ({ name: e.name.trim(), score: e.score, winner: winners.has(e.playerId) }));
+    return scored.length >= 2 ? scored : null;
+  }
+
+  function goToHistory() {
+    router.push(`/library/${gameId}?onglet=parties`);
+    router.refresh();
+  }
+
   const namedCount = lines.filter((l) => l.name.trim() !== "").length;
 
   // Le libellé du bouton reste TOUJOURS une action. Une première version
@@ -187,14 +206,27 @@ export function FinishedPlayForm({
         toast.error(result.error);
         return;
       }
+      // Une partie à scores : le podium d'abord, le carnet ensuite.
+      const players = podiumPlayers();
+      if (players) {
+        setPodium({ players, sentence });
+        return;
+      }
       toast.success(sentence);
-      router.push(`/library/${gameId}?onglet=parties`);
-      router.refresh();
+      goToHistory();
     });
   }
 
   return (
     <div className="flex flex-col gap-6">
+      {podium ? (
+        <PlayPodium
+          gameName={gameName}
+          players={podium.players}
+          sentence={podium.sentence}
+          onDone={goToHistory}
+        />
+      ) : null}
       {/* Sens de victoire — réglé sur le JEU, pas sur la partie. On ne le
           redemandera plus la prochaine fois. */}
       <fieldset className="space-y-2">

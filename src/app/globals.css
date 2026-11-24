@@ -979,3 +979,167 @@ html[data-theme-switching]::view-transition-new(root) {
     animation: none !important;
   }
 }
+
+/* La boîte tirée au sort se pose avec un halo doré (TonightRandom). */
+.mpg-landed {
+  animation: mpg-landed 620ms var(--ease-spring) both, mpg-glow 900ms ease-out both;
+}
+@keyframes mpg-landed {
+  40% { transform: scale(1.1); }
+}
+@keyframes mpg-glow {
+  from { box-shadow: 0 0 0 0 rgb(243 205 115 / 0.9); }
+  to { box-shadow: 0 0 0 26px rgb(243 205 115 / 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mpg-landed {
+    animation: none;
+  }
+}
+
+/* Le podium de fin de partie (PlayPodium) : les marches poussent, les
+   jetons tombent dessus, la couronne se pose sur le vainqueur. */
+.mpg-step {
+  transform-origin: bottom;
+  animation: mpg-step 620ms cubic-bezier(0.34, 1.3, 0.64, 1) both;
+}
+@keyframes mpg-step {
+  from { transform: scaleY(0); }
+}
+.mpg-drop {
+  animation: mpg-drop 620ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+@keyframes mpg-drop {
+  0% { transform: translateY(-90px); opacity: 0; }
+  60% { transform: translateY(4px) scale(1.08, 0.9); opacity: 1; }
+  100% { transform: none; }
+}
+.mpg-crown {
+  animation: mpg-crown 700ms var(--ease-spring) both;
+}
+@keyframes mpg-crown {
+  0% { transform: translateY(-140px) rotate(-30deg); opacity: 0; }
+  70% { transform: translateY(6px) rotate(8deg); opacity: 1; }
+  100% { transform: rotate(-8deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mpg-step,
+  .mpg-drop,
+  .mpg-crown {
+    animation: none;
+  }
+}
+
+/* La barre d'un défi qui a avancé depuis la dernière visite
+   (ChallengeBar) : elle repart de l'ancienne valeur, rebondit, et un
+   reflet la traverse. */
+.mpg-bar-grow {
+  animation: mpg-bar-grow 700ms 200ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+@keyframes mpg-bar-grow {
+  from { width: var(--from); }
+}
+.mpg-bar-grow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.85), transparent);
+  animation: chemin-shine 700ms 500ms ease-out both;
+}
+/* Défi réussi : la médaille s'imprime (ChallengeMedal). */
+.mpg-medal {
+  animation: mpg-medal 760ms 250ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+@keyframes mpg-medal {
+  0% { transform: scale(2.4) rotate(-40deg); opacity: 0; }
+  60% { transform: scale(0.9) rotate(8deg); opacity: 1; }
+  100% { transform: rotate(-6deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mpg-bar-grow,
+  .mpg-bar-grow::after,
+  .mpg-medal {
+    animation: none;
+  }
+}
+
+/* Griotte se balance au bout de sa corde pendant la mise à jour
+   (PullToRefresh). */
+.mpg-swing {
+  transform-origin: 50% 0;
+  animation: mpg-swing 700ms ease-in-out infinite alternate;
+}
+@keyframes mpg-swing {
+  from { transform: rotate(-14deg); }
+  to { transform: rotate(14deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mpg-swing {
+    animation: none;
+  }
+}
+
+/* Les jeux proposés glissent à leur nouvelle place quand un vote change
+   le classement (page invité). */
+::view-transition-group(.vote-move) {
+  animation-duration: 520ms;
+  animation-timing-function: cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+
+/* Rétro en mode histoire (RetroStory) : la barre de la carte en cours se
+   remplit, puis la carte arrive et ses éléments entrent l'un après
+   l'autre (repérés par data-retro dans RetroCardView). */
+.mpg-story-fill {
+  width: 0;
+  animation-name: mpg-story-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+@keyframes mpg-story-fill {
+  to { width: 100%; }
+}
+.mpg-story-card {
+  animation: mpg-story-card 520ms var(--ease-spring) both;
+}
+@keyframes mpg-story-card {
+  from { transform: scale(0.94); opacity: 0; }
+}
+.mpg-story-card [data-retro] {
+  animation: fade-up 560ms var(--ease-glide) both;
+}
+.mpg-story-card [data-retro="kicker"] { animation-delay: 120ms; }
+.mpg-story-card [data-retro="title"] { animation-delay: 520ms; }
+.mpg-story-card [data-retro="sentence"] { animation-delay: 650ms; }
+.mpg-story-card [data-retro="stats"] { animation-delay: 300ms; }
+.mpg-story-card [data-retro="podium"] { animation-delay: 800ms; }
+.mpg-story-card [data-retro="cover"] {
+  animation: mpg-story-cover 760ms 200ms var(--ease-spring) both;
+}
+@keyframes mpg-story-cover {
+  from { opacity: 0; transform: scale(0.4) rotate(-10deg); }
+}
+.mpg-story-card [data-retro="faces"] {
+  animation: none;
+}
+.mpg-story-card [data-retro="faces"] > * {
+  animation: pop 520ms var(--ease-spring) both;
+}
+.mpg-story-card [data-retro="faces"] > :nth-child(2) { animation-delay: 140ms; }
+.mpg-story-card [data-retro="faces"] > :nth-child(3) { animation-delay: 280ms; }
+.mpg-story-card [data-retro="faces"] > :nth-child(4) { animation-delay: 420ms; }
+.mpg-story-card [data-retro="faces"] > :nth-child(5) { animation-delay: 560ms; }
+.mpg-story-card [data-retro="faces"] > :nth-child(6) { animation-delay: 700ms; }
+.mpg-story-card [data-retro="faces"] > :nth-child(7) { animation-delay: 840ms; }
+.mpg-story-card [data-retro="faces"] > :nth-child(n + 8) { animation-delay: 980ms; }
+@media (prefers-reduced-motion: reduce) {
+  .mpg-story-fill,
+  .mpg-story-card,
+  .mpg-story-card [data-retro],
+  .mpg-story-card [data-retro="faces"] > * {
+    animation: none;
+  }
+  /* Sans défilement automatique, la barre en cours reste à moitié. */
+  .mpg-story-fill {
+    width: 50%;
+  }
+}

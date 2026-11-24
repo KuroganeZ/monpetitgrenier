@@ -13,6 +13,7 @@
 
 import { GameImage } from "@/components/game/game-image";
 import { PlayerAvatar } from "@/components/player/player-avatar";
+import { CountUp } from "./count-up";
 import type { RetroCard, RetroTheme } from "@/lib/retro";
 import { cn } from "@/lib/utils";
 
@@ -109,6 +110,7 @@ export function RetroCardView({ card, year, index, total }: Props) {
 
         <div className="my-[4.5cqw] flex min-h-0 flex-1 flex-col justify-center">
           <p
+            data-retro="kicker"
             className={cn(
               "text-[4.2cqw] leading-tight font-bold tracking-[0.07em] uppercase",
               t.accent,
@@ -119,6 +121,7 @@ export function RetroCardView({ card, year, index, total }: Props) {
 
           {card.cover !== undefined ? (
             <div
+              data-retro="cover"
               className={cn(
                 "relative mt-[4.5cqw] aspect-square w-[57cqw] shrink-0 overflow-hidden rounded-[3.7cqw] shadow-[0_1.5cqw_0_rgba(42,33,27,0.18)]",
                 t.tint,
@@ -138,7 +141,7 @@ export function RetroCardView({ card, year, index, total }: Props) {
           ) : null}
 
           {faces.length > 0 ? (
-            <div className="mt-[4.5cqw] flex flex-wrap items-center">
+            <div data-retro="faces" className="mt-[4.5cqw] flex flex-wrap items-center">
               {faces.map((name, i) => (
                 <PlayerAvatar
                   key={`${name}-${i}`}
@@ -159,6 +162,7 @@ export function RetroCardView({ card, year, index, total }: Props) {
           ) : null}
 
           <h2
+            data-retro="title"
             className={cn(
               "mt-[3.7cqw] font-heading font-black break-words uppercase [font-stretch:62.5%]",
               titleSize(card),
@@ -167,6 +171,7 @@ export function RetroCardView({ card, year, index, total }: Props) {
             {card.title}
           </h2>
           <p
+            data-retro="sentence"
             className={cn(
               "mt-[2.6cqw] text-[5cqw] leading-tight font-bold",
               card.id === "chiffres" && t.muted,
@@ -176,8 +181,8 @@ export function RetroCardView({ card, year, index, total }: Props) {
           </p>
 
           {card.stats && card.stats.length > 0 ? (
-            <dl className="mt-[6cqw] grid grid-cols-2 gap-[2.6cqw]">
-              {card.stats.map((s) => (
+            <dl data-retro="stats" className="mt-[6cqw] grid grid-cols-2 gap-[2.6cqw]">
+              {card.stats.map((s, i) => (
                 <div
                   key={s.label}
                   className={cn("flex flex-col-reverse rounded-[3cqw] px-[3.3cqw] py-[3cqw]", t.band)}
@@ -189,7 +194,7 @@ export function RetroCardView({ card, year, index, total }: Props) {
                       t.accent,
                     )}
                   >
-                    {s.value}
+                    <CountUp value={s.value} delayMs={350 + i * 150} />
                   </dd>
                 </div>
               ))}
@@ -197,7 +202,7 @@ export function RetroCardView({ card, year, index, total }: Props) {
           ) : null}
 
           {card.podium && card.podium.length > 0 ? (
-            <ol className="mt-[5.2cqw] flex flex-col gap-[1.85cqw]">
+            <ol data-retro="podium" className="mt-[5.2cqw] flex flex-col gap-[1.85cqw]">
               {card.podium.map((p) => (
                 <li
                   key={p.rank}

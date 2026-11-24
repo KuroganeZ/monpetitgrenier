@@ -9,6 +9,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CoverFlight } from "@/components/game/cover-flight";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
@@ -120,16 +121,22 @@ function GameRow({
   return (
     <Link
       href={`/n/${shareCode}/jeux/${game.id}`}
+      // La boîte vole jusqu'à la fiche (cf. CoverFlightTracker).
+      data-cover-id={game.id}
       // min-h-16 : cible tactile confortable, on consulte debout.
       className="flex min-h-16 items-center gap-3 p-3 transition active:bg-muted/50 sm:gap-4 sm:p-4"
     >
       {game.imageUrl ?? game.thumbnailUrl ? (
         <span className="relative size-14 shrink-0 overflow-hidden rounded-lg sm:size-16">
-          <GameImage
-            imageUrl={game.imageUrl}
-            thumbnailUrl={game.thumbnailUrl}
-            sizes="64px"
-          />
+          <CoverFlight gameId={game.id}>
+            <span className="absolute inset-0">
+              <GameImage
+                imageUrl={game.imageUrl}
+                thumbnailUrl={game.thumbnailUrl}
+                sizes="64px"
+              />
+            </span>
+          </CoverFlight>
         </span>
       ) : (
         <div className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-300/15 dark:to-mustard-300/5 dark:text-mustard-300 sm:size-16">

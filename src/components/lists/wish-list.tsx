@@ -34,6 +34,7 @@ export function WishList({ wishes, toggleAction, settingsAction }: Props) {
     return (
       <EmptyState
         icon={Bookmark}
+        mascot="loupe"
         title="Aucune envie pour l'instant"
         description="Un jeu croisé chez des amis, repéré en boutique ? Note-le ici pour ne pas l'oublier."
         action={

@@ -13,6 +13,7 @@
 // en prop par la page hôte.
 
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { ArrowLeft, BookOpen, Coins, Dices } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { MarkdownContent } from "@/components/shared/markdown-content";
@@ -303,7 +304,13 @@ export function GameDetailView({
           l'état déplié de « Lire la suite ».
           Pas d'animation-delay non plus — avec `fill-mode: both`, un délai
           maintient le contenu à opacity 0 pendant toute sa durée, ce qui
-          se traduirait par un lag visible à chaque clic d'onglet. */}
+          se traduirait par un lag visible à chaque clic d'onglet.
+          Au changement d'onglet, le panneau glisse dans le sens de
+          l'onglet choisi (types posés par GameDetailTabs). */}
+      <ViewTransition
+        update={{ "tab-next": "tab-slide-next", "tab-prev": "tab-slide-prev", default: "none" }}
+        default="none"
+      >
       <div className="animate-fade-up flex flex-col gap-6">
         {activeTab === "jeu" ? (
           <>
@@ -405,6 +412,7 @@ export function GameDetailView({
           </>
         ) : null}
       </div>
+      </ViewTransition>
     </div>
   );
 }

@@ -292,6 +292,7 @@ export function OwnerNightGames({
       {nightGames.length === 0 ? (
         <EmptyState
           icon={Gamepad2}
+          mascot="reflexion"
           title="Aucun jeu proposé"
           description="Propose des jeux depuis ta ludothèque pour que les invités puissent voter."
         />

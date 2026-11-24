@@ -30,6 +30,7 @@ import {
   type PlayFormValues,
 } from "@/lib/validation/play";
 import { setPlayedBeforeAction } from "@/app/(owner)/library/[id]/actions";
+import { announcePlayed } from "@/components/game/played-stamp";
 
 export type LogPlayAction = (
   gameId: string,
@@ -87,6 +88,8 @@ export function LogPlayButton({
         return;
       }
       toast.success("Partie enregistrée");
+      // Le tampon « Joué ! » tombe sur la boîte de la fiche (PlayedStamp).
+      announcePlayed(gameId);
       setOpen(false);
       reset();
       router.refresh();

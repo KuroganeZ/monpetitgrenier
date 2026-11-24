@@ -30,6 +30,7 @@ import { NightActionsMenu } from "@/components/night/night-actions-menu";
 import { NightRecapEditor } from "@/components/night/night-recap-editor";
 import { OwnerNightGames } from "@/components/night/owner-night-games";
 import { RecommendationCard } from "@/components/night/recommendation-card";
+import { RecommendationReveal } from "@/components/night/recommendation-reveal";
 import { RsvpBadge } from "@/components/night/rsvp-badge";
 import { ShareLink } from "@/components/night/share-link";
 import {
@@ -286,16 +287,23 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           <PhaseTitle step={3} label="Préparer — quel jeu sortir ?" />
           {/* Shortlist calculée sur les réponses réelles (oui / peut-être) :
               elle s'ajuste automatiquement à mesure que les RSVP tombent. */}
-          <RecommendationCard
-            recommendation={recommendation}
-            cover={
-              recommendation.kind === "none"
-                ? null
-                : (night.nightGames.find(
+          {recommendation.kind === "none" ? (
+            <RecommendationCard recommendation={recommendation} />
+          ) : (
+            // Le jeu de la soirée se dévoile comme une carte, une fois.
+            <RecommendationReveal
+              revealKey={`${night.id}:${recommendation.chosen.gameId}`}
+            >
+              <RecommendationCard
+                recommendation={recommendation}
+                cover={
+                  night.nightGames.find(
                     (ng) => ng.game.id === recommendation.chosen.gameId,
-                  )?.game ?? null)
-            }
-          />
+                  )?.game ?? null
+                }
+              />
+            </RecommendationReveal>
+          )}
           {/* Le jeu le plus voté ne se joue pas à ce nombre : à savoir
               avant la soirée, pas à table. */}
           {leaderWarning ? (

@@ -312,6 +312,39 @@
     }
   }
 
+  /* Au doigt, l'app se tient comme une app installée, pas comme une page :
+     - pas d'effet élastique ni de « tirer pour rafraîchir » qui fait
+       glisser toute la fenêtre hors de l'écran (overscroll-behavior) ;
+     - pas de zoom par double-tape ni par pincement (touch-action, plus
+       NoPinchZoom pour iOS). Les livrets PDF s'ouvrent dans
+       la visionneuse du téléphone, hors de l'app : le zoom y reste ;
+     - un appui long sur un bouton, un lien ou une image n'ouvre plus le
+       menu du système et ne sélectionne pas son libellé. Le texte (règles,
+       réponses de Griotte, champs de saisie) reste sélectionnable. */
+  @media (pointer: coarse) {
+    html,
+    body {
+      overscroll-behavior: none;
+      touch-action: pan-x pan-y;
+    }
+    body {
+      -webkit-touch-callout: none;
+    }
+    a,
+    button,
+    label,
+    [role="button"],
+    [role="tab"],
+    img,
+    svg {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    img {
+      -webkit-user-drag: none;
+    }
+  }
+
   /* Focus clavier : un contour ambre net, commun à tout ce qui n'a pas
      son propre anneau (les composants shadcn gardent le leur, qui lit
      aussi --ring). Contour et non ombre portée : il suit les coins
@@ -507,5 +540,442 @@ html[data-theme-switching]::view-transition-new(root) {
   }
   html {
     scroll-behavior: auto;
+  }
+}
+/* ─── Chemin de Griotte : animations du chapitre ───────────────────────
+   Validées sur le prototype animé. Rebonds = --ease-spring de l'app ;
+   tout est coupé par prefers-reduced-motion (bloc juste en dessous) : les
+   états finaux s'affichent directement, les boutons et le glisser
+   marchent pareil.
+
+   - chemin-card-in / -warn : la carte remonte de la pile (+ tremble si
+     « Attention ! ») ; chemin-card-out : elle part en pivotant, depuis
+     l'endroit où le doigt l'a laissée (--dx, --rot) ;
+   - chemin-under[data-rise] : la carte du dessous remonte pendant ce temps ;
+   - chemin-seg-fill : le segment de la barre se remplit, un reflet passe ;
+   - chemin-hop : Griotte saute (écrasée puis étirée) ; chemin-tilt : elle
+     penche la tête ;
+   - chemin-flip : la carte question se retourne (faces chemin-face) ;
+   - chemin-sheet / chemin-veil : le bandeau de verdict monte du bas ;
+   - chemin-combo / chemin-flame : le badge « N d'affilée ! » ;
+   - chemin-confetti / chemin-jump : la fête de fin ;
+   - chemin-draw / chemin-grow / chemin-light / chemin-ring /
+     chemin-rise : le chemin avance après un chapitre terminé. */
+.chemin-card-in {
+  animation: chemin-card-in 380ms var(--ease-spring) both;
+}
+.chemin-card-in-warn {
+  animation:
+    chemin-card-in 380ms var(--ease-spring) both,
+    chemin-wobble 480ms 380ms ease-in-out both;
+}
+.chemin-card-out {
+  animation: chemin-card-out 280ms cubic-bezier(0.5, 0, 0.75, 0) forwards;
+}
+@keyframes chemin-card-in {
+  from { transform: translateY(14px) scale(0.96); }
+  to { transform: none; }
+}
+@keyframes chemin-card-out {
+  from { transform: translateX(var(--dx, 0px)) rotate(var(--rot, 0deg)); }
+  to { transform: translateX(-150%) rotate(-18deg); opacity: 0.2; }
+}
+@keyframes chemin-wobble {
+  0%, 100% { transform: none; }
+  20% { transform: rotate(-2.5deg) translateX(-4px); }
+  45% { transform: rotate(2deg) translateX(4px); }
+  70% { transform: rotate(-1deg); }
+}
+.chemin-under {
+  transform: translateY(14px) scale(0.94);
+  transition: transform 280ms var(--ease-spring);
+}
+.chemin-under[data-rise="true"] {
+  transform: none;
+}
+
+.chemin-seg-fill > span {
+  transform-origin: left;
+  animation: chemin-fill 520ms var(--ease-spring) both;
+}
+.chemin-seg-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.9), transparent);
+  animation: chemin-shine 650ms 250ms ease-out both;
+}
+@keyframes chemin-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes chemin-shine {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+.chemin-hop {
+  transform-origin: 50% 100%;
+  animation: chemin-hop 560ms ease-out;
+}
+@keyframes chemin-hop {
+  0% { transform: none; }
+  18% { transform: translateY(3px) scale(1.14, 0.84); }
+  48% { transform: translateY(-24px) scale(0.9, 1.12); }
+  74% { transform: translateY(0) scale(1.1, 0.9); }
+  100% { transform: none; }
+}
+.chemin-tilt {
+  transform-origin: 50% 100%;
+  transform: rotate(-14deg);
+  transition: transform 300ms var(--ease-spring);
+}
+
+.chemin-flip-scene {
+  perspective: 1100px;
+}
+.chemin-flip {
+  transform-style: preserve-3d;
+  transition: transform 650ms var(--ease-spring);
+}
+.chemin-flip[data-flipped="true"] {
+  transform: rotateY(180deg);
+}
+.chemin-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.chemin-face-back {
+  transform: rotateY(180deg);
+}
+
+.chemin-sheet {
+  animation: chemin-sheet 460ms var(--ease-spring) both;
+}
+.chemin-veil {
+  animation: chemin-veil 300ms ease-out both;
+}
+@keyframes chemin-sheet {
+  from { transform: translateY(105%); }
+  to { transform: none; }
+}
+@keyframes chemin-veil {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.chemin-combo {
+  animation: chemin-combo 620ms 250ms var(--ease-spring) both;
+}
+@keyframes chemin-combo {
+  0% { transform: scale(0) rotate(-20deg); opacity: 0; }
+  60% { transform: scale(1.18) rotate(6deg); opacity: 1; }
+  100% { transform: none; }
+}
+.chemin-flame {
+  animation: chemin-flame 900ms 700ms ease-in-out infinite alternate;
+}
+@keyframes chemin-flame {
+  from { transform: scale(1) rotate(-4deg); }
+  to { transform: scale(1.12) rotate(4deg); }
+}
+
+.chemin-confetti {
+  position: absolute;
+  left: 50%;
+  top: 7.5rem;
+  width: 10px;
+  height: 16px;
+  animation: chemin-burst 1200ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes chemin-burst {
+  0% { transform: translate(-50%, 0) scale(0.3) rotate(0); opacity: 1; }
+  70% { opacity: 1; }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), var(--dy)) rotate(var(--r)) scale(1);
+    opacity: 0;
+  }
+}
+.chemin-jump {
+  animation: chemin-jump 900ms 150ms var(--ease-spring) both;
+}
+@keyframes chemin-jump {
+  0% { transform: scale(0.4) translateY(30px); opacity: 0; }
+  55% { transform: scale(1.08) translateY(-12px); opacity: 1; }
+  100% { transform: none; }
+}
+
+.chemin-draw {
+  stroke-dasharray: 32;
+  stroke-dashoffset: 32;
+  animation: chemin-draw 420ms 250ms ease-out forwards;
+}
+@keyframes chemin-draw {
+  to { stroke-dashoffset: 0; }
+}
+.chemin-grow {
+  transform-origin: top;
+  transform: scaleY(0);
+  animation: chemin-grow 520ms 650ms ease-in-out forwards;
+}
+@keyframes chemin-grow {
+  to { transform: scaleY(1); }
+}
+.chemin-light {
+  animation: chemin-light 520ms 1150ms var(--ease-spring) both;
+}
+@keyframes chemin-light {
+  0% { transform: scale(0.9); opacity: 0.4; }
+  60% { transform: scale(1.15); }
+  100% { transform: none; opacity: 1; }
+}
+.chemin-ring {
+  animation: chemin-ring 900ms 1250ms ease-out both;
+}
+@keyframes chemin-ring {
+  from { transform: scale(1); opacity: 0.8; }
+  to { transform: scale(2.1); opacity: 0; }
+}
+.chemin-rise {
+  animation: chemin-rise 520ms 1350ms var(--ease-glide) both;
+}
+@keyframes chemin-rise {
+  from { transform: translateY(14px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chemin-card-in,
+  .chemin-card-in-warn,
+  .chemin-card-out,
+  .chemin-seg-fill > span,
+  .chemin-seg-fill::after,
+  .chemin-hop,
+  .chemin-sheet,
+  .chemin-veil,
+  .chemin-combo,
+  .chemin-flame,
+  .chemin-jump,
+  .chemin-grow,
+  .chemin-light,
+  .chemin-ring,
+  .chemin-rise {
+    animation: none;
+  }
+  .chemin-draw {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .chemin-grow {
+    transform: none;
+  }
+  .chemin-confetti {
+    display: none;
+  }
+  .chemin-under,
+  .chemin-tilt,
+  .chemin-flip {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Animations de l'app (au-delà du chemin) — mpg-*
+   Validées sur les prototypes de l'étape 6 :
+   - mpg-burst : éclats colorés qui jaillissent d'un point (Burst) ;
+   - mpg-hop-in, mpg-bubble-in : Griotte bondit et parle (réaction au
+     « Je viens ? ») ;
+   - mpg-drum, mpg-shake : roulement de tambour avant le jeu de la soirée ;
+   - mpg-stamp, mpg-thud, mpg-splat : le tampon « Joué ! » ;
+   - mpg-odo : un compteur qui roule (Odometer) ;
+   - mpg-breathe, mpg-zz, mpg-look : les pages vides respirent.
+   ------------------------------------------------------------------ */
+.mpg-burst {
+  position: absolute;
+  left: 50%;
+  top: var(--burst-y, 50%);
+  width: var(--burst-w, 7px);
+  height: var(--burst-h, 11px);
+  pointer-events: none;
+  animation: mpg-burst var(--burst-ms, 700ms) cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes mpg-burst {
+  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
+  70% { opacity: 1; }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--r));
+    opacity: 0;
+  }
+}
+.mpg-hop-in {
+  transform-origin: 50% 100%;
+  animation: mpg-hop-in 700ms var(--ease-spring) both;
+}
+@keyframes mpg-hop-in {
+  0% { transform: scale(0.5) translateY(14px); opacity: 0; }
+  20% { transform: scale(1.1, 0.85); }
+  55% { transform: translateY(-14px) scale(0.95, 1.08); opacity: 1; }
+  100% { transform: none; }
+}
+.mpg-bubble-in {
+  animation: mpg-bubble-in 520ms 120ms var(--ease-spring) both;
+}
+@keyframes mpg-bubble-in {
+  from { transform: translateY(10px) scale(0.9); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.mpg-drum {
+  transform-origin: 50% 100%;
+  animation: mpg-drum 260ms ease-in-out infinite alternate;
+}
+@keyframes mpg-drum {
+  from { transform: translateY(0) rotate(-4deg); }
+  to { transform: translateY(-8px) rotate(4deg); }
+}
+.mpg-shake {
+  animation: mpg-shake 900ms ease-in-out both;
+}
+@keyframes mpg-shake {
+  0%, 100% { transform: none; }
+  15%, 45%, 75% { transform: rotate(-3deg); }
+  30%, 60%, 90% { transform: rotate(3deg); }
+}
+.mpg-stamp {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(-12deg);
+  animation: mpg-stamp 520ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+}
+@keyframes mpg-stamp {
+  0% { transform: translate(-50%, -50%) scale(2.6) rotate(-4deg); opacity: 0; }
+  55% { transform: translate(-50%, -50%) scale(0.9) rotate(-14deg); opacity: 1; }
+  100% { transform: translate(-50%, -50%) rotate(-12deg); opacity: 1; }
+}
+.mpg-thud {
+  animation: mpg-thud 420ms 250ms ease-out both;
+}
+@keyframes mpg-thud {
+  0%, 100% { transform: none; }
+  25% { transform: translateY(3px) scale(0.98); }
+  55% { transform: translateY(-2px); }
+}
+.mpg-splat {
+  animation: mpg-splat 620ms 280ms ease-out both;
+}
+@keyframes mpg-splat {
+  from { box-shadow: 0 0 0 0 rgb(184 64 47 / 0.45); }
+  to { box-shadow: 0 0 0 22px rgb(184 64 47 / 0); }
+}
+.mpg-odo {
+  display: inline-block;
+  height: 1lh;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+.mpg-odo > span {
+  display: block;
+  transition: transform 520ms var(--ease-spring);
+}
+.mpg-breathe {
+  transform-origin: 50% 100%;
+  animation: mpg-breathe 3.2s ease-in-out infinite;
+}
+@keyframes mpg-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04, 0.97); }
+}
+.mpg-zz {
+  position: absolute;
+  opacity: 0;
+  animation: mpg-zz 3s ease-out infinite;
+}
+@keyframes mpg-zz {
+  0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(22px, -46px) scale(1.2); opacity: 0; }
+}
+.mpg-look {
+  transform-origin: 50% 100%;
+  animation: mpg-look 3.6s ease-in-out infinite;
+}
+@keyframes mpg-look {
+  0%, 20%, 100% { transform: none; }
+  30%, 45% { transform: rotate(-10deg) translateX(-4px); }
+  55%, 70% { transform: rotate(9deg) translateX(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mpg-hop-in,
+  .mpg-bubble-in,
+  .mpg-drum,
+  .mpg-shake,
+  .mpg-stamp,
+  .mpg-thud,
+  .mpg-splat,
+  .mpg-breathe,
+  .mpg-look {
+    animation: none;
+  }
+  .mpg-burst,
+  .mpg-zz {
+    display: none;
+  }
+  .mpg-odo > span {
+    transition: none;
+  }
+}
+
+/* La jaquette qui vole de la ludothèque à la fiche (CoverFlight) : un
+   vol un peu plus long que le fondu par défaut, avec un léger flou à
+   mi-course qui masque la mise à l'échelle de l'image. */
+::view-transition-group(.cover-flight) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.2, 0.85, 0.25, 1.05);
+}
+::view-transition-image-pair(.cover-flight) {
+  animation-name: mpg-via-blur;
+}
+@keyframes mpg-via-blur {
+  30% {
+    filter: blur(2px);
+  }
+}
+
+/* Onglets de la fiche jeu : le surlignage glisse d'un onglet à l'autre,
+   le panneau sort d'un côté et arrive de l'autre, dans le sens de
+   l'onglet choisi (GameDetailTabs, GameDetailView). */
+::view-transition-group(.tab-pill) {
+  animation-duration: 360ms;
+  animation-timing-function: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+::view-transition-old(.tab-slide-next) {
+  animation: 180ms ease-in both mpg-tab-out-left;
+}
+::view-transition-new(.tab-slide-next) {
+  animation: 320ms cubic-bezier(0.16, 1, 0.3, 1) both mpg-tab-in-right;
+}
+::view-transition-old(.tab-slide-prev) {
+  animation: 180ms ease-in both mpg-tab-out-right;
+}
+::view-transition-new(.tab-slide-prev) {
+  animation: 320ms cubic-bezier(0.16, 1, 0.3, 1) both mpg-tab-in-left;
+}
+@keyframes mpg-tab-out-left {
+  to { transform: translateX(-40px); opacity: 0; }
+}
+@keyframes mpg-tab-out-right {
+  to { transform: translateX(40px); opacity: 0; }
+}
+@keyframes mpg-tab-in-right {
+  from { transform: translateX(40px); opacity: 0; }
+}
+@keyframes mpg-tab-in-left {
+  from { transform: translateX(-40px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

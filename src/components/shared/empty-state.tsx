@@ -31,11 +31,36 @@ type Props = {
   action?: ReactNode;
 };
 
+/**
+ * Griotte vit sur les pages vides : elle dort (et ses « z » s'envolent),
+ * cherche partout, ou respire doucement. Coupé si l'appareil demande
+ * moins d'animations (globals.css, mpg-*).
+ */
+const MASCOT_MOTION: Partial<Record<MascotMood, string>> = {
+  dodo: "mpg-breathe",
+  loupe: "mpg-look",
+  reflexion: "mpg-look",
+};
+
 export function EmptyState({ icon: Icon, mascot, title, description, action }: Props) {
   return (
     <div className="flex flex-col items-center justify-center rounded-xl bg-card px-6 py-10 text-center shadow-xs">
       {mascot ? (
-        <Mascot mood={mascot} size={88} plate className="mb-4" />
+        <span className="relative mb-4 inline-flex">
+          <Mascot
+            mood={mascot}
+            size={88}
+            plate
+            imageClassName={MASCOT_MOTION[mascot] ?? "mpg-breathe"}
+          />
+          {mascot === "dodo" ? (
+            <span aria-hidden className="font-heading font-black text-sapin-600 dark:text-sapin-300">
+              <span className="mpg-zz top-2 right-1 text-sm">z</span>
+              <span className="mpg-zz top-1 right-0 text-base [animation-delay:1s]">z</span>
+              <span className="mpg-zz top-0 -right-1 text-xl [animation-delay:2s]">Z</span>
+            </span>
+          ) : null}
+        </span>
       ) : (
         <div className="mb-4 flex size-14 items-center justify-center rounded-xl bg-mustard-50 text-mustard-700 dark:bg-muted dark:text-mustard-300">
           <Icon className="size-7" aria-hidden />

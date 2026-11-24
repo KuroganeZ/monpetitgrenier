@@ -22,7 +22,11 @@ import {
   Users,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { CoverArrival } from "@/components/game/cover-arrival";
+import { CoverFlight } from "@/components/game/cover-flight";
 import { GameImage } from "@/components/game/game-image";
+import { PlayedStamp } from "@/components/game/played-stamp";
+import { Odometer } from "@/components/shared/odometer";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { TagBadge } from "@/components/game/tag-badge";
 import { formatPrice } from "@/lib/format-game";
@@ -97,19 +101,25 @@ export function GameDetailHero({
         {/* La boîte entière, carrée, sans rogner une boîte en largeur,
             dans le même cadre de papier que les cartes de la ludothèque.
             Elle laisse à sa droite la place du menu « ⋯ ». */}
-        <div className="animate-cover-in relative w-64 max-w-[calc(100%-3.5rem)] shrink-0 sm:w-72">
+        <CoverArrival gameId={game.id} className="relative w-64 max-w-[calc(100%-3.5rem)] shrink-0 sm:w-72">
           <div className="rounded-2xl border border-paper-edge bg-paper p-2 shadow-[0_4px_0_var(--paper-shadow)]">
             <div className="relative aspect-square overflow-hidden rounded-xl bg-paper-tint">
-              {coverSrc ? (
-                <GameImage
-                  imageUrl={game.imageUrl}
-                  thumbnailUrl={game.thumbnailUrl}
-                  sizes={coverSizes}
-                  fit="contain"
-                />
-              ) : (
-                <GamePlaceholder name={game.name} className="size-full" />
-              )}
+              <PlayedStamp gameId={game.id} gameName={game.name} totalPlayed={totalPlayed} />
+              {/* Arrivée en vol depuis la ludothèque (CoverFlight). */}
+              <CoverFlight gameId={game.id}>
+                <div className="absolute inset-0">
+                  {coverSrc ? (
+                    <GameImage
+                      imageUrl={game.imageUrl}
+                      thumbnailUrl={game.thumbnailUrl}
+                      sizes={coverSizes}
+                      fit="contain"
+                    />
+                  ) : (
+                    <GamePlaceholder name={game.name} className="size-full" />
+                  )}
+                </div>
+              </CoverFlight>
             </div>
           </div>
           {favorite ? (
@@ -119,7 +129,7 @@ export function GameDetailHero({
               Coup de cœur
             </span>
           ) : null}
-        </div>
+        </CoverArrival>
         {/* Identité */}
         <div className="animate-arrive min-w-0 flex-1 space-y-3 [animation-delay:180ms]">
           <div className="space-y-1.5">
@@ -215,7 +225,7 @@ export function GameDetailHero({
               className="inline-flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
             >
               <Trophy className="size-4 text-mustard-600" />
-              Joué {totalPlayed} fois
+              Joué <Odometer value={totalPlayed} /> fois
               {lastPlayedAgo ? <> · dernière {lastPlayedAgo}</> : null}
               {lastWinner ? (
                 <>

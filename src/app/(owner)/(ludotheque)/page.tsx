@@ -541,6 +541,8 @@ export default async function LudothequePage({ searchParams }: Props) {
                       neverPlayed={neverPlayed(g.id)}
                       badge={last ? formatSinceShort(last) : null}
                       className={SHELF_CARD}
+                      // La collection, plus bas, porte le vol.
+                      flight={false}
                     />
                   );
                 })}
@@ -575,6 +577,7 @@ export default async function LudothequePage({ searchParams }: Props) {
             filters.status === "wishlist" ? (
             <EmptyState
               icon={BookmarkPlus}
+              mascot="loupe"
               title="Ta wishlist est vide"
               description="Note ici les jeux qui te font envie : ils resteront à part de ta collection, prêts à être offerts ou achetés."
               action={

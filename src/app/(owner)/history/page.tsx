@@ -48,6 +48,7 @@ export default async function HistoryPage() {
       {isEmpty ? (
         <EmptyState
           icon={History}
+          mascot="dodo"
           title="Aucune partie enregistrée"
           // L'historique lit tout le journal (soirées ET parties du
           // quotidien) : l'ancien texte ne parlait que des soirées.

@@ -108,6 +108,7 @@ export function TonightResults({
       {shown.length === 0 ? (
         <EmptyState
           icon={SearchX}
+          mascot="loupe"
           title="Rien ne colle à ces critères"
           description="Essaie avec plus de temps ou un autre niveau. Ou c'est le signe qu'il manque un jeu à ta collection."
         />

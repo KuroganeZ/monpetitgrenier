@@ -11,6 +11,7 @@
 // aria-current est annoncé nativement (« page actuelle »). Même choix que
 // la bottom-nav.
 
+import { ViewTransition } from "react";
 import Link from "next/link";
 import { BookOpen, History, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -67,8 +68,12 @@ export function GameDetailTabs({
       )}
     >
       <ul className="flex items-stretch gap-1">
-        {tabs.map((key) => {
+        {tabs.map((key, index) => {
           const isActive = key === active;
+          // Le sens du changement d'onglet : le panneau glisse depuis la
+          // droite vers un onglet suivant, depuis la gauche vers un
+          // précédent (cf. GameDetailView et globals.css, « Onglets »).
+          const direction = index > tabs.indexOf(active) ? "tab-next" : "tab-prev";
           const Icon = ICONS[key];
           return (
             <li key={key} className="min-w-0 flex-1 sm:flex-none">
@@ -78,17 +83,28 @@ export function GameDetailTabs({
                 // d'onglet entre un panneau court et un panneau long
                 // téléporte l'utilisateur.
                 scroll={false}
+                transitionTypes={isActive ? undefined : [direction]}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   // min-h-11 = 44px, seuil de confort tactile (on consulte
                   // debout, autour d'une table).
-                  "flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-sm font-medium transition sm:px-4",
+                  "relative isolate flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-sm font-medium transition sm:px-4",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                   isActive
-                    ? "bg-mustard-100 text-mustard-900 dark:bg-mustard-300/15 dark:text-mustard-100"
+                    ? "text-mustard-900 dark:text-mustard-100"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground active:bg-muted",
                 )}
               >
+                {/* Le surlignage de l'onglet actif glisse d'un onglet à
+                    l'autre (même nom de View Transition des deux côtés). */}
+                {isActive ? (
+                  <ViewTransition name="game-tab-pill" share="tab-pill" default="none">
+                    <span
+                      aria-hidden
+                      className="absolute inset-0 -z-10 rounded-lg bg-mustard-100 dark:bg-mustard-300/15"
+                    />
+                  </ViewTransition>
+                ) : null}
                 <Icon className="hidden size-4 shrink-0 sm:block" aria-hidden />
                 <span className="truncate">{GAME_TAB_LABELS[key]}</span>
 

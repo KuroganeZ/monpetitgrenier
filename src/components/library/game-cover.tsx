@@ -27,6 +27,7 @@ import {
   Star,
   Users,
 } from "lucide-react";
+import { CoverFlight } from "@/components/game/cover-flight";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { TagList } from "@/components/game/tag-list";
@@ -88,6 +89,12 @@ type Props = {
   hideRating?: boolean;
   /** Adresse de la fiche : par défaut celle du propriétaire. */
   href?: string;
+  /**
+   * La boîte vole jusqu'à la fiche (CoverFlight). Une seule boîte par jeu
+   * et par page peut voler : à couper sur les étagères qui répètent un
+   * jeu de la collection.
+   */
+  flight?: boolean;
   className?: string;
 };
 
@@ -99,6 +106,7 @@ export function GameCover({
   badge,
   hideRating = false,
   href: hrefOverride,
+  flight = true,
   className,
 }: Props) {
   const href =
@@ -120,6 +128,20 @@ export function GameCover({
     "absolute top-2 left-1.5 h-auto -rotate-3 border-[1.5px] border-ink px-1.5 py-0.5 shadow-[1.5px_1.5px_0_var(--color-ink)] dark:border-ink dark:shadow-[1.5px_1.5px_0_black]";
   const extensionCount = game.extensions.length;
   const borrower = game.loans?.[0]?.player.name;
+  const cover =
+    game.imageUrl ?? game.thumbnailUrl ? (
+      <GameImage
+        imageUrl={game.imageUrl}
+        thumbnailUrl={game.thumbnailUrl}
+        // Largeur d'une carte selon la grille de l'accueil (2 à 6
+        // colonnes) ; l'étagère « À tester » est plus étroite.
+        sizes="(min-width: 1024px) 200px, (min-width: 768px) 25vw, (min-width: 640px) 33vw, 50vw"
+        // Les boîtes en largeur gardaient leur titre rogné.
+        fit="contain"
+      />
+    ) : (
+      <GamePlaceholder name={game.name} className="size-full" />
+    );
 
   return (
     <Link
@@ -158,18 +180,13 @@ export function GameCover({
           >
             <Check className="size-4 opacity-0" strokeWidth={3} />
           </span>
-          {game.imageUrl ?? game.thumbnailUrl ? (
-            <GameImage
-              imageUrl={game.imageUrl}
-              thumbnailUrl={game.thumbnailUrl}
-              // Largeur d'une carte selon la grille de l'accueil (2 à 6
-              // colonnes) ; l'étagère « À tester » est plus étroite.
-              sizes="(min-width: 1024px) 200px, (min-width: 768px) 25vw, (min-width: 640px) 33vw, 50vw"
-              // Les boîtes en largeur gardaient leur titre rogné.
-              fit="contain"
-            />
+          {/* La boîte vole jusqu'à la fiche au toucher (CoverFlight). */}
+          {flight ? (
+            <CoverFlight gameId={game.id}>
+              <div className="absolute inset-0">{cover}</div>
+            </CoverFlight>
           ) : (
-            <GamePlaceholder name={game.name} className="size-full" />
+            cover
           )}
 
           {game.wishlist ? (

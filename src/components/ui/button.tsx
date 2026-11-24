@@ -7,21 +7,30 @@ import { cn } from "@/lib/utils"
 // descendre d'un pixel, invisible sur un écran de téléphone). Ordre de
 // grandeur tiré de la checklist interfaces.rauno.me (« boutons ~0.96 »).
 // `motion-safe:` : rien ne bouge si l'appareil demande moins d'animations.
+//
+// Les boutons pleins (default, secondary, outline, destructive) ont en plus
+// une tranche, comme un jeton posé sur la table : une ombre dure de 3 px
+// (`--btn-edge`) sous le bouton. Pressé, il descend de 3 px et la tranche
+// disparaît : le bouton s'enfonce. Les boutons fantômes et liens gardent
+// le simple tassement.
+const PRESSABLE =
+  "shadow-[0_3px_0_var(--btn-edge)] active:not-aria-[haspopup]:translate-y-[3px] active:not-aria-[haspopup]:shadow-none"
+
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 motion-safe:active:not-aria-[haspopup]:scale-97 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
-        outline:
+        default: `${PRESSABLE} bg-primary text-primary-foreground [--btn-edge:color-mix(in_oklab,var(--primary)_60%,black)] [a]:hover:bg-primary/80`,
+        outline: `${PRESSABLE} [--btn-edge:color-mix(in_oklab,var(--foreground)_22%,transparent)] ` +
           "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
-        secondary:
+        secondary: `${PRESSABLE} [--btn-edge:color-mix(in_oklab,var(--secondary)_72%,black)] ` +
           "bg-secondary text-secondary-foreground hover:bg-secondary/80 aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:
-          "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
-        destructive:
+          "motion-safe:active:not-aria-[haspopup]:scale-97 hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
+        destructive: `${PRESSABLE} [--btn-edge:color-mix(in_oklab,var(--destructive)_35%,transparent)] ` +
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/15 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
-        link: "text-primary underline-offset-4 hover:underline",
+        link: "motion-safe:active:scale-97 text-primary underline-offset-4 hover:underline",
       },
       // Les hauteurs sont donnees en MOBILE D'ABORD : 44 px au doigt, puis
       // repliees en compact des `md:` pour la souris.

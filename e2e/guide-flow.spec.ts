@@ -116,13 +116,18 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
   await guestPage.getByRole("button", { name: "Étape suivante" }).click();
   await guestPage.getByRole("button", { name: "Noté ! À la question" }).click();
   await expect(guestPage.getByText("Le verger est vide : que se passe-t-il ?")).toBeVisible();
-  await guestPage.getByRole("button", { name: "Voir la réponse" }).click();
+  await guestPage.getByRole("button", { name: "Retourner la carte" }).click();
   await expect(guestPage.getByText("La partie se termine.")).toBeVisible();
   await guestPage.getByRole("button", { name: /Pas tout à fait/ }).click();
+  // Le bandeau de verdict, puis la fin du chapitre.
+  await expect(guestPage.getByText("Pas grave !")).toBeVisible();
+  await guestPage.getByRole("button", { name: "Terminer le chapitre" }).click();
   await expect(guestPage.getByRole("heading", { name: /Bravo/ })).toBeVisible();
   await guestPage.getByRole("link", { name: "Retour au chemin" }).click();
   await expect(guestPage.getByRole("heading", { name: "À revoir" })).toBeVisible();
   await expect(guestPage.getByRole("link", { name: /Fin de partie/ })).toBeVisible();
+  // Le chemin a avancé : `?fini` est retiré de l'adresse une fois l'animation jouée.
+  await expect(guestPage).not.toHaveURL(/fini=/);
 
   // « En partie » sans Griotte : le bot est réservé au propriétaire.
   await guestPage.getByRole("navigation", { name: "Sections du guide" }).getByRole("link", { name: "En partie" }).click();

@@ -33,7 +33,7 @@ type Props = {
 const NAV: { key: GuideSection; label: string; path: string }[] = [
   { key: "accueil", label: "Les règles", path: "" },
   { key: "partie", label: "En partie", path: "/partie" },
-  { key: "decouvrir", label: "Découvrir", path: "/decouvrir" },
+  { key: "decouvrir", label: "Apprendre", path: "/decouvrir" },
   { key: "lexique", label: "Lexique", path: "/lexique" },
 ];
 

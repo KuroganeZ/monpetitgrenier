@@ -42,6 +42,20 @@ export function themeHref(links: GuideLinks, catId: string): string {
   return `${links.base}/theme/${catId}`;
 }
 
+/** Un chapitre du chemin de Griotte. */
+export function chapterHref(links: GuideLinks, chapterId: string): string {
+  return `${links.base}/chemin/${chapterId}`;
+}
+
+/**
+ * La clé de stockage (navigateur) de la progression sur le chemin d'un
+ * guide : son adresse. Ici et pas dans chemin-progress.ts (client) : le
+ * serveur la calcule aussi.
+ */
+export function cheminKey(base: string): string {
+  return `mpg-chemin:${base}`;
+}
+
 /** Ancre d'un terme du lexique (stable tant que le terme ne change pas). */
 export function lexiconAnchor(index: number): string {
   return `terme-${index}`;

@@ -88,11 +88,42 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
   const guest = await browser.newContext();
   const guestPage = await guest.newPage();
   await guestPage.goto(`/n/${E2E_NIGHT_SHARECODE}/jeux/${gameId}?onglet=regles`);
-  await guestPage.getByRole("link", { name: "Découvrir le jeu" }).click();
-  await guestPage.getByRole("link", { name: "Récolter" }).first().click();
+  // Le chemin de Griotte : chapitre 1 (une carte, pas de question).
+  await guestPage.getByRole("link", { name: "Apprendre le jeu" }).click();
+  await expect(guestPage.getByRole("heading", { name: "Le chemin" })).toBeVisible();
+  await guestPage.getByRole("link", { name: "Commencer le chapitre" }).click();
+  await expect(guestPage.getByRole("heading", { name: "Le but" })).toBeVisible();
+  await guestPage.getByRole("button", { name: "C'est parti !" }).click();
+  await expect(guestPage.getByText(/On gagne avec le plus/)).toBeVisible();
+  await guestPage.getByRole("button", { name: "Terminer le chapitre" }).click();
+  await expect(guestPage.getByRole("heading", { name: /Bravo/ })).toBeVisible();
+
+  // Chapitre 2 lu en fiches entières : la barre de parcours.
+  await guestPage.getByRole("link", { name: "Chapitre suivant" }).click();
+  await expect(guestPage.getByRole("heading", { name: "Jouer" })).toBeVisible();
+  await guestPage.getByRole("link", { name: "Lire les fiches entières plutôt" }).click();
   await expect(guestPage.getByText("Étape 2 sur 3")).toBeVisible();
   await guestPage.getByRole("link", { name: /Fin de partie/ }).last().click();
   await expect(guestPage.getByRole("heading", { level: 1, name: "Fin de partie" })).toBeVisible();
+
+  // Chapitre 2 en cartes, puis la question : « Pas tout à fait » met la
+  // fiche dans « À revoir ».
+  await guestPage.getByRole("navigation", { name: "Sections du guide" }).getByRole("link", { name: "Apprendre" }).click();
+  await guestPage.getByRole("link", { name: "Commencer le chapitre" }).click();
+  await guestPage.getByRole("button", { name: "C'est parti !" }).click();
+  await guestPage.getByRole("button", { name: "J'ai compris" }).click();
+  await guestPage.getByRole("button", { name: "Noté !" }).click();
+  await guestPage.getByRole("button", { name: "Étape suivante" }).click();
+  await guestPage.getByRole("button", { name: "Noté ! À la question" }).click();
+  await expect(guestPage.getByText("Le verger est vide : que se passe-t-il ?")).toBeVisible();
+  await guestPage.getByRole("button", { name: "Voir la réponse" }).click();
+  await expect(guestPage.getByText("La partie se termine.")).toBeVisible();
+  await guestPage.getByRole("button", { name: /Pas tout à fait/ }).click();
+  await expect(guestPage.getByRole("heading", { name: /Bravo/ })).toBeVisible();
+  await guestPage.getByRole("link", { name: "Retour au chemin" }).click();
+  await expect(guestPage.getByRole("heading", { name: "À revoir" })).toBeVisible();
+  await expect(guestPage.getByRole("link", { name: /Fin de partie/ })).toBeVisible();
+
   // « En partie » sans Griotte : le bot est réservé au propriétaire.
   await guestPage.getByRole("navigation", { name: "Sections du guide" }).getByRole("link", { name: "En partie" }).click();
   await expect(guestPage.getByRole("heading", { name: "Mon tour" })).toBeVisible();

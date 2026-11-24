@@ -7,17 +7,20 @@
 import { notFound } from "next/navigation";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
 import { GuideShell, type GuideSection } from "./guide-shell";
-import { GuideDiscover, GuideHome, GuideTheme } from "./guide-home";
+import { GuideHome, GuideLearn, GuideTheme } from "./guide-home";
+import { GuideChapter } from "./guide-chapter";
+import { learningPath } from "@/lib/rules-guide/path";
 import { GuidePlay } from "./guide-play";
 import { GuideFicheView } from "./guide-fiche";
 import { GuideLexicon, GuideSearchResults, GuideSources } from "./guide-pages";
-import { makeGuideLinks, type FicheTab } from "./guide-links";
+import { cheminKey, makeGuideLinks, type FicheTab } from "./guide-links";
 
 export type GuideView =
   | { kind: "home"; query: string }
   | { kind: "fiche"; ficheId: string; parcours: boolean; tab: FicheTab }
   | { kind: "partie" }
   | { kind: "decouvrir" }
+  | { kind: "chapitre"; chapterId: string }
   | { kind: "theme"; catId: string }
   | { kind: "lexique" }
   | { kind: "sources" };
@@ -67,6 +70,34 @@ export function GuideRoute({ frame, view }: { frame: GuideFrame; view: GuideView
   const { guide } = frame;
   const links = makeGuideLinks(frame.base, guide);
 
+  // Un chapitre du chemin : en plein écran, sans le cadre du guide.
+  if (view.kind === "chapitre") {
+    const path = learningPath(guide);
+    const i = path.findIndex((c) => c.id === view.chapterId);
+    if (i < 0) notFound();
+    const chapter = path[i];
+    const following = path.slice(i + 1).find((c) => c.main === chapter.main) ?? null;
+    return (
+      <GuideChapter
+        chapter={chapter}
+        mainCount={path.filter((c) => c.main).length}
+        next={
+          following
+            ? {
+                titre: following.titre,
+                href: `${frame.base}/chemin/${following.id}`,
+                fiches: following.fiches.length,
+                questions: following.questions.length,
+              }
+            : null
+        }
+        links={links}
+        cheminHref={`${frame.base}/decouvrir`}
+        storageKey={cheminKey(frame.base)}
+      />
+    );
+  }
+
   let section: GuideSection = "accueil";
   let content: React.ReactNode;
   switch (view.kind) {
@@ -99,7 +130,7 @@ export function GuideRoute({ frame, view }: { frame: GuideFrame; view: GuideView
       break;
     case "decouvrir":
       section = "decouvrir";
-      content = <GuideDiscover guide={guide} links={links} />;
+      content = <GuideLearn guide={guide} links={links} gameName={frame.gameName} />;
       break;
     case "theme": {
       if (!guide.categories.some((c) => c.id === view.catId)) notFound();

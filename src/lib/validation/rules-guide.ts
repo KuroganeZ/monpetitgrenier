@@ -239,6 +239,21 @@ const guideShapeSchema = z
   })
   .loose();
 
+/**
+ * Une question « Ai-je compris ? » (questionsComprehension), pour le chemin
+ * de Griotte. Volontairement HORS du schéma du guide : un guide déjà
+ * importé dont une question serait mal formée doit rester lisible. Le
+ * chemin les lit une à une et ignore celles qui ne passent pas.
+ */
+export const guideQuestionSchema = z.object({
+  question: textSchema,
+  reponse: textSchema,
+  explication: z.string().optional(),
+  fiches: z.array(idSchema).default([]),
+  refs: z.array(referenceSchema).optional().catch(undefined),
+});
+export type GuideQuestion = z.infer<typeof guideQuestionSchema>;
+
 export const rulesGuideSchema = guideShapeSchema.superRefine((guide, ctx) => {
   for (const issue of findBrokenReferences(guide)) {
     ctx.addIssue({ code: "custom", message: issue });

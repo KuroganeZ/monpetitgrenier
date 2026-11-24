@@ -3,17 +3,18 @@
 //     l'œil — une tuile colorée par thème, une carte par faction, les
 //     règles clés — et un accès « Apprendre le jeu » ;
 //   - GuideTheme, les fiches d'un thème ;
-//   - GuideDiscover, « Découvrir le jeu » : principe, but, boucle, puis le
-//     parcours pédagogique (fiches dans l'ordre, avec Précédent / Suivant).
+//   - GuideLearn, « Apprendre » : le chemin de Griotte, puis le jeu en bref.
 // Les couleurs et icônes viennent de lib/rules-guide/themes.ts.
 
 import Link from "next/link";
 import { ArrowLeft, ChevronRight, Compass } from "lucide-react";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
 import { guideTiles, keyFiches, type GuideTile } from "@/lib/rules-guide/themes";
+import { learningPath } from "@/lib/rules-guide/path";
+import { GuideChemin, type CheminChapter } from "./guide-chemin";
 import { GuideText } from "./guide-content";
 import { GuideIcon } from "./guide-icon";
-import { ficheHref, themeHref, type GuideLinks } from "./guide-links";
+import { chapterHref, ficheHref, themeHref, type GuideLinks } from "./guide-links";
 
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
@@ -202,104 +203,90 @@ export function GuideTheme({
   );
 }
 
-/** « Découvrir le jeu » : principe, but, boucle, puis le parcours. */
-export function GuideDiscover({ guide, links }: { guide: RulesGuide; links: GuideLinks }) {
+/**
+ * « Apprendre » : le chemin de Griotte (chapitres, progression, à revoir),
+ * puis « Le jeu en bref » — principe, but, déroulement — replié.
+ */
+export function GuideLearn({
+  guide,
+  links,
+  gameName,
+}: {
+  guide: RulesGuide;
+  links: GuideLinks;
+  gameName: string;
+}) {
   const { jeu } = guide;
-
-  // Étapes du parcours regroupées par module (ordre du fichier).
-  const parcoursByModule = new Map<string, RulesGuide["parcoursDecouverte"]>();
-  for (const step of guide.parcoursDecouverte) {
-    const key = step.module ?? "base";
-    parcoursByModule.set(key, [...(parcoursByModule.get(key) ?? []), step]);
-  }
+  const chapters: CheminChapter[] = learningPath(guide).map((c) => ({
+    id: c.id,
+    number: c.number,
+    titre: c.titre,
+    module: c.module,
+    main: c.main,
+    fiches: c.fiches.length,
+    cards: c.cards.length,
+    questions: c.questions.length,
+    href: chapterHref(links, c.id),
+  }));
+  const fiches = Object.fromEntries(
+    guide.fiches.map((f) => [f.id, { titre: f.titre, href: ficheHref(links, f.id) }]),
+  );
 
   return (
-    <section aria-labelledby="h-decouvrir" className="flex flex-col gap-4">
-      <h2 id="h-decouvrir" className="font-heading text-xl font-semibold">
-        Découvrir le jeu
-      </h2>
-
-      <div className="flex flex-col gap-3 rounded-xl bg-card p-5 text-[15px] leading-relaxed shadow-xs">
-        {jeu.principe.map((p, i) => (
-          <p key={i}>
-            <GuideText text={p} links={links} />
-          </p>
-        ))}
-        {jeu.objectif ? (
-          <p>
-            <strong>But : </strong>
-            <GuideText text={jeu.objectif} links={links} />
-          </p>
-        ) : null}
-        {jeu.commentGagner ? (
-          <p>
-            <strong>Comment gagner : </strong>
-            <GuideText text={jeu.commentGagner} links={links} />
-          </p>
-        ) : null}
-        {jeu.joueurs || jeu.duree ? (
-          <p className="text-sm text-muted-foreground">
-            {jeu.joueurs ? `${jeu.joueurs} joueurs` : null}
-            {jeu.joueurs && jeu.duree ? " · " : null}
-            {jeu.duree}
-          </p>
-        ) : null}
-      </div>
-
-      {guide.boucle.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
-            Le déroulement en bref
-          </h3>
-          <ol className="flex flex-col gap-2">
-            {guide.boucle.map((b, i) => (
-              <li key={i} className="flex gap-3 rounded-lg bg-card p-3 text-sm shadow-xs">
-                <span
-                  aria-hidden
-                  className="flex size-6 shrink-0 items-center justify-center rounded-full bg-mustard-100 text-xs font-semibold text-mustard-900 dark:bg-mustard-900/50 dark:text-mustard-100"
-                >
-                  {i + 1}
-                </span>
-                <span>
-                  <GuideText text={b.texte} links={links} />
-                </span>
-              </li>
-            ))}
-          </ol>
-        </div>
+    <div className="flex flex-col gap-6">
+      {chapters.length > 0 ? (
+        <GuideChemin gameName={gameName} base={links.base} chapters={chapters} fiches={fiches} />
       ) : null}
 
-      {[...parcoursByModule].map(([moduleId, steps]) => {
-        const mod = guide.modules.find((m) => m.id === moduleId);
-        return (
-          <div key={moduleId} className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
-              Parcours{mod && parcoursByModule.size > 1 ? ` — ${mod.titre}` : null}
-            </h3>
-            {mod?.avert ? <p className="text-sm text-muted-foreground">{mod.avert}</p> : null}
+      <details open={chapters.length === 0} className="group rounded-2xl bg-card shadow-paper">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 rounded-2xl px-4 font-heading text-lg font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+          Le jeu en bref
+          <ChevronRight className="size-4 text-muted-foreground transition group-open:rotate-90" aria-hidden />
+        </summary>
+        <div className="flex flex-col gap-3 border-t px-4 py-4 text-[15px] leading-relaxed">
+          {jeu.principe.map((p, i) => (
+            <p key={i}>
+              <GuideText text={p} links={links} />
+            </p>
+          ))}
+          {jeu.objectif ? (
+            <p>
+              <strong>But : </strong>
+              <GuideText text={jeu.objectif} links={links} />
+            </p>
+          ) : null}
+          {jeu.commentGagner ? (
+            <p>
+              <strong>Comment gagner : </strong>
+              <GuideText text={jeu.commentGagner} links={links} />
+            </p>
+          ) : null}
+          {jeu.joueurs || jeu.duree ? (
+            <p className="text-sm text-muted-foreground">
+              {jeu.joueurs ? `${jeu.joueurs} joueurs` : null}
+              {jeu.joueurs && jeu.duree ? " · " : null}
+              {jeu.duree}
+            </p>
+          ) : null}
+          {guide.boucle.length > 0 ? (
             <ol className="flex flex-col gap-2">
-              {steps.map((step, i) => (
-                <li key={i} className="rounded-lg bg-card p-3 shadow-xs">
-                  <p className="text-sm font-semibold">{step.titre}</p>
-                  <ul className="mt-1 flex flex-col">
-                    {step.fiches.map((id) => (
-                      <li key={id}>
-                        <Link
-                          href={ficheHref(links, id, { parcours: true })}
-                          className="flex min-h-10 items-center justify-between gap-2 rounded-md px-1 text-sm text-mustard-800 hover:bg-muted dark:text-mustard-300"
-                        >
-                          {links.titles[id] ?? id}
-                          <ChevronRight className="size-4 shrink-0" aria-hidden />
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
+              {guide.boucle.map((b, i) => (
+                <li key={i} className="flex gap-3 text-sm">
+                  <span
+                    aria-hidden
+                    className="flex size-6 shrink-0 items-center justify-center rounded-full bg-mustard-100 text-xs font-semibold text-mustard-900 dark:bg-mustard-900/50 dark:text-mustard-100"
+                  >
+                    {i + 1}
+                  </span>
+                  <span>
+                    <GuideText text={b.texte} links={links} />
+                  </span>
                 </li>
               ))}
             </ol>
-          </div>
-        );
-      })}
-    </section>
+          ) : null}
+        </div>
+      </details>
+    </div>
   );
 }

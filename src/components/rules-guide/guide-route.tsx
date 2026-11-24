@@ -6,8 +6,8 @@
 
 import { notFound } from "next/navigation";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
-import { GuideShell } from "./guide-shell";
-import { GuideHome } from "./guide-home";
+import { GuideShell, type GuideSection } from "./guide-shell";
+import { GuideDiscover, GuideHome, GuideTheme } from "./guide-home";
 import { GuideFicheView } from "./guide-fiche";
 import { GuideLexicon, GuideSearchResults, GuideSources } from "./guide-pages";
 import { makeGuideLinks } from "./guide-links";
@@ -15,6 +15,8 @@ import { makeGuideLinks } from "./guide-links";
 export type GuideView =
   | { kind: "home"; query: string }
   | { kind: "fiche"; ficheId: string; parcours: boolean; detail: boolean }
+  | { kind: "decouvrir" }
+  | { kind: "theme"; catId: string }
   | { kind: "lexique" }
   | { kind: "sources" };
 
@@ -53,7 +55,7 @@ export function GuideRoute({ frame, view }: { frame: GuideFrame; view: GuideView
   const { guide } = frame;
   const links = makeGuideLinks(frame.base, guide);
 
-  let section: "accueil" | "fiche" | "lexique" | "sources" = "accueil";
+  let section: GuideSection = "accueil";
   let content: React.ReactNode;
   switch (view.kind) {
     case "home":
@@ -76,6 +78,15 @@ export function GuideRoute({ frame, view }: { frame: GuideFrame; view: GuideView
           openDetail={view.detail}
         />
       );
+      break;
+    }
+    case "decouvrir":
+      section = "decouvrir";
+      content = <GuideDiscover guide={guide} links={links} />;
+      break;
+    case "theme": {
+      if (!guide.categories.some((c) => c.id === view.catId)) notFound();
+      content = <GuideTheme guide={guide} links={links} catId={view.catId} />;
       break;
     }
     case "lexique":

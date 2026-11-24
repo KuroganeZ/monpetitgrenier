@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { discoveryPosition, moduleOfFiche } from "@/lib/rules-guide/navigation";
 import type { GuideFiche, RulesGuide } from "@/lib/validation/rules-guide";
 import { GuideBlocks } from "./guide-content";
-import { ficheHref, type GuideLinks } from "./guide-links";
+import { ficheHref, themeHref, type GuideLinks } from "./guide-links";
 
 type Props = {
   guide: RulesGuide;
@@ -39,11 +39,17 @@ export function GuideFicheView({ guide, fiche, links, inParcours, openDetail }: 
     <article className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <Link
-          href={position ? `${links.base}#decouvrir` : `${links.base}#consulter`}
+          href={
+            position
+              ? `${links.base}/decouvrir`
+              : category
+                ? themeHref(links, category.id)
+                : `${links.base}#consulter`
+          }
           className="inline-flex min-h-9 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" aria-hidden />
-          {position ? "Retour au parcours" : "Toutes les fiches"}
+          {position ? "Retour au parcours" : (category?.titre ?? "Toutes les règles")}
         </Link>
         {mod && mod.id !== "base" ? (
           <span className="rounded-full bg-muted px-2 py-0.5">Module : {mod.titre}</span>

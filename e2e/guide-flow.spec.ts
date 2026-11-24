@@ -48,7 +48,12 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
   // Retrouvé depuis la fiche.
   await page.goto(`${gameUrl}?onglet=regles`);
   await page.getByRole("link", { name: "Consulter une règle" }).click();
-  await expect(page.getByRole("heading", { name: "Consulter une règle" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Les thèmes" })).toBeVisible();
+  // Une tuile de thème mène à ses fiches.
+  await page.getByRole("link", { name: /Actions/ }).first().click();
+  await expect(page.getByRole("heading", { name: "Actions" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Récolter/ })).toBeVisible();
+  await page.getByRole("link", { name: "Toutes les règles" }).click();
 
   // Recherche d'un terme présent seulement dans le détail.
   await page.getByLabel("Rechercher dans le guide").fill("panier percé");

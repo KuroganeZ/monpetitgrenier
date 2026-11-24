@@ -33,6 +33,11 @@ export function ficheHref(
   return `${links.base}/fiche/${id}${qs ? `?${qs}` : ""}`;
 }
 
+/** Les fiches d'un thème (une catégorie) du guide. */
+export function themeHref(links: GuideLinks, catId: string): string {
+  return `${links.base}/theme/${catId}`;
+}
+
 /** Ancre d'un terme du lexique (stable tant que le terme ne change pas). */
 export function lexiconAnchor(index: number): string {
   return `terme-${index}`;

@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { incompleteCoverage, type RulesGuide } from "@/lib/validation/rules-guide";
 
-export type GuideSection = "accueil" | "lexique" | "sources" | "fiche";
+export type GuideSection = "accueil" | "decouvrir" | "lexique" | "sources" | "fiche";
 
 type Props = {
   guide: RulesGuide;
@@ -31,7 +31,8 @@ type Props = {
 };
 
 const NAV: { key: GuideSection; label: string; path: string }[] = [
-  { key: "accueil", label: "Sommaire", path: "" },
+  { key: "accueil", label: "Les règles", path: "" },
+  { key: "decouvrir", label: "Découvrir", path: "/decouvrir" },
   { key: "lexique", label: "Lexique", path: "/lexique" },
   { key: "sources", label: "Sources", path: "/sources" },
 ];

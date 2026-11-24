@@ -57,6 +57,13 @@ describe("buildQuestionText", () => {
     );
   });
 
+  it("joint le guide en bref, seulement s'il y en a un", () => {
+    expect(buildQuestionText(base)).not.toContain("Guide en bref");
+    expect(buildQuestionText({ ...base, overview: "But : 30 points." })).toContain(
+      "Guide en bref :\nBut : 30 points.",
+    );
+  });
+
   it("ne garde que les derniers échanges", () => {
     const history = Array.from({ length: BOT_MAX_HISTORY + 4 }, (_, i) => ({
       role: "user" as const,

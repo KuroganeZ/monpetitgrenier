@@ -60,6 +60,25 @@ ${BOT_ANSWER_RULES}
 - Cite ta source après chaque point de règle : « (guide, Titre de la fiche) », « (règle maison) » ou « (aide de jeu) ».
 - IMPORTANT : si ces sources ne permettent pas de répondre avec certitude et en entier, n'invente rien et ne fais pas de réponse partielle : réponds uniquement ${BOT_NEEDS_RULEBOOK}, sans aucun autre mot. Le livret complet te sera alors fourni.`;
 
+/**
+ * Lecture unique quand le jeu n'a ni livret ni vidéo : les écrits sont
+ * tout ce qu'il y a. Pas de signal BOT_NEEDS_RULEBOOK (il n'y a rien
+ * derrière) : Griotte répond, ou dit franchement que ce n'est pas dans le
+ * guide.
+ */
+export const BOT_WRITTEN_ONLY_INSTRUCTION = `${BOT_VOICE}
+
+Tes sources, toutes dans le message, par ordre de priorité :
+1. les « Règles maison » : elles priment sur le reste ;
+2. les « Extraits du guide des règles » et, s'il y en a, le « Guide en bref » (principe, but, déroulement, liste des fiches) ;
+3. l'« Aide de jeu ».
+Le jeu n'a pas de livret joint : ces écrits sont tout ce que tu as.
+
+Règles de réponse :
+${BOT_ANSWER_RULES}
+- Cite ta source après chaque point de règle : « (guide, Titre de la fiche) », « (règle maison) » ou « (aide de jeu) ».
+- Si la réponse n'est pas dans ces sources, ne l'invente pas. Écris d'abord, sur sa propre ligne : « Hors du guide : » puis propose une réponse raisonnable (usage courant, logique du jeu) en précisant que ce n'est pas une règle officielle ; si une fiche du guide en parle sans trancher, nomme-la.`;
+
 /** Seconde lecture : les livrets (PDF), et la vidéo si on la demande. */
 export const BOT_SYSTEM_INSTRUCTION = `${BOT_VOICE}
 
@@ -99,6 +118,8 @@ export function buildQuestionText(input: {
   houseRules: string | null;
   /** Extraits du guide des règles (première lecture), s'il y en a. */
   guide?: string | null;
+  /** Le guide en bref (pas de fiche trouvée, pas de livret derrière). */
+  overview?: string | null;
   aid: string | null;
   history: BotTurn[];
   question: string;
@@ -115,6 +136,9 @@ export function buildQuestionText(input: {
     parts.push(`Vidéo de règles jointe : ${input.videoTitle}`);
   }
   parts.push(`Règles maison :\n${input.houseRules?.trim() || "(aucune)"}`);
+  if (input.overview) {
+    parts.push(`Guide en bref :\n${input.overview.trim()}`);
+  }
   if (input.guide) {
     parts.push(`Extraits du guide des règles :\n${input.guide.trim()}`);
   }

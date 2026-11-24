@@ -56,5 +56,5 @@ export function mascotAlt(mood: MascotMood): string {
  *   - sinon elle montre du doigt : c'est dans le livret, page à l'appui.
  */
 export function botAnswerMood(answer: string): MascotMood {
-  return /hors du livret/i.test(answer) ? "reflexion" : "cool";
+  return /hors du (livret|guide)/i.test(answer) ? "reflexion" : "cool";
 }

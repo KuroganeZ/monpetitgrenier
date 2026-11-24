@@ -27,6 +27,7 @@ describe("botAnswerMood", () => {
   it("réfléchit quand la réponse sort du livret", () => {
     expect(botAnswerMood("Hors du livret : en général, on rejoue le tour.")).toBe("reflexion");
     expect(botAnswerMood("C'est écrit.\n\nhors du livret : usage courant.")).toBe("reflexion");
+    expect(botAnswerMood("Hors du guide : en général, on rejoue le tour.")).toBe("reflexion");
   });
 
   it("montre du doigt quand c'est dans le livret", () => {

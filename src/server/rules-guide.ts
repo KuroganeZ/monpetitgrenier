@@ -63,6 +63,29 @@ export async function getRulesGuideForGuest(
   return stored ? { ...stored, gameName: row.game.name } : null;
 }
 
+/**
+ * Guide d'un jeu pour un AMI qui a le lien de la ludothèque partagée. Même
+ * règle d'accès que la fiche partagée (getGameForLibraryShare) : le lien
+ * doit être valide, le jeu ni en wishlist ni cédé. Lien révoqué : null.
+ */
+export async function getRulesGuideForLibraryShare(
+  shareCode: string,
+  gameId: string,
+): Promise<(StoredRulesGuide & { gameName: string }) | null> {
+  const owner = await db.user.findUnique({
+    where: { libraryShareCode: shareCode },
+    select: { id: true },
+  });
+  if (!owner) return null;
+  const row = await db.rulesGuide.findFirst({
+    where: { gameId, game: { wishlist: false, partedAt: null } },
+    select: { content: true, updatedAt: true, game: { select: { name: true } } },
+  });
+  if (!row) return null;
+  const stored = parseStored(gameId, row);
+  return stored ? { ...stored, gameName: row.game.name } : null;
+}
+
 /** Crée ou remplace entièrement le guide d'un jeu. Contenu déjà validé. */
 export async function saveRulesGuide(gameId: string, guide: RulesGuide): Promise<void> {
   const content = guide as unknown as Prisma.InputJsonValue;

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import example from "../../../e2e/fixtures/guide-exemple.json";
 import { rulesGuideSchema, type RulesGuide } from "@/lib/validation/rules-guide";
-import { guideExcerpt, questionTokens } from "./bot-excerpt";
+import { guideExcerpt, guideOverview, questionTokens } from "./bot-excerpt";
 
 const guide: RulesGuide = rulesGuideSchema.parse(example);
 
@@ -49,5 +49,15 @@ describe("guideExcerpt", () => {
     expect(guideExcerpt(guide, "Comment gagner des étoiles ?")).toContain(
       "Voir la récolte.",
     );
+  });
+});
+
+describe("guideOverview", () => {
+  it("résume le jeu et liste les fiches, sans syntaxe en ligne", () => {
+    const text = guideOverview(guide);
+    expect(text).toContain("Fiches du guide : But du jeu ; Récolter ; Fin de partie");
+    expect(text).toContain("Déroulement :\n1. Récolter, puis échanger.");
+    expect(text).not.toContain("**");
+    expect(text).not.toContain("[[");
   });
 });

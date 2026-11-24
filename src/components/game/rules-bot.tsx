@@ -20,7 +20,7 @@
 
 "use client";
 
-import { PLAYER_AID_ENABLED } from "@/lib/features";
+import { HOUSE_RULES_ENABLED, PLAYER_AID_ENABLED } from "@/lib/features";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -68,9 +68,13 @@ type Props = {
 
 const EXAMPLES = ["Comment on met en place ?", "Que fait-on à son tour ?", "Comment compte-t-on les points ?"];
 
-// La FAQ vit dans l'aide de jeu : pas de « Garder dans la FAQ » tant
-// qu'elle est masquée (lib/features).
-const KEEP_TARGETS: KeepWhere[] = PLAYER_AID_ENABLED ? ["faq", "rules"] : ["rules"];
+// Où garder une réponse : la FAQ de l'aide de jeu, les règles maison. Un
+// endroit masqué (lib/features) n'est pas proposé ; sans aucun, pas de
+// boutons du tout.
+const KEEP_TARGETS: KeepWhere[] = [
+  ...(PLAYER_AID_ENABLED ? (["faq"] as const) : []),
+  ...(HOUSE_RULES_ENABLED ? (["rules"] as const) : []),
+];
 
 const KEEP_LABELS: Record<KeepWhere, { action: string; done: string }> = {
   faq: { action: "Garder dans la FAQ", done: "Dans la FAQ" },
@@ -278,7 +282,7 @@ export function RulesBot({
                   ) : (
                     <>
                       <MarkdownContent value={linkCitations(t.text, { rulebooks, videoUrl })} />
-                      {writing && i === turns.length - 1 ? null : (
+                      {(writing && i === turns.length - 1) || KEEP_TARGETS.length === 0 ? null : (
                         <div className="mt-2 flex flex-wrap gap-2 border-t border-paper-edge pt-2">
                           {KEEP_TARGETS.map((where) => {
                             const done = kept[i]?.includes(where) ?? false;

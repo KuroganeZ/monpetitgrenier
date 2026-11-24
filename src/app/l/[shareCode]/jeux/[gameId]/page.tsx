@@ -53,6 +53,7 @@ export default async function SharedLibraryGamePage({ params, searchParams }: Pr
       backHref={`/l/${shareCode}`}
       backLabel="Toute la ludothèque"
       rulebookHref={(bookId) => `/l/${shareCode}/livrets/${bookId}`}
+      guideBase={game.hasRulesGuide ? `/l/${shareCode}/jeux/${gameId}/guide` : null}
       activeTab={parseGameTab(sp.onglet, GUEST_TAB_KEYS)}
       pathname={`/l/${shareCode}/jeux/${gameId}`}
       searchParams={sp}

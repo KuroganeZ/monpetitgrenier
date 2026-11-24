@@ -36,9 +36,8 @@ type Props = {
   /** Adresse d'un livret : elle dépend du lien qui ouvre la fiche. */
   rulebookHref: (bookId: string) => string;
   /**
-   * Pages du guide des règles pour ce lien, ou null. Seul le lien de
-   * soirée en a (même autorisation que la fiche) ; la ludothèque partagée
-   * n'en a pas encore.
+   * Pages du guide des règles pour ce lien (soirée ou ludothèque partagée,
+   * même autorisation que la fiche), ou null s'il n'y a pas de guide.
    */
   guideBase?: string | null;
   activeTab: GameTabKey;

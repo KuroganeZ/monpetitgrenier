@@ -34,6 +34,7 @@ import {
   BOT_MAX_RULEBOOKS,
   BOT_SYSTEM_INSTRUCTION,
   BOT_WRITTEN_INSTRUCTION,
+  BOT_WRITTEN_ONLY_INSTRUCTION,
   buildQuestionText,
   extractAnswer,
   pickBotVideo,
@@ -42,7 +43,7 @@ import {
   type BotUsage,
   writtenVerdict,
 } from "@/lib/rules-bot";
-import { guideExcerpt } from "@/lib/rules-guide/bot-excerpt";
+import { guideExcerpt, guideOverview } from "@/lib/rules-guide/bot-excerpt";
 import type { PlayerAid } from "@/lib/validation/player-aid";
 import { db } from "@/lib/db";
 import { listGameVideos } from "@/server/game-videos";
@@ -412,7 +413,7 @@ function explainFailure(where: string, err: unknown, hadVideo: boolean): string 
 }
 
 const NO_SOURCE =
-  "Ajoute d'abord un livret de règles (PDF) ou une vidéo de règles à ce jeu.";
+  "Ajoute d'abord un guide des règles, un livret (PDF) ou une vidéo de règles à ce jeu.";
 
 export type BotStream =
   | { ok: true; stream: ReadableStream<Uint8Array> }
@@ -496,26 +497,37 @@ export async function askRulesBot(input: {
   try {
     // 1. Les écrits seuls, si le jeu en a et qu'on n'a pas demandé la vidéo.
     if (!input.withVideo) {
-      const stored = await getRulesGuide(input.gameId);
+      const [stored, books, videos] = await Promise.all([
+        getRulesGuide(input.gameId),
+        listRulebooksForBot(input.gameId, 1),
+        listGameVideos(input.gameId),
+      ]);
+      // Sans livret ni vidéo, rien derrière les écrits : Griotte répond
+      // d'après eux, sans passer la main.
+      const writtenOnly = books.length === 0 && pickBotVideo(videos) === null;
       const previous =
         [...input.history].reverse().find((t) => t.role === "user")?.text ?? null;
       const guide = stored ? guideExcerpt(stored.guide, input.question, previous) : null;
-      if (guide || aid || game.rules?.trim()) {
-        const stream = await answerFromWritten({
+      const overview = stored && writtenOnly && !guide ? guideOverview(stored.guide) : null;
+      if (guide || overview || aid || game.rules?.trim()) {
+        const request = {
           key,
-          system: BOT_WRITTEN_INSTRUCTION,
+          system: writtenOnly ? BOT_WRITTEN_ONLY_INSTRUCTION : BOT_WRITTEN_INSTRUCTION,
           sources: { parts: [], rulebookIds: [], rulebookTitles: [], videoTitle: null },
           text: buildQuestionText({
             gameName: game.name,
             rulebookTitles: [],
             houseRules: game.rules,
             guide,
+            overview,
             aid,
             history: input.history,
             question: input.question,
           }),
           timeoutMs: 60_000,
-        });
+        };
+        if (writtenOnly) return { ok: true, stream: await generateStream(request) };
+        const stream = await answerFromWritten(request);
         if (stream) return { ok: true, stream };
       }
     }

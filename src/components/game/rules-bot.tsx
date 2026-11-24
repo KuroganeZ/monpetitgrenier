@@ -56,6 +56,8 @@ type Props = {
   rulebooks: { title: string; href: string }[];
   /** La vidéo de règles que le bot peut regarder, ou null. */
   videoUrl: string | null;
+  /** Le jeu a un guide des règles : Griotte peut répondre d'après lui. */
+  hasGuide: boolean;
   /** Où ajouter un livret, quand le jeu n'en a pas. */
   addRulebookHref: string;
   /** Ce que le bot a consommé aujourd'hui. */
@@ -89,6 +91,7 @@ export function RulesBot({
   rulebooks,
   videoUrl,
   addRulebookHref,
+  hasGuide,
   usage,
   keepAction,
 }: Props) {
@@ -101,7 +104,8 @@ export function RulesBot({
   const [pending, setPending] = useState(false);
   // Sans livret, la vidéo est la seule source : jointe d'office.
   const [withVideo, setWithVideo] = useState(false);
-  const useVideo = hasVideo && (withVideo || !hasRulebook);
+  // Sans livret ni guide, la vidéo est la seule source : jointe d'office.
+  const useVideo = hasVideo && (withVideo || (!hasRulebook && !hasGuide));
   // La question en cours regarde-t-elle la vidéo ? (la case est déjà décochée)
   const [watching, setWatching] = useState(false);
   // Les réponses gardées, par position dans la discussion.
@@ -224,7 +228,7 @@ export function RulesBot({
         ) : null}
       </div>
 
-      {!hasRulebook && !hasVideo ? (
+      {!hasRulebook && !hasVideo && !hasGuide ? (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed p-4">
           <Mascot mood="reflexion" size={56} />
           <p className="min-w-40 flex-1 text-sm text-muted-foreground">
@@ -244,7 +248,9 @@ export function RulesBot({
                 <p className="min-w-0 flex-1 text-sm text-muted-foreground">
                   {hasRulebook
                     ? `${MASCOT_NAME} cherche d'abord dans tes règles maison, le guide et l'aide de jeu de ${gameName}, puis dans le livret si besoin, et cite sa source.`
-                    : `Pas de livret : ${MASCOT_NAME} regarde la vidéo de règles de ${gameName} et cite le minutage. C'est plus lent, et moins sûr qu'un livret.`}{" "}
+                    : hasGuide
+                      ? `${MASCOT_NAME} répond d'après le guide des règles de ${gameName} (et tes règles maison), en citant la fiche. Pas de livret : ce qui n'est pas dans le guide, elle te le dit.`
+                      : `Pas de livret : ${MASCOT_NAME} regarde la vidéo de règles de ${gameName} et cite le minutage. C'est plus lent, et moins sûr qu'un livret.`}{" "}
                   La discussion s&apos;efface en quittant la fiche : garde les
                   réponses utiles d&apos;un toucher.
                 </p>
@@ -337,7 +343,7 @@ export function RulesBot({
             </div>
           ) : null}
 
-          {hasRulebook && hasVideo ? (
+          {(hasRulebook || hasGuide) && hasVideo ? (
             <label className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
               <input
                 type="checkbox"

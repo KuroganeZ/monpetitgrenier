@@ -234,6 +234,7 @@ export default async function LibraryGameDetailPage({
                 href: `/livrets/${b.id}`,
               }))}
               videoUrl={pickBotVideo(videos)?.url ?? null}
+              hasGuide={rulesGuide !== null}
               addRulebookHref={editAidHref}
               usage={getBotUsage()}
               keepAction={keepBotAnswerAction}

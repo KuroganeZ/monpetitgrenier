@@ -32,6 +32,27 @@ const STOP_WORDS = new Set(
   ).split(" "),
 );
 
+/**
+ * Le guide en bref, quand aucune fiche ne correspond à la question et
+ * qu'il n'y a pas de livret derrière : principe, but, déroulement et la
+ * liste des fiches, pour que le bot puisse au moins orienter.
+ */
+export function guideOverview(guide: RulesGuide): string {
+  const titles = new Map(guide.fiches.map((f) => [f.id, f.titre]));
+  const titleOf = (id: string) => titles.get(id);
+  const { jeu } = guide;
+  const parts = [
+    ...jeu.principe.map((p) => plainText(p, titleOf)),
+    jeu.objectif ? `But : ${plainText(jeu.objectif, titleOf)}` : "",
+    jeu.commentGagner ? `Comment gagner : ${plainText(jeu.commentGagner, titleOf)}` : "",
+    guide.boucle.length
+      ? `Déroulement :\n${guide.boucle.map((b, i) => `${i + 1}. ${plainText(b.texte, titleOf)}`).join("\n")}`
+      : "",
+    `Fiches du guide : ${guide.fiches.map((f) => f.titre).join(" ; ")}`,
+  ];
+  return parts.filter(Boolean).join("\n").slice(0, EXCERPT_MAX_CHARS);
+}
+
 /** Les mots utiles d'une question, repliés (sans accents ni casse). */
 export function questionTokens(text: string): string[] {
   const words = fold(text)

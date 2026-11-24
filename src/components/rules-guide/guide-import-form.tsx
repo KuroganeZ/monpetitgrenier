@@ -17,6 +17,7 @@ import {
   rulesGuideSchema,
   type RulesGuide,
 } from "@/lib/validation/rules-guide";
+import { formatGuideIssues } from "@/lib/rules-guide/import-errors";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -61,12 +62,8 @@ export function GuideImportForm({
     }
     const parsed = rulesGuideSchema.safeParse(json);
     if (!parsed.success) {
-      setErrors(
-        parsed.error.issues.slice(0, 15).map((i) => {
-          const path = i.path.join(".");
-          return path ? `${path} : ${i.message}` : i.message;
-        }),
-      );
+      // Traduites, nommées et regroupées (lib/rules-guide/import-errors).
+      setErrors(formatGuideIssues(parsed.error.issues, json));
       return;
     }
     setGuide(parsed.data);
@@ -124,9 +121,12 @@ export function GuideImportForm({
         <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm">
           <p className="flex items-center gap-1.5 font-semibold text-destructive">
             <AlertTriangle className="size-4" aria-hidden />
-            Fichier refusé
+            Fichier refusé — {errors.length > 1 ? `${errors.length} problèmes à corriger` : "un problème à corriger"}
           </p>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
+          <p className="mt-1 text-muted-foreground">
+            Corrige le fichier JSON puis choisis-le à nouveau. Rien n&apos;a été enregistré.
+          </p>
+          <ul className="mt-2 list-disc space-y-1.5 pl-5">
             {errors.map((e, i) => (
               <li key={i}>{e}</li>
             ))}

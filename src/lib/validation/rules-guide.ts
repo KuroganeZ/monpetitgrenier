@@ -73,6 +73,27 @@ const ficheSchema = z
   })
   .loose();
 
+/**
+ * Points à vérifier : accepte aussi la forme { sujet, probleme, impact,
+ * sources } produite par les guides suivants (Root…). Les noms sont
+ * rapprochés (sujet → titre, probleme → texte) et un identifiant
+ * « pv-N » est donné aux points qui n'en ont pas — il ne sert qu'aux
+ * renvois depuis les fiches (fiche.pv).
+ */
+function normalizePointsAVerifier(value: unknown): unknown {
+  if (!Array.isArray(value)) return value;
+  return value.map((item, i) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+    const p = item as Record<string, unknown>;
+    return {
+      ...p,
+      id: p.id ?? `pv-${i + 1}`,
+      titre: p.titre ?? p.sujet,
+      texte: p.texte ?? p.probleme,
+    };
+  });
+}
+
 const guideShapeSchema = z
   .object({
     formatVersion: z.string().optional(),
@@ -152,17 +173,27 @@ const guideShapeSchema = z
         }),
       )
       .default([]),
-    pointsAVerifier: z
-      .array(
-        z.object({
-          id: idSchema,
-          titre: textSchema,
-          texte: textSchema,
-          fiches: z.array(idSchema).default([]),
-          refs: z.string().optional(),
-        }),
-      )
-      .default([]),
+    // Deux formes acceptées (cf. normalizePointsAVerifier) : celle du
+    // prototype Arcs (id, titre, texte) et celle des guides suivants
+    // (sujet, probleme, impact, sources).
+    pointsAVerifier: z.preprocess(
+      normalizePointsAVerifier,
+      z
+        .array(
+          z.object({
+            id: idSchema,
+            titre: textSchema,
+            texte: textSchema,
+            /** Conséquence pour la partie (« Une partie avec… n'est pas couverte »). */
+            impact: z.string().optional(),
+            fiches: z.array(idSchema).default([]),
+            /** Sources concernées (ids de `sources`). */
+            sources: z.array(idSchema).default([]),
+            refs: z.string().optional(),
+          }),
+        )
+        .default([]),
+    ),
     couverture: z
       .array(
         z.object({
@@ -268,7 +299,9 @@ export function findBrokenReferences(
     for (const id of l.fiches) need(fiches, id, where, "fiche");
   }
   for (const p of guide.pointsAVerifier) {
-    for (const id of p.fiches) need(fiches, id, `Point à vérifier « ${p.id} »`, "fiche");
+    const where = `Point à vérifier « ${p.titre} »`;
+    for (const id of p.fiches) need(fiches, id, where, "fiche");
+    for (const id of p.sources) need(sources, id, where, "source");
   }
   return issues;
 }

@@ -162,7 +162,20 @@ export function GuideSources({ guide, links }: { guide: RulesGuide; links: Guide
               <li key={p.id} id={p.id} className="rounded-lg border border-dashed border-mustard-400 p-3 text-sm">
                 <p className="font-medium">{p.titre}</p>
                 <p>{p.texte}</p>
-                {p.refs ? <p className="mt-1 text-xs text-muted-foreground">{p.refs}</p> : null}
+                {p.impact ? <p className="mt-1 text-muted-foreground">{p.impact}</p> : null}
+                {p.refs || p.sources.length > 0 ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {[
+                      ...p.sources.map((id) => {
+                        const s = guide.sources.find((src) => src.id === id);
+                        return s?.label ?? s?.titre ?? id;
+                      }),
+                      p.refs,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                ) : null}
                 {p.fiches.length > 0 ? (
                   <p className="mt-1 flex flex-wrap gap-x-3 text-xs">
                     {p.fiches.map((id) => (

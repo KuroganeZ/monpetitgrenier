@@ -29,9 +29,11 @@ export function GuideFicheView({ guide, fiche, links, inParcours, openDetail }: 
   const mod = moduleOfFiche(guide, fiche);
   const position = inParcours ? discoveryPosition(guide, fiche.id) : null;
   const sourceOf = (id: string) => guide.sources.find((s) => s.id === id);
-  const points = fiche.pv
-    .map((id) => guide.pointsAVerifier.find((p) => p.id === id))
-    .filter((p) => p !== undefined);
+  // Les points à vérifier qui concernent la fiche : ceux qu'elle cite
+  // (fiche.pv) et ceux qui la citent (point.fiches).
+  const points = guide.pointsAVerifier.filter(
+    (p) => fiche.pv.includes(p.id) || p.fiches.includes(fiche.id),
+  );
 
   return (
     <article className="flex flex-col gap-5">
@@ -95,6 +97,7 @@ export function GuideFicheView({ guide, fiche, links, inParcours, openDetail }: 
           <p>
             <strong>Point à vérifier — {p.titre}. </strong>
             {p.texte}
+            {p.impact ? <span className="mt-1 block text-muted-foreground">{p.impact}</span> : null}
           </p>
         </div>
       ))}

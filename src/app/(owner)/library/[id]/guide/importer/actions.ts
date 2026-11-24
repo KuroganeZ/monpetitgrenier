@@ -9,6 +9,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { logger } from "@/lib/logger";
 import { rulesGuideSchema } from "@/lib/validation/rules-guide";
+import { formatGuideIssues } from "@/lib/rules-guide/import-errors";
 import { deleteRulesGuide, saveRulesGuide } from "@/server/rules-guide";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -27,7 +28,7 @@ export async function importRulesGuideAction(
   if (!parsed.success) {
     return {
       ok: false,
-      error: parsed.error.issues[0]?.message ?? "Guide invalide",
+      error: formatGuideIssues(parsed.error.issues, payload, 1)[0] ?? "Guide invalide",
     };
   }
 

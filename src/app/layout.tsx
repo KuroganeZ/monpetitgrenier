@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { NoPinchZoom } from "@/components/shared/no-pinch-zoom";
 import { Toaster } from "@/components/ui/sonner";
 import { IPHONE_SCREENS, splashFile, type SplashTheme } from "@/lib/pwa-art";
 import { getTheme } from "@/lib/theme-cookie";
@@ -68,6 +69,10 @@ export const viewport: Viewport = {
   // à encoche ou à Dynamic Island, l'app passait alors sous la zone de
   // l'indicateur, et les libellés de la barre étaient rognés.
   viewportFit: "cover",
+  // Pas de zoom : l'app se tient comme une app installée (cf. globals.css,
+  // « Au doigt »). iOS ignore ces deux réglages, d'où NoPinchZoom.
+  maximumScale: 1,
+  userScalable: false,
   themeColor: [
     // La barre d'adresse du navigateur prend cette couleur. Adaptative
     // light / dark selon la préférence système (la classe sur <html>
@@ -93,6 +98,7 @@ export default async function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         {children}
+        <NoPinchZoom />
         <Toaster richColors theme={theme} />
       </body>
     </html>

@@ -4,10 +4,16 @@
 // Client Component : la progression est lue dans le navigateur
 // (chemin-progress.ts). Avant lecture (rendu serveur), rien n'est commencé :
 // le chemin s'affiche tel quel, puis se met à jour.
+//
+// Au retour d'un chapitre terminé (`?fini=<id>`), le chemin avance : la
+// coche se dessine, le trait se remplit jusqu'au chapitre suivant, qui
+// s'allume, et sa carte remonte.
 
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Check, ChevronRight } from "lucide-react";
 import { Mascot } from "@/components/shared/mascot";
 import { MASCOT_NAME } from "@/lib/mascot";
@@ -50,6 +56,19 @@ export function GuideChemin({
   const current = main.find((c) => !isDone(c.id)) ?? null;
   const review = progress.review.filter((id) => fiches[id]);
   const percent = main.length ? Math.round((doneCount / main.length) * 100) : 0;
+  const fini = useSearchParams().get("fini");
+  const justDone = fini && isDone(fini) ? fini : null;
+
+  // L'animation ne se joue qu'une fois : on retire `?fini` de l'adresse.
+  useEffect(() => {
+    if (!justDone) return;
+    const t = setTimeout(() => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("fini");
+      window.history.replaceState(window.history.state, "", url);
+    }, 2200);
+    return () => clearTimeout(t);
+  }, [justDone]);
 
   // Extensions regroupées par module, dans l'ordre du parcours.
   const byModule = new Map<string, CheminChapter[]>();
@@ -99,6 +118,8 @@ export function GuideChemin({
           const done = isDone(c.id);
           const isCurrent = current?.id === c.id;
           const last = i === main.length - 1;
+          const animated = justDone === c.id;
+          const lit = isCurrent && justDone !== null && main[i - 1]?.id === justDone;
           return (
             <li key={c.id} className="relative flex gap-3.5 pb-4">
               {!last ? (
@@ -106,24 +127,36 @@ export function GuideChemin({
                   aria-hidden
                   className={cn(
                     "absolute top-10 bottom-0 left-[19px] w-[3px] rounded-full",
-                    done ? "bg-teal" : "bg-[repeating-linear-gradient(var(--border)_0_6px,transparent_6px_12px)]",
+                    done && !animated ? "bg-teal" : "bg-[repeating-linear-gradient(var(--border)_0_6px,transparent_6px_12px)]",
                   )}
-                />
+                >
+                  {animated ? <span className="chemin-grow absolute inset-0 rounded-full bg-teal" /> : null}
+                </span>
               ) : null}
               <span
                 aria-hidden
                 className={cn(
                   "relative flex size-10 shrink-0 items-center justify-center rounded-full font-heading text-lg font-extrabold",
+                  lit && "chemin-light",
                   done && "bg-teal text-white",
                   isCurrent && "bg-primary text-primary-foreground ring-[5px] ring-primary/20",
                   !done && !isCurrent && "border-[3px] border-border bg-background text-muted-foreground",
                 )}
               >
-                {done ? <Check className="size-5" strokeWidth={3} /> : c.number}
+                {lit ? <span className="chemin-ring absolute inset-0 rounded-full border-[3px] border-primary" /> : null}
+                {animated ? (
+                  <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round">
+                    <path className="chemin-draw" d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                ) : done ? (
+                  <Check className="size-5" strokeWidth={3} />
+                ) : (
+                  c.number
+                )}
               </span>
 
               {isCurrent ? (
-                <div className="flex min-w-0 flex-1 flex-col gap-3 rounded-2xl bg-card p-4 shadow-box">
+                <div className={cn("flex min-w-0 flex-1 flex-col gap-3 rounded-2xl bg-card p-4 shadow-box", lit && "chemin-rise")}>
                   <div className="flex items-center gap-3">
                     <Mascot mood="loupe" size={52} />
                     <div className="min-w-0">
@@ -148,7 +181,7 @@ export function GuideChemin({
                   ) : null}
                   <Link
                     href={c.href}
-                    className="flex min-h-12 items-center justify-center rounded-xl bg-primary font-bold text-primary-foreground transition hover:opacity-90"
+                    className="flex min-h-12 items-center justify-center rounded-xl bg-primary font-bold text-primary-foreground shadow-[0_4px_0_color-mix(in_oklab,var(--primary)_60%,black)] transition-[transform,box-shadow,opacity] duration-75 hover:opacity-90 active:translate-y-[4px] active:shadow-none"
                   >
                     {state && state.card > 0 && state.card < c.cards
                       ? `Reprendre · carte ${state.card + 1}`

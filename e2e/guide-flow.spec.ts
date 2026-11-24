@@ -54,6 +54,7 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
   await expect(page.getByRole("heading", { name: "Actions" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Récolter/ })).toBeVisible();
   await page.getByRole("link", { name: "Toutes les règles" }).click();
+  await expect(page.getByRole("heading", { name: "Les thèmes" })).toBeVisible();
 
   // Recherche d'un terme présent seulement dans le détail.
   await page.getByLabel("Rechercher dans le guide").fill("panier percé");
@@ -61,10 +62,15 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
   await expect(page.getByText("Trouvé dans le détail")).toBeVisible();
   await page.getByRole("link", { name: /Récolter/ }).click();
 
-  // La fiche s'ouvre détail déplié ; l'essentiel est visible d'office.
+  // La fiche s'ouvre sur l'onglet « Le détail » ; l'essentiel est à un
+  // onglet, l'exemple a le sien.
   await expect(page.getByRole("heading", { level: 1, name: "Récolter" })).toBeVisible();
-  await expect(page.getByText("Jamais plus de 5 pommes en main.")).toBeVisible();
   await expect(page.getByText(/panier percé/)).toBeVisible();
+  const tabs = page.getByRole("navigation", { name: "Niveau de lecture" });
+  await tabs.getByRole("link", { name: "Exemple" }).click();
+  await expect(page.getByText("Alice prend deux pommes, dont une dorée.")).toBeVisible();
+  await tabs.getByRole("link", { name: "L'essentiel" }).click();
+  await expect(page.getByText("Jamais plus de 5 pommes en main.")).toBeVisible();
   await expect(page.getByText(/Livret — Actions \(p\. 4, 5\)/)).toBeVisible();
 
   // Lien interne « Voir aussi ».

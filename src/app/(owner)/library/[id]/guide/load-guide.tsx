@@ -56,6 +56,7 @@ export async function loadOwnerGuide(
       backLabel: "Retour à la fiche",
       manageHref: `/library/${id}/guide/importer`,
       statutAction: setRulesGuideStatutAction.bind(null, id),
+      hasBottomNav: true,
     },
   };
 }

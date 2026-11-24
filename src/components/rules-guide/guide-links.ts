@@ -21,14 +21,18 @@ export function makeGuideLinks(base: string, guide: RulesGuide): GuideLinks {
   };
 }
 
+/** Onglet d'une fiche : l'essentiel (par défaut), le détail, l'exemple. */
+export type FicheTab = "essentiel" | "detail" | "exemple";
+
 export function ficheHref(
   links: GuideLinks,
   id: string,
-  opts: { parcours?: boolean; detail?: boolean } = {},
+  opts: { parcours?: boolean; detail?: boolean; vue?: FicheTab } = {},
 ): string {
   const sp = new URLSearchParams();
   if (opts.parcours) sp.set("parcours", "1");
-  if (opts.detail) sp.set("detail", "1");
+  const vue = opts.vue ?? (opts.detail ? "detail" : "essentiel");
+  if (vue !== "essentiel") sp.set("vue", vue);
   const qs = sp.toString();
   return `${links.base}/fiche/${id}${qs ? `?${qs}` : ""}`;
 }

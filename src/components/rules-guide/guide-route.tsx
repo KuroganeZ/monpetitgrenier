@@ -10,11 +10,11 @@ import { GuideShell, type GuideSection } from "./guide-shell";
 import { GuideDiscover, GuideHome, GuideTheme } from "./guide-home";
 import { GuideFicheView } from "./guide-fiche";
 import { GuideLexicon, GuideSearchResults, GuideSources } from "./guide-pages";
-import { makeGuideLinks } from "./guide-links";
+import { makeGuideLinks, type FicheTab } from "./guide-links";
 
 export type GuideView =
   | { kind: "home"; query: string }
-  | { kind: "fiche"; ficheId: string; parcours: boolean; detail: boolean }
+  | { kind: "fiche"; ficheId: string; parcours: boolean; tab: FicheTab }
   | { kind: "decouvrir" }
   | { kind: "theme"; catId: string }
   | { kind: "lexique" }
@@ -29,6 +29,8 @@ export type GuideFrame = {
   manageHref?: string;
   /** Validation / retour en brouillon (propriétaire seulement). */
   statutAction?: (formData: FormData) => Promise<void>;
+  /** La barre de navigation de l'app est en bas de l'écran (mobile). */
+  hasBottomNav?: boolean;
 };
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -47,7 +49,13 @@ export function ficheView(ficheId: string, sp: SearchParams): GuideView {
     kind: "fiche",
     ficheId,
     parcours: first(sp.parcours) === "1",
-    detail: first(sp.detail) === "1",
+    // ?detail=1 : l'ancienne adresse (avant les onglets) reste valable.
+    tab:
+      first(sp.vue) === "detail" || first(sp.detail) === "1"
+        ? "detail"
+        : first(sp.vue) === "exemple"
+          ? "exemple"
+          : "essentiel",
   };
 }
 
@@ -75,7 +83,8 @@ export function GuideRoute({ frame, view }: { frame: GuideFrame; view: GuideView
           fiche={fiche}
           links={links}
           inParcours={view.parcours}
-          openDetail={view.detail}
+          tab={view.tab}
+          hasBottomNav={frame.hasBottomNav ?? false}
         />
       );
       break;

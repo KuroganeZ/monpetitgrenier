@@ -46,7 +46,13 @@ test("l'owner saisit une partie et retrouve les joueurs dans le carnet", async (
 
   await page.getByRole("button", { name: "Enregistrer la partie" }).click();
 
-  // L'enregistrement renvoie vers les parties du jeu.
+  // Deux scores : le podium d'abord, le vainqueur sur la première marche.
+  const podium = page.getByRole("dialog", { name: /Résultat de la partie/ });
+  await expect(podium).toBeVisible();
+  await expect(podium.getByText(winner).first()).toBeVisible();
+  await podium.getByRole("button", { name: "Voir le carnet" }).click();
+
+  // Puis le carnet : les parties du jeu.
   await page.waitForURL(/\/library\/.+onglet=parties/, { timeout: 15_000 });
   const gamePage = page.url();
 

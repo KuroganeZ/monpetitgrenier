@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { WhoStarts } from "@/components/play/who-starts";
 import { Input } from "@/components/ui/input";
 import { PlayerAvatar } from "@/components/player/player-avatar";
+import { PlayPodium, type PodiumPlayer } from "@/components/play/play-podium";
 import {
   SCORE_DIRECTION_LABELS,
   deriveWinners,
@@ -203,6 +204,24 @@ export function LivePlayForm({
     return resultSentence([...winners], names, top, direction);
   }, [entries, ranked, winners, direction]);
 
+  // Le podium affiché après l'enregistrement (PlayPodium), figé au moment
+  // de l'envoi.
+  const [podium, setPodium] = useState<{ players: PodiumPlayer[]; sentence: string } | null>(null);
+
+  /** Le classement pour le podium, ou null : coopératif ou moins de deux scores. */
+  function podiumPlayers(): PodiumPlayer[] | null {
+    if (direction === "COOP") return null;
+    const scored = ranked
+      .filter((e) => e.name.trim() !== "" && e.score != null)
+      .map((e) => ({ name: e.name.trim(), score: e.score, winner: winners.has(e.playerId) }));
+    return scored.length >= 2 ? scored : null;
+  }
+
+  function goToHistory() {
+    router.push(`/library/${gameId}?onglet=parties`);
+    router.refresh();
+  }
+
   const playerNames = lines.map((l) => l.name.trim()).filter(Boolean);
 
   function bump(key: string, delta: number) {
@@ -233,9 +252,14 @@ export function LivePlayForm({
         return;
       }
       clearDraft();
+      // Une partie à scores : le podium d'abord, le carnet ensuite.
+      const players = podiumPlayers();
+      if (players) {
+        setPodium({ players, sentence });
+        return;
+      }
       toast.success(sentence);
-      router.push(`/library/${gameId}?onglet=parties`);
-      router.refresh();
+      goToHistory();
     });
   }
 
@@ -359,6 +383,14 @@ export function LivePlayForm({
   // ─── En partie : le compteur ──────────────────────────────────────────
   return (
     <div className="flex flex-col gap-5">
+      {podium ? (
+        <PlayPodium
+          gameName={gameName}
+          players={podium.players}
+          sentence={podium.sentence}
+          onDone={goToHistory}
+        />
+      ) : null}
       <WhoStarts
         names={playerNames}
         variant="ghost"

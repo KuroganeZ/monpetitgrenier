@@ -1,7 +1,9 @@
 // La barre d'avancement d'un défi, et son « x / objectif ».
-// Sur la page /defis et dans l'encart de l'accueil.
+// Sur la page /defis et dans l'encart de l'accueil. La barre avance
+// depuis la dernière visite (ChallengeBar).
 
 import type { Challenge } from "@/lib/challenges";
+import { ChallengeBar } from "./challenge-bar";
 import { cn } from "@/lib/utils";
 
 export function ChallengeProgress({
@@ -12,7 +14,6 @@ export function ChallengeProgress({
   className?: string;
 }) {
   const { progress, target, done, title } = challenge;
-  const pct = Math.round(Math.min(1, target > 0 ? progress / target : 0) * 100);
 
   return (
     <div className={cn("flex items-center gap-2.5", className)}>
@@ -24,13 +25,7 @@ export function ChallengeProgress({
         aria-valuenow={Math.min(progress, target)}
         aria-label={`Avancement : ${title}`}
       >
-        <div
-          className={cn(
-            "h-full rounded-full transition-[width]",
-            done ? "bg-sapin-500" : "bg-primary",
-          )}
-          style={{ width: `${pct}%` }}
-        />
+        <ChallengeBar id={challenge.id} progress={progress} target={target} done={done} />
       </div>
       <span className="shrink-0 text-sm font-semibold tabular-nums">
         {Math.min(progress, target)} / {target}

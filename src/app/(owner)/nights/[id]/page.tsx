@@ -26,6 +26,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { CopyRecapButton } from "@/components/night/copy-recap-button";
 import { RenameParticipantButton } from "@/components/night/rename-participant-button";
 import { LivePoller } from "@/components/night/live-poller";
+import { PullToRefresh } from "@/components/night/pull-to-refresh";
 import { NightActionsMenu } from "@/components/night/night-actions-menu";
 import { NightRecapEditor } from "@/components/night/night-recap-editor";
 import { OwnerNightGames } from "@/components/night/owner-night-games";
@@ -403,7 +404,8 @@ export default async function OwnerNightDetailPage({ params }: Props) {
   ) : null;
 
   return (
-    <div className="flex flex-col gap-8 py-4 lg:py-6">
+    // Tirer la page vers le bas la met à jour (PullToRefresh).
+    <PullToRefresh className="flex flex-col gap-8 py-4 lg:py-6">
       {/* Polling live des RSVP / votes / participants — pause quand l'onglet
           est en arrière-plan, et inactif une fois la soirée terminée. On
           poll PENDANT la soirée : c'est là que les votes tombent. */}
@@ -505,6 +507,6 @@ export default async function OwnerNightDetailPage({ params }: Props) {
             shareSection,
           ]
         : [shareSection, pollSection, participantsSection, prepareSection]}
-    </div>
+    </PullToRefresh>
   );
 }

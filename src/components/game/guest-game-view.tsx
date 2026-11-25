@@ -14,6 +14,7 @@ import { ArrowLeft, BookOpen, Puzzle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { GameDetailTabs } from "@/components/game/game-detail-tabs";
+import { CoverFlight } from "@/components/game/cover-flight";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { GameStatsBand } from "@/components/game/game-stats-band";
@@ -77,16 +78,21 @@ export function GuestGameView({
         <div className="w-64 max-w-full shrink-0 sm:w-72">
           <div className="rounded-2xl border border-paper-edge bg-paper p-2 shadow-[0_4px_0_var(--paper-shadow)]">
             <div className="relative aspect-square overflow-hidden rounded-xl bg-paper-tint">
-              {game.imageUrl ?? game.thumbnailUrl ? (
-                <GameImage
-                  imageUrl={game.imageUrl}
-                  thumbnailUrl={game.thumbnailUrl}
-                  sizes="(min-width: 640px) 288px, 256px"
-                  fit="contain"
-                />
-              ) : (
-                <GamePlaceholder name={game.name} className="size-full" />
-              )}
+              {/* Arrivée en vol depuis la liste (CoverFlight). */}
+              <CoverFlight gameId={game.id}>
+                <div className="absolute inset-0">
+                  {game.imageUrl ?? game.thumbnailUrl ? (
+                    <GameImage
+                      imageUrl={game.imageUrl}
+                      thumbnailUrl={game.thumbnailUrl}
+                      sizes="(min-width: 640px) 288px, 256px"
+                      fit="contain"
+                    />
+                  ) : (
+                    <GamePlaceholder name={game.name} className="size-full" />
+                  )}
+                </div>
+              </CoverFlight>
             </div>
           </div>
         </div>

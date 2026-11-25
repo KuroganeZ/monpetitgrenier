@@ -1,5 +1,5 @@
-// La rétrospective d'une année : une série de cartes plein écran qu'on
-// fait défiler du pouce, comme des stories, chacune partageable en image
+// La rétrospective d'une année : une série de cartes plein écran qui
+// passent une à une, comme des stories (RetroStory), chacune partageable en image
 // (app/(plein-ecran)/retro/[annee]/carte/[carte]).
 //
 // Hors du groupe (owner) pour échapper à son en-tête et à sa barre du bas :
@@ -10,12 +10,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { CalendarX2, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { CalendarX2, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { auth } from "@/auth";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { RetroCardView } from "@/components/retro/retro-card";
-import { RetroShareButton } from "@/components/retro/retro-share-button";
+import { RetroStory } from "@/components/retro/retro-story";
 import { buildRetroCards, parseRetroYear } from "@/lib/retro";
 import { getYearRetro } from "@/server/retro";
 
@@ -43,9 +43,8 @@ export default async function RetroPage({ params }: Props) {
   const hasNext = year < now.getFullYear();
 
   return (
-    // Le défilement vit dans ce bloc (et non la page) pour que chaque
-    // carte s'aimante en haut de l'écran.
-    <div className="h-dvh snap-y snap-mandatory overflow-y-auto overscroll-contain bg-ground">
+    // Plein écran, sans défilement : les cartes passent une à une.
+    <div className="h-dvh overflow-hidden bg-ground">
       <header className="fixed inset-x-0 top-0 z-20 bg-ground/85 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="mx-auto flex h-14 max-w-xl items-center gap-1 px-2">
           <Link href="/more" className={ICON_LINK} aria-label="Fermer la rétrospective">
@@ -97,35 +96,15 @@ export default async function RetroPage({ params }: Props) {
           </div>
         </section>
       ) : (
-        cards.map((card, i) => (
-          <section
-            key={card.id}
-            id={card.id}
-            className="flex h-dvh snap-start flex-col items-center justify-center gap-3 px-4 pt-[calc(3.75rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))]"
-          >
-            {/* La carte garde son format 9:16 : sa largeur suit la
-                hauteur disponible (écran moins en-tête et bouton). */}
-            <div className="w-[min(100%,28rem,calc((100dvh-9.5rem)*0.5625))]">
-              <RetroCardView card={card} year={year} index={i} total={cards.length} />
-            </div>
-            <div className="flex items-center gap-2">
-              <RetroShareButton
-                url={`/retro/${year}/carte/${card.id}`}
-                fileName={`retro-${year}-${card.id}.png`}
-                text={card.summary}
-              />
-              {i < cards.length - 1 ? (
-                <a
-                  href={`#${cards[i + 1]!.id}`}
-                  className={ICON_LINK}
-                  aria-label="Carte suivante"
-                >
-                  <ChevronDown />
-                </a>
-              ) : null}
-            </div>
-          </section>
-        ))
+        // Une carte à la fois, comme une histoire (RetroStory).
+        <RetroStory
+          year={year}
+          cards={cards.map((card, i) => ({
+            id: card.id,
+            summary: card.summary,
+            node: <RetroCardView card={card} year={year} index={i} total={cards.length} />,
+          }))}
+        />
       )}
     </div>
   );

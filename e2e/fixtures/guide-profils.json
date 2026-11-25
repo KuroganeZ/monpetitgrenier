@@ -1,0 +1,963 @@
+{
+  "formatVersion": "1",
+  "statut": "brouillon",
+  "jeu": {
+    "nom": "Grand jeu de profils (test)",
+    "principe": [
+      "Un gros jeu asymétrique fictif pour tester l'affichage."
+    ]
+  },
+  "modules": [
+    {
+      "id": "base",
+      "titre": "Jeu de base"
+    },
+    {
+      "id": "pok",
+      "titre": "Prophecy of Kings",
+      "description": "Extension : nouvelles factions et règles."
+    },
+    {
+      "id": "codex",
+      "titre": "Codex",
+      "description": "Corrections et variantes officielles."
+    }
+  ],
+  "categories": [
+    {
+      "id": "theme-1",
+      "titre": "Mise en place",
+      "module": "base"
+    },
+    {
+      "id": "theme-2",
+      "titre": "But du jeu",
+      "module": "base"
+    },
+    {
+      "id": "theme-3",
+      "titre": "Déroulement du tour",
+      "module": "base"
+    },
+    {
+      "id": "theme-4",
+      "titre": "Actions stratégiques",
+      "module": "base"
+    },
+    {
+      "id": "theme-5",
+      "titre": "Actions tactiques",
+      "module": "base"
+    },
+    {
+      "id": "theme-6",
+      "titre": "Combat spatial",
+      "module": "base"
+    },
+    {
+      "id": "theme-7",
+      "titre": "Combat terrestre",
+      "module": "base"
+    },
+    {
+      "id": "theme-8",
+      "titre": "Ressources et influence",
+      "module": "base"
+    },
+    {
+      "id": "theme-9",
+      "titre": "Cartes action",
+      "module": "base"
+    },
+    {
+      "id": "theme-10",
+      "titre": "Objectifs et points",
+      "module": "base"
+    },
+    {
+      "id": "theme-11",
+      "titre": "Fin de partie",
+      "module": "base"
+    },
+    {
+      "id": "theme-12",
+      "titre": "Variantes",
+      "module": "base"
+    },
+    {
+      "id": "camp-1",
+      "titre": "Camp 1",
+      "module": "base",
+      "faction": true
+    },
+    {
+      "id": "camp-2",
+      "titre": "Camp 2",
+      "module": "base",
+      "faction": true
+    },
+    {
+      "id": "camp-3",
+      "titre": "Camp 3",
+      "module": "base",
+      "faction": true
+    },
+    {
+      "id": "camp-4",
+      "titre": "Camp 4",
+      "module": "base",
+      "faction": true
+    },
+    {
+      "id": "camp-5",
+      "titre": "Camp 5",
+      "module": "base",
+      "faction": true
+    },
+    {
+      "id": "camp-6",
+      "titre": "Camp 6",
+      "module": "base",
+      "faction": true
+    },
+    {
+      "id": "camp-7",
+      "titre": "Camp 7",
+      "module": "pok",
+      "faction": true
+    },
+    {
+      "id": "camp-8",
+      "titre": "Camp 8",
+      "module": "pok",
+      "faction": true
+    },
+    {
+      "id": "camp-9",
+      "titre": "Camp 9",
+      "module": "pok",
+      "faction": true
+    },
+    {
+      "id": "camp-10",
+      "titre": "Camp 10",
+      "module": "pok",
+      "faction": true
+    },
+    {
+      "id": "camp-11",
+      "titre": "Camp 11",
+      "module": "codex",
+      "faction": true
+    },
+    {
+      "id": "camp-12",
+      "titre": "Camp 12",
+      "module": "codex",
+      "faction": true
+    },
+    {
+      "id": "profils",
+      "titre": "Les factions jouables",
+      "module": "base",
+      "profils": true,
+      "description": "Même tour, pouvoirs différents."
+    }
+  ],
+  "parcoursDecouverte": [
+    {
+      "module": "base",
+      "titre": "Le but",
+      "fiches": [
+        "theme-2-a"
+      ]
+    },
+    {
+      "module": "base",
+      "titre": "Choisir sa faction",
+      "fiches": [
+        "profils-synthese"
+      ]
+    }
+  ],
+  "fiches": [
+    {
+      "id": "theme-1-a",
+      "titre": "Mise en place : l'essentiel",
+      "cat": "theme-1",
+      "accroche": "Ce qu'il faut savoir sur mise en place.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Règle de base pour mise en place."
+        }
+      ]
+    },
+    {
+      "id": "theme-1-b",
+      "titre": "Mise en place : précisions",
+      "cat": "theme-1",
+      "accroche": "Les cas particuliers.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Précisions sur mise en place."
+        }
+      ]
+    },
+    {
+      "id": "theme-2-a",
+      "titre": "But du jeu : l'essentiel",
+      "cat": "theme-2",
+      "accroche": "Ce qu'il faut savoir sur but du jeu.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Règle de base pour but du jeu."
+        }
+      ]
+    },
+    {
+      "id": "theme-2-b",
+      "titre": "But du jeu : précisions",
+      "cat": "theme-2",
+      "accroche": "Les cas particuliers.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Précisions sur but du jeu."
+        }
+      ]
+    },
+    {
+      "id": "theme-3-a",
+      "titre": "Déroulement du tour : l'essentiel",
+      "cat": "theme-3",
+      "accroche": "Ce qu'il faut savoir sur déroulement du tour.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Règle de base pour déroulement du tour."
+        }
+      ]
+    },
+    {
+      "id": "theme-3-b",
+      "titre": "Déroulement du tour : précisions",
+      "cat": "theme-3",
+      "accroche": "Les cas particuliers.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Précisions sur déroulement du tour."
+        }
+      ]
+    },
+    {
+      "id": "theme-4-a",
+      "titre": "Actions stratégiques : l'essentiel",
+      "cat": "theme-4",
+      "accroche": "Ce qu'il faut savoir sur actions stratégiques.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Règle de base pour actions stratégiques."
+        }
+      ]
+    },
+    {
+      "id": "theme-4-b",
+      "titre": "Actions stratégiques : précisions",
+      "cat": "theme-4",
+      "accroche": "Les cas particuliers.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Précisions sur actions stratégiques."
+        }
+      ],
+      "origine": "Codex"
+    },
+    {
+      "id": "theme-5-a",
+      "titre": "Actions tactiques : l'essentiel",
+      "cat": "theme-5",
+      "accroche": "Ce qu'il faut savoir sur actions tactiques.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Règle de base pour actions tactiques."
+        }
+      ]
+    },
+    {
+      "id": "theme-5-b",
+      "titre": "Actions tactiques : précisions",
+      "cat": "theme-5",
+      "accroche": "Les cas particuliers.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Précisions sur actions tactiques."
+        }
+      ]
+    },
+    {
+      "id": "theme-6-a",
+      "titre": "Combat spatial : l'essentiel",
+      "cat": "theme-6",
+      "accroche": "Ce qu'il faut savoir sur combat spatial.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Règle de base pour combat spatial."
+        }
+      ]
+    },
+    {
+      "id": "theme-6-b",
+      "titre": "Combat spatial : précisions",
+      "cat": "theme-6",
+      "accroche": "Les cas particuliers.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Précisions sur combat spatial."
+        }
+      ]
+    },
+    {
+      "id": "theme-7-a",
+      "titre": "Combat terrestre : l'essentiel",
+      "cat": "theme-7",
+      "accroche": "Ce qu'il faut savoir sur combat terrestre.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Règle de base pour combat terrestre."
+        }
+      ]
+    },
+    {
+      "id": "theme-7-b",
+      "titre": "Combat terrestre : précisions",
+      "cat": "theme-7",
+      "accroche": "Les cas particuliers.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Précisions sur combat terrestre."
+        }
+      ]
+    },
+    {
+      "id": "theme-8-a",
+      "titre": "Ressources et influence : l'essentiel",
+      "cat": "theme-8",
+      "accroche": "Ce qu'il faut savoir sur ressources et influence.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Règle de base pour ressources et influence."
+        }
+      ]
+    },
+    {
+      "id": "theme-8-b",
+      "titre": "Ressources et influence : précisions",
+      "cat": "theme-8",
+      "accroche": "Les cas particuliers.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Précisions sur ressources et influence."
+        }
+      ],
+      "origine": "Codex"
+    },
+    {
+      "id": "theme-9-a",
+      "titre": "Cartes action : l'essentiel",
+      "cat": "theme-9",
+      "accroche": "Ce qu'il faut savoir sur cartes action.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Règle de base pour cartes action."
+        }
+      ]
+    },
+    {
+      "id": "theme-9-b",
+      "titre": "Cartes action : précisions",
+      "cat": "theme-9",
+      "accroche": "Les cas particuliers.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Précisions sur cartes action."
+        }
+      ]
+    },
+    {
+      "id": "theme-10-a",
+      "titre": "Objectifs et points : l'essentiel",
+      "cat": "theme-10",
+      "accroche": "Ce qu'il faut savoir sur objectifs et points.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Règle de base pour objectifs et points."
+        }
+      ]
+    },
+    {
+      "id": "theme-10-b",
+      "titre": "Objectifs et points : précisions",
+      "cat": "theme-10",
+      "accroche": "Les cas particuliers.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Précisions sur objectifs et points."
+        }
+      ]
+    },
+    {
+      "id": "theme-11-a",
+      "titre": "Fin de partie : l'essentiel",
+      "cat": "theme-11",
+      "accroche": "Ce qu'il faut savoir sur fin de partie.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Règle de base pour fin de partie."
+        }
+      ]
+    },
+    {
+      "id": "theme-11-b",
+      "titre": "Fin de partie : précisions",
+      "cat": "theme-11",
+      "accroche": "Les cas particuliers.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Précisions sur fin de partie."
+        }
+      ]
+    },
+    {
+      "id": "theme-12-a",
+      "titre": "Variantes : l'essentiel",
+      "cat": "theme-12",
+      "accroche": "Ce qu'il faut savoir sur variantes.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Règle de base pour variantes."
+        }
+      ]
+    },
+    {
+      "id": "theme-12-b",
+      "titre": "Variantes : précisions",
+      "cat": "theme-12",
+      "accroche": "Les cas particuliers.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Précisions sur variantes."
+        }
+      ],
+      "origine": "Codex"
+    },
+    {
+      "id": "camp-1-tour",
+      "titre": "Le tour du camp 1",
+      "cat": "camp-1",
+      "accroche": "Un tour à part.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Le camp 1 joue à sa façon."
+        }
+      ]
+    },
+    {
+      "id": "camp-2-tour",
+      "titre": "Le tour du camp 2",
+      "cat": "camp-2",
+      "accroche": "Un tour à part.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Le camp 2 joue à sa façon."
+        }
+      ]
+    },
+    {
+      "id": "camp-3-tour",
+      "titre": "Le tour du camp 3",
+      "cat": "camp-3",
+      "accroche": "Un tour à part.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Le camp 3 joue à sa façon."
+        }
+      ]
+    },
+    {
+      "id": "camp-4-tour",
+      "titre": "Le tour du camp 4",
+      "cat": "camp-4",
+      "accroche": "Un tour à part.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Le camp 4 joue à sa façon."
+        }
+      ]
+    },
+    {
+      "id": "camp-5-tour",
+      "titre": "Le tour du camp 5",
+      "cat": "camp-5",
+      "accroche": "Un tour à part.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Le camp 5 joue à sa façon."
+        }
+      ]
+    },
+    {
+      "id": "camp-6-tour",
+      "titre": "Le tour du camp 6",
+      "cat": "camp-6",
+      "accroche": "Un tour à part.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Le camp 6 joue à sa façon."
+        }
+      ]
+    },
+    {
+      "id": "camp-7-tour",
+      "titre": "Le tour du camp 7",
+      "cat": "camp-7",
+      "accroche": "Un tour à part.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Le camp 7 joue à sa façon."
+        }
+      ],
+      "origine": "Prophecy of Kings"
+    },
+    {
+      "id": "camp-8-tour",
+      "titre": "Le tour du camp 8",
+      "cat": "camp-8",
+      "accroche": "Un tour à part.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Le camp 8 joue à sa façon."
+        }
+      ],
+      "origine": "Prophecy of Kings"
+    },
+    {
+      "id": "camp-9-tour",
+      "titre": "Le tour du camp 9",
+      "cat": "camp-9",
+      "accroche": "Un tour à part.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Le camp 9 joue à sa façon."
+        }
+      ],
+      "origine": "Prophecy of Kings"
+    },
+    {
+      "id": "camp-10-tour",
+      "titre": "Le tour du camp 10",
+      "cat": "camp-10",
+      "accroche": "Un tour à part.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Le camp 10 joue à sa façon."
+        }
+      ],
+      "origine": "Prophecy of Kings"
+    },
+    {
+      "id": "camp-11-tour",
+      "titre": "Le tour du camp 11",
+      "cat": "camp-11",
+      "accroche": "Un tour à part.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Le camp 11 joue à sa façon."
+        }
+      ],
+      "origine": "Codex"
+    },
+    {
+      "id": "camp-12-tour",
+      "titre": "Le tour du camp 12",
+      "cat": "camp-12",
+      "accroche": "Un tour à part.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Le camp 12 joue à sa façon."
+        }
+      ],
+      "origine": "Codex"
+    },
+    {
+      "id": "profils-synthese",
+      "titre": "Choisir sa faction",
+      "cat": "profils",
+      "accroche": "Les 25 factions en un coup d'œil.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Chaque faction a des pouvoirs propres mais joue le même tour."
+        }
+      ]
+    },
+    {
+      "id": "profil-arborec",
+      "titre": "Arborec",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : commerce.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Arborec commence avec ses unités propres."
+        }
+      ],
+      "origine": "Jeu de base"
+    },
+    {
+      "id": "profil-barony-of-letnev",
+      "titre": "Barony of Letnev",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : flotte.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Barony of Letnev commence avec ses unités propres."
+        }
+      ],
+      "origine": "Jeu de base"
+    },
+    {
+      "id": "profil-clan-of-saar",
+      "titre": "Clan of Saar",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : vitesse.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Clan of Saar commence avec ses unités propres."
+        }
+      ],
+      "origine": "Jeu de base"
+    },
+    {
+      "id": "profil-embers-of-muaat",
+      "titre": "Embers of Muaat",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : technologie.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Embers of Muaat commence avec ses unités propres."
+        }
+      ],
+      "origine": "Jeu de base"
+    },
+    {
+      "id": "profil-emirates-of-hacan",
+      "titre": "Emirates of Hacan",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : diplomatie.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Emirates of Hacan commence avec ses unités propres."
+        }
+      ],
+      "origine": "Jeu de base"
+    },
+    {
+      "id": "profil-federation-of-sol",
+      "titre": "Federation of Sol",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : commerce.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Federation of Sol commence avec ses unités propres."
+        }
+      ],
+      "origine": "Jeu de base"
+    },
+    {
+      "id": "profil-ghosts-of-creuss",
+      "titre": "Ghosts of Creuss",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : flotte.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Ghosts of Creuss commence avec ses unités propres."
+        }
+      ],
+      "origine": "Jeu de base"
+    },
+    {
+      "id": "profil-l1z1x-mindnet",
+      "titre": "L1Z1X Mindnet",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : vitesse.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "L1Z1X Mindnet commence avec ses unités propres."
+        }
+      ],
+      "origine": "Jeu de base"
+    },
+    {
+      "id": "profil-mentak-coalition",
+      "titre": "Mentak Coalition",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : technologie.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Mentak Coalition commence avec ses unités propres."
+        }
+      ],
+      "origine": "Jeu de base"
+    },
+    {
+      "id": "profil-naalu-collective",
+      "titre": "Naalu Collective",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : diplomatie.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Naalu Collective commence avec ses unités propres."
+        }
+      ],
+      "origine": "Jeu de base"
+    },
+    {
+      "id": "profil-nekro-virus",
+      "titre": "Nekro Virus",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : commerce.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Nekro Virus commence avec ses unités propres."
+        }
+      ],
+      "origine": "Jeu de base"
+    },
+    {
+      "id": "profil-sardakk-n-orr",
+      "titre": "Sardakk N'orr",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : flotte.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Sardakk N'orr commence avec ses unités propres."
+        }
+      ],
+      "origine": "Jeu de base"
+    },
+    {
+      "id": "profil-universities-of-jol-nar",
+      "titre": "Universities of Jol-Nar",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : vitesse.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Universities of Jol-Nar commence avec ses unités propres."
+        }
+      ],
+      "origine": "Jeu de base"
+    },
+    {
+      "id": "profil-winnu",
+      "titre": "Winnu",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : technologie.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Winnu commence avec ses unités propres."
+        }
+      ],
+      "origine": "Jeu de base"
+    },
+    {
+      "id": "profil-xxcha-kingdom",
+      "titre": "Xxcha Kingdom",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : diplomatie.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Xxcha Kingdom commence avec ses unités propres."
+        }
+      ],
+      "origine": "Jeu de base"
+    },
+    {
+      "id": "profil-yin-brotherhood",
+      "titre": "Yin Brotherhood",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : commerce.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Yin Brotherhood commence avec ses unités propres."
+        }
+      ],
+      "origine": "Jeu de base"
+    },
+    {
+      "id": "profil-yssaril-tribes",
+      "titre": "Yssaril Tribes",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : flotte.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Yssaril Tribes commence avec ses unités propres."
+        }
+      ],
+      "origine": "Jeu de base"
+    },
+    {
+      "id": "profil-argent-flight",
+      "titre": "Argent Flight",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : vitesse.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Argent Flight commence avec ses unités propres."
+        }
+      ],
+      "origine": "Prophecy of Kings"
+    },
+    {
+      "id": "profil-empyrean",
+      "titre": "Empyrean",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : technologie.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Empyrean commence avec ses unités propres."
+        }
+      ],
+      "origine": "Prophecy of Kings"
+    },
+    {
+      "id": "profil-mahact-gene-sorcerers",
+      "titre": "Mahact Gene-Sorcerers",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : diplomatie.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Mahact Gene-Sorcerers commence avec ses unités propres."
+        }
+      ],
+      "origine": "Prophecy of Kings"
+    },
+    {
+      "id": "profil-naaz-rokha-alliance",
+      "titre": "Naaz-Rokha Alliance",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : commerce.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Naaz-Rokha Alliance commence avec ses unités propres."
+        }
+      ],
+      "origine": "Prophecy of Kings"
+    },
+    {
+      "id": "profil-nomad",
+      "titre": "Nomad",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : flotte.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Nomad commence avec ses unités propres."
+        }
+      ],
+      "origine": "Prophecy of Kings"
+    },
+    {
+      "id": "profil-titans-of-ul",
+      "titre": "Titans of Ul",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : vitesse.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Titans of Ul commence avec ses unités propres."
+        }
+      ],
+      "origine": "Prophecy of Kings"
+    },
+    {
+      "id": "profil-vuil-raith-cabal",
+      "titre": "Vuil'raith Cabal",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : technologie.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Vuil'raith Cabal commence avec ses unités propres."
+        }
+      ],
+      "origine": "Prophecy of Kings"
+    },
+    {
+      "id": "profil-council-keleres",
+      "titre": "Council Keleres",
+      "cat": "profils",
+      "accroche": "Pouvoir phare : diplomatie.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Council Keleres commence avec ses unités propres."
+        }
+      ],
+      "origine": "Codex"
+    }
+  ]
+}

@@ -11,12 +11,18 @@ import { ArrowLeft, ChevronRight, Compass } from "lucide-react";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
 import { guideTiles, keyFiches, type GuideTile } from "@/lib/rules-guide/themes";
 import { learningPath } from "@/lib/rules-guide/path";
+import { cn } from "@/lib/utils";
 import { GuideChemin, type CheminChapter } from "./guide-chemin";
 import { GuideText } from "./guide-content";
+import { GuideFicheList, type FicheItem } from "./guide-fiche-list";
 import { GuideIcon } from "./guide-icon";
 import { chapterHref, ficheHref, themeHref, type GuideLinks } from "./guide-links";
 
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
+/** Au-delà, au téléphone, les factions défilent de côté. */
+const FACTIONS_IN_VIEW = 6;
+/** Le filtre local d'une catégorie ordinaire apparaît à partir de ce nombre de fiches. */
+const FILTER_FROM = 6;
 
 export function GuideHome({ guide, links }: { guide: RulesGuide; links: GuideLinks }) {
   const { themes, factions } = guideTiles(guide);
@@ -63,9 +69,19 @@ export function GuideHome({ guide, links }: { guide: RulesGuide; links: GuideLin
               {extensions > 0 ? ` · ${plural(extensions, "extension")}` : null}
             </span>
           </div>
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {/* Aucune limite de nombre : au-delà de six, au téléphone, les
+              cartes défilent de côté sur deux rangées pour garder le
+              sommaire court ; à partir de la tablette, la grille entière. */}
+          <ul
+            className={cn(
+              "grid gap-2 sm:grid-cols-3",
+              factions.length > FACTIONS_IN_VIEW
+                ? "auto-cols-[minmax(9.5rem,44%)] grid-flow-col grid-rows-2 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:thin] snap-x snap-mandatory sm:auto-cols-auto sm:grid-flow-row sm:grid-rows-none sm:overflow-visible sm:pb-0"
+                : "grid-cols-2",
+            )}
+          >
             {factions.map((tile) => (
-              <li key={tile.id}>
+              <li key={tile.id} className="snap-start">
                 <FactionCard tile={tile} href={themeHref(links, tile.id)} />
               </li>
             ))}
@@ -154,8 +170,22 @@ export function GuideTheme({
 }) {
   const { themes, factions } = guideTiles(guide);
   const tile = [...themes, ...factions].find((t) => t.id === catId);
+  const category = guide.categories.find((c) => c.id === catId);
   const fiches = guide.fiches.filter((f) => f.cat === catId);
-  if (!tile) return null;
+  if (!tile || !category) return null;
+
+  // Catégorie de profils : la première fiche (la synthèse) est épinglée,
+  // les profils en grille. Sinon, la liste.
+  const profiles = category.profils === true;
+  const toItem = (f: (typeof fiches)[number]): FicheItem => ({
+    id: f.id,
+    titre: f.titre,
+    accroche: f.accroche ?? null,
+    origine: f.origine ?? null,
+    href: ficheHref(links, f.id),
+  });
+  const pinned = profiles && fiches.length > 1 ? toItem(fiches[0]!) : null;
+  const items = (pinned ? fiches.slice(1) : fiches).map(toItem);
 
   return (
     <div className="flex flex-col gap-4">
@@ -181,24 +211,12 @@ export function GuideTheme({
           </p>
         </div>
       </header>
-      <ul className="flex flex-col divide-y rounded-xl bg-card shadow-paper">
-        {fiches.map((f) => (
-          <li key={f.id}>
-            <Link
-              href={ficheHref(links, f.id)}
-              className="flex min-h-14 items-center justify-between gap-2 px-4 py-2.5 hover:bg-muted"
-            >
-              <span className="min-w-0">
-                <span className="block font-medium">{f.titre}</span>
-                {f.accroche ? (
-                  <span className="block text-sm text-muted-foreground">{f.accroche}</span>
-                ) : null}
-              </span>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <GuideFicheList
+        items={items}
+        layout={profiles ? "grid" : "list"}
+        pinned={pinned}
+        filter={profiles || items.length >= FILTER_FROM}
+      />
     </div>
   );
 }

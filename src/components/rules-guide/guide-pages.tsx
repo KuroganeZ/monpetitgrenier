@@ -7,6 +7,7 @@ import { fold, searchGuide } from "@/lib/rules-guide/search";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
 import { GuideText } from "./guide-content";
 import { ficheHref, lexiconAnchor, type GuideLinks } from "./guide-links";
+import { OriginPill } from "./guide-origin";
 
 export function GuideSearchResults({
   guide,
@@ -56,6 +57,7 @@ export function GuideSearchResults({
                     <span className="rounded-full bg-muted px-2 py-0.5">
                       {entry.kind === "fiche" ? "Fiche" : "Lexique"}
                     </span>
+                    {entry.origin ? <OriginPill origine={entry.origin} /> : null}
                     {detailOnly ? (
                       <span className="rounded-full bg-mustard-100 px-2 py-0.5 text-mustard-900 dark:bg-mustard-900/40 dark:text-mustard-100">
                         Trouvé dans le détail

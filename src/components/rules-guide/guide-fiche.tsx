@@ -18,6 +18,7 @@ import { discoveryPosition, moduleOfFiche } from "@/lib/rules-guide/navigation";
 import type { GuideFiche, RulesGuide } from "@/lib/validation/rules-guide";
 import { GuideBlocks } from "./guide-content";
 import { ficheHref, themeHref, type FicheTab, type GuideLinks } from "./guide-links";
+import { OriginPill } from "./guide-origin";
 
 type Props = {
   guide: RulesGuide;
@@ -84,9 +85,12 @@ export function GuideFicheView({ guide, fiche, links, inParcours, tab, hasBottom
       </div>
 
       <header>
-        <h1 className="font-heading text-3xl leading-none font-extrabold tracking-tight">
-          {fiche.titre}
-        </h1>
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <h1 className="font-heading text-3xl leading-none font-extrabold tracking-tight">
+            {fiche.titre}
+          </h1>
+          <OriginPill origine={fiche.origine} className="text-xs" />
+        </div>
         {fiche.accroche ? <p className="mt-2 text-muted-foreground">{fiche.accroche}</p> : null}
       </header>
 

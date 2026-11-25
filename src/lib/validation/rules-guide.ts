@@ -57,12 +57,22 @@ const referenceSchema = z.object({
   pages: z.array(z.number().int().positive()).optional(),
 });
 
+/** Longueur maximale de l'origine d'une fiche (« Prophecy of Kings »). */
+export const ORIGINE_MAX = 40;
+
 const ficheSchema = z
   .object({
     id: idSchema,
     titre: textSchema,
     cat: idSchema,
     accroche: z.string().optional(),
+    // Facultative : la boîte d'où vient la fiche (jeu de base, extension),
+    // affichée en pastille. Texte libre et court, gardé tel quel : il
+    // servira plus tard à filtrer selon les extensions possédées.
+    origine: z
+      .string()
+      .max(ORIGINE_MAX, `${ORIGINE_MAX} caractères au plus`)
+      .optional(),
     // L'essentiel ne peut pas être vide : une condition indispensable ne
     // doit jamais se trouver seulement dans le détail.
     essentiel: z.array(blockSchema).min(1, "Une fiche doit avoir un essentiel"),
@@ -183,6 +193,13 @@ const guideShapeSchema = z
           icone: guideIconSchema.optional(),
           /** Catégorie d'une faction ou d'un personnage jouable. */
           faction: z.boolean().optional(),
+          /**
+           * Catégorie de profils : même tour, pouvoirs différents (les
+           * factions de TI4, les esprits de Spirit Island). Affichée en
+           * grille filtrable, sa première fiche (la synthèse) en tête.
+           * Jamais avec `faction`.
+           */
+          profils: z.boolean().optional(),
         }),
       )
       .min(1, "Au moins une catégorie"),
@@ -321,6 +338,13 @@ export function findBrokenReferences(
 
   for (const c of guide.categories) {
     if (c.module) need(modules, c.module, `Catégorie « ${c.id} »`, "module");
+    if (c.profils && c.faction) {
+      issues.push(
+        `Catégorie « ${c.id} » : « profils » et « faction » ne vont pas ensemble. ` +
+          "Une faction a son propre tour ou sa façon de gagner ; des profils partagent le tour " +
+          "et changent seulement les pouvoirs. Garde l'un des deux.",
+      );
+    }
   }
   for (const f of guide.fiches) {
     const where = `Fiche « ${f.id} »`;

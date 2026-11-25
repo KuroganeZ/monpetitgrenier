@@ -6,6 +6,7 @@
 // d'un module de bout en bout.
 
 import type { GuideFiche, RulesGuide } from "@/lib/validation/rules-guide";
+import { fold } from "./search";
 
 const DEFAULT_MODULE = "base";
 
@@ -114,4 +115,20 @@ export function findSetupFiche(guide: RulesGuide): GuideFiche | null {
     }
   }
   return guide.fiches.find((f) => SETUP_RE.test(normalize(f.titre))) ?? null;
+}
+
+/**
+ * Les origines des fiches (jeu de base, extensions), dans l'ordre où elles
+ * apparaissent, sans doublon (casse et accents ignorés). Prépare le futur
+ * filtre « mes extensions » : la valeur stockée reste le texte du JSON.
+ */
+export function ficheOrigins(guide: RulesGuide): string[] {
+  const seen = new Map<string, string>();
+  for (const f of guide.fiches) {
+    const o = f.origine?.trim();
+    if (!o) continue;
+    const key = fold(o);
+    if (!seen.has(key)) seen.set(key, o);
+  }
+  return [...seen.values()];
 }

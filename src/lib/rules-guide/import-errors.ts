@@ -147,6 +147,11 @@ export function describeProblem(issue: Issue, data: Json): string {
       }
       if (issue.origin === "string") return `« ${field ?? "texte"} » ne peut pas être vide`;
       return `« ${field ?? "valeur"} » est trop petit`;
+    case "too_big":
+      if (issue.origin === "string" && typeof value === "string") {
+        return `« ${field ?? "texte"} » trop long : ${value.length} caractères (${String(issue.maximum)} au plus)`;
+      }
+      return `« ${field ?? "valeur"} » est trop grand`;
     case "invalid_format":
       return `« ${field ?? "valeur"} » invalide (« ${String(value)} ») : ${issue.message.charAt(0).toLowerCase()}${issue.message.slice(1)}`;
     default:

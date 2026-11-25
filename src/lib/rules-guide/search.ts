@@ -3,7 +3,7 @@
 //   - insensible à la casse et aux accents ;
 //   - tolère le pluriel simple (-s / -x) ;
 //   - TOUS les mots doivent être trouvés (ET) ;
-//   - poids : titre 10 > accroche 4 > essentiel 3 > détail 1 ;
+//   - poids : titre 10 > accroche et origine 4 > essentiel 3 > détail 1 ;
 //   - signale les résultats trouvés seulement dans le détail, pour que la
 //     fiche s'ouvre détail déplié.
 //
@@ -19,6 +19,8 @@ export type SearchEntry = {
   id: string;
   title: string;
   summary: string;
+  /** La boîte d'où vient la fiche (« Prophecy of Kings »), ou "". */
+  origin: string;
   essential: string;
   detail: string;
 };
@@ -61,6 +63,7 @@ export function buildIndex(guide: RulesGuide): SearchEntry[] {
       id: f.id,
       title: f.titre,
       summary: f.accroche ?? "",
+      origin: f.origine ?? "",
       essential: text(f.essentiel),
       detail: text(f.detail),
     })),
@@ -69,6 +72,7 @@ export function buildIndex(guide: RulesGuide): SearchEntry[] {
       id: String(i),
       title: l.terme,
       summary: plainText(l.def, titleOf),
+      origin: "",
       essential: "",
       detail: "",
     })),
@@ -133,6 +137,7 @@ export function searchGuide(guide: RulesGuide, query: string): SearchResult[] {
   for (const entry of buildIndex(guide)) {
     const title = fold(entry.title);
     const summary = fold(entry.summary);
+    const origin = fold(entry.origin);
     const essential = fold(entry.essential);
     const detail = fold(entry.detail);
 
@@ -143,6 +148,7 @@ export function searchGuide(guide: RulesGuide, query: string): SearchResult[] {
       let s = 0;
       if (has(title, t)) s += 10;
       if (has(summary, t)) s += 4;
+      if (has(origin, t)) s += 4;
       if (has(essential, t)) s += 3;
       if (has(detail, t)) s += 1;
       if (s === 0) all = false;

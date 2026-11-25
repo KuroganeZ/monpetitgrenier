@@ -27,62 +27,74 @@
     {
       "id": "theme-1",
       "titre": "Mise en place",
-      "module": "base"
+      "module": "base",
+      "groupe": "bases"
     },
     {
       "id": "theme-2",
       "titre": "But du jeu",
-      "module": "base"
+      "module": "base",
+      "groupe": "bases"
     },
     {
       "id": "theme-3",
       "titre": "Déroulement du tour",
-      "module": "base"
+      "module": "base",
+      "groupe": "bases"
     },
     {
       "id": "theme-4",
       "titre": "Actions stratégiques",
-      "module": "base"
+      "module": "base",
+      "groupe": "mecaniques"
     },
     {
       "id": "theme-5",
       "titre": "Actions tactiques",
-      "module": "base"
+      "module": "base",
+      "groupe": "mecaniques"
     },
     {
       "id": "theme-6",
       "titre": "Combat spatial",
-      "module": "base"
+      "module": "base",
+      "groupe": "opposition"
     },
     {
       "id": "theme-7",
       "titre": "Combat terrestre",
-      "module": "base"
+      "module": "base",
+      "groupe": "opposition"
     },
     {
       "id": "theme-8",
       "titre": "Ressources et influence",
-      "module": "base"
+      "module": "base",
+      "groupe": "mecaniques"
     },
     {
       "id": "theme-9",
       "titre": "Cartes action",
-      "module": "base"
+      "module": "base",
+      "groupe": "mecaniques"
     },
     {
       "id": "theme-10",
       "titre": "Objectifs et points",
-      "module": "base"
+      "module": "base",
+      "groupe": "fin-aides"
     },
     {
       "id": "theme-11",
       "titre": "Fin de partie",
-      "module": "base"
+      "module": "base",
+      "groupe": "fin-aides"
     },
     {
       "id": "theme-12",
       "titre": "Variantes",
-      "module": "base"
+      "module": "base",
+      "groupe": "extensions"
     },
     {
       "id": "camp-1",
@@ -161,7 +173,8 @@
       "titre": "Les factions jouables",
       "module": "base",
       "profils": true,
-      "description": "Même tour, pouvoirs différents."
+      "description": "Même tour, pouvoirs différents.",
+      "groupe": "roles"
     }
   ],
   "parcoursDecouverte": [
@@ -635,6 +648,18 @@
       ]
     },
     {
+      "id": "profils-regles-communes",
+      "titre": "Règles communes aux factions",
+      "cat": "profils",
+      "accroche": "Ce que toutes les factions partagent.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Chaque faction suit le même tour de jeu."
+        }
+      ]
+    },
+    {
       "id": "profil-arborec",
       "titre": "Arborec",
       "cat": "profils",
@@ -958,6 +983,28 @@
         }
       ],
       "origine": "Codex"
+    }
+  ],
+  "pointsAVerifier": [
+    {
+      "id": "pv-commandement",
+      "titre": "Jetons de commandement",
+      "texte": "Le livret ne dit pas si la limite s'applique avant ou après le pouvoir de faction.",
+      "fiches": [
+        "profil-arborec",
+        "profil-barony-of-letnev",
+        "profil-clan-of-saar",
+        "profil-embers-of-muaat",
+        "profil-nomad"
+      ]
+    },
+    {
+      "id": "pv-nomad",
+      "titre": "Flagship du Nomad",
+      "texte": "Vérifier le coût du vaisseau amiral.",
+      "fiches": [
+        "profil-nomad"
+      ]
     }
   ]
 }

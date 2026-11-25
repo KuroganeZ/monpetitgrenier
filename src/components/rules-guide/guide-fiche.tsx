@@ -11,14 +11,16 @@
 // une barre Précédent / Suivant toujours visible en bas de l'écran.
 
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, BookMarked, HelpCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookMarked } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { discoveryPosition, moduleOfFiche } from "@/lib/rules-guide/navigation";
+import { fichePoints } from "@/lib/rules-guide/profils";
 import type { GuideFiche, RulesGuide } from "@/lib/validation/rules-guide";
 import { GuideBlocks } from "./guide-content";
 import { ficheHref, themeHref, type FicheTab, type GuideLinks } from "./guide-links";
 import { OriginPill } from "./guide-origin";
+import { GuidePointNote } from "./guide-point";
 
 type Props = {
   guide: RulesGuide;
@@ -42,10 +44,9 @@ export function GuideFicheView({ guide, fiche, links, inParcours, tab, hasBottom
   const position = inParcours ? discoveryPosition(guide, fiche.id) : null;
   const sourceOf = (id: string) => guide.sources.find((s) => s.id === id);
   // Les points à vérifier qui concernent la fiche : ceux qu'elle cite
-  // (fiche.pv) et ceux qui la citent (point.fiches).
-  const points = guide.pointsAVerifier.filter(
-    (p) => fiche.pv.includes(p.id) || p.fiches.includes(fiche.id),
-  );
+  // (fiche.pv) et ceux qui la citent (point.fiches). Un point lié à plus de
+  // 4 fiches s'affiche une fois en tête de catégorie, pas ici.
+  const points = fichePoints(guide, fiche);
 
   // Les exemples du détail ont leur onglet ; le reste du détail, le sien.
   const examples = fiche.detail.filter((b) => b.t === "ex");
@@ -131,18 +132,7 @@ export function GuideFicheView({ guide, fiche, links, inParcours, tab, hasBottom
       </section>
 
       {points.map((p) => (
-        <div
-          key={p.id}
-          role="note"
-          className="flex gap-2 rounded-lg border border-dashed border-mustard-400 p-3 text-sm"
-        >
-          <HelpCircle className="mt-0.5 size-4 shrink-0 text-mustard-700" aria-hidden />
-          <p>
-            <strong>Point à vérifier — {p.titre}. </strong>
-            {p.texte}
-            {p.impact ? <span className="mt-1 block text-muted-foreground">{p.impact}</span> : null}
-          </p>
-        </div>
+        <GuidePointNote key={p.id} point={p} />
       ))}
 
       {fiche.liens.length > 0 ? (

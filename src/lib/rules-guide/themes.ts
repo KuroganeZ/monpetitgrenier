@@ -6,7 +6,15 @@
 // la couleur dans une palette, à tour de rôle. Les guides déjà importés
 // s'affichent donc sans rien changer.
 
-import { INLINE_LINK_RE, blockTexts, type GuideIcon, type RulesGuide } from "@/lib/validation/rules-guide";
+import {
+  GUIDE_GROUPS,
+  INLINE_LINK_RE,
+  blockTexts,
+  type GuideGroup,
+  type GuideIcon,
+  type RulesGuide,
+} from "@/lib/validation/rules-guide";
+import { profileCount } from "./profils";
 import { fold } from "./search";
 
 const DEFAULT_MODULE = "base";
@@ -20,6 +28,10 @@ export type GuideTile = {
   icon: GuideIcon;
   color: TileColor;
   fiches: number;
+  /** Nombre de profils (catégorie de profils), sinon null. */
+  profils: number | null;
+  /** Grand thème de la catégorie (jamais sur une faction). */
+  groupe: GuideGroup | null;
   /** Titre du module quand ce n'est pas le jeu de base (« Rivière »). */
   module: string | null;
 };
@@ -34,6 +46,19 @@ const THEME_PALETTE: TileColor[] = [
   { bg: "#a0624a", fg: "#fffdf8" },
   { bg: "#efe5d3", fg: "#2a211b" },
 ];
+
+/**
+ * Les grands thèmes : libellé et couleur de tuile. La couleur du groupe
+ * l'emporte sur `couleur`, pour que la légende dise toujours vrai.
+ */
+export const GROUP_INFO: Record<GuideGroup, { label: string; bg: string }> = {
+  bases: { label: "Bases de la partie", bg: "#2a211b" },
+  mecaniques: { label: "Mécaniques et règles", bg: "#267a75" },
+  roles: { label: "Rôles", bg: "#b8402f" },
+  opposition: { label: "Opposition et défis", bg: "#a0624a" },
+  extensions: { label: "Extensions, options et modes", bg: "#f3cd73" },
+  "fin-aides": { label: "Fin, aides et conseils", bg: "#efe5d3" },
+};
 
 /** Les factions : des teintes bien distinctes (liseré de couleur). */
 const FACTION_PALETTE = [
@@ -104,7 +129,10 @@ export function guideTiles(guide: RulesGuide): { themes: GuideTile[]; factions: 
     if (count === 0) continue;
     const isFaction = cat.faction === true;
     const list = isFaction ? factions : themes;
-    const color: TileColor = cat.couleur
+    const groupe = !isFaction && cat.groupe ? cat.groupe : null;
+    const color: TileColor = groupe
+      ? { bg: GROUP_INFO[groupe].bg, fg: readableOn(GROUP_INFO[groupe].bg) }
+      : cat.couleur
       ? { bg: cat.couleur, fg: readableOn(cat.couleur) }
       : isFaction
         ? (() => {
@@ -119,10 +147,35 @@ export function guideTiles(guide: RulesGuide): { themes: GuideTile[]; factions: 
       icon: cat.icone ?? guessIcon(cat.id, cat.titre, isFaction),
       color,
       fiches: count,
+      profils: profileCount(guide, cat.id),
+      groupe,
       module: (cat.module ?? DEFAULT_MODULE) === mainModule ? null : moduleTitle(cat.module),
     });
   }
   return { themes, factions };
+}
+
+export type ThemeSection = {
+  /** null : les catégories sans groupe d'un guide qui en utilise. */
+  groupe: GuideGroup | null;
+  label: string;
+  tiles: GuideTile[];
+};
+
+/**
+ * Les thèmes en sections, une par grand thème présent, dans l'ordre de
+ * GUIDE_GROUPS ; les catégories sans groupe à la fin (« Autres règles »).
+ * null si aucune catégorie n'a de groupe : l'accueil reste une grille.
+ */
+export function themeSections(themes: GuideTile[]): ThemeSection[] | null {
+  if (!themes.some((t) => t.groupe)) return null;
+  const sections: ThemeSection[] = GUIDE_GROUPS.map((g) => ({
+    groupe: g,
+    label: GROUP_INFO[g].label,
+    tiles: themes.filter((t) => t.groupe === g),
+  }));
+  sections.push({ groupe: null, label: "Autres règles", tiles: themes.filter((t) => !t.groupe) });
+  return sections.filter((s) => s.tiles.length > 0);
 }
 
 /**

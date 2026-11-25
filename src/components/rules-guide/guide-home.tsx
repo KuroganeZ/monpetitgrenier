@@ -1,7 +1,8 @@
 // Les pages d'entrée d'un guide des règles :
 //   - GuideHome, le sommaire « boîte de jeu » : on trouve une règle à
-//     l'œil — une tuile colorée par thème, une carte par faction, les
-//     règles clés — et un accès « Apprendre le jeu » ;
+//     l'œil — une tuile colorée par thème (rangées en grands thèmes quand
+//     le guide donne `groupe`), une carte par faction, les règles clés —
+//     et un accès « Apprendre le jeu » ;
 //   - GuideTheme, les fiches d'un thème ;
 //   - GuideLearn, « Apprendre » : le chemin de Griotte, puis le jeu en bref.
 // Les couleurs et icônes viennent de lib/rules-guide/themes.ts.
@@ -9,13 +10,22 @@
 import Link from "next/link";
 import { ArrowLeft, ChevronRight, Compass } from "lucide-react";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
-import { guideTiles, keyFiches, type GuideTile } from "@/lib/rules-guide/themes";
+import {
+  GROUP_INFO,
+  guideTiles,
+  keyFiches,
+  themeSections,
+  type GuideTile,
+  type ThemeSection,
+} from "@/lib/rules-guide/themes";
+import { categoryPoints, splitProfiles } from "@/lib/rules-guide/profils";
 import { learningPath } from "@/lib/rules-guide/path";
 import { cn } from "@/lib/utils";
 import { GuideChemin, type CheminChapter } from "./guide-chemin";
 import { GuideText } from "./guide-content";
 import { GuideFicheList, type FicheItem } from "./guide-fiche-list";
 import { GuideIcon } from "./guide-icon";
+import { GuidePointNote } from "./guide-point";
 import { chapterHref, ficheHref, themeHref, type GuideLinks } from "./guide-links";
 
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
@@ -28,6 +38,9 @@ export function GuideHome({ guide, links }: { guide: RulesGuide; links: GuideLin
   const { themes, factions } = guideTiles(guide);
   const keys = keyFiches(guide);
   const extensions = new Set(factions.map((f) => f.module).filter(Boolean)).size;
+  // Grands thèmes (champ `groupe`) : une section par thème. Sinon, la grille.
+  const sections = themeSections(themes);
+  const factionWord = sections ? "camp" : "faction";
 
   return (
     <div className="flex flex-col gap-7">
@@ -49,23 +62,38 @@ export function GuideHome({ guide, links }: { guide: RulesGuide; links: GuideLin
         <h2 id="h-themes" className="font-heading text-lg font-bold text-muted-foreground">
           Les thèmes
         </h2>
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {themes.map((tile) => (
-            <li key={tile.id}>
-              <ThemeTile tile={tile} href={themeHref(links, tile.id)} />
-            </li>
-          ))}
-        </ul>
+        {sections ? (
+          <>
+            <ColorLegend sections={sections} />
+            {sections.map((s) => {
+              const key = s.groupe ?? "autres";
+              return (
+                <section key={key} aria-labelledby={`h-groupe-${key}`} className="flex flex-col gap-2">
+                  <h3
+                    id={`h-groupe-${key}`}
+                    className="flex items-center gap-2 text-sm font-bold tracking-wide text-muted-foreground uppercase"
+                  >
+                    {s.groupe ? <Swatch color={GROUP_INFO[s.groupe].bg} /> : null}
+                    {s.label}
+                  </h3>
+                  <TileGrid tiles={s.tiles} links={links} />
+                </section>
+              );
+            })}
+          </>
+        ) : (
+          <TileGrid tiles={themes} links={links} />
+        )}
       </section>
 
       {factions.length > 0 ? (
         <section aria-labelledby="h-factions" className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between gap-2">
             <h2 id="h-factions" className="font-heading text-lg font-bold text-muted-foreground">
-              Les factions
+              {sections ? "Les camps" : "Les factions"}
             </h2>
             <span className="text-xs text-muted-foreground">
-              {plural(factions.length, "faction")}
+              {plural(factions.length, factionWord)}
               {extensions > 0 ? ` · ${plural(extensions, "extension")}` : null}
             </span>
           </div>
@@ -122,6 +150,54 @@ export function GuideHome({ guide, links }: { guide: RulesGuide; links: GuideLin
   );
 }
 
+function TileGrid({ tiles, links }: { tiles: GuideTile[]; links: GuideLinks }) {
+  return (
+    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {tiles.map((tile) => (
+        <li key={tile.id}>
+          <ThemeTile tile={tile} href={themeHref(links, tile.id)} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** La pastille de couleur d'un grand thème (bordée : le crème se voit). */
+function Swatch({ color }: { color: string }) {
+  return (
+    <span
+      aria-hidden
+      className="size-3.5 shrink-0 rounded-[4px] border border-foreground/20"
+      style={{ backgroundColor: color }}
+    />
+  );
+}
+
+/** « Que veulent dire les couleurs ? » : les grands thèmes présents. */
+function ColorLegend({ sections }: { sections: ThemeSection[] }) {
+  return (
+    <details className="group text-sm">
+      <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-3.5 transition group-open:rotate-90" aria-hidden />
+        Que veulent dire les couleurs ?
+      </summary>
+      <ul className="mt-1 flex flex-col gap-1.5 rounded-xl bg-card p-3 shadow-paper">
+        {sections.map((s) =>
+          s.groupe ? (
+            <li key={s.groupe} className="flex items-center gap-2">
+              <Swatch color={GROUP_INFO[s.groupe].bg} />
+              {s.label}
+            </li>
+          ) : null,
+        )}
+        <li className="text-xs text-muted-foreground">
+          Les camps ont chacun leur couleur, sur le liseré de leur carte.
+        </li>
+      </ul>
+    </details>
+  );
+}
+
 function ThemeTile({ tile, href }: { tile: GuideTile; href: string }) {
   return (
     <Link
@@ -133,7 +209,7 @@ function ThemeTile({ tile, href }: { tile: GuideTile; href: string }) {
       <span className="flex flex-col gap-0.5">
         <span className="font-heading text-lg leading-none font-extrabold">{tile.titre}</span>
         <span className="line-clamp-2 text-xs opacity-80">
-          {plural(tile.fiches, "fiche")}
+          {tile.profils != null ? plural(tile.profils, "profil") : plural(tile.fiches, "fiche")}
           {tile.module ? ` · ${tile.module}` : null}
         </span>
       </span>
@@ -174,9 +250,13 @@ export function GuideTheme({
   const fiches = guide.fiches.filter((f) => f.cat === catId);
   if (!tile || !category) return null;
 
-  // Catégorie de profils : la première fiche (la synthèse) est épinglée,
-  // les profils en grille. Sinon, la liste.
+  // Catégorie de profils : la synthèse épinglée, les règles communes (sans
+  // origine) dessous, les profils en grille (lib/rules-guide/profils.ts).
+  // Sinon, la liste.
   const profiles = category.profils === true;
+  const split = profiles ? splitProfiles(fiches) : null;
+  // Les points à vérifier communs à beaucoup de fiches : une fois, ici.
+  const shared = categoryPoints(guide, catId);
   const toItem = (f: (typeof fiches)[number]): FicheItem => ({
     id: f.id,
     titre: f.titre,
@@ -184,8 +264,9 @@ export function GuideTheme({
     origine: f.origine ?? null,
     href: ficheHref(links, f.id),
   });
-  const pinned = profiles && fiches.length > 1 ? toItem(fiches[0]!) : null;
-  const items = (pinned ? fiches.slice(1) : fiches).map(toItem);
+  const pinned = split?.pinned ? toItem(split.pinned) : null;
+  const others = (split?.others ?? []).map(toItem);
+  const items = (split ? split.profiles : fiches).map(toItem);
 
   return (
     <div className="flex flex-col gap-4">
@@ -206,15 +287,22 @@ export function GuideTheme({
         <div className="min-w-0">
           <h2 className="font-heading text-2xl leading-none font-extrabold">{tile.titre}</h2>
           <p className="mt-1 text-sm opacity-85">
-            {tile.description ?? plural(fiches.length, "fiche")}
+            {profiles
+              ? [tile.description, plural(items.length, "profil")].filter(Boolean).join(" · ")
+              : (tile.description ?? plural(fiches.length, "fiche"))}
             {tile.module ? ` · ${tile.module}` : null}
           </p>
         </div>
       </header>
+      {shared.map((p) => (
+        <GuidePointNote key={p.id} point={p} shared />
+      ))}
       <GuideFicheList
         items={items}
         layout={profiles ? "grid" : "list"}
         pinned={pinned}
+        others={others}
+        unit={profiles ? "profil" : "fiche"}
         filter={profiles || items.length >= FILTER_FROM}
       />
     </div>

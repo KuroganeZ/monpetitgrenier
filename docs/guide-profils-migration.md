@@ -22,6 +22,27 @@ défilent de côté sur deux rangées ; à partir de la tablette, la grille
 entière. Les catégories ordinaires ont le même filtre local à partir de
 six fiches.
 
+## Grands thèmes et grille de profils (novembre 2026)
+
+| Champ | Où | Valeur | Effet |
+| --- | --- | --- | --- |
+| `"groupe"` | catégorie | `bases`, `mecaniques`, `roles`, `opposition`, `extensions`, `fin-aides` | L'accueil range les tuiles en sections (« Bases de la partie », « Mécaniques et règles », « Rôles », « Opposition et défis », « Extensions, options et modes », « Fin, aides et conseils »), avec une légende repliable. La couleur de la tuile vient du groupe et l'emporte sur `couleur`. Ignoré sur une catégorie `faction` (section « Les camps »). |
+
+- Sans aucun `groupe` : l'accueil reste la grille d'avant. Si certaines
+  catégories en ont et d'autres non, celles sans groupe vont dans une
+  dernière section « Autres règles ».
+- Catégorie de profils : la synthèse (première fiche) est épinglée ; les
+  fiches **sans** `origine` sont des règles communes, listées dessous ;
+  seules les fiches avec `origine` sont des profils. Leur nombre est le
+  même partout (tuile, en-tête « N profils », filtre, pastilles).
+- Dès deux origines : pastilles de filtre cumulables (avec le texte
+  aussi) et sections par origine, repliées au départ au-delà de 12 cartes.
+- Cartes : titre et accroche sur deux lignes au plus.
+- Un point à vérifier lié à plus de 4 fiches (ses `fiches` plus les
+  fiches qui le citent dans `pv`) ne s'affiche plus dans chaque fiche,
+  mais une fois en tête de chaque catégorie concernée. Logique dans
+  `src/lib/rules-guide/profils.ts`.
+
 ## Base de données
 
 Aucune migration. Le guide est stocké tel quel dans la colonne JSON

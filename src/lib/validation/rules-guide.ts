@@ -124,6 +124,17 @@ export const GUIDE_ICONS = [
 export const guideIconSchema = z.enum(GUIDE_ICONS);
 export type GuideIcon = z.infer<typeof guideIconSchema>;
 
+/** Les grands thèmes de l'accueil, dans leur ordre d'affichage. */
+export const GUIDE_GROUPS = [
+  "bases",
+  "mecaniques",
+  "roles",
+  "opposition",
+  "extensions",
+  "fin-aides",
+] as const;
+export type GuideGroup = (typeof GUIDE_GROUPS)[number];
+
 /** Statut d'un guide : seul le propriétaire le passe à « valide », après relecture. */
 export const guideStatutSchema = z.enum(["brouillon", "valide"]);
 export type GuideStatut = z.infer<typeof guideStatutSchema>;
@@ -191,6 +202,12 @@ const guideShapeSchema = z
             .regex(/^#[0-9a-fA-F]{6}$/, "Couleur attendue au format #rrggbb")
             .optional(),
           icone: guideIconSchema.optional(),
+          /**
+           * Grand thème de l'accueil (« Bases de la partie »…). Donne la
+           * section et la couleur de la tuile (lib/rules-guide/themes.ts).
+           * Ignoré sur une faction : les camps ont leur propre section.
+           */
+          groupe: z.enum(GUIDE_GROUPS).optional(),
           /** Catégorie d'une faction ou d'un personnage jouable. */
           faction: z.boolean().optional(),
           /**

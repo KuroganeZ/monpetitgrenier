@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import example from "../../../e2e/fixtures/guide-exemple.json";
 import { rulesGuideSchema, type RulesGuide } from "@/lib/validation/rules-guide";
-import { guideTiles, keyFiches, readableOn } from "./themes";
+import { GROUP_INFO, guideTiles, keyFiches, readableOn, themeSections } from "./themes";
 
 const guide: RulesGuide = rulesGuideSchema.parse(example);
 const withCategories = (categories: unknown[]) =>
@@ -96,6 +96,51 @@ describe("guideTiles", () => {
     expect(bad({ couleur: "rouge" })).toBe(false);
     expect(bad({ icone: "licorne" })).toBe(false);
     expect(bad({ couleur: "#A1b2C3", icone: "des", faction: true })).toBe(true);
+  });
+});
+
+describe("grands thèmes (groupe)", () => {
+  it("sans groupe : pas de sections, l'accueil reste une grille", () => {
+    expect(themeSections(guideTiles(guide).themes)).toBeNull();
+  });
+
+  it("une section par groupe présent, dans l'ordre fixe, puis « Autres règles »", () => {
+    const g = withCategories([
+      { id: "bases", titre: "Notions", groupe: "fin-aides" },
+      { id: "actions", titre: "Actions", groupe: "bases" },
+    ]);
+    const extra = rulesGuideSchema.parse({
+      ...structuredClone(example),
+      categories: [...g.categories, { id: "divers", titre: "Divers" }],
+      fiches: [...structuredClone(example).fiches, { ...example.fiches[0], id: "divers-1", cat: "divers" }],
+    });
+    const sections = themeSections(guideTiles(extra).themes)!;
+    expect(sections.map((s) => [s.groupe, s.label, s.tiles.map((t) => t.id)])).toEqual([
+      ["bases", "Bases de la partie", ["actions"]],
+      ["fin-aides", "Fin, aides et conseils", ["bases"]],
+      [null, "Autres règles", ["divers"]],
+    ]);
+  });
+
+  it("la couleur vient du groupe, même si `couleur` est donnée", () => {
+    const g = withCategories([
+      { id: "bases", titre: "Notions", groupe: "mecaniques", couleur: "#123456" },
+      { id: "actions", titre: "Actions", groupe: "extensions" },
+    ]);
+    const [a, b] = guideTiles(g).themes;
+    expect(a.color).toEqual({ bg: GROUP_INFO.mecaniques.bg, fg: "#fffdf8" });
+    // Moutarde : texte foncé.
+    expect(b.color).toEqual({ bg: "#f3cd73", fg: "#2a211b" });
+  });
+
+  it("ignore le groupe d'une faction : elle reste dans les camps", () => {
+    const g = withCategories([
+      { id: "bases", titre: "Notions", groupe: "bases" },
+      { id: "actions", titre: "Marquise", faction: true, groupe: "roles", couleur: "#d9772b" },
+    ]);
+    const { themes, factions } = guideTiles(g);
+    expect(factions[0]).toMatchObject({ groupe: null, color: { bg: "#d9772b" } });
+    expect(themeSections(themes)!.map((s) => s.groupe)).toEqual(["bases"]);
   });
 });
 

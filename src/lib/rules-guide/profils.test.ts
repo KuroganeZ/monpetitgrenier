@@ -10,6 +10,15 @@ import big from "../../../e2e/fixtures/guide-profils.json";
 import { ORIGINE_MAX, rulesGuideSchema, type RulesGuide } from "@/lib/validation/rules-guide";
 import { formatGuideIssues } from "./import-errors";
 import { ficheOrigins } from "./navigation";
+import {
+  categoryPoints,
+  fichePoints,
+  isWidePoint,
+  originGroups,
+  pointFiches,
+  profileCount,
+  splitProfiles,
+} from "./profils";
 import { searchGuide } from "./search";
 import { guideTiles } from "./themes";
 
@@ -44,7 +53,9 @@ describe("gros guide de profils", () => {
     // 12 thèmes + la catégorie de profils, qui reste une tuile ordinaire.
     expect(themes).toHaveLength(13);
     const profils = themes.find((t) => t.id === "profils");
-    expect(profils?.fiches).toBe(26);
+    // Synthèse + règles communes + 25 profils ; la tuile compte les profils.
+    expect(profils?.fiches).toBe(27);
+    expect(profils?.profils).toBe(25);
     expect(parsed.categories.find((c) => c.id === "profils")?.profils).toBe(true);
   });
 
@@ -63,7 +74,81 @@ describe("gros guide de profils", () => {
   });
 });
 
+describe("grille de profils", () => {
+  const fichesOf = (cat: string) => parsed.fiches.filter((f) => f.cat === cat);
+
+  it("épingle la synthèse, met à part les fiches sans origine, compte les profils", () => {
+    const split = splitProfiles(fichesOf("profils"));
+    expect(split.pinned?.id).toBe("profils-synthese");
+    expect(split.others.map((f) => f.id)).toEqual(["profils-regles-communes"]);
+    expect(split.profiles).toHaveLength(25);
+    // Le compte de l'en-tête et de la tuile est celui des pastilles.
+    const sum = originGroups(split.profiles.map((f) => ({ origine: f.origine ?? null })))
+      .map((o) => o.count)
+      .reduce((a, b) => a + b, 0);
+    expect(profileCount(parsed, "profils")).toBe(25);
+    expect(sum).toBe(25);
+  });
+
+  it("range les origines dans l'ordre du premier apparu, casse et accents ignorés", () => {
+    expect(
+      originGroups([
+        { origine: "Jeu de base" },
+        { origine: "Codex" },
+        { origine: "jeu de BASE" },
+        { origine: null },
+        { origine: "Codéx" },
+      ]),
+    ).toEqual([
+      { origine: "Jeu de base", count: 2 },
+      { origine: "Codex", count: 2 },
+    ]);
+  });
+
+  it("n'est pas une catégorie de profils : pas de compte", () => {
+    expect(profileCount(parsed, "theme-1")).toBeNull();
+  });
+});
+
+describe("points à vérifier partagés", () => {
+  const fiche = (id: string) => parsed.fiches.find((f) => f.id === id)!;
+
+  it("un point lié à plus de 4 fiches ne s'affiche pas dans chaque fiche", () => {
+    expect(isWidePoint(parsed, "pv-commandement")).toBe(true);
+    expect(isWidePoint(parsed, "pv-nomad")).toBe(false);
+    expect(fichePoints(parsed, fiche("profil-nomad")).map((p) => p.id)).toEqual(["pv-nomad"]);
+    expect(fichePoints(parsed, fiche("profil-arborec"))).toEqual([]);
+  });
+
+  it("il s'affiche une fois en tête de la catégorie concernée, pas ailleurs", () => {
+    expect(categoryPoints(parsed, "profils").map((p) => p.id)).toEqual(["pv-commandement"]);
+    expect(categoryPoints(parsed, "theme-1")).toEqual([]);
+  });
+
+  it("compte aussi les fiches qui citent le point (fiche.pv)", () => {
+    const g = rulesGuideSchema.parse({
+      ...cloneBig(),
+      pointsAVerifier: [{ id: "pv-x", titre: "X", texte: "Y", fiches: ["profil-arborec"] }],
+      fiches: cloneBig().fiches.map((f, i) =>
+        i >= 5 && i < 9 ? { ...f, pv: ["pv-x"] } : f,
+      ),
+    });
+    expect(pointFiches(g, "pv-x").size).toBe(5);
+    expect(isWidePoint(g, "pv-x")).toBe(true);
+  });
+});
+
 describe("erreurs des nouveaux champs", () => {
+  it("refuse un groupe inconnu, en listant les valeurs possibles", () => {
+    const bad = cloneBig();
+    (bad.categories.find((c) => c.id === "theme-1") as Record<string, unknown>).groupe = "base";
+    const lines = errorsOf(bad);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("Catégorie « theme-1 »");
+    expect(lines[0]).toContain("« groupe » doit valoir « bases » ou « mecaniques »");
+    expect(lines[0]).toContain("(trouvé : « base »)");
+  });
+
   it("refuse profils avec faction, avec un message clair", () => {
     const bad = cloneBig();
     const cat = bad.categories.find((c) => c.id === "camp-1")!;

@@ -87,7 +87,7 @@ export type LibraryFilterValues = {
   incomplete: boolean;
   /** Si true, masque les jeux dont parentGame != null (les extensions). */
   hideExtensions: boolean;
-  /** Mode d'affichage. "table" par défaut, "grid" pour les couvertures. */
+  /** Mode d'affichage. "grid" (couvertures) par défaut, "table" pour le tableau. */
   view: "grid" | "table";
   /** Ordre d'affichage. DEFAULT_LIBRARY_SORT (« note ») par défaut. */
   sort: LibrarySort;
@@ -138,9 +138,9 @@ function readStatusParam(
 }
 
 function readViewParam(v: string | string[] | undefined): "grid" | "table" {
-  // Le tableau par défaut : on y trie d'un clic sur une colonne, et il
-  // montre plus de jeux à la fois. Les couvertures restent à un toucher.
-  return v === "grid" ? "grid" : "table";
+  // Les couvertures par défaut : on reconnaît les boîtes d'un coup d'œil.
+  // Le tableau (tri par colonne, plus de jeux à la fois) reste à un toucher.
+  return v === "table" ? "table" : "grid";
 }
 
 /**
@@ -493,7 +493,7 @@ export function libraryHref(f: LibraryFilterValues): string {
   if (f.hideExtensions) sp.set("hideExt", "1");
   if (f.sort !== DEFAULT_LIBRARY_SORT) sp.set("sort", f.sort);
   if (f.reverse) sp.set("ordre", "inverse");
-  if (f.view !== "table") sp.set("view", f.view);
+  if (f.view !== "grid") sp.set("view", f.view);
   if (f.status !== "all") sp.set("status", f.status);
   const qs = sp.toString();
   return qs ? `/?${qs}` : "/";

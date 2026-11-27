@@ -91,7 +91,7 @@ describe("parseLibraryFilters", () => {
       knownOnly: false,
       incomplete: false,
       hideExtensions: false,
-      view: "table",
+      view: "grid",
       sort: "note",
       reverse: false,
       status: "all",
@@ -143,13 +143,15 @@ describe("parseLibraryFilters", () => {
     expect(parseLibraryFilters({ hideExt: "yes" }).hideExtensions).toBe(false);
   });
 
-  it("ouvre sur le tableau, la grille n'est qu'explicite", () => {
+  it("ouvre sur la grille, le tableau n'est qu'explicite", () => {
+    expect(parseLibraryFilters({}).view).toBe("grid");
     expect(parseLibraryFilters({ view: "grid" }).view).toBe("grid");
     expect(parseLibraryFilters({ view: "table" }).view).toBe("table");
-    expect(parseLibraryFilters({ view: "autre" }).view).toBe("table");
+    expect(parseLibraryFilters({ view: "autre" }).view).toBe("grid");
     expect(libraryHref(parseLibraryFilters({}))).toBe("/");
-    expect(libraryHref(parseLibraryFilters({ view: "grid" }))).toBe(
-      "/?view=grid",
+    expect(libraryHref(parseLibraryFilters({ view: "grid" }))).toBe("/");
+    expect(libraryHref(parseLibraryFilters({ view: "table" }))).toBe(
+      "/?view=table",
     );
   });
 

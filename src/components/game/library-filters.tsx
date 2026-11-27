@@ -347,8 +347,8 @@ export function LibraryFilters({
       apply("sort", next.sort === DEFAULT_LIBRARY_SORT ? null : next.sort);
       apply("ordre", null);
     }
-    // tableau = défaut → on omet le param ; la grille est explicite.
-    if ("view" in next) apply("view", next.view === "table" ? null : next.view);
+    // grille = défaut → on omet le param ; le tableau est explicite.
+    if ("view" in next) apply("view", next.view === "grid" ? null : next.view);
     if ("status" in next)
       apply("status", next.status === "all" ? null : next.status);
     const qs = sp.toString();

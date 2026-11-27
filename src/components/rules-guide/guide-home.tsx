@@ -152,7 +152,7 @@ export function GuideHome({ guide, links }: { guide: RulesGuide; links: GuideLin
 
 function TileGrid({ tiles, links }: { tiles: GuideTile[]; links: GuideLinks }) {
   return (
-    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
       {tiles.map((tile) => (
         <li key={tile.id}>
           <ThemeTile tile={tile} href={themeHref(links, tile.id)} />

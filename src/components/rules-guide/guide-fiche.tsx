@@ -62,7 +62,7 @@ export function GuideFicheView({ guide, fiche, links, inParcours, tab, hasBottom
     current === "detail" ? detail : current === "exemple" ? examples : fiche.essentiel;
 
   return (
-    <article className="flex flex-col gap-5">
+    <article className="flex max-w-3xl flex-col gap-5">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <Link
           href={

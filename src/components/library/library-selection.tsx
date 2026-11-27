@@ -275,7 +275,7 @@ export function LibrarySelection({
           aria-label="Actions sur la sélection"
           className="fixed inset-x-0 bottom-0 z-[60] border-t bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-lift backdrop-blur"
         >
-          <div className="mx-auto flex max-w-5xl gap-2 overflow-x-auto px-4 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 py-3 lg:px-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <ActionButton
               icon={Dices}
               label="Déjà joué"

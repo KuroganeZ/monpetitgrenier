@@ -50,9 +50,8 @@ test("déjà joué sans date, puis tableau aux colonnes choisies", async ({
   await expect(cover).toBeVisible();
   await expect(cover.getByText("Jamais sorti")).toHaveCount(0);
 
-  // Tableau, la vue par défaut : on ajoute « Dernière partie », on retire
-  // « Tags ».
-  await page.goto(`/?q=${encodeURIComponent(gameName)}`);
+  // Tableau : on ajoute « Dernière partie », on retire « Tags ».
+  await page.goto(`/?view=table&q=${encodeURIComponent(gameName)}`);
   await page.getByRole("button", { name: "Colonnes" }).click();
   await page.getByLabel("Dernière partie").check();
   await page.getByLabel("Tags").uncheck();

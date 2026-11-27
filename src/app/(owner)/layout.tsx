@@ -73,7 +73,7 @@ export default async function OwnerLayout({
           trait. À l'ordinateur, il porte la navigation et garde son
           bandeau. */}
       <header className="md:border-b md:bg-background">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 pt-3 md:py-3">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 pt-3 md:py-3 lg:px-8">
           <Link
             href="/"
             aria-label="Mon Petit Grenier — accueil"
@@ -183,7 +183,7 @@ export default async function OwnerLayout({
       <main
         id="contenu"
         tabIndex={-1}
-        className="mx-auto max-w-5xl px-4 pt-1 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none md:py-6"
+        className="mx-auto max-w-7xl px-4 pt-1 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none md:py-6 lg:px-8"
       >
         {/* Les jetons des amis, pour tous les avatars de l'app. */}
         <PlayerLooksProvider looks={looks}>{children}</PlayerLooksProvider>

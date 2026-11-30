@@ -12,7 +12,8 @@
 // plus qu'il est rare dans le guide : « scierie » désigne une fiche, alors
 // que « fonctionne » apparaît partout.
 
-import { blockTexts, type GuideBlock, type RulesGuide } from "@/lib/validation/rules-guide";
+import type { GuideBlock, RulesGuide } from "@/lib/validation/rules-guide";
+import { blockTexts } from "@/lib/validation/rules-guide-values";
 import { plainText } from "./inline";
 import { fold } from "./search";
 

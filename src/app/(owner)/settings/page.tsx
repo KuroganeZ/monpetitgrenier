@@ -49,6 +49,10 @@ import {
   seedDefaultGameTypesAction,
   updateGameTypeAction,
 } from "./actions";
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata: Metadata = { title: pageTitle("Paramètres") };
 
 /** Un titre de section, avec son ancre (/settings#bgg), puis ses cartes. */
 function Section({

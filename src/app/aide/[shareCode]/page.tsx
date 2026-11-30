@@ -3,7 +3,10 @@
 // d'auth. Le shareCode est un code aléatoire dédié (PlayerAid.shareCode) —
 // même pattern que /n/[shareCode].
 
+import { cache } from "react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { pageTitle } from "@/lib/page-title";
 import { getPlayerAidByShareCode } from "@/server/player-aid";
 import { isPlayerAidEmpty } from "@/lib/validation/player-aid";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -13,6 +16,14 @@ import { TableModeView } from "@/components/player-aid/table-mode-view";
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ shareCode: string }> };
+
+// Le même chargement sert au titre de l'onglet et à la page : une requête.
+const loadAid = cache(getPlayerAidByShareCode);
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const result = await loadAid((await params).shareCode);
+  return { title: pageTitle("Aide de jeu", result?.gameName) };
+}
 
 export default async function PublicPlayerAidPage({ params }: Props) {
   const { shareCode } = await params;
@@ -28,7 +39,7 @@ export default async function PublicPlayerAidPage({ params }: Props) {
   });
   if (!rl.allowed) return <RateLimited retryAfterMs={rl.retryAfterMs} />;
 
-  const result = await getPlayerAidByShareCode(shareCode);
+  const result = await loadAid(shareCode);
   if (!result || isPlayerAidEmpty(result.aid)) notFound();
 
   return (

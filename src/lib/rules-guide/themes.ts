@@ -6,14 +6,13 @@
 // la couleur dans une palette, à tour de rôle. Les guides déjà importés
 // s'affichent donc sans rien changer.
 
+import type { GuideIcon, RulesGuide } from "@/lib/validation/rules-guide";
 import {
   GUIDE_GROUPS,
   INLINE_LINK_RE,
   blockTexts,
   type GuideGroup,
-  type GuideIcon,
-  type RulesGuide,
-} from "@/lib/validation/rules-guide";
+} from "@/lib/validation/rules-guide-values";
 import { profileCount } from "./profils";
 import { fold } from "./search";
 

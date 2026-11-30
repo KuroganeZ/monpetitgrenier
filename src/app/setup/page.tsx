@@ -6,6 +6,10 @@
 import { redirect } from "next/navigation";
 import { hasOwner } from "@/server/owner";
 import { SetupForm } from "./setup-form";
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata: Metadata = { title: pageTitle("Création du compte") };
 
 export const dynamic = "force-dynamic";
 

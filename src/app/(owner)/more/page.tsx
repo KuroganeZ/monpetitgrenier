@@ -20,6 +20,10 @@ import {
 } from "lucide-react";
 import { signOut } from "@/auth";
 import { Button } from "@/components/ui/button";
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata: Metadata = { title: pageTitle("Plus") };
 
 const LINKS = [
   { href: "/listes", label: "Mes listes", icon: ListChecks },

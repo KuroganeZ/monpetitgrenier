@@ -13,6 +13,10 @@ import { formatNightDate, formatPlayDate } from "@/lib/format-date";
 import { dayOfMonth, groupPlaysByMonth } from "@/lib/play-journal";
 import { cn } from "@/lib/utils";
 import { getRecentPlaySessions, getTopPlayedGames } from "@/server/history";
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata: Metadata = { title: pageTitle("Historique") };
 
 /** Les dernières parties du journal : quelques mois de soirées. */
 const JOURNAL_PLAYS = 120;
@@ -137,10 +141,12 @@ export default async function HistoryPage() {
                                 ? `/nights/${p.nightId}`
                                 : `/library/${p.gameId}`
                             }
-                            aria-label={`${p.gameName}, ${when}`}
                             title={`${p.gameName} · ${when}`}
                             className="relative block aspect-square overflow-hidden rounded-md bg-muted shadow-box ring-1 ring-foreground/10 transition motion-safe:active:scale-95 md:hover:ring-2 md:hover:ring-mustard-500"
                           >
+                            {/* Le nom lu : en texte (pas en aria-label), la
+                                vignette et le jour n'étant que décoratifs. */}
+                            <span className="sr-only">{`${p.gameName}, ${when}`}</span>
                             {(p.imageUrl ?? p.thumbnailUrl) ? (
                               <GameImage
                                 imageUrl={p.imageUrl}

@@ -3,7 +3,7 @@
 
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Dices } from "lucide-react";
+import { Mascot } from "@/components/shared/mascot";
 
 export const metadata: Metadata = {
   // Un lien partagé entre amis : pas dans les moteurs de recherche.
@@ -16,7 +16,7 @@ export default function GiftListLayout({ children }: { children: ReactNode }) {
       <header>
         <div className="mx-auto flex max-w-3xl items-center px-4 pt-3 pb-1">
           <span className="inline-flex items-center gap-2 font-heading text-xl leading-none font-extrabold tracking-wide text-primary [font-stretch:62.5%]">
-            <Dices className="size-5" />
+            <Mascot mood="joie" size={34} className="-my-2" />
             Mon Petit Grenier
           </span>
         </div>

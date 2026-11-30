@@ -80,32 +80,36 @@ export default async function RetroPage({ params }: Props) {
         </div>
       </header>
 
-      {cards.length === 0 ? (
-        <section className="flex h-dvh items-center justify-center px-4 pt-14">
-          <div className="w-full max-w-md">
-            <EmptyState
-              icon={CalendarX2}
-              title={`Rien à raconter sur ${year}`}
-              description="Aucune partie au journal ni aucune soirée cette année-là. Note tes parties : elles rempliront la prochaine rétro."
-              action={
-                <Link href="/" className={buttonVariants({ variant: "outline" })}>
-                  Retour à la ludothèque
-                </Link>
-              }
-            />
-          </div>
-        </section>
-      ) : (
-        // Une carte à la fois, comme une histoire (RetroStory).
-        <RetroStory
-          year={year}
-          cards={cards.map((card, i) => ({
-            id: card.id,
-            summary: card.summary,
-            node: <RetroCardView card={card} year={year} index={i} total={cards.length} />,
-          }))}
-        />
-      )}
+      {/* Le contenu principal : les lecteurs d'écran y sautent
+          directement, par-dessus l'en-tête. */}
+      <main>
+        {cards.length === 0 ? (
+          <section className="flex h-dvh items-center justify-center px-4 pt-14">
+            <div className="w-full max-w-md">
+              <EmptyState
+                icon={CalendarX2}
+                title={`Rien à raconter sur ${year}`}
+                description="Aucune partie au journal ni aucune soirée cette année-là. Note tes parties : elles rempliront la prochaine rétro."
+                action={
+                  <Link href="/" className={buttonVariants({ variant: "outline" })}>
+                    Retour à la ludothèque
+                  </Link>
+                }
+              />
+            </div>
+          </section>
+        ) : (
+          // Une carte à la fois, comme une histoire (RetroStory).
+          <RetroStory
+            year={year}
+            cards={cards.map((card, i) => ({
+              id: card.id,
+              summary: card.summary,
+              node: <RetroCardView card={card} year={year} index={i} total={cards.length} />,
+            }))}
+          />
+        )}
+      </main>
     </div>
   );
 }

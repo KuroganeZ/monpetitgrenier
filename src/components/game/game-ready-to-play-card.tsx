@@ -21,8 +21,8 @@ type Props = {
   setupHref: string | null;
   /** Première vidéo de règles (YouTube), ou null. */
   videoUrl: string | null;
-  /** L'onglet « Règles » : livrets, guide complet, vidéos. */
-  rulesHref: string;
+  /** L'onglet « Règles » : livrets, guide complet, vidéos. null : on y est déjà. */
+  rulesHref: string | null;
 };
 
 export function GameReadyToPlayCard({
@@ -43,9 +43,11 @@ export function GameReadyToPlayCard({
         <p className="text-sm text-muted-foreground">
           {explainMinutes != null ? `Règles expliquées en ~${explainMinutes} min. ` : null}
           {setupHref ? "Sors la boîte, on commence par la mise en place." : "La vidéo explique tout en quelques minutes."}{" "}
-          <Link href={rulesHref} scroll={false} className="underline underline-offset-2 hover:text-foreground">
-            Toutes les règles
-          </Link>
+          {rulesHref ? (
+            <Link href={rulesHref} scroll={false} className="underline underline-offset-2 hover:text-foreground">
+              Toutes les règles
+            </Link>
+          ) : null}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">

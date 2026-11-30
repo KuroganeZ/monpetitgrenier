@@ -4,10 +4,13 @@
 import Link from "next/link";
 import { Mascot } from "@/components/shared/mascot";
 import { buttonVariants } from "@/components/ui/button";
+import { DocumentTitle } from "@/components/shared/document-title";
+import { pageTitle } from "@/lib/page-title";
 
 export default function NotFound() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-ground px-6 text-center">
+      <DocumentTitle title={pageTitle("Page introuvable")} />
       <Mascot mood="surprise" size={104} plate />
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">

@@ -28,7 +28,7 @@ import { GuideLexicon, GuideSearchResults, GuideSources } from "./guide-pages";
 import { cheminKey, makeGuideLinks, type FicheTab } from "./guide-links";
 
 export type GuideView =
-  | { kind: "home"; query: string }
+  | { kind: "home"; query: string; regler: boolean }
   | { kind: "fiche"; ficheId: string; parcours: boolean; tab: FicheTab }
   | { kind: "partie" }
   | { kind: "decouvrir" }
@@ -60,9 +60,13 @@ function first(v: string | string[] | undefined): string {
   return (Array.isArray(v) ? v[0] : v) ?? "";
 }
 
-/** Vue « sommaire » ou « résultats » selon ?q=. */
+/** Vue « sommaire » ou « résultats » selon ?q= ; ?regler=1 ouvre « Ta partie ». */
 export function homeView(sp: SearchParams): GuideView {
-  return { kind: "home", query: first(sp.q).trim().slice(0, 100) };
+  return {
+    kind: "home",
+    query: first(sp.q).trim().slice(0, 100),
+    regler: first(sp.regler) === "1",
+  };
 }
 
 export function ficheView(ficheId: string, sp: SearchParams): GuideView {
@@ -97,12 +101,10 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
   // guide (son chemin). Un guide sans rien à filtrer n'a pas de barre.
   const filterable = hasContextFilters(guide);
   const options = contextOptions(guide);
-  const context = filterable
-    ? parseContext(
-        (await cookies()).get(CONTEXT_COOKIE)?.value,
-        options,
-      )
-    : NO_CONTEXT;
+  const raw = filterable ? (await cookies()).get(CONTEXT_COOKIE)?.value : undefined;
+  const context = filterable ? parseContext(raw, options) : NO_CONTEXT;
+  // Pas de cookie : la partie n'a jamais été réglée, « Ta partie » s'ouvre.
+  const neverSet = filterable && raw === undefined;
 
   // Un chapitre du chemin : en plein écran, sans le cadre du guide.
   if (view.kind === "chapitre") {
@@ -139,7 +141,7 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
       content = view.query ? (
         <GuideSearchResults guide={guide} links={links} query={view.query} context={context} />
       ) : (
-        <GuideHome guide={guide} links={links} />
+        <GuideHome guide={guide} links={links} context={context} />
       );
       break;
     case "fiche": {
@@ -214,7 +216,13 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
       query={view.kind === "home" ? view.query : ""}
       contextBar={
         filterable ? (
-          <GuideContextBar base={frame.base} options={options} initial={context} />
+          <GuideContextBar
+            base={frame.base}
+            options={options}
+            initial={context}
+            neverSet={neverSet}
+            askSetup={neverSet || (view.kind === "home" && view.regler)}
+          />
         ) : null
       }
     >

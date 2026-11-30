@@ -30,6 +30,7 @@ import { ChevronRight, Search } from "lucide-react";
 import { originGroups } from "@/lib/rules-guide/profils";
 import { fold } from "@/lib/rules-guide/search";
 import { cn } from "@/lib/utils";
+import { OffContextPill } from "./guide-off-context";
 import { OriginPill } from "./guide-origin";
 
 export type FicheItem = {
@@ -39,21 +40,15 @@ export type FicheItem = {
   origine: string | null;
   href: string;
   /**
-   * Hors de la partie décrite dans la barre de contexte : le badge à
-   * afficher (« Ne s'applique pas à 3 joueurs »). La fiche reste listée,
-   * atténuée.
+   * Hors de la partie réglée dans « Ma partie » : ce qu'il faudrait pour
+   * qu'elle s'applique (« seulement en Solo »), ou "" sans raison unique.
+   * La fiche reste listée et cliquable, grisée, avec la pastille « Hors
+   * partie ». null ou absent : elle s'applique.
    */
   offContext?: string | null;
 };
 
-/** Badge et atténuation d'une fiche hors de la partie. */
-function OffContext({ label }: { label: string }) {
-  return (
-    <span className="w-fit rounded-full border border-dashed border-muted-foreground/50 bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-      {label}
-    </span>
-  );
-}
+const isOff = (item: FicheItem) => item.offContext != null;
 
 /** Au-delà, une section d'origine est repliée au départ. */
 const COLLAPSE_FROM = 13;
@@ -197,18 +192,20 @@ export function GuideFicheList({
               <Link
                 href={item.href}
                 className={cn(
-                  "flex min-h-14 items-center justify-between gap-2 px-4 py-2.5 hover:bg-muted",
-                  item.offContext && "text-muted-foreground",
+                  "flex min-h-14 items-center justify-between gap-2 px-4 py-2.5",
+                  isOff(item) ? "mpg-hors-partie m-1.5 rounded-lg px-3" : "hover:bg-muted",
                 )}
               >
-                <span className="min-w-0">
+                <span className="flex min-w-0 flex-col gap-1">
+                  {isOff(item) ? <OffContextPill reason={item.offContext} /> : null}
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="font-medium">{item.titre}</span>
-                    <OriginPill origine={item.origine} />
-                    {item.offContext ? <OffContext label={item.offContext} /> : null}
+                    <OriginPill origine={item.origine} className={isOff(item) ? "bg-card" : undefined} />
                   </span>
                   {item.accroche ? (
-                    <span className="block text-sm text-muted-foreground">{item.accroche}</span>
+                    <span className={cn("block text-sm", isOff(item) ? "text-foreground" : "text-muted-foreground")}>
+                      {item.accroche}
+                    </span>
                   ) : null}
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -340,15 +337,19 @@ function CardGrid({
           <Link
             href={item.href}
             className={cn(
-              "flex h-full flex-col gap-1.5 rounded-xl bg-card p-3.5 shadow-paper transition hover:-translate-y-0.5 hover:bg-muted",
-              item.offContext && "text-muted-foreground",
+              "flex h-full flex-col gap-1.5 rounded-xl p-3.5 transition hover:-translate-y-0.5",
+              isOff(item) ? "mpg-hors-partie" : "bg-card shadow-paper hover:bg-muted",
             )}
           >
+            {isOff(item) ? <OffContextPill reason={item.offContext} /> : null}
             <span className="line-clamp-2 leading-tight font-semibold">{item.titre}</span>
-            {item.offContext ? <OffContext label={item.offContext} /> : null}
-            {showOrigin ? <OriginPill origine={item.origine} className="w-fit" /> : null}
+            {showOrigin ? (
+              <OriginPill origine={item.origine} className={cn("w-fit", isOff(item) && "bg-card")} />
+            ) : null}
             {item.accroche ? (
-              <span className="line-clamp-2 text-sm text-muted-foreground">{item.accroche}</span>
+              <span className={cn("line-clamp-2 text-sm", isOff(item) ? "text-foreground" : "text-muted-foreground")}>
+                {item.accroche}
+              </span>
             ) : null}
           </Link>
         </li>

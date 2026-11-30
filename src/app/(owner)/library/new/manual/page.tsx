@@ -13,6 +13,10 @@ import { addGameHref } from "@/lib/add-game-href";
 import { listGameTypes } from "@/server/game-types";
 import { findExtensionParent } from "@/server/games";
 import { createGameAction } from "../actions";
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata: Metadata = { title: pageTitle("Saisir un jeu à la main") };
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

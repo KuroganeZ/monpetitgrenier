@@ -3,7 +3,9 @@
 import { z } from "zod";
 import { parseYoutubeUrl } from "@/lib/youtube";
 
-export const MAX_VIDEOS_PER_GAME = 6;
+// Sans Zod, à part : la liste des vidéos s'en sert dans le navigateur.
+import { MAX_VIDEOS_PER_GAME } from "./limits";
+export { MAX_VIDEOS_PER_GAME };
 
 export const gameVideoSchema = z.object({
   gameId: z.string().min(1),

@@ -546,11 +546,6 @@ export function LibraryFilters({
         <button
           type="button"
           onClick={() => openPanel()}
-          aria-label={
-            filterCount > 0
-              ? `Filtres, ${filterCount} actif${filterCount > 1 ? "s" : ""}`
-              : "Filtres"
-          }
           className={cn(
             CHIP,
             "h-11 rounded-lg border-field bg-card font-semibold hover:bg-muted md:h-9",
@@ -561,6 +556,8 @@ export function LibraryFilters({
           {filterCount > 0 ? (
             <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums">
               {filterCount}
+              {/* Lu « Filtres 2 actifs » : le texte visible, complété. */}
+              <span className="sr-only">{filterCount > 1 ? " actifs" : " actif"}</span>
             </span>
           ) : null}
         </button>

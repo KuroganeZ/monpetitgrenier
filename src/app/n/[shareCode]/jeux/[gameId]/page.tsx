@@ -10,7 +10,9 @@
 // donnée de parties. D'où l'absence d'onglet « Nos parties » et d'action
 // serveur dans tout l'arbre. La fiche elle-même : components/game/guest-game-view.tsx.
 
+import { cache } from "react";
 import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
 import { notFound } from "next/navigation";
 import { GuestGameView } from "@/components/game/guest-game-view";
 import { GUEST_TAB_KEYS, parseGameTab } from "@/lib/game-detail-tabs";
@@ -23,9 +25,14 @@ import { getNightForGuest } from "@/server/nights";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Fiche du jeu — Mon Petit Grenier",
-};
+// Le même chargement sert au titre de l'onglet et à la page : une requête.
+const loadGame = cache(getGameForGuest);
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { shareCode, gameId } = await params;
+  const game = await loadGame(shareCode, gameId);
+  return { title: pageTitle(game?.name ?? "Fiche du jeu") };
+}
 
 type Props = {
   params: Promise<{ shareCode: string; gameId: string }>;
@@ -55,7 +62,7 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
 
   const [night, game] = await Promise.all([
     getNightForGuest(shareCode),
-    getGameForGuest(shareCode, gameId),
+    loadGame(shareCode, gameId),
   ]);
   if (!night || !game) notFound();
   const [rulebooks, videos] = await Promise.all([

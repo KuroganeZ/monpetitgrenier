@@ -23,6 +23,19 @@ import {
 } from "../actions";
 import { PlayerLookPicker } from "@/components/player/player-look-picker";
 import { getPlayerLooks } from "@/server/players";
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
+import { ownerPlayerName } from "@/server/page-titles";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const name = await ownerPlayerName(id);
+  return { title: pageTitle(name, "Mes amis") };
+}
 
 type Props = {
   params: Promise<{ id: string }>;

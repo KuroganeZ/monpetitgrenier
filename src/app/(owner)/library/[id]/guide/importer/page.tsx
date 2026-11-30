@@ -10,6 +10,19 @@ import { getGameById } from "@/server/games";
 import { getRulesGuide } from "@/server/rules-guide";
 import { GuideImportForm } from "@/components/rules-guide/guide-import-form";
 import { deleteRulesGuideAction, importRulesGuideAction } from "./actions";
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
+import { ownerGameName } from "@/server/page-titles";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const name = await ownerGameName(id);
+  return { title: pageTitle("Importer un guide", name) };
+}
 
 type Props = { params: Promise<{ id: string }> };
 

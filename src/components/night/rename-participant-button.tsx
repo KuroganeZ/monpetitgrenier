@@ -59,7 +59,9 @@ export function RenameParticipantButton({
           setName(currentName);
           setOpen(true);
         }}
-        className="text-muted-foreground transition hover:text-foreground"
+        // Zone tactile de 32 px autour d'un crayon de 14 : la marge négative
+        // garde la ligne aussi compacte qu'avant.
+        className="-m-[9px] inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
         aria-label={`Renommer ${currentName}`}
         title="Renommer (corriger la graphie / désambiguïser un homonyme)"
       >

@@ -4,6 +4,10 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { NightForm } from "@/components/night/night-form";
 import { createNightAction } from "./actions";
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata: Metadata = { title: pageTitle("Nouvelle soirée") };
 
 export default function NewNightPage() {
   return (

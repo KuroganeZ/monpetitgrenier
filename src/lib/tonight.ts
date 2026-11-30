@@ -5,7 +5,7 @@
 // classement réutilise compareByScore : nouveauté > variété > simple > court.
 
 import { isFavorite } from "@/lib/rating";
-import { MAX_PLAYERS } from "@/lib/validation/game";
+import { MAX_PLAYERS } from "@/lib/validation/limits";
 import {
   compareByScore,
   type GameEvaluation,

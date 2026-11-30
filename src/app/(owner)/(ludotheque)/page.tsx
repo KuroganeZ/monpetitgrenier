@@ -22,7 +22,9 @@
 // s'appliquent côté serveur après chargement : moins de 200 jeux, inutile
 // de compliquer la requête Prisma.
 
+import type { Metadata } from "next";
 import Link from "next/link";
+import { pageTitle } from "@/lib/page-title";
 import {
   BookmarkPlus,
   Check,
@@ -105,9 +107,11 @@ import { getPlayAggregates, getTypicalPlayersCount } from "@/server/plays";
 import { getRecommendationContext } from "@/server/recommendation-context";
 import { cn } from "@/lib/utils";
 
-export const metadata = {
-  title: "Ma ludothèque — Mon Petit Grenier",
-};
+/** Le segment « Envies » (?status=wishlist) se distingue dans l'onglet. */
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const { status } = parseLibraryFilters(await searchParams);
+  return { title: pageTitle(status === "wishlist" ? "Envies" : null, "Ma ludothèque") };
+}
 
 /** Cartes du rayon « À ressortir ». */
 const SHELF_COUNT = 8;

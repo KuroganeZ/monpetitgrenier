@@ -1143,3 +1143,21 @@ html[data-theme-switching]::view-transition-new(root) {
     width: 50%;
   }
 }
+
+/* Une case « Hors partie » du guide des règles (tuile de thème, ligne de
+   fiche) : elle ne concerne pas la partie réglée dans « Ma partie ». Grisée
+   par son FOND — papier mat, fines hachures, bord pointillé — et jamais par
+   la transparence : le texte reste à pleine encre, donc lisible (≥ 4,5:1).
+   Elle reste cliquable ; sa pastille dit ce qu'il lui faudrait. Les couleurs
+   viennent du thème : la même règle vaut de jour et de nuit. */
+.mpg-hors-partie {
+  color: var(--foreground);
+  background-color: var(--muted);
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--foreground) 7%, transparent) 0 6px,
+    transparent 6px 13px
+  );
+  border: 2px dashed color-mix(in oklab, var(--foreground) 35%, transparent);
+  box-shadow: none;
+}

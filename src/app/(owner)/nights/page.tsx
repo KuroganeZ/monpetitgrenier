@@ -6,6 +6,10 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { NightCard } from "@/components/night/night-card";
 import { listNights, splitNightsByStatus } from "@/server/nights";
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata: Metadata = { title: pageTitle("Mes soirées") };
 
 export default async function NightsPage() {
   const nights = await listNights();

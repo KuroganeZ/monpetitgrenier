@@ -10,7 +10,8 @@
 // Un guide fait quelques centaines de Ko : on reconstruit l'index à chaque
 // recherche, sans cache. Simple et suffisant.
 
-import { blockTexts, type GuideBlock, type RulesGuide } from "@/lib/validation/rules-guide";
+import type { GuideBlock, RulesGuide } from "@/lib/validation/rules-guide";
+import { blockTexts } from "@/lib/validation/rules-guide-values";
 import { plainText } from "./inline";
 
 export type SearchEntry = {

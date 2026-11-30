@@ -5,8 +5,10 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { fold, searchGuide } from "@/lib/rules-guide/search";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
-import { ficheMismatch, NO_CONTEXT, type GuideContext } from "@/lib/rules-guide/context";
-import { GuideText, OffContextBadge } from "./guide-content";
+import { ficheRequirement, NO_CONTEXT, type GuideContext } from "@/lib/rules-guide/context";
+import { cn } from "@/lib/utils";
+import { GuideText } from "./guide-content";
+import { OffContextPill } from "./guide-off-context";
 import { ficheHref, lexiconAnchor, type GuideLinks } from "./guide-links";
 import { OriginPill } from "./guide-origin";
 
@@ -24,9 +26,10 @@ export function GuideSearchResults({
 }) {
   const results = searchGuide(guide, query);
   const fichesById = new Map(guide.fiches.map((f) => [f.id, f]));
+  /** Ce qu'il faudrait à la fiche pour s'appliquer à la partie, ou null. */
   const offContext = (id: string) => {
     const fiche = fichesById.get(id);
-    return fiche ? ficheMismatch(guide, fiche, context) : [];
+    return fiche ? ficheRequirement(guide, fiche, context) : null;
   };
 
   return (
@@ -51,31 +54,39 @@ export function GuideSearchResults({
       ) : (
         <ul className="flex flex-col gap-2">
           {results.map(({ entry, detailOnly, snippet }) => {
-            const reasons = entry.kind === "fiche" ? offContext(entry.id) : [];
+            const off = entry.kind === "fiche" ? offContext(entry.id) : null;
             const href =
               entry.kind === "fiche"
                 ? ficheHref(links, entry.id, { detail: detailOnly })
                 : `${links.base}/lexique#${lexiconAnchor(Number(entry.id))}`;
             return (
               <li key={`${entry.kind}-${entry.id}`}>
-                <Link href={href} className="flex flex-col gap-1 rounded-lg bg-card p-3 shadow-xs hover:bg-muted">
+                <Link
+                  href={href}
+                  className={cn(
+                    "flex flex-col gap-1 rounded-lg p-3",
+                    off !== null ? "mpg-hors-partie" : "bg-card shadow-xs hover:bg-muted",
+                  )}
+                >
+                  {off !== null ? <OffContextPill reason={off} /> : null}
                   <span className="flex items-center justify-between gap-2">
                     <span className="font-medium">{entry.title}</span>
                     <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                   </span>
                   <span className="flex flex-wrap gap-1 text-xs">
-                    <span className="rounded-full bg-muted px-2 py-0.5">
+                    <span className={cn("rounded-full px-2 py-0.5", off !== null ? "bg-card" : "bg-muted")}>
                       {entry.kind === "fiche" ? "Fiche" : "Lexique"}
                     </span>
-                    {entry.origin ? <OriginPill origine={entry.origin} /> : null}
+                    {entry.origin ? (
+                      <OriginPill origine={entry.origin} className={off !== null ? "bg-card" : undefined} />
+                    ) : null}
                     {detailOnly ? (
                       <span className="rounded-full bg-mustard-100 px-2 py-0.5 text-mustard-900 dark:bg-mustard-900/40 dark:text-mustard-100">
                         Trouvé dans le détail
                       </span>
                     ) : null}
-                    {reasons.length > 0 ? <OffContextBadge reasons={reasons} /> : null}
                   </span>
-                  <span className="text-sm text-muted-foreground">
+                  <span className={cn("text-sm", off !== null ? "text-foreground" : "text-muted-foreground")}>
                     {snippet.map((part, i) =>
                       part.hit ? (
                         <mark key={i} className="rounded bg-mustard-200 px-0.5 text-foreground dark:bg-mustard-800">
@@ -117,9 +128,9 @@ export function GuideLexicon({ guide, links }: { guide: RulesGuide; links: Guide
                 <GuideText text={entry.def} links={links} />
               </dd>
               {entry.fiches.length > 0 ? (
-                <dd className="mt-1 flex flex-wrap gap-x-3 text-xs">
+                <dd className="mt-1 flex flex-wrap gap-x-4 text-xs">
                   {entry.fiches.map((id) => (
-                    <Link key={id} href={ficheHref(links, id)} className="text-mustard-800 underline underline-offset-2 dark:text-mustard-300">
+                    <Link key={id} href={ficheHref(links, id)} className="inline-flex min-h-6 items-center text-mustard-800 underline underline-offset-2 dark:text-mustard-300">
                       {links.titles[id] ?? id}
                     </Link>
                   ))}
@@ -190,9 +201,9 @@ export function GuideSources({ guide, links }: { guide: RulesGuide; links: Guide
                   </p>
                 ) : null}
                 {p.fiches.length > 0 ? (
-                  <p className="mt-1 flex flex-wrap gap-x-3 text-xs">
+                  <p className="mt-1 flex flex-wrap gap-x-4 text-xs">
                     {p.fiches.map((id) => (
-                      <Link key={id} href={ficheHref(links, id)} className="underline underline-offset-2">
+                      <Link key={id} href={ficheHref(links, id)} className="inline-flex min-h-6 items-center underline underline-offset-2">
                         {links.titles[id] ?? id}
                       </Link>
                     ))}

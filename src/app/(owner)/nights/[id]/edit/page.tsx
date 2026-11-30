@@ -8,6 +8,19 @@ import { NightForm } from "@/components/night/night-form";
 import { getDatePoll } from "@/server/date-poll";
 import { getNightForOwner, nightToFormValues } from "@/server/nights";
 import { makeUpdateNightAction } from "./actions";
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
+import { ownerNightTitle } from "@/server/page-titles";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const name = await ownerNightTitle(id);
+  return { title: pageTitle("Modifier la soirée", name) };
+}
 
 type Props = {
   params: Promise<{ id: string }>;

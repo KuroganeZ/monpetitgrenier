@@ -15,6 +15,18 @@
 //
 // Les champs inconnus (ex. « quiz », non affiché en V1) sont conservés
 // (.loose()) : réimporter un guide ne perd rien.
+//
+// Version du format (formatVersion) :
+//   - "1" : le format d'origine ;
+//   - "2" : la v1, plus des champs FACULTATIFS — sur `jeu` (aNePasConfondre,
+//     mecaniqueSignature, modesDisponibles, bienDemarrer), sur chaque fiche
+//     (spoiler, joueurs, modes), sur chaque bloc (joueurs, modes), et deux
+//     blocs (iconographie, arbre).
+// Tout guide v1 reste valide tel quel. Les champs v2 sont lus quelle que
+// soit la version déclarée : un guide v1 qui en porte n'est pas refusé
+// (le script du skill le signale en conseil). Seule une version INCONNUE
+// est refusée, et seulement à l'import (rulesGuideImportSchema) : un guide
+// déjà en base n'est jamais masqué pour ça.
 
 import { z } from "zod";
 
@@ -25,29 +37,67 @@ const idSchema = z
 
 const textSchema = z.string().min(1);
 
+/** Versions du format connues. */
+export const GUIDE_FORMAT_VERSIONS = ["1", "2"] as const;
+
+// ─── Filtres de contexte (v2) ───────────────────────────────────────────
+// Sur une fiche ou un bloc : les nombres de joueurs et les modes de jeu
+// auxquels il s'applique. Absent = s'applique toujours.
+
+/** Un nombre de joueurs (1 à 20). */
+const playerCountSchema = z.number().int().min(1).max(20);
+/** Un mode de jeu (« competitif », « coop », « solo »…), en kebab-case. */
+const modeSchema = idSchema;
+
+const contextFilters = {
+  joueurs: z.array(playerCountSchema).min(1).optional(),
+  modes: z.array(modeSchema).min(1).optional(),
+};
+
 // ─── Blocs de contenu ────────────────────────────────────────────────────
 // Le texte des blocs accepte deux syntaxes en ligne seulement :
 // **gras** et [[id-de-fiche|libellé optionnel]]. Jamais de HTML.
 
 const blockSchema = z.discriminatedUnion("t", [
-  z.object({ t: z.literal("p"), x: textSchema }),
-  z.object({ t: z.literal("warn"), x: textSchema }),
-  z.object({ t: z.literal("ul"), x: z.array(textSchema).min(1) }),
-  z.object({ t: z.literal("ol"), x: z.array(textSchema).min(1) }),
+  z.object({ t: z.literal("p"), x: textSchema, ...contextFilters }),
+  z.object({ t: z.literal("warn"), x: textSchema, ...contextFilters }),
+  z.object({ t: z.literal("ul"), x: z.array(textSchema).min(1), ...contextFilters }),
+  z.object({ t: z.literal("ol"), x: z.array(textSchema).min(1), ...contextFilters }),
   z.object({
     t: z.literal("steps"),
     x: z.array(z.object({ k: z.string(), x: textSchema })).min(1),
+    ...contextFilters,
   }),
   // o = "l" : exemple tiré du livret (reformulé) ; sinon exemple pédagogique.
   z.object({
     t: z.literal("ex"),
     o: z.string().optional(),
     x: z.union([textSchema, z.array(textSchema).min(1)]),
+    ...contextFilters,
   }),
   z.object({
     t: z.literal("table"),
     head: z.array(z.string()).min(1),
     rows: z.array(z.array(z.string())).min(1),
+    ...contextFilters,
+  }),
+  // v2 — Les symboles du matériel : le symbole tel qu'imprimé (emoji ou
+  // texte court), son nom, son effet.
+  z.object({
+    t: z.literal("iconographie"),
+    items: z
+      .array(z.object({ symbole: textSchema, nom: textSchema, effet: textSchema }))
+      .min(1),
+    ...contextFilters,
+  }),
+  // v2 — Un arbre de décision : une situation (racine), puis « Si … alors … ».
+  z.object({
+    t: z.literal("arbre"),
+    racine: textSchema,
+    branches: z
+      .array(z.object({ condition: textSchema, resultat: textSchema }))
+      .min(1),
+    ...contextFilters,
   }),
 ]);
 
@@ -80,6 +130,11 @@ const ficheSchema = z
     liens: z.array(idSchema).default([]),
     refs: z.array(referenceSchema).default([]),
     pv: z.array(idSchema).default([]),
+    // v2 — Contenu de scénario ou de campagne : le détail est masqué
+    // jusqu'à ce qu'on le révèle.
+    spoiler: z.boolean().default(false),
+    // v2 — Nombres de joueurs et modes auxquels la fiche s'applique.
+    ...contextFilters,
   })
   .loose();
 
@@ -157,6 +212,27 @@ const guideShapeSchema = z
         principe: z.array(textSchema).default([]),
         objectif: z.string().optional(),
         commentGagner: z.string().optional(),
+        // v2 — Paires de notions proches, présentées côte à côte.
+        aNePasConfondre: z
+          .array(
+            z.object({ notionA: textSchema, notionB: textSchema, explication: textSchema }),
+          )
+          .optional(),
+        // v2 — La fiche de la mécanique qui fait le jeu (id de fiche).
+        mecaniqueSignature: idSchema.optional(),
+        // v2 — Les modes de jeu proposés : ceux qu'on peut choisir dans la
+        // barre de contexte, et les seuls autorisés dans `modes`.
+        modesDisponibles: z.array(modeSchema).min(1).optional(),
+        // v2 — Conseils pour débuter : affichés à part, comme une aide
+        // hors règles officielles, jamais mêlés aux règles.
+        bienDemarrer: z
+          .object({
+            sourcesPV: z.array(textSchema).optional(),
+            premiersTours: z.array(textSchema).optional(),
+            piegeDebutant: textSchema.optional(),
+            lireAdversaires: z.array(textSchema).optional(),
+          })
+          .optional(),
       })
       .loose(),
     modules: z
@@ -294,9 +370,26 @@ export const rulesGuideSchema = guideShapeSchema.superRefine((guide, ctx) => {
   }
 });
 
+/**
+ * Le schéma de l'IMPORT : celui du guide, plus la version du format, qui
+ * doit être connue. Séparé pour qu'un guide déjà en base ne soit jamais
+ * masqué à cause de sa version.
+ */
+export const rulesGuideImportSchema = rulesGuideSchema.superRefine((guide, ctx) => {
+  const version = guide.formatVersion;
+  if (version !== undefined && !(GUIDE_FORMAT_VERSIONS as readonly string[]).includes(version)) {
+    ctx.addIssue({
+      code: "custom",
+      message: `Version de format inconnue « ${version} » : attendu ${GUIDE_FORMAT_VERSIONS.map((v) => `« ${v} »`).join(" ou ")}.`,
+    });
+  }
+});
+
 export type RulesGuide = z.infer<typeof rulesGuideSchema>;
 export type GuideFiche = RulesGuide["fiches"][number];
 export type GuideBlock = z.infer<typeof blockSchema>;
+export type GuideJeu = RulesGuide["jeu"];
+export type GuideBienDemarrer = NonNullable<GuideJeu["bienDemarrer"]>;
 export type GuideReference = z.infer<typeof referenceSchema>;
 export type GuideSource = RulesGuide["sources"][number];
 export type GuidePointAVerifier = RulesGuide["pointsAVerifier"][number];
@@ -319,6 +412,10 @@ export function blockTexts(block: GuideBlock): string[] {
       return Array.isArray(block.x) ? block.x : [block.x];
     case "table":
       return [...block.head, ...block.rows.flat()];
+    case "iconographie":
+      return block.items.flatMap((i) => [i.symbole, i.nom, i.effet]);
+    case "arbre":
+      return [block.racine, ...block.branches.flatMap((b) => [b.condition, b.resultat])];
   }
 }
 
@@ -382,6 +479,40 @@ export function findBrokenReferences(
     checkText(b.texte, "Boucle de jeu");
     for (const id of b.fiches) need(fiches, id, "Boucle de jeu", "fiche");
   }
+  // v2 — Les champs du jeu qui renvoient à des fiches ou à des modes.
+  const { jeu } = guide;
+  if (jeu.mecaniqueSignature) {
+    need(fiches, jeu.mecaniqueSignature, "Mécanique signature", "fiche");
+  }
+  for (const pair of jeu.aNePasConfondre ?? []) {
+    const where = `À ne pas confondre « ${pair.notionA} / ${pair.notionB} »`;
+    for (const t of [pair.notionA, pair.notionB, pair.explication]) checkText(t, where);
+  }
+  const bien = jeu.bienDemarrer;
+  if (bien) {
+    const texts = [
+      ...(bien.sourcesPV ?? []),
+      ...(bien.premiersTours ?? []),
+      ...(bien.piegeDebutant ? [bien.piegeDebutant] : []),
+      ...(bien.lireAdversaires ?? []),
+    ];
+    for (const t of texts) checkText(t, "Bien démarrer");
+  }
+  // Un mode cité sur une fiche ou un bloc doit être annoncé dans
+  // jeu.modesDisponibles, quand le guide en donne la liste.
+  if (jeu.modesDisponibles) {
+    const modes = new Set(jeu.modesDisponibles);
+    const checkModes = (list: string[] | undefined, where: string) => {
+      for (const m of list ?? []) {
+        if (!modes.has(m)) issues.push(`${where} : mode « ${m} » absent de jeu.modesDisponibles`);
+      }
+    };
+    for (const f of guide.fiches) {
+      checkModes(f.modes, `Fiche « ${f.id} »`);
+      for (const b of [...f.essentiel, ...f.detail]) checkModes(b.modes, `Fiche « ${f.id} »`);
+    }
+  }
+
   for (const l of guide.lexique) {
     const where = `Lexique « ${l.terme} »`;
     checkText(l.def, where);

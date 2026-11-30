@@ -23,6 +23,8 @@ export type SearchEntry = {
   origin: string;
   essential: string;
   detail: string;
+  /** Fiche de scénario ou de campagne : son détail n'apparaît pas en extrait. */
+  spoiler: boolean;
 };
 
 export type SnippetPart = { text: string; hit: boolean };
@@ -66,6 +68,7 @@ export function buildIndex(guide: RulesGuide): SearchEntry[] {
       origin: f.origine ?? "",
       essential: text(f.essentiel),
       detail: text(f.detail),
+      spoiler: f.spoiler,
     })),
     ...guide.lexique.map((l, i) => ({
       kind: "lexique" as const,
@@ -75,13 +78,15 @@ export function buildIndex(guide: RulesGuide): SearchEntry[] {
       origin: "",
       essential: "",
       detail: "",
+      spoiler: false,
     })),
   ];
 }
 
 /** Extrait autour de la première occurrence, occurrences marquées. */
 function snippet(entry: SearchEntry, tokens: string[]): SnippetPart[] {
-  const raw = `${entry.essential} ${entry.detail}`.trim();
+  // Le détail d'une fiche « spoiler » sert à la trouver, jamais d'extrait.
+  const raw = (entry.spoiler ? entry.essential : `${entry.essential} ${entry.detail}`).trim();
   // fold() peut changer la longueur (ligatures rares) : on travaille sur le
   // texte replié en position et on recoupe le brut aux mêmes index, ce qui
   // reste juste pour le français courant (accents = 1 caractère).

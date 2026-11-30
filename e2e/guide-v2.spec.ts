@@ -1,0 +1,117 @@
+// Parcours « guide v2 » : un guide au format 2 s'importe, puis on vérifie
+// chaque nouveauté de lecture et de jeu :
+//   - l'accueil : mécanique signature et « À ne pas confondre » ;
+//   - les blocs iconographie et arbre de décision ;
+//   - le voile anti-spoiler d'une fiche de campagne ;
+//   - la barre « Ma partie » : une fiche hors partie est atténuée et
+//     badgée, jamais cachée, et le réglage tient au rechargement ;
+//   - « Mes fiches de table » : une fiche épinglée revient dans « En partie » ;
+//   - « Comparer » deux factions, puis deux profils ;
+//   - « Bien démarrer », badgé hors règles officielles.
+//
+// Le guide importé est e2e/fixtures/guide-v2.json (fictif), le même que
+// celui des tests unitaires et du script du skill.
+
+import path from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { E2E_OWNER } from "./global-setup";
+
+const FIXTURE = path.resolve("e2e/fixtures/guide-v2.json");
+
+async function importGuide(page: Page, gameId: string) {
+  await page.goto(`/library/${gameId}/guide/importer`);
+  // Le champ fichier n'accepte le fichier qu'une fois la page hydratée.
+  await expect(async () => {
+    await page.getByLabel("Fichier du guide (JSON)").setInputFiles(FIXTURE);
+    await expect(page.getByText("Guide valide : Jeu d'essai v2")).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await page.getByRole("button", { name: /Enregistrer le guide|Remplacer le guide actuel/ }).click();
+  await page.waitForURL(`**/library/${gameId}/guide`);
+}
+
+test("guide v2 : vue d'ensemble, blocs, spoiler, contexte, épingles, comparer, bien démarrer", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(E2E_OWNER.email);
+  await page.getByLabel("Mot de passe").fill(E2E_OWNER.password);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+
+  await page.goto("/parties/nouvelle");
+  const href = await page.getByRole("link", { name: /E2E Catan/ }).first().getAttribute("href");
+  const gameId = new URL(href ?? "", page.url()).searchParams.get("jeu")!;
+  const base = `/library/${gameId}/guide`;
+
+  await importGuide(page, gameId);
+
+  // ── Vue d'ensemble ──
+  await expect(page.getByText("La mécanique signature")).toBeVisible();
+  const confondre = page.getByRole("region", { name: "À ne pas confondre" });
+  await expect(confondre.getByText("Amarrer", { exact: true })).toBeVisible();
+  await expect(confondre.getByText("Mouiller", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: /La mécanique signature/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Amarrer un navire" })).toBeVisible();
+
+  // ── Arbre de décision (détail) et iconographie ──
+  await page.goto(`${base}/fiche/amarrer?vue=detail`);
+  await expect(page.getByText("Le quai visé est occupé")).toBeVisible();
+  await expect(page.getByText("Le navire occupant est le tien")).toBeVisible();
+  await page.goto(`${base}/fiche/symboles`);
+  await expect(page.getByRole("list", { name: "Symboles" }).getByText("Ancre")).toBeVisible();
+
+  // ── Anti-spoiler : le détail est voilé, l'essentiel non ──
+  await page.goto(`${base}/fiche/kraken?vue=detail`);
+  await expect(page.getByText("Secret de campagne")).toHaveCount(0);
+  await page.getByRole("button", { name: "Révéler le détail (contenu de scénario / campagne)" }).click();
+  await expect(page.getByText(/Secret de campagne/)).toBeVisible();
+
+  // ── Barre « Ma partie » : 2 joueurs, jeu de base seul ──
+  await page.goto(`${base}/theme/actions`);
+  const bar = page.getByRole("region", { name: "Ma partie" });
+  await bar.getByRole("button", { name: /Ma partie/ }).click();
+  await bar.getByRole("group", { name: "Joueurs" }).getByRole("button", { name: "2", exact: true }).click();
+  await expect(bar.getByText("2 joueurs")).toBeVisible();
+  // La fiche solo reste listée, atténuée et badgée.
+  await expect(page.getByRole("link", { name: /Duel contre l'automate/ })).toBeVisible();
+  await expect(page.getByText("Ne s'applique pas à 2 joueurs").first()).toBeVisible();
+  // Le module Haute Mer est retiré : sa fiche le dit, et reste lisible.
+  await bar.getByRole("group", { name: "Modules sortis" }).getByRole("button", { name: /Haute Mer/ }).click();
+  await page.goto(`${base}/fiche/kraken`);
+  await expect(page.getByText("Ne s'applique pas sans le module Haute Mer")).toBeVisible();
+  // Un bloc réservé à 4 joueurs est atténué dans une fiche par ailleurs utile.
+  await page.goto(`${base}/fiche/amarrer`);
+  await expect(page.getByText("Ne s'applique pas à 2 joueurs")).toBeVisible();
+  // Le réglage tient au rechargement (cookie du guide).
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Ma partie" }).getByText(/2 joueurs/)).toBeVisible();
+  // Effacer rend toutes les règles.
+  await page.getByRole("button", { name: "Effacer les réglages de ma partie" }).click();
+  await expect(page.getByText("Ne s'applique pas à 2 joueurs")).toHaveCount(0);
+
+  // ── Mes fiches de table ──
+  await page.getByRole("button", { name: /Épingler/ }).click();
+  await expect(page.getByRole("button", { name: /Épinglée/ })).toBeVisible();
+  await page.goto(`${base}/partie`);
+  const pins = page.getByRole("region", { name: "Mes fiches de table" });
+  await expect(pins.getByRole("link", { name: "Amarrer un navire" })).toBeVisible();
+  await page.reload();
+  await expect(pins.getByRole("link", { name: "Amarrer un navire" })).toBeVisible();
+
+  // ── Comparer deux factions, puis deux profils ──
+  await page.goto(base);
+  await page.getByRole("link", { name: /Comparer deux (factions|camps)/ }).click();
+  await expect(page.getByRole("region", { name: "Corail" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Écume" })).toBeVisible();
+  await page.getByRole("link", { name: "Capitaines" }).click();
+  await expect(page.getByRole("region", { name: "Capitaine Ardent" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Capitaine Brume" })).toBeVisible();
+  // La synthèse ne se compare pas.
+  await expect(page.getByRole("option", { name: "Capitaines — Synthèse" })).toHaveCount(0);
+
+  // ── Bien démarrer ──
+  await page.getByRole("link", { name: "Bien démarrer" }).click();
+  await expect(page.getByText("Aide au démarrage — hors règles officielles")).toBeVisible();
+  await expect(page.getByText("Accumuler des pièces sans jamais amarrer.")).toBeVisible();
+});

@@ -38,7 +38,22 @@ export type FicheItem = {
   accroche: string | null;
   origine: string | null;
   href: string;
+  /**
+   * Hors de la partie décrite dans la barre de contexte : le badge à
+   * afficher (« Ne s'applique pas à 3 joueurs »). La fiche reste listée,
+   * atténuée.
+   */
+  offContext?: string | null;
 };
+
+/** Badge et atténuation d'une fiche hors de la partie. */
+function OffContext({ label }: { label: string }) {
+  return (
+    <span className="w-fit rounded-full border border-dashed border-muted-foreground/50 bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+      {label}
+    </span>
+  );
+}
 
 /** Au-delà, une section d'origine est repliée au départ. */
 const COLLAPSE_FROM = 13;
@@ -181,12 +196,16 @@ export function GuideFicheList({
             <li key={item.id}>
               <Link
                 href={item.href}
-                className="flex min-h-14 items-center justify-between gap-2 px-4 py-2.5 hover:bg-muted"
+                className={cn(
+                  "flex min-h-14 items-center justify-between gap-2 px-4 py-2.5 hover:bg-muted",
+                  item.offContext && "text-muted-foreground",
+                )}
               >
                 <span className="min-w-0">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="font-medium">{item.titre}</span>
                     <OriginPill origine={item.origine} />
+                    {item.offContext ? <OffContext label={item.offContext} /> : null}
                   </span>
                   {item.accroche ? (
                     <span className="block text-sm text-muted-foreground">{item.accroche}</span>
@@ -320,9 +339,13 @@ function CardGrid({
         <li key={item.id}>
           <Link
             href={item.href}
-            className="flex h-full flex-col gap-1.5 rounded-xl bg-card p-3.5 shadow-paper transition hover:-translate-y-0.5 hover:bg-muted"
+            className={cn(
+              "flex h-full flex-col gap-1.5 rounded-xl bg-card p-3.5 shadow-paper transition hover:-translate-y-0.5 hover:bg-muted",
+              item.offContext && "text-muted-foreground",
+            )}
           >
             <span className="line-clamp-2 leading-tight font-semibold">{item.titre}</span>
+            {item.offContext ? <OffContext label={item.offContext} /> : null}
             {showOrigin ? <OriginPill origine={item.origine} className="w-fit" /> : null}
             {item.accroche ? (
               <span className="line-clamp-2 text-sm text-muted-foreground">{item.accroche}</span>

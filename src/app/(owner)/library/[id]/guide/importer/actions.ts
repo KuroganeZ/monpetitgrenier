@@ -8,7 +8,7 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { logger } from "@/lib/logger";
-import { rulesGuideSchema } from "@/lib/validation/rules-guide";
+import { rulesGuideImportSchema } from "@/lib/validation/rules-guide";
 import { formatGuideIssues } from "@/lib/rules-guide/import-errors";
 import { deleteRulesGuide, saveRulesGuide } from "@/server/rules-guide";
 
@@ -24,7 +24,7 @@ export async function importRulesGuideAction(
     return { ok: false, error: "Jeu invalide" };
   }
 
-  const parsed = rulesGuideSchema.safeParse(payload);
+  const parsed = rulesGuideImportSchema.safeParse(payload);
   if (!parsed.success) {
     return {
       ok: false,

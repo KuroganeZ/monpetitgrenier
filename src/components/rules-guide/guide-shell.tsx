@@ -13,7 +13,14 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { incompleteCoverage, type RulesGuide } from "@/lib/validation/rules-guide";
 
-export type GuideSection = "accueil" | "partie" | "decouvrir" | "lexique" | "sources" | "fiche";
+export type GuideSection =
+  | "accueil"
+  | "partie"
+  | "decouvrir"
+  | "lexique"
+  | "sources"
+  | "fiche"
+  | "demarrer";
 
 type Props = {
   guide: RulesGuide;
@@ -27,6 +34,8 @@ type Props = {
   statutAction?: (formData: FormData) => Promise<void>;
   section: GuideSection;
   query?: string;
+  /** La barre de contexte de partie (guides v2 qui ont de quoi filtrer). */
+  contextBar?: React.ReactNode;
   children: React.ReactNode;
 };
 
@@ -47,8 +56,13 @@ export function GuideShell({
   statutAction,
   section,
   query = "",
+  contextBar = null,
   children,
 }: Props) {
+  // « Bien démarrer » : un onglet à part, seulement si le guide en a un.
+  const nav = guide.jeu.bienDemarrer
+    ? [...NAV, { key: "demarrer" as const, label: "Bien démarrer", path: "/demarrer" }]
+    : NAV;
   const incomplete = incompleteCoverage(guide);
   const draft = guide.statut !== "valide";
   // Sur une fiche, le titre de la fiche est le h1 de la page.
@@ -124,7 +138,7 @@ export function GuideShell({
       )}
 
       <nav aria-label="Sections du guide" className="-mx-1 flex gap-1 overflow-x-auto px-1">
-        {NAV.map((item) => {
+        {nav.map((item) => {
           const active = item.key === section && !(item.key === "accueil" && query);
           return (
             <Link
@@ -153,6 +167,8 @@ export function GuideShell({
           </Link>
         ) : null}
       </nav>
+
+      {contextBar}
 
       {children}
 

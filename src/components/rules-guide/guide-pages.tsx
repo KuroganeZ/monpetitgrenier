@@ -5,7 +5,8 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { fold, searchGuide } from "@/lib/rules-guide/search";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
-import { GuideText } from "./guide-content";
+import { ficheMismatch, NO_CONTEXT, type GuideContext } from "@/lib/rules-guide/context";
+import { GuideText, OffContextBadge } from "./guide-content";
 import { ficheHref, lexiconAnchor, type GuideLinks } from "./guide-links";
 import { OriginPill } from "./guide-origin";
 
@@ -13,12 +14,20 @@ export function GuideSearchResults({
   guide,
   links,
   query,
+  context = NO_CONTEXT,
 }: {
   guide: RulesGuide;
   links: GuideLinks;
   query: string;
+  /** La partie décrite dans la barre de contexte. */
+  context?: GuideContext;
 }) {
   const results = searchGuide(guide, query);
+  const fichesById = new Map(guide.fiches.map((f) => [f.id, f]));
+  const offContext = (id: string) => {
+    const fiche = fichesById.get(id);
+    return fiche ? ficheMismatch(guide, fiche, context) : [];
+  };
 
   return (
     <section aria-labelledby="h-resultats" className="flex flex-col gap-3">
@@ -42,6 +51,7 @@ export function GuideSearchResults({
       ) : (
         <ul className="flex flex-col gap-2">
           {results.map(({ entry, detailOnly, snippet }) => {
+            const reasons = entry.kind === "fiche" ? offContext(entry.id) : [];
             const href =
               entry.kind === "fiche"
                 ? ficheHref(links, entry.id, { detail: detailOnly })
@@ -63,6 +73,7 @@ export function GuideSearchResults({
                         Trouvé dans le détail
                       </span>
                     ) : null}
+                    {reasons.length > 0 ? <OffContextBadge reasons={reasons} /> : null}
                   </span>
                   <span className="text-sm text-muted-foreground">
                     {snippet.map((part, i) =>

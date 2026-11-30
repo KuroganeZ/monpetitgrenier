@@ -66,7 +66,8 @@ génération pour rien. Ne le propose pas non plus à la fin.
    ```
 
    - `ERREUR` = l'app refusera le fichier : corrige et relance jusqu'à
-     « 0 erreur(s) bloquante(s) ».
+     « 0 erreur(s) bloquante(s) ». Le script applique exactement les règles
+     de l'import de l'app, pour `"formatVersion": "1"` comme pour `"2"`.
    - `CONSEIL` = indication à examiner, pas une obligation de modifier
      le classement. Par exemple, des « Factions » peuvent être des profils
      à tour commun : ne les transforme pas en camps pour effacer un conseil.
@@ -821,12 +822,43 @@ Un seul renvoi cassé fait refuser le fichier.
   "couverture": [ ... ]
 }
 
+- "formatVersion" vaut exactement "1" ou "2" (voir « Format 2 » ci-dessous).
+  Écris "2" seulement si tu utilises au moins un champ ou un bloc v2 ;
+  sinon "1". Toute autre valeur fait refuser le fichier.
 - "statut" vaut exactement "brouillon" (seule l’app le passe à "valide").
 - "categories" et "fiches" contiennent au moins un élément.
 - Les autres listes peuvent être vides ([]) si le jeu ne s’y prête pas.
 N’ajoute pas de champ vide ou inutile.
 N’omets pas une information importante sous prétexte de respecter
 un modèle fixe.
+
+### FORMAT 2 — ce qu'il ajoute à la v1
+
+Le format 2 est la v1, PLUS des champs facultatifs. Toutes les règles v1
+restent obligatoires et inchangées ; un guide v1 reste valide tel quel.
+N'utilise un champ v2 que si les documents le justifient : un guide sans
+champ v2 s'écrit en "formatVersion": "1".
+
+Ce que l'app en fait :
+- **"jeu.aNePasConfondre"** : un encart « À ne pas confondre » sur l'accueil
+  du guide, les deux notions côte à côte (A ≠ B) puis l'explication ;
+- **"jeu.mecaniqueSignature"** : un raccourci « La mécanique signature »
+  en tête de l'accueil, vers cette fiche ;
+- **"jeu.modesDisponibles"**, **"joueurs"**, **"modes"** et les **modules** :
+  la barre « Ma partie » en haut du guide (nombre de joueurs, mode, modules
+  sortis). Ce qui ne s'applique pas à la partie choisie est ATTÉNUÉ avec un
+  badge (« Ne s'applique pas à 3 joueurs »), jamais caché ;
+- **"spoiler": true** : le détail et l'exemple de la fiche sont voilés
+  derrière « Révéler le détail (contenu de scénario / campagne) » ;
+  l'essentiel reste visible ;
+- **"jeu.bienDemarrer"** : un onglet « Bien démarrer », badgé « Aide au
+  démarrage — hors règles officielles », séparé des règles ;
+- blocs **"iconographie"** et **"arbre"** (voir « Blocs de contenu »).
+L'app propose aussi, sans champ à remplir : « Comparer » l'essentiel de
+deux factions (`"faction": true`, leur PREMIÈRE fiche) ou de deux profils
+d'une même famille (`"profils": true`, sans la synthèse), et « Mes fiches de
+table » (fiches épinglées par le joueur). Soigne donc la première fiche de
+chaque camp : c'est elle qu'on compare.
 
 ### MÉTADONNÉES DU JEU — "jeu"
 
@@ -853,6 +885,28 @@ un modèle fixe.
 Si une information n’est pas vérifiable, utilise une valeur explicite
 telle que "non déterminé dans les documents fournis".
 N’invente pas.
+
+Champs v2 de "jeu" (facultatifs, "formatVersion": "2") :
+- "aNePasConfondre" : liste de paires
+  `{ "notionA": "…", "notionB": "…", "explication": "…" }`, trois textes
+  non vides. Seulement pour des notions que le livret distingue et qu'un
+  débutant confond (deux actions proches, deux ressources, deux états).
+  L'explication dit la différence de règle, en une ou deux phrases, avec
+  des liens [[id]] vers les fiches ;
+- "mecaniqueSignature" : l'"id" d'UNE fiche existante, la mécanique qui
+  fait l'originalité du jeu (jamais une fiche "spoiler") ;
+- "modesDisponibles" : liste des modes de jeu prévus par les documents,
+  en identifiants (format des identifiants), ex.
+  `["competitif", "coop", "solo", "campagne"]`. Obligatoire dès qu'une
+  fiche ou un bloc a un champ "modes" : chaque mode cité doit y figurer ;
+- "bienDemarrer" : conseils pour une première partie, AFFICHÉS À PART des
+  règles. Objet aux champs facultatifs : "sourcesPV" (liste : d'où viennent
+  les points), "premiersTours" (liste : que faire aux premiers tours),
+  "piegeDebutant" (texte : l'erreur classique), "lireAdversaires" (liste :
+  quels signes surveiller). Uniquement des conseils tirés des documents
+  (encadrés de stratégie, conseils de l'éditeur) ou déductibles sans
+  ambiguïté des règles ; jamais une règle (elle va dans une fiche), jamais
+  un conseil inventé. Si les documents n'en donnent pas, omets le champ.
 
 ### MODULES — "modules"
 
@@ -1039,6 +1093,18 @@ Chaque fiche contient :
   la fiche. L’app affiche automatiquement ces points dans la fiche
   (ainsi que ceux dont "fiches" contient la fiche) : ne les recopie
   pas dans un bloc "warn", sinon ils apparaîtraient deux fois.
+- v2, facultatifs :
+  - "spoiler" : `true` pour une fiche de scénario ou de campagne dont le
+    détail dévoile l'histoire (omis = `false`). L'ESSENTIEL reste toujours
+    visible : il ne doit donc rien dévoiler — écris-le pour un joueur qui
+    n'a pas encore atteint ce moment, et mets la révélation dans "detail" ;
+  - "joueurs" : liste des nombres de joueurs auxquels la fiche s'applique
+    (entiers de 1 à 20, ex. `[1]` pour une règle solo, `[2]`, `[5, 6]`) ;
+    omis = tous ;
+  - "modes" : liste des modes auxquels la fiche s'applique (pris dans
+    "jeu.modesDisponibles") ; omis = tous.
+  Un filtre n'est jamais une raison de déplacer une règle : la fiche reste
+  dans sa catégorie, l'app l'atténue seulement quand elle ne s'applique pas.
 
 "essentiel" contient uniquement les éléments indispensables :
 - principe ;
@@ -1087,8 +1153,9 @@ Dans le chemin de Griotte, CHAQUE BLOC de l’essentiel devient une carte
 
 ### BLOCS DE CONTENU ("essentiel" et "detail")
 
-Chaque bloc est un objet avec un champ "t". Seules ces 7 valeurs
-de "t" sont acceptées, écrites exactement ainsi :
+Chaque bloc est un objet avec un champ "t". En format 1, seules les
+7 premières valeurs de "t" sont acceptées ; le format 2 ajoute les
+blocs 8 et 9. Écris-les exactement ainsi :
 
 1. Paragraphe
    { "t": "p", "x": "Texte." }
@@ -1122,6 +1189,36 @@ de "t" sont acceptées, écrites exactement ainsi :
      "rows": [["a", "b"], ["c", "d"]] }
    - "head" et "rows" contiennent au moins un élément ;
    - chaque cellule est un texte.
+
+8. Iconographie (v2) — les symboles imprimés sur le matériel
+   { "t": "iconographie", "items": [
+       { "symbole": "⚓", "nom": "Ancre", "effet": "Le navire reste au port." }
+   ] }
+   - "items" contient au moins un élément ; "symbole", "nom" et "effet"
+     sont des textes non vides ;
+   - "symbole" : un emoji proche ou un texte très court (« PV », « ×2 ») ;
+     jamais une image ni un chemin de fichier ;
+   - préfère ce bloc à un tableau pour une légende de symboles.
+
+9. Arbre de décision (v2) — une situation, puis « Si … alors … »
+   { "t": "arbre", "racine": "Le quai visé est occupé",
+     "branches": [
+       { "condition": "le navire est le tien", "resultat": "Tu peux l'échanger." },
+       { "condition": "le navire est à un adversaire", "resultat": "Choisis un autre quai." }
+   ] }
+   - "racine" : la situation, texte non vide ;
+   - "branches" : au moins une, chacune avec "condition" (sans « Si » :
+     l'app l'ajoute) et "resultat", textes non vides ;
+   - les branches couvrent tous les cas du livret, sans en inventer ;
+     sinon, ajoute un point à vérifier.
+
+Filtres de bloc (v2, sur n'importe lequel des 9 blocs) :
+"joueurs" et "modes", mêmes règles que sur une fiche. Exemple : une
+précision qui ne vaut qu'à 2 joueurs, dans une fiche commune :
+   { "t": "warn", "x": "À 2 joueurs, retire **3 cartes** du marché.",
+     "joueurs": [2] }
+Le bloc reste affiché, atténué hors de la partie choisie : n'en fais
+jamais le seul endroit d'une condition qui vaut pour tous.
 
 Syntaxe autorisée dans les textes, et uniquement celle-ci :
 - **terme important** pour le gras ;
@@ -1216,7 +1313,14 @@ sa source avec les champs v1 existants. N’ajoute pas un champ à l’import.
 ### CONTRÔLE AVANT LIVRAISON DU JSON
 
 Avant de livrer, relis le JSON et vérifie point par point :
-- aucun bloc avec un "t" autre que p, warn, ul, ol, steps, ex, table ;
+- "formatVersion" vaut "1" ou "2" ; aucun bloc avec un "t" autre que p,
+  warn, ul, ol, steps, ex, table (plus iconographie et arbre en v2) ;
+- en v2 : "mecaniqueSignature" est l'id d'une fiche existante ; chaque mode
+  cité ("modes" d'une fiche ou d'un bloc) figure dans "jeu.modesDisponibles" ;
+  "joueurs" ne contient que des entiers de 1 à 20 ; les [[id]] de
+  "aNePasConfondre" et de "bienDemarrer" pointent vers des fiches existantes ;
+  "bienDemarrer" ne contient que des conseils, aucune règle ; l'essentiel
+  d'une fiche "spoiler" ne dévoile rien ;
 - aucune entrée de lexique sans "def", ni avec "definition" ;
 - tous les identifiants au bon format et uniques ;
 - chaque "cat", "module", "liens", "fiches", "doc", "pv", "sources"
@@ -1327,8 +1431,27 @@ Aucune dépendance externe indispensable :
 - pas de ressources disponibles uniquement dans l’environnement du LLM.
 
 Le rendu JavaScript du HTML doit savoir afficher tous les types de blocs
-de la partie B ("p", "warn", "ul", "ol", "steps", "ex", "table")
-et la syntaxe en ligne **gras** et [[id-de-fiche|libellé]].
+de la partie B ("p", "warn", "ul", "ol", "steps", "ex", "table", et en
+format 2 "iconographie" et "arbre") et la syntaxe en ligne **gras** et
+[[id-de-fiche|libellé]] :
+- "iconographie" : une grille de tuiles (le symbole en grand, son nom en
+  gras, son effet), une colonne au téléphone, deux sur ordinateur ;
+- "arbre" : la racine en titre, puis une ligne par branche, une étiquette
+  « Si » devant la condition et « Alors » devant le résultat, empilées au
+  téléphone, côte à côte sur ordinateur.
+
+En format 2, le HTML reprend aussi, à partir des mêmes données :
+- l'encart « À ne pas confondre » et le lien « Mécanique signature » sur
+  l'accueil ;
+- un sélecteur « Ma partie » (joueurs, mode, modules) qui ATTÉNUE avec un
+  badge, sans les cacher, les fiches et blocs qui ne s'appliquent pas ;
+- le voile des fiches "spoiler" : le détail ne s'affiche qu'après un
+  bouton « Révéler le détail (contenu de scénario / campagne) » ;
+- une section « Bien démarrer » séparée des règles, badgée « Aide au
+  démarrage — hors règles officielles ».
+Les préférences (partie choisie, fiches épinglées) suivent la règle
+« Stockage et sources » : facultatives, et sans blocage si le stockage
+manque.
 
 Un aperçu interactif dans le LLM est facultatif.
 Il ne remplace pas le fichier HTML.

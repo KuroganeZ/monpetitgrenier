@@ -107,6 +107,13 @@ type Props = {
    * d'encart.
    */
   readyToPlay?: { setupHref: string | null; videoUrl: string | null } | null;
+  /**
+   * La carte du guide des règles, quand le jeu en a un : elle passe au-dessus
+   * des onglets, et « Prêt à jouer ? » descend en tête de l'onglet Règles.
+   * Sans guide, « Prêt à jouer ? » reste au-dessus des onglets et la carte
+   * d'import est dans l'onglet (guidePanel).
+   */
+  guideCard?: React.ReactNode;
   /** Pitch de l'aide de jeu — affiché en exergue sous le titre. */
   pitch?: string | null;
   /** Onglet actif, lu depuis ?onglet= par la page hôte. */
@@ -158,6 +165,7 @@ export function GameDetailView({
   linkExtensionAction,
   unlinkExtensionAction,
   readyToPlay = null,
+  guideCard = null,
   pitch = null,
   activeTab,
   pathname,
@@ -277,7 +285,11 @@ export function GameDetailView({
         />
       ) : null}
 
-      {readyToPlay ? (
+      {/* Avec un guide, c'est lui qu'on vient chercher ici ; sinon, le
+          raccourci vers la mise en place (ou la vidéo). */}
+      {guideCard ? (
+        <div className="animate-arrive [animation-delay:440ms]">{guideCard}</div>
+      ) : readyToPlay ? (
         <GameReadyToPlayCard
           explainMinutes={game.explainMinutes}
           setupHref={readyToPlay.setupHref}
@@ -335,8 +347,19 @@ export function GameDetailView({
 
         {activeTab === "regles" ? (
           <>
-            {/* L'ordre répond à « j'ai une question » avant « je veux tout
-                apprendre » : le bot, le livret, le guide, puis la vidéo. */}
+            {/* Le guide est au-dessus des onglets : « Prêt à jouer ? » ouvre
+                l'onglet, sans lien « Toutes les règles » (on y est). */}
+            {guideCard && readyToPlay ? (
+              <GameReadyToPlayCard
+                explainMinutes={game.explainMinutes}
+                setupHref={readyToPlay.setupHref}
+                videoUrl={readyToPlay.videoUrl}
+                rulesHref={null}
+              />
+            ) : null}
+            {/* Puis « j'ai une question » avant « je veux tout apprendre » :
+                le bot, le livret, le guide (sans guide : son import), puis
+                la vidéo. */}
             {botPanel}
             {rulebooksPanel}
             {guidePanel}
@@ -357,7 +380,7 @@ export function GameDetailView({
             {aidPanel}
             {/* Onglet toujours présent même sans contenu : sa position ne
                 doit pas bouger d'un jeu à l'autre (fiche wishlist). */}
-            {!(HOUSE_RULES_ENABLED && game.rules) && !aidPanel && !guidePanel && !videosPanel && !rulebooksPanel ? (
+            {!(HOUSE_RULES_ENABLED && game.rules) && !aidPanel && !guidePanel && !guideCard && !videosPanel && !rulebooksPanel ? (
               <p className="rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm italic text-muted-foreground">
                 Pas encore de règles pour ce jeu.
               </p>

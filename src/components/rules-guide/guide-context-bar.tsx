@@ -4,11 +4,13 @@
 // Repliée, elle tient sur une ligne (« Ma partie : 3 joueurs · Solo ») ;
 // dépliée, des pastilles à toucher. Chaque choix s'enregistre dans un
 // cookie propre à ce guide (son adresse), puis la page se recalcule côté
-// serveur : les fiches et blocs qui ne s'appliquent pas sont atténués,
-// avec un badge (cf. lib/rules-guide/context.ts). Rien n'est jamais caché.
+// serveur : les fiches et blocs qui ne s'appliquent pas sont grisés,
+// avec ce qu'il leur faudrait (cf. lib/rules-guide/context.ts). Rien n'est
+// jamais caché.
 //
-// Cookie refusé (navigation privée stricte…) : le choix ne tient pas, mais
-// rien ne casse — le guide s'affiche simplement sans filtre.
+// Elle porte aussi la feuille « Ta partie » (guide-setup-sheet.tsx), qui
+// s'ouvre d'elle-même tant que la partie n'a jamais été réglée, ou sur
+// demande (?regler=1) : les deux partagent le même réglage.
 
 "use client";
 
@@ -16,27 +18,26 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronDown, Loader2, SlidersHorizontal, X } from "lucide-react";
 import {
-  CONTEXT_COOKIE,
   contextSummary,
   isContextActive,
   modeLabel,
   NO_CONTEXT,
-  serializeContext,
   type ContextOptions,
   type GuideContext,
 } from "@/lib/rules-guide/context";
 import { cn } from "@/lib/utils";
+import { writeContextCookie } from "./guide-context-cookie";
+import { GuideSetupSheet } from "./guide-setup-sheet";
 
-/** Un an : le contexte suit la table d'une soirée à l'autre. */
-const MAX_AGE = 60 * 60 * 24 * 365;
-
-function writeCookie(base: string, ctx: GuideContext) {
+/** Retire ?regler=1 de l'adresse, sans recharger : la feuille ne revient pas au rechargement. */
+function dropSetupParam() {
   try {
-    const value = isContextActive(ctx) ? encodeURIComponent(serializeContext(ctx)) : "";
-    const age = isContextActive(ctx) ? MAX_AGE : 0;
-    document.cookie = `${CONTEXT_COOKIE}=${value}; path=${base}; max-age=${age}; samesite=lax`;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("regler")) return;
+    url.searchParams.delete("regler");
+    window.history.replaceState(window.history.state, "", url);
   } catch {
-    // Cookies indisponibles : le guide reste lisible, sans filtre.
+    // Sans conséquence : la feuille se rouvrirait seulement au rechargement.
   }
 }
 
@@ -44,22 +45,38 @@ export function GuideContextBar({
   base,
   options,
   initial,
+  neverSet,
+  askSetup,
 }: {
   /** Adresse du guide : le chemin du cookie. */
   base: string;
   options: ContextOptions;
   initial: GuideContext;
+  /** La partie n'a jamais été réglée pour ce guide (pas de cookie). */
+  neverSet: boolean;
+  /** Ouvrir « Ta partie » dès l'arrivée. */
+  askSetup: boolean;
 }) {
   const router = useRouter();
   const [ctx, setCtx] = useState(initial);
   const [open, setOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(askSetup);
   const [pending, startTransition] = useTransition();
   const active = isContextActive(ctx);
 
   function apply(next: GuideContext) {
     setCtx(next);
-    writeCookie(base, next);
+    writeContextCookie(base, next);
     startTransition(() => router.refresh());
+  }
+
+  function closeSheet(next?: GuideContext) {
+    setSheetOpen(false);
+    dropSetupParam();
+    // Fermée sans choisir la première fois : on garde « toutes les règles »,
+    // et elle ne se rouvre plus d'elle-même.
+    if (next) apply(next);
+    else if (neverSet) writeContextCookie(base, ctx);
   }
 
   const toggleModule = (id: string) => {
@@ -109,10 +126,19 @@ export function GuideContextBar({
         ) : null}
       </div>
 
+      <GuideSetupSheet
+        open={sheetOpen}
+        onOpenChange={(o) => (o ? setSheetOpen(true) : closeSheet())}
+        options={options}
+        current={ctx}
+        firstTime={neverSet}
+        onApply={closeSheet}
+      />
+
       {open ? (
         <div id="ma-partie-reglages" className="flex flex-col gap-3 border-t px-3 py-3">
           <p className="text-xs text-muted-foreground">
-            Les règles qui ne concernent pas ta partie restent visibles, atténuées.
+            Les règles qui ne concernent pas ta partie restent visibles, grisées.
           </p>
           {options.joueurs.length > 1 ? (
             <Choices label="Joueurs">

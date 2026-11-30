@@ -1,13 +1,17 @@
 // Parcours « guide v2 » : un guide au format 2 s'importe, puis on vérifie
 // chaque nouveauté de lecture et de jeu :
+//   - « Ta partie » : la feuille de réglage s'ouvre à la première visite,
+//     puis les thèmes hors partie sont grisés (jamais cachés) ;
 //   - l'accueil : mécanique signature et « À ne pas confondre » ;
 //   - les blocs iconographie et arbre de décision ;
 //   - le voile anti-spoiler d'une fiche de campagne ;
-//   - la barre « Ma partie » : une fiche hors partie est atténuée et
-//     badgée, jamais cachée, et le réglage tient au rechargement ;
+//   - la barre « Ma partie » : une fiche hors partie est grisée, avec ce
+//     qu'il lui faudrait, et le réglage tient au rechargement ;
 //   - « Mes fiches de table » : une fiche épinglée revient dans « En partie » ;
 //   - « Comparer » deux factions, puis deux profils ;
-//   - « Bien démarrer », badgé hors règles officielles.
+//   - « Bien démarrer », badgé hors règles officielles ;
+//   - la fiche du jeu : la carte du guide au-dessus des onglets rouvre
+//     « Ta partie ».
 //
 // Le guide importé est e2e/fixtures/guide-v2.json (fictif), le même que
 // celui des tests unitaires et du script du skill.
@@ -46,6 +50,25 @@ test("guide v2 : vue d'ensemble, blocs, spoiler, contexte, épingles, comparer, 
 
   await importGuide(page, gameId);
 
+  // ── « Ta partie » : à la première visite, on règle la partie ──
+  const sheet = page.getByRole("dialog", { name: "Ta partie" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("group", { name: "Nombre de joueurs" }).getByRole("button", { name: "2", exact: true }).click();
+  await sheet.getByRole("group", { name: "Mode de jeu" }).getByRole("button", { name: "Compétitif" }).click();
+  // Haute Mer n'est pas cochée : le module reste dans la boîte.
+  await sheet.getByRole("button", { name: "Voir mes règles" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "Ma partie" }).getByText("2 joueurs · Compétitif · jeu de base seul"),
+  ).toBeVisible();
+  // Le thème du module est grisé, toujours cliquable ; Actions l'est en partie.
+  await expect(page.getByRole("link", { name: /Hors partie Haute Mer Module Haute Mer non sorti/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Actions 2 fiches sur 3 pour toi/ })).toBeVisible();
+  // Réglée une fois : la feuille ne revient pas.
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Ma partie" })).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+
   // ── Vue d'ensemble ──
   await expect(page.getByText("La mécanique signature")).toBeVisible();
   const confondre = page.getByRole("region", { name: "À ne pas confondre" });
@@ -67,17 +90,17 @@ test("guide v2 : vue d'ensemble, blocs, spoiler, contexte, épingles, comparer, 
   await page.getByRole("button", { name: "Révéler le détail (contenu de scénario / campagne)" }).click();
   await expect(page.getByText(/Secret de campagne/)).toBeVisible();
 
-  // ── Barre « Ma partie » : 2 joueurs, jeu de base seul ──
+  // ── Barre « Ma partie » : on change à la volée ──
   await page.goto(`${base}/theme/actions`);
   const bar = page.getByRole("region", { name: "Ma partie" });
   await bar.getByRole("button", { name: /Ma partie/ }).click();
-  await bar.getByRole("group", { name: "Joueurs" }).getByRole("button", { name: "2", exact: true }).click();
-  await expect(bar.getByText("2 joueurs")).toBeVisible();
-  // La fiche solo reste listée, atténuée et badgée.
-  await expect(page.getByRole("link", { name: /Duel contre l'automate/ })).toBeVisible();
-  await expect(page.getByText("Ne s'applique pas à 2 joueurs").first()).toBeVisible();
-  // Le module Haute Mer est retiré : sa fiche le dit, et reste lisible.
-  await bar.getByRole("group", { name: "Modules sortis" }).getByRole("button", { name: /Haute Mer/ }).click();
+  await bar.getByRole("group", { name: "Mode" }).getByRole("button", { name: "Tous", exact: true }).click();
+  await expect(bar.getByText("2 joueurs · jeu de base seul")).toBeVisible();
+  // La fiche solo reste listée, grisée, avec ce qu'il lui faudrait.
+  const duel = page.getByRole("link", { name: /Duel contre l'automate/ });
+  await expect(duel).toBeVisible();
+  await expect(duel.getByText("Hors partie · seulement à 1 joueur")).toBeVisible();
+  // Le module Haute Mer est resté dans la boîte : sa fiche le dit, et reste lisible.
   await page.goto(`${base}/fiche/kraken`);
   await expect(page.getByText("Ne s'applique pas sans le module Haute Mer")).toBeVisible();
   // Un bloc réservé à 4 joueurs est atténué dans une fiche par ailleurs utile.
@@ -114,4 +137,12 @@ test("guide v2 : vue d'ensemble, blocs, spoiler, contexte, épingles, comparer, 
   await page.getByRole("link", { name: "Bien démarrer" }).click();
   await expect(page.getByText("Aide au démarrage — hors règles officielles")).toBeVisible();
   await expect(page.getByText("Accumuler des pièces sans jamais amarrer.")).toBeVisible();
+
+  // ── Fiche du jeu : le guide au-dessus des onglets, « Régler » rouvre la feuille ──
+  await page.goto(`/library/${gameId}`);
+  await page.getByRole("link", { name: "Ma partie Régler" }).click();
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(page).not.toHaveURL(/regler=1/);
 });

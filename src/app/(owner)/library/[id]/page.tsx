@@ -11,6 +11,7 @@ import { getRulesGuide } from "@/server/rules-guide";
 import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
 import { incompleteCoverage } from "@/lib/validation/rules-guide";
 import { findSetupFiche } from "@/lib/rules-guide/navigation";
+import { hasContextFilters } from "@/lib/rules-guide/context";
 import { PLAYER_AID_ENABLED } from "@/lib/features";
 import { isPlayerAidEmpty } from "@/lib/validation/player-aid";
 import {
@@ -221,20 +222,25 @@ export default async function LibraryGameDetailPage({
             />
           )
         }
+        // Avec un guide, sa carte passe au-dessus des onglets ; sans guide,
+        // la carte d'import reste dans l'onglet Règles.
+        guideCard={
+          rulesGuide ? (
+            <RulesGuideCard
+              base={`/library/${id}/guide`}
+              summary={{
+                fiches: rulesGuide.guide.fiches.length,
+                draft: rulesGuide.guide.statut !== "valide",
+                partial: incompleteCoverage(rulesGuide.guide).length > 0,
+              }}
+              partySetup={hasContextFilters(rulesGuide.guide)}
+            />
+          ) : null
+        }
         guidePanel={
-          <RulesGuideCard
-            base={rulesGuide ? `/library/${id}/guide` : null}
-            summary={
-              rulesGuide
-                ? {
-                    fiches: rulesGuide.guide.fiches.length,
-                    draft: rulesGuide.guide.statut !== "valide",
-                    partial: incompleteCoverage(rulesGuide.guide).length > 0,
-                  }
-                : null
-            }
-            importHref={`/library/${id}/guide/importer`}
-          />
+          rulesGuide ? null : (
+            <RulesGuideCard base={null} importHref={`/library/${id}/guide/importer`} />
+          )
         }
         botPanel={
           // Le bot de règles : seulement si une clé est configurée.

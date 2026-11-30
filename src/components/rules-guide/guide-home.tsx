@@ -11,7 +11,13 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowLeftRight, ChevronRight, Compass, Star } from "lucide-react";
 import { FACTIONS_GROUP } from "@/lib/rules-guide/compare";
-import { ficheMismatch, mismatchLabel, NO_CONTEXT, type GuideContext } from "@/lib/rules-guide/context";
+import {
+  categoryFit,
+  ficheRequirement,
+  NO_CONTEXT,
+  type CategoryFit,
+  type GuideContext,
+} from "@/lib/rules-guide/context";
 import { compareHref } from "./guide-compare";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
 import {
@@ -29,6 +35,7 @@ import { GuideChemin, type CheminChapter } from "./guide-chemin";
 import { GuideText } from "./guide-content";
 import { GuideFicheList, type FicheItem } from "./guide-fiche-list";
 import { GuideIcon } from "./guide-icon";
+import { OffContextPill } from "./guide-off-context";
 import { GuidePointNote } from "./guide-point";
 import { chapterHref, ficheHref, themeHref, type GuideLinks } from "./guide-links";
 
@@ -38,8 +45,18 @@ const FACTIONS_IN_VIEW = 6;
 /** Le filtre local d'une catégorie ordinaire apparaît à partir de ce nombre de fiches. */
 const FILTER_FROM = 6;
 
-export function GuideHome({ guide, links }: { guide: RulesGuide; links: GuideLinks }) {
+export function GuideHome({
+  guide,
+  links,
+  context = NO_CONTEXT,
+}: {
+  guide: RulesGuide;
+  links: GuideLinks;
+  /** La partie réglée dans « Ma partie » : les thèmes hors partie sont grisés. */
+  context?: GuideContext;
+}) {
   const { themes, factions } = guideTiles(guide);
+  const fitOf = (catId: string) => categoryFit(guide, catId, context);
   const keys = keyFiches(guide);
   const extensions = new Set(factions.map((f) => f.module).filter(Boolean)).size;
   // Grands thèmes (champ `groupe`) : une section par thème. Sinon, la grille.
@@ -134,13 +151,13 @@ export function GuideHome({ guide, links }: { guide: RulesGuide; links: GuideLin
                     {s.groupe ? <Swatch color={GROUP_INFO[s.groupe].bg} /> : null}
                     {s.label}
                   </h3>
-                  <TileGrid tiles={s.tiles} links={links} />
+                  <TileGrid tiles={s.tiles} links={links} fitOf={fitOf} />
                 </section>
               );
             })}
           </>
         ) : (
-          <TileGrid tiles={themes} links={links} />
+          <TileGrid tiles={themes} links={links} fitOf={fitOf} />
         )}
       </section>
 
@@ -168,7 +185,7 @@ export function GuideHome({ guide, links }: { guide: RulesGuide; links: GuideLin
           >
             {factions.map((tile) => (
               <li key={tile.id} className="snap-start">
-                <FactionCard tile={tile} href={themeHref(links, tile.id)} />
+                <FactionCard tile={tile} href={themeHref(links, tile.id)} fit={fitOf(tile.id)} />
               </li>
             ))}
           </ul>
@@ -217,12 +234,20 @@ export function GuideHome({ guide, links }: { guide: RulesGuide; links: GuideLin
   );
 }
 
-function TileGrid({ tiles, links }: { tiles: GuideTile[]; links: GuideLinks }) {
+function TileGrid({
+  tiles,
+  links,
+  fitOf,
+}: {
+  tiles: GuideTile[];
+  links: GuideLinks;
+  fitOf: (catId: string) => CategoryFit | null;
+}) {
   return (
     <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
       {tiles.map((tile) => (
         <li key={tile.id}>
-          <ThemeTile tile={tile} href={themeHref(links, tile.id)} />
+          <ThemeTile tile={tile} href={themeHref(links, tile.id)} fit={fitOf(tile.id)} />
         </li>
       ))}
     </ul>
@@ -265,7 +290,36 @@ function ColorLegend({ sections }: { sections: ThemeSection[] }) {
   );
 }
 
-function ThemeTile({ tile, href }: { tile: GuideTile; href: string }) {
+/** « Module Haute Mer non sorti » : la raison, en début de phrase. */
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Aucune fiche du thème ne concerne la partie réglée. */
+const isOffTile = (fit: CategoryFit | null) => fit !== null && fit.fit === 0;
+
+function ThemeTile({ tile, href, fit }: { tile: GuideTile; href: string; fit: CategoryFit | null }) {
+  const count = tile.profils != null ? plural(tile.profils, "profil") : plural(tile.fiches, "fiche");
+  // Hors partie : grisée par son fond (mpg-hors-partie), toujours cliquable,
+  // et ce qu'il lui faudrait écrit dedans.
+  if (fit && isOffTile(fit)) {
+    return (
+      <Link
+        href={href}
+        className="mpg-hors-partie flex h-full min-h-28 flex-col justify-between gap-3 rounded-2xl p-3 transition hover:-translate-y-0.5"
+      >
+        <span className="flex items-start justify-between gap-2">
+          <GuideIcon name={tile.icon} className="size-6 shrink-0 text-muted-foreground" />
+          <OffContextPill />
+        </span>
+        <span className="flex flex-col gap-0.5">
+          <span className="font-heading text-lg leading-none font-extrabold">{tile.titre}</span>
+          <span className="line-clamp-2 text-xs font-semibold">
+            {fit.reason ? sentence(fit.reason) : "Aucune fiche pour ta partie"}
+          </span>
+        </span>
+      </Link>
+    );
+  }
+  const partial = fit !== null && fit.fit < fit.total;
   return (
     <Link
       href={href}
@@ -273,27 +327,48 @@ function ThemeTile({ tile, href }: { tile: GuideTile; href: string }) {
       className="flex h-full min-h-28 flex-col justify-between gap-4 rounded-2xl p-3.5 shadow-paper transition hover:-translate-y-0.5 hover:shadow-box"
     >
       <GuideIcon name={tile.icon} className="size-6" />
-      <span className="flex flex-col gap-0.5">
+      <span className="flex flex-col gap-1">
         <span className="font-heading text-lg leading-none font-extrabold">{tile.titre}</span>
-        <span className="line-clamp-2 text-xs font-medium">
-          {tile.profils != null ? plural(tile.profils, "profil") : plural(tile.fiches, "fiche")}
-          {tile.module ? ` · ${tile.module}` : null}
-        </span>
+        {partial ? (
+          // Une partie seulement du thème concerne la partie : on le dit,
+          // en couleurs inversées (même contraste que la tuile).
+          <span
+            className="w-fit rounded-full px-2 py-0.5 text-xs font-semibold"
+            style={{ backgroundColor: tile.color.fg, color: tile.color.bg }}
+          >
+            {fit.fit} {fit.fit > 1 ? "fiches" : "fiche"} sur {fit.total} pour toi
+          </span>
+        ) : (
+          <span className="line-clamp-2 text-xs font-medium">
+            {count}
+            {tile.module ? ` · ${tile.module}` : null}
+          </span>
+        )}
       </span>
     </Link>
   );
 }
 
-function FactionCard({ tile, href }: { tile: GuideTile; href: string }) {
+function FactionCard({ tile, href, fit }: { tile: GuideTile; href: string; fit: CategoryFit | null }) {
+  const off = isOffTile(fit);
   return (
     <Link
       href={href}
-      className="flex h-full min-h-16 items-stretch gap-3 rounded-xl bg-card p-2.5 shadow-paper transition hover:bg-muted"
+      className={cn(
+        "flex h-full min-h-16 items-stretch gap-3 rounded-xl p-2.5 transition",
+        off ? "mpg-hors-partie" : "bg-card shadow-paper hover:bg-muted",
+      )}
     >
-      <span aria-hidden className="w-2 shrink-0 rounded-full" style={{ backgroundColor: tile.color.bg }} />
-      <span className="flex min-w-0 flex-col justify-center">
+      <span
+        aria-hidden
+        className="w-2 shrink-0 rounded-full"
+        style={{ backgroundColor: off ? "var(--field)" : tile.color.bg }}
+      />
+      <span className="flex min-w-0 flex-col justify-center gap-1">
         <span className="text-sm leading-tight font-semibold">{tile.titre}</span>
-        {tile.module ? (
+        {off ? (
+          <OffContextPill reason={fit?.reason} className="whitespace-normal" />
+        ) : tile.module ? (
           <span className="line-clamp-1 text-xs font-medium text-teal">{tile.module}</span>
         ) : null}
       </span>
@@ -319,6 +394,8 @@ export function GuideTheme({
   const category = guide.categories.find((c) => c.id === catId);
   const fiches = guide.fiches.filter((f) => f.cat === catId);
   if (!tile || !category) return null;
+  // Partie réglée : combien de ces fiches la concernent.
+  const fit = categoryFit(guide, catId, context);
 
   // Catégorie de profils : la synthèse épinglée, les règles communes (sans
   // origine) dessous, les profils en grille (lib/rules-guide/profils.ts).
@@ -333,10 +410,7 @@ export function GuideTheme({
     accroche: f.accroche ?? null,
     origine: f.origine ?? null,
     href: ficheHref(links, f.id),
-    offContext: (() => {
-      const reasons = ficheMismatch(guide, f, context);
-      return reasons.length > 0 ? mismatchLabel(reasons) : null;
-    })(),
+    offContext: ficheRequirement(guide, f, context),
   });
   const pinned = split?.pinned ? toItem(split.pinned) : null;
   const others = (split?.others ?? []).map(toItem);
@@ -374,6 +448,13 @@ export function GuideTheme({
               : (tile.description ?? plural(fiches.length, "fiche"))}
             {tile.module ? ` · ${tile.module}` : null}
           </p>
+          {fit && fit.fit < fit.total ? (
+            <p className="mt-1 text-sm font-semibold">
+              {fit.fit === 0
+                ? "Aucune fiche pour ta partie"
+                : `${fit.fit} ${fit.fit > 1 ? "fiches" : "fiche"} sur ${fit.total} pour ta partie`}
+            </p>
+          ) : null}
         </div>
       </header>
       {shared.map((p) => (

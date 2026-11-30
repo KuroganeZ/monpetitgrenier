@@ -162,6 +162,66 @@ export function blockMismatch(block: GuideBlock, ctx: GuideContext): string[] {
   return mismatches(block, ctx);
 }
 
+/** Ce qu'affiche une case (tuile, ligne de fiche) hors de la partie. */
+export const OFF_CONTEXT_LABEL = "Hors partie";
+
+/** [1] → « à 1 joueur », [3, 4] → « à 3 ou 4 joueurs », [2, 3, 4] → « de 2 à 4 joueurs ». */
+function playersText(list: number[]): string {
+  const ns = [...new Set(list)].sort((a, b) => a - b);
+  const unit = ns.length === 1 && ns[0] === 1 ? "joueur" : "joueurs";
+  const consecutive = ns.every((n, i) => i === 0 || n === ns[i - 1] + 1);
+  if (ns.length > 2 && consecutive) return `de ${ns[0]} à ${ns[ns.length - 1]} ${unit}`;
+  if (ns.length === 1) return `à ${ns[0]} ${unit}`;
+  return `à ${ns.slice(0, -1).join(", ")} ou ${ns[ns.length - 1]} ${unit}`;
+}
+
+/**
+ * Ce qu'il faudrait pour qu'une fiche s'applique, dit du point de vue de
+ * la fiche : « seulement en Solo », « seulement à 1 joueur », « module
+ * Haute Mer non sorti ». null : elle s'applique à la partie.
+ */
+export function ficheRequirement(
+  guide: RulesGuide,
+  fiche: GuideFiche,
+  ctx: GuideContext,
+): string | null {
+  // « seulement à 1 joueur, en Solo » : un seul « seulement » pour les deux.
+  const only: string[] = [];
+  if (ctx.joueurs !== null && fiche.joueurs && !fiche.joueurs.includes(ctx.joueurs)) {
+    only.push(playersText(fiche.joueurs));
+  }
+  if (ctx.mode !== null && fiche.modes && !fiche.modes.includes(ctx.mode)) {
+    only.push(`en ${fiche.modes.map(modeLabel).join(" ou ")}`);
+  }
+  const parts = only.length > 0 ? [`seulement ${only.join(", ")}`] : [];
+  if (ctx.modules !== null) {
+    const mod = moduleOfFiche(guide, fiche);
+    if (mod && mod.id !== baseModuleId(guide) && !ctx.modules.includes(mod.id)) {
+      parts.push(`module ${mod.titre} non sorti`);
+    }
+  }
+  return parts.length > 0 ? parts.join(", ") : null;
+}
+
+/** Combien de fiches d'un thème concernent la partie. */
+export type CategoryFit = {
+  total: number;
+  fit: number;
+  /** Aucune fiche ne s'applique : pourquoi, si c'est la même raison pour toutes. */
+  reason: string | null;
+};
+
+/** null : pas de partie décrite, ou thème vide. */
+export function categoryFit(guide: RulesGuide, catId: string, ctx: GuideContext): CategoryFit | null {
+  if (!isContextActive(ctx)) return null;
+  const fiches = guide.fiches.filter((f) => f.cat === catId);
+  if (fiches.length === 0) return null;
+  const reqs = fiches.map((f) => ficheRequirement(guide, f, ctx));
+  const fit = reqs.filter((r) => r === null).length;
+  const reason = fit === 0 && reqs.every((r) => r === reqs[0]) ? reqs[0] : null;
+  return { total: fiches.length, fit, reason };
+}
+
 /** Le badge d'un élément atténué : « Pas pour cette partie : à 3 joueurs ». */
 export function mismatchLabel(reasons: string[]): string {
   return `Ne s'applique pas ${reasons.join(", ")}`;

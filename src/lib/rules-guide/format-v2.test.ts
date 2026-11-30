@@ -13,8 +13,10 @@ import {
 } from "@/lib/validation/rules-guide";
 import {
   blockMismatch,
+  categoryFit,
   contextOptions,
   ficheMismatch,
+  ficheRequirement,
   hasContextFilters,
   NO_CONTEXT,
   parseContext,
@@ -176,6 +178,33 @@ describe("barre de contexte", () => {
     expect(ficheMismatch(g, duel, NO_CONTEXT)).toEqual([]);
     // Une fiche sans filtre s'applique toujours.
     expect(ficheMismatch(g, g.fiches[0], ctx)).toEqual([]);
+  });
+
+  it("dit ce qu'il faudrait pour qu'une fiche s'applique", () => {
+    const duel = g.fiches.find((f) => f.id === "duel-solo")!;
+    const kraken = g.fiches.find((f) => f.id === "kraken")!;
+    const ctx = { joueurs: 2, mode: "competitif", modules: [] };
+    expect(ficheRequirement(g, duel, ctx)).toBe("seulement à 1 joueur, en Solo");
+    expect(ficheRequirement(g, kraken, ctx)).toBe("module Haute Mer non sorti");
+    expect(ficheRequirement(g, duel, NO_CONTEXT)).toBeNull();
+    const plusieurs = { ...duel, joueurs: [3, 4], modes: undefined };
+    expect(ficheRequirement(g, plusieurs, ctx)).toBe("seulement à 3 ou 4 joueurs");
+    const suite = { ...duel, joueurs: [2, 3, 4], modes: undefined };
+    expect(ficheRequirement(g, suite, { ...ctx, joueurs: 5 })).toBe("seulement de 2 à 4 joueurs");
+  });
+
+  it("compte les fiches d'un thème qui concernent la partie", () => {
+    const ctx = { joueurs: 2, mode: "competitif", modules: [] };
+    // Actions : 3 fiches, dont le duel solo.
+    expect(categoryFit(g, "actions", ctx)).toEqual({ total: 3, fit: 2, reason: null });
+    // Haute Mer : tout le thème est hors partie, pour la même raison.
+    expect(categoryFit(g, "haute-mer", ctx)).toEqual({
+      total: 1,
+      fit: 0,
+      reason: "module Haute Mer non sorti",
+    });
+    // Sans partie décrite : rien à compter.
+    expect(categoryFit(g, "actions", NO_CONTEXT)).toBeNull();
   });
 
   it("atténue un bloc hors de la partie", () => {

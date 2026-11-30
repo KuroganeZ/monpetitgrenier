@@ -121,6 +121,24 @@ export function blocksToCards(blocks: GuideBlock[], fiche: CardFiche): PathCard[
       case "table":
         cards.push({ kind: "tableau", fiche, head: b.head, rows: b.rows });
         break;
+      // v2 : les symboles et l'arbre de décision se lisent en tableau, une
+      // ligne par symbole ou par branche (« Si … » → « Alors … »).
+      case "iconographie":
+        cards.push({
+          kind: "tableau",
+          fiche,
+          head: ["Symbole", "Nom", "Effet"],
+          rows: b.items.map((i) => [i.symbole, i.nom, i.effet]),
+        });
+        break;
+      case "arbre":
+        cards.push({
+          kind: "tableau",
+          fiche,
+          head: [b.racine, "Alors"],
+          rows: b.branches.map((br) => [`Si ${br.condition}`, br.resultat]),
+        });
+        break;
     }
   }
   return cards;

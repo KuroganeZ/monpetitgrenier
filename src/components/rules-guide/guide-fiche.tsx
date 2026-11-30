@@ -9,6 +9,13 @@
 //
 // Lue depuis le parcours (?parcours=1), la fiche affiche sa progression et
 // une barre Précédent / Suivant toujours visible en bas de l'écran.
+//
+// Format v2 :
+//   - fiche « spoiler » : le détail et l'exemple sont voilés jusqu'à ce
+//     qu'on les révèle (l'essentiel reste visible) ;
+//   - barre de contexte : une fiche ou un bloc hors de la partie est
+//     signalé et atténué, jamais caché ;
+//   - « Épingler » ajoute la fiche à « Mes fiches de table ».
 
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, BookMarked } from "lucide-react";
@@ -17,7 +24,10 @@ import { cn } from "@/lib/utils";
 import { discoveryPosition, moduleOfFiche } from "@/lib/rules-guide/navigation";
 import { fichePoints } from "@/lib/rules-guide/profils";
 import type { GuideFiche, RulesGuide } from "@/lib/validation/rules-guide";
-import { GuideBlocks } from "./guide-content";
+import { ficheMismatch, NO_CONTEXT, type GuideContext } from "@/lib/rules-guide/context";
+import { GuideBlocks, OffContextBadge } from "./guide-content";
+import { GuidePinButton } from "./guide-pins";
+import { GuideSpoiler } from "./guide-spoiler";
 import { ficheHref, themeHref, type FicheTab, type GuideLinks } from "./guide-links";
 import { OriginPill } from "./guide-origin";
 import { GuidePointNote } from "./guide-point";
@@ -30,6 +40,8 @@ type Props = {
   tab: FicheTab;
   /** La barre de l'app occupe le bas de l'écran (mobile, propriétaire). */
   hasBottomNav: boolean;
+  /** La partie décrite dans la barre de contexte. */
+  context?: GuideContext;
 };
 
 const TAB_LABEL: Record<FicheTab, string> = {
@@ -38,7 +50,16 @@ const TAB_LABEL: Record<FicheTab, string> = {
   exemple: "Exemple",
 };
 
-export function GuideFicheView({ guide, fiche, links, inParcours, tab, hasBottomNav }: Props) {
+export function GuideFicheView({
+  guide,
+  fiche,
+  links,
+  inParcours,
+  tab,
+  hasBottomNav,
+  context = NO_CONTEXT,
+}: Props) {
+  const offContext = ficheMismatch(guide, fiche, context);
   const category = guide.categories.find((c) => c.id === fiche.cat);
   const mod = moduleOfFiche(guide, fiche);
   const position = inParcours ? discoveryPosition(guide, fiche.id) : null;
@@ -91,9 +112,24 @@ export function GuideFicheView({ guide, fiche, links, inParcours, tab, hasBottom
             {fiche.titre}
           </h1>
           <OriginPill origine={fiche.origine} className="text-xs" />
+          {fiche.spoiler ? (
+            <span className="rounded-full bg-prune-100 px-2 py-0.5 text-xs font-semibold text-prune-900 dark:bg-prune-900/50 dark:text-prune-100">
+              Scénario / campagne
+            </span>
+          ) : null}
         </div>
         {fiche.accroche ? <p className="mt-2 text-muted-foreground">{fiche.accroche}</p> : null}
+        <div className="mt-3">
+          <GuidePinButton base={links.base} ficheId={fiche.id} />
+        </div>
       </header>
+
+      {offContext.length > 0 ? (
+        <div role="note" className="flex flex-col gap-1.5 rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+          <OffContextBadge reasons={offContext} />
+          <p>Cette fiche ne concerne pas la partie réglée dans « Ma partie » : garde-la en tête si la configuration change.</p>
+        </div>
+      ) : null}
 
       {mod?.avert ? (
         <p role="note" className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
@@ -128,7 +164,13 @@ export function GuideFicheView({ guide, fiche, links, inParcours, tab, hasBottom
       ) : null}
 
       <section aria-label={TAB_LABEL[current]}>
-        <GuideBlocks blocks={blocks} links={links} />
+        {fiche.spoiler && current !== "essentiel" ? (
+          <GuideSpoiler>
+            <GuideBlocks blocks={blocks} links={links} context={context} />
+          </GuideSpoiler>
+        ) : (
+          <GuideBlocks blocks={blocks} links={links} context={context} />
+        )}
       </section>
 
       {points.map((p) => (

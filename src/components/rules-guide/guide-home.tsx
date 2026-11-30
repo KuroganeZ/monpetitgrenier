@@ -2,13 +2,17 @@
 //   - GuideHome, le sommaire « boîte de jeu » : on trouve une règle à
 //     l'œil — une tuile colorée par thème (rangées en grands thèmes quand
 //     le guide donne `groupe`), une carte par faction, les règles clés —
-//     et un accès « Apprendre le jeu » ;
+//     et un accès « Apprendre le jeu ». Format v2 : la « mécanique
+//     signature » en raccourci, et l'encart « À ne pas confondre » ;
 //   - GuideTheme, les fiches d'un thème ;
 //   - GuideLearn, « Apprendre » : le chemin de Griotte, puis le jeu en bref.
 // Les couleurs et icônes viennent de lib/rules-guide/themes.ts.
 
 import Link from "next/link";
-import { ArrowLeft, ChevronRight, Compass } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ChevronRight, Compass, Star } from "lucide-react";
+import { FACTIONS_GROUP } from "@/lib/rules-guide/compare";
+import { ficheMismatch, mismatchLabel, NO_CONTEXT, type GuideContext } from "@/lib/rules-guide/context";
+import { compareHref } from "./guide-compare";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
 import {
   GROUP_INFO,
@@ -41,6 +45,11 @@ export function GuideHome({ guide, links }: { guide: RulesGuide; links: GuideLin
   // Grands thèmes (champ `groupe`) : une section par thème. Sinon, la grille.
   const sections = themeSections(themes);
   const factionWord = sections ? "camp" : "faction";
+  // Format v2 : la mécanique qui fait le jeu, et les notions qu'on confond.
+  const signature = guide.jeu.mecaniqueSignature
+    ? guide.fiches.find((f) => f.id === guide.jeu.mecaniqueSignature)
+    : undefined;
+  const confusions = guide.jeu.aNePasConfondre ?? [];
 
   return (
     <div className="flex flex-col gap-7">
@@ -57,6 +66,55 @@ export function GuideHome({ guide, links }: { guide: RulesGuide; links: GuideLin
         </span>
         <ChevronRight className="size-5 shrink-0 opacity-70" aria-hidden />
       </Link>
+
+      {signature ? (
+        <Link
+          href={ficheHref(links, signature.id)}
+          className="flex items-center gap-4 rounded-2xl border-2 border-mustard-400 bg-card p-4 shadow-paper transition hover:-translate-y-0.5 hover:bg-muted dark:border-mustard-700"
+        >
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-mustard-200 text-mustard-950">
+            <Star className="size-6" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-bold tracking-wide text-muted-foreground uppercase">
+              La mécanique signature
+            </span>
+            <span className="block font-heading text-xl leading-tight font-extrabold">{signature.titre}</span>
+            {signature.accroche ? (
+              <span className="block text-sm text-muted-foreground">{signature.accroche}</span>
+            ) : null}
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+        </Link>
+      ) : null}
+
+      {confusions.length > 0 ? (
+        <section aria-labelledby="h-confondre" className="flex flex-col gap-3">
+          <h2 id="h-confondre" className="font-heading text-lg font-bold text-muted-foreground">
+            À ne pas confondre
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {confusions.map((pair, i) => (
+              <li key={i} className="flex flex-col gap-2 rounded-2xl bg-card p-3 shadow-paper">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+                  <span className="rounded-xl bg-muted px-3 py-2 text-center font-semibold">
+                    <GuideText text={pair.notionA} links={links} />
+                  </span>
+                  <span aria-label="différent de" className="font-heading text-xl font-extrabold text-primary">
+                    ≠
+                  </span>
+                  <span className="rounded-xl bg-muted px-3 py-2 text-center font-semibold">
+                    <GuideText text={pair.notionB} links={links} />
+                  </span>
+                </div>
+                <p className="text-sm leading-relaxed">
+                  <GuideText text={pair.explication} links={links} />
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section id="consulter" aria-labelledby="h-themes" className="flex scroll-mt-4 flex-col gap-3">
         <h2 id="h-themes" className="font-heading text-lg font-bold text-muted-foreground">
@@ -114,6 +172,15 @@ export function GuideHome({ guide, links }: { guide: RulesGuide; links: GuideLin
               </li>
             ))}
           </ul>
+          {factions.length >= 2 ? (
+            <Link
+              href={compareHref(links, FACTIONS_GROUP)}
+              className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border bg-card px-4 text-sm font-semibold shadow-paper transition hover:bg-muted"
+            >
+              <ArrowLeftRight className="size-4" aria-hidden />
+              Comparer deux {sections ? "camps" : "factions"}
+            </Link>
+          ) : null}
         </section>
       ) : null}
 
@@ -239,10 +306,13 @@ export function GuideTheme({
   guide,
   links,
   catId,
+  context = NO_CONTEXT,
 }: {
   guide: RulesGuide;
   links: GuideLinks;
   catId: string;
+  /** La partie décrite dans la barre de contexte. */
+  context?: GuideContext;
 }) {
   const { themes, factions } = guideTiles(guide);
   const tile = [...themes, ...factions].find((t) => t.id === catId);
@@ -263,10 +333,22 @@ export function GuideTheme({
     accroche: f.accroche ?? null,
     origine: f.origine ?? null,
     href: ficheHref(links, f.id),
+    offContext: (() => {
+      const reasons = ficheMismatch(guide, f, context);
+      return reasons.length > 0 ? mismatchLabel(reasons) : null;
+    })(),
   });
   const pinned = split?.pinned ? toItem(split.pinned) : null;
   const others = (split?.others ?? []).map(toItem);
   const items = (split ? split.profiles : fiches).map(toItem);
+  // « Comparer » : deux profils de cette famille, ou cette faction et une autre.
+  const compareLink = profiles
+    ? items.length >= 2
+      ? { href: compareHref(links, catId), label: "Comparer deux profils" }
+      : null
+    : category.faction && guide.categories.filter((c) => c.faction).length >= 2
+      ? { href: compareHref(links, FACTIONS_GROUP, fiches[0]?.id), label: "Comparer avec une autre faction" }
+      : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -297,6 +379,15 @@ export function GuideTheme({
       {shared.map((p) => (
         <GuidePointNote key={p.id} point={p} shared />
       ))}
+      {compareLink ? (
+        <Link
+          href={compareLink.href}
+          className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border bg-card px-4 text-sm font-semibold shadow-paper transition hover:bg-muted"
+        >
+          <ArrowLeftRight className="size-4" aria-hidden />
+          {compareLink.label}
+        </Link>
+      ) : null}
       <GuideFicheList
         items={items}
         layout={profiles ? "grid" : "list"}

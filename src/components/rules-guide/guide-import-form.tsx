@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   incompleteCoverage,
-  rulesGuideSchema,
+  rulesGuideImportSchema,
   type RulesGuide,
 } from "@/lib/validation/rules-guide";
 import { formatGuideIssues } from "@/lib/rules-guide/import-errors";
@@ -60,7 +60,7 @@ export function GuideImportForm({
       setErrors(["Ce fichier n'est pas un JSON lisible."]);
       return;
     }
-    const parsed = rulesGuideSchema.safeParse(json);
+    const parsed = rulesGuideImportSchema.safeParse(json);
     if (!parsed.success) {
       // Traduites, nommées et regroupées (lib/rules-guide/import-errors).
       setErrors(formatGuideIssues(parsed.error.issues, json));

@@ -4,8 +4,20 @@
 // (/n/[shareCode]/jeux/[gameId]/guide/…) ne diffèrent que par l'accès et les
 // liens de retour : elles chargent le guide, puis délèguent ici le rendu.
 
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
+import {
+  CONTEXT_COOKIE,
+  contextOptions,
+  hasContextFilters,
+  NO_CONTEXT,
+  parseContext,
+} from "@/lib/rules-guide/context";
+import { FACTIONS_GROUP } from "@/lib/rules-guide/compare";
+import { GuideCompare } from "./guide-compare";
+import { GuideContextBar } from "./guide-context-bar";
+import { GuideStart } from "./guide-start";
 import { GuideShell, type GuideSection } from "./guide-shell";
 import { GuideHome, GuideLearn, GuideTheme } from "./guide-home";
 import { GuideChapter } from "./guide-chapter";
@@ -23,7 +35,9 @@ export type GuideView =
   | { kind: "chapitre"; chapterId: string }
   | { kind: "theme"; catId: string }
   | { kind: "lexique" }
-  | { kind: "sources" };
+  | { kind: "sources" }
+  | { kind: "comparer"; groupe: string; a: string; b: string }
+  | { kind: "demarrer" };
 
 export type GuideFrame = {
   guide: RulesGuide;
@@ -66,9 +80,29 @@ export function ficheView(ficheId: string, sp: SearchParams): GuideView {
   };
 }
 
-export function GuideRoute({ frame, view }: { frame: GuideFrame; view: GuideView }) {
+/** « Comparer » : la famille (?groupe=) et les deux rôles (?a=, ?b=). */
+export function compareView(sp: SearchParams): GuideView {
+  return {
+    kind: "comparer",
+    groupe: first(sp.groupe) || FACTIONS_GROUP,
+    a: first(sp.a),
+    b: first(sp.b),
+  };
+}
+
+export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: GuideView }) {
   const { guide } = frame;
   const links = makeGuideLinks(frame.base, guide);
+  // La partie décrite dans la barre de contexte : un cookie propre à ce
+  // guide (son chemin). Un guide sans rien à filtrer n'a pas de barre.
+  const filterable = hasContextFilters(guide);
+  const options = contextOptions(guide);
+  const context = filterable
+    ? parseContext(
+        (await cookies()).get(CONTEXT_COOKIE)?.value,
+        options,
+      )
+    : NO_CONTEXT;
 
   // Un chapitre du chemin : en plein écran, sans le cadre du guide.
   if (view.kind === "chapitre") {
@@ -103,7 +137,7 @@ export function GuideRoute({ frame, view }: { frame: GuideFrame; view: GuideView
   switch (view.kind) {
     case "home":
       content = view.query ? (
-        <GuideSearchResults guide={guide} links={links} query={view.query} />
+        <GuideSearchResults guide={guide} links={links} query={view.query} context={context} />
       ) : (
         <GuideHome guide={guide} links={links} />
       );
@@ -120,6 +154,7 @@ export function GuideRoute({ frame, view }: { frame: GuideFrame; view: GuideView
           inParcours={view.parcours}
           tab={view.tab}
           hasBottomNav={frame.hasBottomNav ?? false}
+          context={context}
         />
       );
       break;
@@ -134,7 +169,7 @@ export function GuideRoute({ frame, view }: { frame: GuideFrame; view: GuideView
       break;
     case "theme": {
       if (!guide.categories.some((c) => c.id === view.catId)) notFound();
-      content = <GuideTheme guide={guide} links={links} catId={view.catId} />;
+      content = <GuideTheme guide={guide} links={links} catId={view.catId} context={context} />;
       break;
     }
     case "lexique":
@@ -145,6 +180,25 @@ export function GuideRoute({ frame, view }: { frame: GuideFrame; view: GuideView
       section = "sources";
       content = <GuideSources guide={guide} links={links} />;
       break;
+    case "comparer":
+      content = (
+        <GuideCompare
+          guide={guide}
+          links={links}
+          groupe={view.groupe}
+          a={view.a}
+          b={view.b}
+          context={context}
+        />
+      );
+      break;
+    case "demarrer": {
+      const start = guide.jeu.bienDemarrer;
+      if (!start) notFound();
+      section = "demarrer";
+      content = <GuideStart start={start} links={links} />;
+      break;
+    }
   }
 
   return (
@@ -158,6 +212,11 @@ export function GuideRoute({ frame, view }: { frame: GuideFrame; view: GuideView
       statutAction={frame.statutAction}
       section={section}
       query={view.kind === "home" ? view.query : ""}
+      contextBar={
+        filterable ? (
+          <GuideContextBar base={frame.base} options={options} initial={context} />
+        ) : null
+      }
     >
       {content}
     </GuideShell>

@@ -11,7 +11,8 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { incompleteCoverage, type RulesGuide } from "@/lib/validation/rules-guide";
+import type { RulesGuide } from "@/lib/validation/rules-guide";
+import { incompleteCoverage } from "@/lib/validation/rules-guide-values";
 
 export type GuideSection =
   | "accueil"

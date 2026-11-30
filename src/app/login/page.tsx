@@ -38,7 +38,7 @@ export default function LoginPage() {
       <Card className="w-full py-6">
         <CardHeader className="px-6">
           <CardTitle className="inline-flex items-center gap-2 text-lg">
-            Mon Petit Grenier
+            <h1>Mon Petit Grenier</h1>
           </CardTitle>
           <CardDescription>Connexion propriétaire</CardDescription>
         </CardHeader>

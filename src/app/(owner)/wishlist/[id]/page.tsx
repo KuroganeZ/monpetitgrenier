@@ -27,6 +27,19 @@ import {
   unlinkExtensionAction,
 } from "./actions";
 import { setWishSettingsAction } from "@/app/(owner)/listes/actions";
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
+import { ownerGameName } from "@/server/page-titles";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const name = await ownerGameName(id);
+  return { title: pageTitle(name ?? "Fiche du jeu", "Wishlist") };
+}
 
 type Props = {
   params: Promise<{ id: string }>;

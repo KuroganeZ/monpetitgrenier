@@ -1,7 +1,7 @@
 // Layout des pages invité. Header minimal (pas de nav, pas de logout).
 
 import type { ReactNode } from "react";
-import { Dices } from "lucide-react";
+import { Mascot } from "@/components/shared/mascot";
 import { ViewTracker } from "@/components/night/view-tracker";
 import { getCurrentParticipant } from "@/server/participants";
 
@@ -19,12 +19,12 @@ export default async function GuestLayout({ children, params }: Props) {
       {/* Compte une ouverture du lien par chargement réel (hors refreshes
           RSC du LivePoller). Ne rend rien. */}
       <ViewTracker shareCode={shareCode} />
-      {/* Même enseigne que côté propriétaire : capitales étroites à la
-          couleur d'action, fondue dans la page. */}
+      {/* Même enseigne que côté propriétaire : Griotte et les capitales
+          étroites à la couleur d'action, fondues dans la page. */}
       <header>
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 pt-3 pb-1">
           <span className="inline-flex items-center gap-2 font-heading text-xl leading-none font-extrabold tracking-wide text-primary [font-stretch:62.5%]">
-            <Dices className="size-5" />
+            <Mascot mood="joie" size={34} className="-my-2" />
             Mon Petit Grenier
           </span>
           {participant ? (

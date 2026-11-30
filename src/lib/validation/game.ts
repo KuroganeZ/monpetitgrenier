@@ -10,11 +10,9 @@
 import { z } from "zod";
 import type { BggGameDetails } from "@/lib/bgg-parse";
 
-/**
- * Nombre de joueurs maximum saisissable. Large exprès : certains jeux
- * d'ambiance annoncent 30, 50 joueurs ou plus sur BGG.
- */
-export const MAX_PLAYERS = 99;
+// Sans Zod, à part : « Ce soir ? » s'en sert dans le navigateur.
+import { MAX_PLAYERS } from "./limits";
+export { MAX_PLAYERS };
 
 export const gameFormSchema = z
   .object({

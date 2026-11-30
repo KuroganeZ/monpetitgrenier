@@ -93,7 +93,8 @@ export function JoinForm({
             {hostName} t&apos;invite
           </p>
           <CardTitle className="font-heading text-2xl font-black leading-tight">
-            {nightTitle}
+            {/* Le titre de la page : c'est la soirée qu'on rejoint. */}
+            <h1>{nightTitle}</h1>
           </CardTitle>
           <CardDescription className="space-y-1 text-sm text-ink/80">
             <span className="flex items-center gap-2">

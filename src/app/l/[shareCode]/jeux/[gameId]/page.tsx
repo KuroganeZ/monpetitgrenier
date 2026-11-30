@@ -2,7 +2,9 @@
 // ludothèque (getGameForLibraryShare) ; la fiche elle-même est celle des
 // invités de soirée (components/game/guest-game-view.tsx).
 
+import { cache } from "react";
 import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
 import { notFound } from "next/navigation";
 import { GuestGameView } from "@/components/game/guest-game-view";
 import { RateLimited } from "@/components/shared/rate-limited";
@@ -14,9 +16,14 @@ import { listRulebooks } from "@/server/rulebooks";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Fiche du jeu — Mon Petit Grenier",
-};
+// Le même chargement sert au titre de l'onglet et à la page : une requête.
+const loadGame = cache(getGameForLibraryShare);
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { shareCode, gameId } = await params;
+  const game = await loadGame(shareCode, gameId);
+  return { title: pageTitle(game?.name ?? "Fiche du jeu") };
+}
 
 type Props = {
   params: Promise<{ shareCode: string; gameId: string }>;
@@ -38,7 +45,7 @@ export default async function SharedLibraryGamePage({ params, searchParams }: Pr
     );
   }
 
-  const game = await getGameForLibraryShare(shareCode, gameId);
+  const game = await loadGame(shareCode, gameId);
   if (!game) notFound();
   const [rulebooks, videos] = await Promise.all([
     listRulebooks(game.id),

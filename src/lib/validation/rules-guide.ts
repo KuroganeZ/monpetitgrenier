@@ -29,6 +29,18 @@
 // déjà en base n'est jamais masqué pour ça.
 
 import { z } from "zod";
+import {
+  GUIDE_GROUPS,
+  INLINE_LINK_RE,
+  blockTexts,
+  incompleteCoverage,
+  type GuideGroup,
+} from "./rules-guide-values";
+
+// Les valeurs sans Zod vivent à part (rules-guide-values.ts) : les pages
+// du guide les utilisent côté navigateur sans y embarquer Zod. Réexportées
+// ici pour que rien ne change pour les autres fichiers.
+export { GUIDE_GROUPS, INLINE_LINK_RE, blockTexts, incompleteCoverage, type GuideGroup };
 
 /** Identifiant stable : kebab-case, utilisé dans les URL et les liens [[id]]. */
 const idSchema = z
@@ -178,17 +190,6 @@ export const GUIDE_ICONS = [
 ] as const;
 export const guideIconSchema = z.enum(GUIDE_ICONS);
 export type GuideIcon = z.infer<typeof guideIconSchema>;
-
-/** Les grands thèmes de l'accueil, dans leur ordre d'affichage. */
-export const GUIDE_GROUPS = [
-  "bases",
-  "mecaniques",
-  "roles",
-  "opposition",
-  "extensions",
-  "fin-aides",
-] as const;
-export type GuideGroup = (typeof GUIDE_GROUPS)[number];
 
 /** Statut d'un guide : seul le propriétaire le passe à « valide », après relecture. */
 export const guideStatutSchema = z.enum(["brouillon", "valide"]);
@@ -394,31 +395,6 @@ export type GuideReference = z.infer<typeof referenceSchema>;
 export type GuideSource = RulesGuide["sources"][number];
 export type GuidePointAVerifier = RulesGuide["pointsAVerifier"][number];
 
-/** Regex des liens en ligne [[id]] ou [[id|libellé]]. */
-export const INLINE_LINK_RE = /\[\[([a-z0-9-]+)(?:\|([^\]]+))?\]\]/g;
-
-/** Tous les textes d'un bloc (pour la recherche et le contrôle des liens). */
-export function blockTexts(block: GuideBlock): string[] {
-  switch (block.t) {
-    case "p":
-    case "warn":
-      return [block.x];
-    case "ul":
-    case "ol":
-      return block.x;
-    case "steps":
-      return block.x.map((s) => s.x);
-    case "ex":
-      return Array.isArray(block.x) ? block.x : [block.x];
-    case "table":
-      return [...block.head, ...block.rows.flat()];
-    case "iconographie":
-      return block.items.flatMap((i) => [i.symbole, i.nom, i.effet]);
-    case "arbre":
-      return [block.racine, ...block.branches.flatMap((b) => [b.condition, b.resultat])];
-  }
-}
-
 /**
  * Liste lisible des références cassées ou doublons. Vide = guide cohérent.
  * Exportée pour les tests ; appelée par le superRefine du schéma.
@@ -526,7 +502,3 @@ export function findBrokenReferences(
   return issues;
 }
 
-/** Sujets de couverture non complets (partiel ou absent). */
-export function incompleteCoverage(guide: RulesGuide) {
-  return guide.couverture.filter((c) => c.etat !== "couvert");
-}

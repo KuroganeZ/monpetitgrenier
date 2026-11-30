@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MAX_VIDEOS_PER_GAME } from "@/lib/validation/game-video";
+import { MAX_VIDEOS_PER_GAME } from "@/lib/validation/limits";
 import {
   parseYoutubeUrl,
   youtubeEmbedUrl,

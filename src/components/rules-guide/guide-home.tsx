@@ -275,7 +275,7 @@ function ThemeTile({ tile, href }: { tile: GuideTile; href: string }) {
       <GuideIcon name={tile.icon} className="size-6" />
       <span className="flex flex-col gap-0.5">
         <span className="font-heading text-lg leading-none font-extrabold">{tile.titre}</span>
-        <span className="line-clamp-2 text-xs opacity-80">
+        <span className="line-clamp-2 text-xs font-medium">
           {tile.profils != null ? plural(tile.profils, "profil") : plural(tile.fiches, "fiche")}
           {tile.module ? ` · ${tile.module}` : null}
         </span>
@@ -368,7 +368,7 @@ export function GuideTheme({
         </span>
         <div className="min-w-0">
           <h2 className="font-heading text-2xl leading-none font-extrabold">{tile.titre}</h2>
-          <p className="mt-1 text-sm opacity-85">
+          <p className="mt-1 text-sm">
             {profiles
               ? [tile.description, plural(items.length, "profil")].filter(Boolean).join(" · ")
               : (tile.description ?? plural(fiches.length, "fiche"))}

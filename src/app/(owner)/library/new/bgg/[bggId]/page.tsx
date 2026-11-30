@@ -24,6 +24,10 @@ import { bggDetailsToFormValues } from "@/lib/validation/game";
 import { listGameTypes } from "@/server/game-types";
 import { findExtensionParent, findGameByBggId } from "@/server/games";
 import { importFromBggAction } from "../../actions";
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata: Metadata = { title: pageTitle("Ajouter depuis BoardGameGeek") };
 
 type Props = {
   params: Promise<{ bggId: string }>;

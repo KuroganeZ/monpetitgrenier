@@ -3,10 +3,13 @@
 // vers l'espace propriétaire).
 
 import { CalendarX } from "lucide-react";
+import { DocumentTitle } from "@/components/shared/document-title";
+import { pageTitle } from "@/lib/page-title";
 
 export default function GuestNotFound() {
   return (
     <div className="flex flex-col items-center justify-center gap-4 py-16 text-center">
+      <DocumentTitle title={pageTitle("Soirée introuvable")} />
       <CalendarX className="size-12 text-mustard-600" />
       <div>
         <h1 className="text-xl font-semibold tracking-tight">

@@ -68,13 +68,14 @@ export default async function ListsPage({ searchParams }: Props) {
           {LIST_KEYS.map((key) => {
             const isActive = key === active;
             return (
-              <li key={key} className="flex-1">
+              <li key={key} className="min-w-0 flex-1">
                 <Link
                   href={listHref(key)}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    // 44 px : seuil de confort tactile.
-                    "flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 text-sm font-medium transition sm:gap-1.5 sm:px-3",
+                    // 44 px : seuil de confort tactile. Sous 360 px, les
+                    // quatre compteurs passent sous leur libellé, ensemble.
+                    "flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 py-1 text-[13px] font-medium transition max-[359px]:flex-col max-[359px]:gap-0.5 sm:gap-1.5 sm:px-3 sm:text-sm",
                     isActive
                       ? "bg-mustard-100 text-mustard-900 dark:bg-mustard-300/15 dark:text-mustard-100"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground active:bg-muted",

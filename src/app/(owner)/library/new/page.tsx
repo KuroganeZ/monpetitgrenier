@@ -26,6 +26,10 @@ import { ExtensionOfBanner } from "@/components/game/extension-of-banner";
 import { addGameHref } from "@/lib/add-game-href";
 import { findExtensionParent } from "@/server/games";
 import { importBggCollectionAction } from "./actions";
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata: Metadata = { title: pageTitle("Ajouter un jeu") };
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

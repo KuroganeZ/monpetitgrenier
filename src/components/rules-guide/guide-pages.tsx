@@ -117,9 +117,9 @@ export function GuideLexicon({ guide, links }: { guide: RulesGuide; links: Guide
                 <GuideText text={entry.def} links={links} />
               </dd>
               {entry.fiches.length > 0 ? (
-                <dd className="mt-1 flex flex-wrap gap-x-3 text-xs">
+                <dd className="mt-1 flex flex-wrap gap-x-4 text-xs">
                   {entry.fiches.map((id) => (
-                    <Link key={id} href={ficheHref(links, id)} className="text-mustard-800 underline underline-offset-2 dark:text-mustard-300">
+                    <Link key={id} href={ficheHref(links, id)} className="inline-flex min-h-6 items-center text-mustard-800 underline underline-offset-2 dark:text-mustard-300">
                       {links.titles[id] ?? id}
                     </Link>
                   ))}
@@ -190,9 +190,9 @@ export function GuideSources({ guide, links }: { guide: RulesGuide; links: Guide
                   </p>
                 ) : null}
                 {p.fiches.length > 0 ? (
-                  <p className="mt-1 flex flex-wrap gap-x-3 text-xs">
+                  <p className="mt-1 flex flex-wrap gap-x-4 text-xs">
                     {p.fiches.map((id) => (
-                      <Link key={id} href={ficheHref(links, id)} className="underline underline-offset-2">
+                      <Link key={id} href={ficheHref(links, id)} className="inline-flex min-h-6 items-center underline underline-offset-2">
                         {links.titles[id] ?? id}
                       </Link>
                     ))}

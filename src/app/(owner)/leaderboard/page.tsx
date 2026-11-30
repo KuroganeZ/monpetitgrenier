@@ -21,6 +21,10 @@ import {
   type LeaderboardPeriod,
   type WinnerLeaderboardEntry,
 } from "@/server/leaderboard";
+import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
+
+export const metadata: Metadata = { title: pageTitle("Classements") };
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

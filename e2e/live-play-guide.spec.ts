@@ -8,21 +8,31 @@
 
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { loginAsOwner, seededIds } from "./helpers";
+import { loginAsOwner } from "./helpers";
 
 const FIXTURE = path.resolve("e2e/fixtures/guide-v2.json");
 
 test("partie en cours : tour de jeu, feuille de score du guide, règles, reprise", async ({ page }) => {
   test.setTimeout(120_000);
-  const { gameId } = await seededIds();
   await loginAsOwner(page);
+  // Le jeu E2E Catan, comme les autres parcours : par son lien « Nouvelle partie ».
+  await page.goto("/parties/nouvelle");
+  const href = await page.getByRole("link", { name: /E2E Catan/ }).first().getAttribute("href");
+  const gameId = new URL(href ?? "", page.url()).searchParams.get("jeu")!;
 
-  // Le guide d'essai, avec son décompte.
+  // Le guide d'essai, avec son décompte. Le fichier n'est lu qu'une fois la
+  // page interactive : on le redonne tant que l'aperçu n'est pas apparu.
   await page.goto(`/library/${gameId}/guide/importer`);
-  await expect(async () => {
-    await page.getByLabel("Fichier du guide (JSON)").setInputFiles(FIXTURE);
-    await expect(page.getByText("Guide valide : Jeu d'essai v2")).toBeVisible({ timeout: 2_000 });
-  }).toPass();
+  try {
+    await expect(async () => {
+      await page.getByLabel("Fichier du guide (JSON)").setInputFiles(FIXTURE);
+      await expect(page.getByText("Guide valide : Jeu d'essai v2")).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+  } catch (err) {
+    // Diagnostic dans le journal de la CI : où est-on, et que dit la page ?
+    console.log("import du guide :", page.url(), (await page.locator("main").innerText()).slice(0, 600));
+    throw err;
+  }
   await page.getByRole("button", { name: /Enregistrer le guide|Remplacer le guide actuel/ }).click();
   await page.waitForURL(`**/library/${gameId}/guide`);
 

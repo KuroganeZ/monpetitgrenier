@@ -113,3 +113,20 @@ export async function setRulesGuideStatut(
 export async function deleteRulesGuide(gameId: string): Promise<void> {
   await db.rulesGuide.deleteMany({ where: { gameId } });
 }
+
+/**
+ * Les jeux dont le guide a une feuille de score (`jeu.decompte`), pour le
+ * badge « Guide » de l'écran « Une partie ». Une seule requête, et légère :
+ * Postgres regarde le champ dans le JSONB au lieu de renvoyer chaque guide
+ * entier pour le valider. La contrepartie : un guide devenu invalide mais
+ * qui garde son décompte a quand même son badge — la feuille, elle, ne
+ * s'affichera pas (getRulesGuide le traite comme absent, et le logge).
+ */
+export async function listGameIdsWithScoreSheet(): Promise<Set<string>> {
+  const rows = await db.$queryRaw<{ gameId: string }[]>`
+    SELECT "gameId" FROM "RulesGuide"
+    WHERE jsonb_typeof("content"->'jeu'->'decompte') = 'array'
+      AND jsonb_array_length("content"->'jeu'->'decompte') > 0
+  `;
+  return new Set(rows.map((r) => r.gameId));
+}

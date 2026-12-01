@@ -18,6 +18,7 @@ import {
 import { deriveWinners } from "@/lib/score";
 import type { PlayerTable } from "@/lib/player-picks";
 import { friendGames, type FriendGame } from "@/lib/player-stats";
+import { pickRecords, type BestScore } from "@/lib/play-picker";
 
 export type PlayerSummary = {
   id: string;
@@ -517,6 +518,35 @@ export async function getGameRecord(
     score: best.score,
     playedAt: best.play.playedAt,
   };
+}
+
+/**
+ * Le record de chaque jeu, pour toute la collection d'un coup (l'écran
+ * « Une partie » l'affiche sur chaque ligne). Une seule requête plutôt
+ * qu'un getGameRecord par jeu : toutes les lignes de score chiffrées, puis
+ * le tri en JS (lib/play-picker). Volume perso faible : quelques centaines
+ * de lignes.
+ */
+export async function getBestScores(): Promise<Map<string, BestScore>> {
+  const rows = await db.playScore.findMany({
+    where: { score: { not: null }, play: { game: { scoreDirection: { not: "COOP" } } } },
+    select: {
+      score: true,
+      player: { select: { name: true } },
+      play: { select: { gameId: true, playedAt: true, game: { select: { scoreDirection: true } } } },
+    },
+  });
+  const directions = new Map<string, ScoreDirection>();
+  for (const r of rows) directions.set(r.play.gameId, r.play.game.scoreDirection);
+  return pickRecords(
+    rows.map((r) => ({
+      gameId: r.play.gameId,
+      score: r.score ?? 0,
+      playedAt: r.play.playedAt,
+      playerName: r.player.name,
+    })),
+    directions,
+  );
 }
 
 export type ScoreLine = { playerId: string; score: number | null };

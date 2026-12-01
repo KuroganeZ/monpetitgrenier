@@ -20,7 +20,8 @@ test.afterAll(async () => {
 
 test("un ami du carnet s'ajoute d'un toucher", async ({ page }) => {
   await loginAsOwner(page);
-  await page.goto("/parties/nouvelle");
+  // « C'est déjà fini » : la porte où les lignes se retirent sans animation.
+  await page.goto("/parties/nouvelle?mode=fini");
   await page.getByRole("link", { name: /E2E Catan/ }).first().click();
 
   // Une seule ligne, vide.

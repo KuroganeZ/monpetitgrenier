@@ -1161,3 +1161,36 @@ html[data-theme-switching]::view-transition-new(root) {
   border: 2px dashed color-mix(in oklab, var(--foreground) 35%, transparent);
   box-shadow: none;
 }
+
+/* Les notifications (sonner, richColors) aux couleurs de l'app plutôt que
+   celles de la bibliothèque : son vert par défaut tombait à 4,25:1. Tous
+   les couples ci-dessous dépassent 5,5:1. Sélecteur plus précis que celui
+   de sonner (le préfixe html), qui pose ses styles à l'exécution. */
+html [data-sonner-toaster][data-sonner-theme="light"] {
+  --success-bg: #eef6f1;
+  --success-border: #b9d9c8;
+  --success-text: #2f6b57;
+  --error-bg: #fbeeea;
+  --error-border: #f0c4ba;
+  --error-text: #9e3526;
+  --warning-bg: #fdf5e1;
+  --warning-border: #f1dca6;
+  --warning-text: #6e4a10;
+  --info-bg: #edf2f8;
+  --info-border: #c3d3e4;
+  --info-text: #2f5577;
+}
+html [data-sonner-toaster][data-sonner-theme="dark"] {
+  --success-bg: #1d3d35;
+  --success-border: #2f5e52;
+  --success-text: #bfe6d2;
+  --error-bg: #4a2620;
+  --error-border: #7a3a30;
+  --error-text: #f6c4ba;
+  --warning-bg: #45391b;
+  --warning-border: #7a6327;
+  --warning-text: #f6dc9c;
+  --info-bg: #1c3a56;
+  --info-border: #3c6489;
+  --info-text: #c9ddf1;
+}

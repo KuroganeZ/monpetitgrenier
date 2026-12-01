@@ -18,9 +18,23 @@
 
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { E2E_OWNER } from "./global-setup";
+import { PrismaClient } from "@prisma/client";
+import { E2E_NIGHT_SHARECODE, E2E_OWNER } from "./global-setup";
+import { seededIds } from "./helpers";
 
 const FIXTURE = path.resolve("e2e/fixtures/guide-v2.json");
+
+/** Au moins un « oui » à la soirée E2E : de quoi suggérer un nombre de joueurs. */
+async function ensureYesAtNight(nightId: string) {
+  const db = new PrismaClient({ datasources: { db: { url: process.env.E2E_DATABASE_URL } } });
+  try {
+    const cookieId = "e2e-guide-v2-oui";
+    const found = await db.participant.findFirst({ where: { nightId, cookieId } });
+    if (!found) await db.participant.create({ data: { nightId, cookieId, name: "Oui-v2", rsvp: "YES" } });
+  } finally {
+    await db.$disconnect();
+  }
+}
 
 async function importGuide(page: Page, gameId: string) {
   await page.goto(`/library/${gameId}/guide/importer`);
@@ -35,6 +49,7 @@ async function importGuide(page: Page, gameId: string) {
 
 test("guide v2 : vue d'ensemble, blocs, spoiler, contexte, épingles, comparer, bien démarrer", async ({
   page,
+  browser,
 }) => {
   test.setTimeout(120_000);
   await page.goto("/login");
@@ -145,4 +160,17 @@ test("guide v2 : vue d'ensemble, blocs, spoiler, contexte, épingles, comparer, 
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await expect(page).not.toHaveURL(/regler=1/);
+
+  // ── Invité de la soirée : « Ta partie » propose le nombre de la soirée ──
+  const { nightId } = await seededIds();
+  await ensureYesAtNight(nightId);
+  const guest = await browser.newContext();
+  const guestPage = await guest.newPage();
+  await guestPage.goto(`/n/${E2E_NIGHT_SHARECODE}/jeux/${gameId}/guide`);
+  const guestSheet = guestPage.getByRole("dialog", { name: "Ta partie" });
+  await expect(guestSheet).toBeVisible();
+  await expect(
+    guestSheet.getByText(/D'après la soirée « Soirée E2E » : \d+ oui \+ l'organisateur/),
+  ).toBeVisible();
+  await guest.close();
 });

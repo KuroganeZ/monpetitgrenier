@@ -39,6 +39,7 @@ import {
 } from "@/lib/score";
 import { cn } from "@/lib/utils";
 import { ChoiceGroup } from "@/components/shared/choice-group";
+import { liveDraftKey } from "@/lib/rules-guide/party-hint";
 
 type ActionResult =
   | { ok: true; playId: string }
@@ -74,9 +75,9 @@ const STEP_OPTIONS = STEPS.map((s) => ({ value: String(s), label: `+${s}` }));
 let keyCounter = 0;
 const nextKey = () => `p${keyCounter++}`;
 
-function draftKey(gameId: string) {
-  return `mpg:partie-en-cours:${gameId}`;
-}
+// La même clé est lue par « Ta partie » dans le guide des règles, pour
+// proposer le nombre de joueurs de la partie en cours.
+const draftKey = liveDraftKey;
 
 /** Lecture brute du brouillon. Tolère un stockage indisponible. */
 function readRawDraft(gameId: string): string | null {

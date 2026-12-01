@@ -7,6 +7,8 @@
 // Principe, page par page :
 //   - les pages de la liste blanche (sw-rules.js) : réseau d'abord, et la
 //     dernière version reçue part en cache. Sans réseau, on sert le cache ;
+//   - le guide des règles d'un jeu : copié d'un coup, page par page, quand
+//     la page le demande (message « cache-guide ») ;
 //   - toute autre page sans réseau : la page de repli /hors-ligne ;
 //   - les fichiers de build (_next/static) : cache d'abord, ils ne
 //     changent jamais à adresse égale ;
@@ -100,9 +102,47 @@ self.addEventListener("message", function (event) {
   if (data.type === "cache-page" && typeof data.url === "string") {
     event.waitUntil(refreshPage(data.url, { force: false }).catch(function () {}));
   }
+  // Tout un guide des règles, pour le hors ligne : on répond à la page
+  // quand c'est fait, avec le nombre de pages gardées.
+  if (data.type === "cache-guide" && typeof data.key === "string" && Array.isArray(data.urls)) {
+    var source = event.source;
+    event.waitUntil(
+      cacheGuide(data.key, data.urls).then(function (count) {
+        if (source) source.postMessage({ type: "guide-cached", key: data.key, count: count });
+      }),
+    );
+  }
   // La page de connexion le demande : plus de session, plus de copies.
   if (data.type === "purge") event.waitUntil(purgeAll());
 });
+
+// Une copie de guide à la fois : naviguer de fiche en fiche redemande la
+// même copie, qui se rejoint au lieu de repartir ; les guides d'une soirée
+// passent l'un après l'autre, dans une seule file.
+var guideRuns = {};
+var guideQueue = Promise.resolve();
+
+/** Garde les pages d'un guide, une à la fois (pas de rafale au serveur). */
+function cacheGuide(key, urls) {
+  if (!guideRuns[key]) {
+    guideRuns[key] = guideQueue = guideQueue.then(async function () {
+      var list = urls.slice(0, R.MAX_GUIDE_PAGES);
+      var kept = 0;
+      for (var i = 0; i < list.length; i++) {
+        try {
+          await refreshPage(list[i], { force: false, freshMs: R.GUIDE_FRESH_MS });
+          if (await matchPage(new URL(list[i], self.location.origin).href, { exact: true })) kept++;
+        } catch {
+          // Plus de réseau en cours de route : on garde ce qui est déjà là.
+        }
+      }
+      return kept;
+    }).finally(function () {
+      delete guideRuns[key];
+    });
+  }
+  return guideRuns[key];
+}
 
 // ── Requêtes ───────────────────────────────────────────────────────────
 
@@ -172,11 +212,12 @@ async function refreshPage(url, options) {
   var absolute = new URL(url, self.location.origin);
   if (absolute.origin !== self.location.origin) return;
   var isOffline = absolute.pathname === R.OFFLINE_PAGE;
-  if (!isOffline && !R.isCacheablePage(absolute.pathname)) return;
+  if (!isOffline && !R.isCacheableUrl(absolute.href, self.location.origin)) return;
 
   if (!options.force) {
     var current = await matchPage(absolute.href, { exact: true });
-    if (current && R.isFresh(current.headers.get(R.CACHED_AT_HEADER), Date.now(), FRESH_MS)) {
+    var maxAge = options.freshMs || FRESH_MS;
+    if (current && R.isFresh(current.headers.get(R.CACHED_AT_HEADER), Date.now(), maxAge)) {
       return;
     }
   }

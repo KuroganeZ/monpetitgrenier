@@ -63,6 +63,9 @@ import {
 import type { Metadata } from "next";
 import { pageTitle } from "@/lib/page-title";
 import { ownerNightTitle } from "@/server/page-titles";
+import { getRulesGuide } from "@/server/rules-guide";
+import { guideOfflinePages } from "@/lib/rules-guide/offline-pages";
+import { GuideOffline } from "@/components/rules-guide/guide-offline";
 
 export async function generateMetadata({
   params,
@@ -166,6 +169,21 @@ export default async function OwnerNightDetailPage({ params }: Props) {
     })),
   );
   const leaderWarning = voteLeaderWarning(recommendation);
+
+  // Hors ligne : les guides des jeux au programme sont gardés en fond, pour
+  // la table (tant que la soirée n'est pas finie).
+  const offlineGuides = isOver
+    ? []
+    : (
+        await Promise.all(
+          night.nightGames.map(async (ng) => {
+            const stored = await getRulesGuide(ng.game.id);
+            if (!stored) return null;
+            const base = `/library/${ng.game.id}/guide`;
+            return { base, urls: guideOfflinePages(base, stored.guide) };
+          }),
+        )
+      ).filter((g) => g !== null);
 
   // Sections nommées, composées dans un ordre différent selon la phase de
   // vie de la soirée (à venir = parcours d'organisation, passée = souvenir).
@@ -423,6 +441,9 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           est en arrière-plan, et inactif une fois la soirée terminée. On
           poll PENDANT la soirée : c'est là que les votes tombent. */}
       {!isOver ? <LivePoller shareCode={night.shareCode} /> : null}
+      {offlineGuides.map((g) => (
+        <GuideOffline key={g.base} base={g.base} urls={g.urls} quiet />
+      ))}
 
       <Link
         href="/nights"

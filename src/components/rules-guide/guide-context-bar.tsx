@@ -28,6 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 import { writeContextCookie } from "./guide-context-cookie";
 import { GuideSetupSheet } from "./guide-setup-sheet";
+import type { PartyHint } from "@/lib/rules-guide/party-hint";
 
 /** Retire ?regler=1 de l'adresse, sans recharger : la feuille ne revient pas au rechargement. */
 function dropSetupParam() {
@@ -47,6 +48,8 @@ export function GuideContextBar({
   initial,
   neverSet,
   askSetup,
+  partyHint,
+  liveGameId,
 }: {
   /** Adresse du guide : le chemin du cookie. */
   base: string;
@@ -56,6 +59,10 @@ export function GuideContextBar({
   neverSet: boolean;
   /** Ouvrir « Ta partie » dès l'arrivée. */
   askSetup: boolean;
+  /** Le nombre de joueurs suggéré par la soirée, s'il y en a une. */
+  partyHint: PartyHint | null;
+  /** Le jeu, pour lire une partie en cours sur ce téléphone. */
+  liveGameId?: string;
 }) {
   const router = useRouter();
   const [ctx, setCtx] = useState(initial);
@@ -132,6 +139,8 @@ export function GuideContextBar({
         options={options}
         current={ctx}
         firstTime={neverSet}
+        partyHint={partyHint}
+        liveGameId={liveGameId}
         onApply={closeSheet}
       />
 

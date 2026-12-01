@@ -11,6 +11,9 @@ import { RateLimited } from "@/components/shared/rate-limited";
 import type { GuideFrame } from "@/components/rules-guide/guide-route";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getRulesGuideForGuest } from "@/server/rules-guide";
+import { getNightYesForGuest } from "@/server/nights";
+import { hasContextFilters } from "@/lib/rules-guide/context";
+import { nightHint } from "@/lib/rules-guide/party-hint";
 
 export async function loadGuestGuide(
   shareCode: string,
@@ -32,6 +35,9 @@ export async function loadGuestGuide(
   const result = await getRulesGuideForGuest(shareCode, gameId);
   if (!result) notFound();
 
+  // « Ta partie » : les « oui » de la soirée, plus l'organisateur.
+  const night = hasContextFilters(result.guide) ? await getNightYesForGuest(shareCode) : null;
+
   return {
     frame: {
       guide: result.guide,
@@ -39,6 +45,7 @@ export async function loadGuestGuide(
       base: `${gameHref}/guide`,
       backHref: `${gameHref}?onglet=regles`,
       backLabel: "Retour au jeu",
+      partyHint: night ? nightHint(night.title, night.yes) : null,
     },
   };
 }

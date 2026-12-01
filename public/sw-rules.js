@@ -26,8 +26,15 @@ var MAX_LIVRETS = 30;
 /** Le nombre de pages remises en cache après un déploiement (les plus récentes d'abord). */
 var MAX_REWARM = 80;
 
+/** Les pages d'un guide des règles gardées d'un coup (lib/rules-guide/offline-pages.ts). */
+var MAX_GUIDE_PAGES = 300;
+
+/** Une page de guide gardée depuis moins d'un jour n'est pas retéléchargée par la copie d'un guide entier. */
+var GUIDE_FRESH_MS = 24 * 60 * 60 * 1000;
+
 // Les seules pages gardées hors ligne : la ludothèque, les fiches, leur
-// mode table et les aides de jeu partagées. Une liste blanche plutôt
+// mode table, les aides de jeu partagées et le guide des règles du
+// propriétaire (sauf son import). Une liste blanche plutôt
 // qu'une liste noire : une page nouvelle (réglages, soirée, formulaire…)
 // n'entre pas dans le cache par oubli.
 var CACHEABLE_PAGES = [
@@ -36,6 +43,8 @@ var CACHEABLE_PAGES = [
   /^\/library\/(?!new$)[^/]+$/,
   /^\/library\/(?!new$)[^/]+\/table$/,
   /^\/aide\/[^/]+$/,
+  // Le guide des règles : sommaire, fiches, thèmes, chemin… pas l'import.
+  /^\/library\/(?!new\/)[^/]+\/guide(?:\/(?!importer$)[^/]+(?:\/[^/]+)?)?$/,
 ];
 
 /** Vrai si la page à cette adresse peut être gardée pour le hors ligne. */
@@ -43,6 +52,17 @@ function isCacheablePage(pathname) {
   return CACHEABLE_PAGES.some(function (re) {
     return re.test(pathname);
   });
+}
+
+/**
+ * Même chose pour une adresse complète : une recherche dans le guide
+ * (?q=) demande le serveur, on ne la garde pas — hors ligne, elle mène à
+ * la page de repli plutôt qu'à des résultats d'un autre jour.
+ */
+function isCacheableUrl(href, origin) {
+  var url = new URL(href, origin || "http://localhost");
+  if (!isCacheablePage(url.pathname)) return false;
+  return !(/\/guide$/.test(url.pathname) && url.searchParams.has("q"));
 }
 
 /**
@@ -99,7 +119,7 @@ function strategyFor(request, origin) {
   }
 
   if (request.mode === "navigate") {
-    return isCacheablePage(path) ? "page" : "navigate";
+    return isCacheableUrl(url.href) ? "page" : "navigate";
   }
 
   return "pass";
@@ -173,7 +193,10 @@ var GRENIER_OFFLINE_RULES = {
   MAX_IMAGES: MAX_IMAGES,
   MAX_LIVRETS: MAX_LIVRETS,
   MAX_REWARM: MAX_REWARM,
+  MAX_GUIDE_PAGES: MAX_GUIDE_PAGES,
+  GUIDE_FRESH_MS: GUIDE_FRESH_MS,
   isCacheablePage: isCacheablePage,
+  isCacheableUrl: isCacheableUrl,
   strategyFor: strategyFor,
   extractStaticAssets: extractStaticAssets,
   isStorablePage: isStorablePage,

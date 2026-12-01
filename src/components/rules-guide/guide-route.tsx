@@ -15,6 +15,9 @@ import {
   parseContext,
 } from "@/lib/rules-guide/context";
 import { FACTIONS_GROUP } from "@/lib/rules-guide/compare";
+import type { PartyHint } from "@/lib/rules-guide/party-hint";
+import { guideOfflinePages } from "@/lib/rules-guide/offline-pages";
+import { GuideOffline, GuideOfflineNote } from "./guide-offline";
 import { GuideCompare } from "./guide-compare";
 import { GuideContextBar } from "./guide-context-bar";
 import { GuideStart } from "./guide-start";
@@ -52,6 +55,12 @@ export type GuideFrame = {
   hasBottomNav?: boolean;
   /** Où poser une question à Griotte (propriétaire, bot configuré). */
   botHref?: string;
+  /** « Ta partie » : le nombre de joueurs suggéré par la soirée. */
+  partyHint?: PartyHint | null;
+  /** Le jeu, pour lire une partie en cours sur ce téléphone (propriétaire). */
+  liveGameId?: string;
+  /** Garder tout le guide pour le hors ligne (propriétaire, app installée). */
+  keepOffline?: boolean;
 };
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -214,6 +223,12 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
       statutAction={frame.statutAction}
       section={section}
       query={view.kind === "home" ? view.query : ""}
+      offlineNote={frame.keepOffline ? <GuideOfflineNote /> : null}
+      offlineStatus={
+        frame.keepOffline ? (
+          <GuideOffline base={frame.base} urls={guideOfflinePages(frame.base, guide)} />
+        ) : null
+      }
       contextBar={
         filterable ? (
           <GuideContextBar
@@ -222,6 +237,8 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
             initial={context}
             neverSet={neverSet}
             askSetup={neverSet || (view.kind === "home" && view.regler)}
+            partyHint={frame.partyHint ?? null}
+            liveGameId={frame.liveGameId}
           />
         ) : null
       }

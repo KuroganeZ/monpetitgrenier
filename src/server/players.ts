@@ -16,6 +16,7 @@ import {
   type PlayerLook,
 } from "@/lib/player-look";
 import { deriveWinners } from "@/lib/score";
+import type { PlayerTable } from "@/lib/player-picks";
 import { friendGames, type FriendGame } from "@/lib/player-stats";
 
 export type PlayerSummary = {
@@ -580,4 +581,62 @@ export async function getPlayScores(playId: string) {
       player: { select: { id: true, name: true } },
     },
   });
+}
+
+/** Le carnet et les tablées récentes, pour choisir les joueurs d'une partie. */
+export type PlayerPicks = {
+  /** Tous les amis du carnet, les plus fréquents d'abord. */
+  known: string[];
+  /** Les joueurs des dernières tablées : dernière partie (ce jeu, puis n'importe lequel), dernière soirée. */
+  tables: PlayerTable[];
+};
+
+const SHORT_DATE = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "short",
+  timeZone: "Europe/Paris",
+});
+
+/**
+ * De quoi remplir une partie sans taper : le carnet entier, et les
+ * tablées récentes. Le tri des doublons se fait côté écran
+ * (distinctTables), qui sait aussi qui est déjà en place.
+ */
+export async function getPlayerPicks(gameId: string, now = new Date()): Promise<PlayerPicks> {
+  const playSelect = {
+    game: { select: { name: true } },
+    scores: { select: { player: { select: { name: true } } } },
+  } as const;
+  const [players, lastOfGame, lastAny, night] = await Promise.all([
+    listPlayers(),
+    db.play.findFirst({
+      where: { gameId, scores: { some: {} } },
+      orderBy: [{ playedAt: "desc" }, { createdAt: "desc" }],
+      select: playSelect,
+    }),
+    db.play.findFirst({
+      where: { gameId: { not: gameId }, scores: { some: {} } },
+      orderBy: [{ playedAt: "desc" }, { createdAt: "desc" }],
+      select: playSelect,
+    }),
+    // La dernière soirée commencée (ou qui commence dans la soirée) : ses
+    // présents sont souvent ceux autour de la table.
+    db.night.findFirst({
+      where: { datePending: false, date: { lte: new Date(now.getTime() + 12 * 3_600_000) } },
+      orderBy: { date: "desc" },
+      select: { date: true, participants: { where: { rsvp: "YES" }, select: { name: true } } },
+    }),
+  ]);
+
+  const tables: PlayerTable[] = [];
+  if (lastOfGame) {
+    tables.push({ label: "Dernière partie de ce jeu", names: lastOfGame.scores.map((s) => s.player.name) });
+  }
+  if (lastAny) {
+    tables.push({ label: `Dernière partie · ${lastAny.game.name}`, names: lastAny.scores.map((s) => s.player.name) });
+  }
+  if (night) {
+    tables.push({ label: `Soirée du ${SHORT_DATE.format(night.date)}`, names: night.participants.map((p) => p.name) });
+  }
+  return { known: players.map((p) => p.name), tables };
 }

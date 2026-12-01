@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FinishedPlayForm } from "@/components/play/finished-play-form";
 import { getGameById, listGames } from "@/server/games";
-import { getGameRecord, suggestPlayersForGame } from "@/server/players";
+import { getGameRecord, getPlayerPicks, suggestPlayersForGame } from "@/server/players";
 import { formatPlayers } from "@/lib/format-game";
 import { logFinishedPlayAction } from "./actions";
 import { getRulesGuide } from "@/server/rules-guide";
@@ -62,8 +62,9 @@ export default async function NewPlayPage({ searchParams }: Props) {
       );
     }
 
-    const [suggested, record, stored] = await Promise.all([
+    const [suggested, picks, record, stored] = await Promise.all([
       suggestPlayersForGame(gameId),
+      getPlayerPicks(gameId),
       getGameRecord(gameId, game.scoreDirection),
       // Le décompte du guide, pour la feuille de score.
       getRulesGuide(gameId),
@@ -91,6 +92,7 @@ export default async function NewPlayPage({ searchParams }: Props) {
           gameName={game.name}
           initialDirection={game.scoreDirection}
           suggestedNames={suggested.map((p) => p.name)}
+        picks={picks}
           record={
             record ? { playerName: record.playerName, score: record.score } : null
           }

@@ -57,14 +57,20 @@ export function PlayPodium({
   gameName,
   players,
   sentence,
+  newRecord = false,
   onDone,
+  onRematch,
 }: {
   gameName: string;
   /** Les joueurs, du premier au dernier. */
   players: PodiumPlayer[];
   /** L'annonce du résultat (resultSentence). */
   sentence: string;
+  /** La meilleure marque bat le record du jeu. */
+  newRecord?: boolean;
   onDone: () => void;
+  /** « Revanche » : mêmes joueurs, scores à zéro (partie en direct). */
+  onRematch?: () => void;
 }) {
   const steps = STEPS.filter((s) => s.rank < players.length);
   const starts = players.map((_, i) => STEPS.find((s) => s.rank === i)?.delay ?? 0);
@@ -93,6 +99,14 @@ export function PlayPodium({
           >
             {sentence}
           </p>
+          {newRecord ? (
+            <p
+              className="animate-pop mx-auto mt-3 w-fit rounded-full bg-mustard-300 px-3 py-1 font-heading text-sm font-extrabold text-ink uppercase"
+              style={{ animationDelay: `${ANNOUNCE_AT + 400}ms` }}
+            >
+              Nouveau record&nbsp;!
+            </p>
+          ) : null}
         </div>
 
         <div className="relative mt-6 flex h-80 items-end justify-center gap-2 px-5">
@@ -165,9 +179,16 @@ export function PlayPodium({
             <span className="mpg-hop-in inline-flex" style={{ animationDelay: `${ANNOUNCE_AT + 200}ms` }}>
               <Mascot mood="fete" size={64} />
             </span>
-            <Button type="button" size="lg" className="flex-1" autoFocus onClick={onDone}>
-              Voir le carnet
-            </Button>
+            <div className="flex flex-1 flex-col gap-2">
+              <Button type="button" size="lg" autoFocus onClick={onDone}>
+                Voir le carnet
+              </Button>
+              {onRematch ? (
+                <Button type="button" size="lg" variant="outline" onClick={onRematch}>
+                  Revanche&nbsp;?
+                </Button>
+              ) : null}
+            </div>
           </div>
         </div>
       </div>

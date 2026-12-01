@@ -32,6 +32,9 @@ import {
 import { PLAY_CONTEXTS } from "@/lib/validation/play";
 import { ChoiceGroup } from "@/components/shared/choice-group";
 import { ScoreSheetButton } from "./score-sheet";
+import { PlayerNameOptions, PlayerPicker } from "./player-picker";
+import { addName, tableLines } from "@/lib/player-picks";
+import type { PlayerPicks } from "@/server/players";
 import type { SheetValues } from "@/lib/score-sheet";
 import type { GuideDecompte } from "@/lib/validation/rules-guide";
 
@@ -47,6 +50,8 @@ type Props = {
   initialDirection: ScoreDirection;
   /** Prénoms proposés — ceux de la dernière partie de ce jeu. */
   suggestedNames: string[];
+  /** Le carnet et les tablées récentes (getPlayerPicks). */
+  picks: PlayerPicks;
   record: { playerName: string; score: number } | null;
   action: (gameId: string, input: unknown) => Promise<ActionResult>;
   /** Le décompte du guide des règles (catégories de points), s'il y en a un. */
@@ -68,6 +73,8 @@ const CONTEXT_LABELS: Record<(typeof PLAY_CONTEXTS)[number], string> = {
 let keyCounter = 0;
 const nextKey = () => `l${keyCounter++}`;
 
+const blankLine = (): Line => ({ key: nextKey(), name: "", score: "" });
+
 const CONTEXT_OPTIONS = PLAY_CONTEXTS.map((c) => ({
   value: c,
   label: CONTEXT_LABELS[c],
@@ -78,6 +85,7 @@ export function FinishedPlayForm({
   gameName,
   initialDirection,
   suggestedNames,
+  picks,
   record,
   action,
   scoreSheet = null,
@@ -288,6 +296,8 @@ export function FinishedPlayForm({
                   onChange={(e) => patch(line.key, { name: e.target.value })}
                   placeholder="Prénom"
                   aria-label="Prénom du joueur"
+                  list="mpg-carnet"
+                  autoComplete="off"
                   className="h-11 border-0 bg-transparent px-1 text-base shadow-none focus-visible:ring-1"
                 />
               </div>
@@ -352,6 +362,15 @@ export function FinishedPlayForm({
         })}
       </div>
 
+      <PlayerNameOptions id="mpg-carnet" known={picks.known} />
+      <PlayerPicker
+        known={picks.known}
+        tables={picks.tables}
+        current={lines.map((l) => l.name)}
+        onAdd={(name) => setLines((prev) => addName(prev, name, blankLine))}
+        onUseTable={(names) => setLines(tableLines(names, blankLine))}
+      />
+
       {scoreSheet && direction !== "COOP" ? (
         <ScoreSheetButton
           categories={scoreSheet}
@@ -370,12 +389,7 @@ export function FinishedPlayForm({
         <Button
           type="button"
           variant="outline"
-          onClick={() =>
-            setLines((prev) => [
-              ...prev,
-              { key: nextKey(), name: "", score: "" },
-            ])
-          }
+          onClick={() => setLines((prev) => [...prev, blankLine()])}
           className="min-h-11"
         >
           <Plus />

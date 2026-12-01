@@ -1,7 +1,8 @@
 // Parcours « partie en cours » avec un guide des règles : le tour de jeu
-// (joueur suivant, manches), la feuille de score du guide (décompte par
-// catégorie, totaux reportés), les règles sous la main, et la reprise de
-// la partie après un rechargement — tout est gardé avec le brouillon.
+// (joueur suivant, manches), la feuille de score du guide en grand
+// (décompte par catégorie, totaux reportés), « Annuler », le compteur, le
+// tableau par manche, les règles sous la main, et la reprise de la partie
+// après un rechargement — tout est gardé avec le brouillon.
 //
 // Le guide est e2e/fixtures/guide-v2.json, dont le décompte compte trois
 // catégories : Navires amarrés, Contrats remplis, Pièces.
@@ -62,19 +63,31 @@ test("partie en cours : tour de jeu, feuille de score du guide, règles, reprise
   await expect(tour.getByText("C'est à Alice")).toBeVisible();
   await expect(tour.getByText("Manche 2")).toBeVisible();
 
-  // ── La feuille de score du guide ──
-  await page.getByRole("button", { name: "Feuille de score" }).click();
-  const sheet = page.getByRole("dialog", { name: "Feuille de score" });
+  // ── La feuille de score du guide, en grand (mode par défaut avec un décompte) ──
+  const sheet = page.getByRole("region", { name: "Feuille de score" });
   await sheet.getByLabel("Navires amarrés").fill("9");
   await sheet.getByLabel("Pièces").fill("3");
   await expect(sheet.getByText("Total de Alice")).toBeVisible();
   await sheet.getByRole("group", { name: "Joueur" }).getByRole("button", { name: /Bruno/ }).click();
   await sheet.getByLabel("Contrats remplis").fill("5");
   await sheet.getByRole("button", { name: "Reporter les totaux" }).click();
-  await expect(sheet).toHaveCount(0);
-  await expect(page.getByLabel("Ajouter 1 à Alice")).toBeVisible();
-  await expect(page.getByText("12", { exact: true })).toBeVisible();
-  await expect(page.getByText("5", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Taper le total de Alice (12)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Taper le total de Bruno (5)" })).toBeVisible();
+
+  // ── Annuler le dernier coup, puis le compteur ──
+  await page.getByRole("button", { name: /^Annuler / }).click();
+  await expect(page.getByRole("button", { name: "Taper le total de Bruno (0)" })).toBeVisible();
+  await page.getByRole("group", { name: "Comment on compte ?" }).getByRole("button", { name: "Compteur" }).click();
+  await page.getByLabel("Ajouter 1 à Bruno").click();
+  await expect(page.getByRole("button", { name: "Taper le total de Bruno (1)" })).toBeVisible();
+
+  // ── Par manche : une case tapée compte pour sa manche ──
+  await page.getByRole("group", { name: "Comment on compte ?" }).getByRole("button", { name: "Par manche" }).click();
+  const rounds = page.getByRole("region", { name: "Points par manche" });
+  await rounds.getByLabel("Manche 2, Bruno").fill("4");
+  await rounds.getByLabel("Manche 2, Bruno").press("Enter");
+  // La case montrait 1 (le point du compteur, même manche) : 4 en tout.
+  await expect(page.getByRole("button", { name: "Taper le total de Bruno (4)" })).toBeVisible();
 
   // ── Les règles sous la main ──
   await page.getByRole("button", { name: "Règles" }).click();
@@ -87,10 +100,12 @@ test("partie en cours : tour de jeu, feuille de score du guide, règles, reprise
   await page.reload();
   await page.getByRole("button", { name: "Reprendre" }).click();
   await expect(tour.getByText("Manche 2")).toBeVisible();
-  await expect(page.getByText("12", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Feuille de score" }).click();
+  await expect(page.getByRole("button", { name: "Taper le total de Alice (12)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Taper le total de Bruno (4)" })).toBeVisible();
+  // Le mode « par manche » a été gardé ; la feuille garde ses cases.
+  await expect(page.getByRole("region", { name: "Points par manche" })).toBeVisible();
+  await page.getByRole("group", { name: "Comment on compte ?" }).getByRole("button", { name: "Feuille du guide" }).click();
   await expect(sheet.getByLabel("Navires amarrés")).toHaveValue("9");
-  await page.keyboard.press("Escape");
   // La partie n'est pas enregistrée : elle deviendrait la « dernière partie »
   // du jeu, dont d'autres parcours reprennent les joueurs (play-flow).
 });

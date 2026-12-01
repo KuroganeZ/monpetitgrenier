@@ -42,7 +42,11 @@ test("partie en cours : tour de jeu, feuille de score du guide, règles, reprise
   if (await restart.isVisible()) await restart.click();
   const names = page.getByLabel("Prénom du joueur");
   const removeLine = page.getByRole("button", { name: /^Retirer / });
-  while ((await names.count()) > 1) await removeLine.last().click();
+  // Une ligne retirée se replie avant de disparaître : on attend qu'elle soit partie.
+  for (let n = await names.count(); n > 1; n--) {
+    await removeLine.last().click();
+    await expect(names).toHaveCount(n - 1);
+  }
   await names.first().fill("Alice");
   await page.getByRole("button", { name: "Ajouter un joueur" }).click();
   await names.last().fill("Bruno");

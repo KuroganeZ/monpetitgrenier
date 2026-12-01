@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { IPHONE_SCREENS, splashFile, type SplashTheme } from "@/lib/pwa-art";
 import { getTheme } from "@/lib/theme-cookie";
 import "./globals.css";
+import { MotionProvider } from "@/components/motion/motion-provider";
 
 // Polices hébergées dans le dépôt (src/app/fonts/, licence OFL jointe)
 // plutôt que next/font/google : le build ne dépend plus de Google Fonts,
@@ -100,7 +101,7 @@ export default async function RootLayout({
       className={`${figtree.variable} ${archivo.variable} h-full antialiased ${theme}`}
     >
       <body className="min-h-full flex flex-col">
-        {children}
+        <MotionProvider>{children}</MotionProvider>
         <NoPinchZoom />
         <CoverFlightTracker />
         <Toaster richColors theme={theme} />

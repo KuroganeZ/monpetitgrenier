@@ -106,6 +106,7 @@ import {
 import { getPlayAggregates, getTypicalPlayersCount } from "@/server/plays";
 import { getRecommendationContext } from "@/server/recommendation-context";
 import { cn } from "@/lib/utils";
+import { AnimatedList } from "@/components/motion/animated-list";
 
 /** Le segment « Envies » (?status=wishlist) se distingue dans l'onglet. */
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
@@ -765,7 +766,9 @@ export default async function LudothequePage({ searchParams }: Props) {
                           <FoldBody groupKey={group.key}>
                             {/* Deux cartes par ligne au téléphone : il faut la
                                 place d'écrire « 2 à 4 joueurs » en entier. */}
-                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 md:gap-4 lg:grid-cols-5 xl:grid-cols-6">
+                            {/* Filtrer, trier, chercher : les cartes glissent
+                                jusqu'à leur nouvelle place (AnimatedList). */}
+                            <AnimatedList className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 md:gap-4 lg:grid-cols-5 xl:grid-cols-6">
                               {group.games.map((g) => (
                                 <GameCover
                                   key={g.id}
@@ -782,7 +785,7 @@ export default async function LudothequePage({ searchParams }: Props) {
                                   hideRating={group.tier != null}
                                 />
                               ))}
-                            </div>
+                            </AnimatedList>
                           </FoldBody>
                         </section>
                       ))}

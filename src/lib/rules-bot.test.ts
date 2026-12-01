@@ -7,7 +7,9 @@ import {
   extractAnswer,
   houseRuleFromAnswer,
   linkCitations,
+  parseTextModels,
   pickBotVideo,
+  readOpenAIStreamEvent,
   readStreamEvent,
   writtenVerdict,
 } from "./rules-bot";
@@ -250,5 +252,27 @@ describe("writtenVerdict", () => {
   it("laisse passer une vraie réponse dès les premiers caractères", () => {
     expect(writtenVerdict("Oui !", false)).toBe("answer");
     expect(writtenVerdict("[[recolter]] d'abord", false)).toBe("answer");
+  });
+});
+
+describe("freellmapi (format OpenAI)", () => {
+  it("lit un morceau de texte du flux, et sa fin", () => {
+    expect(readOpenAIStreamEvent('{"choices":[{"delta":{"content":"Le kraken"}}]}')).toEqual({
+      delta: "Le kraken",
+    });
+    expect(readOpenAIStreamEvent('{"choices":[{"delta":{"role":"assistant"}}]}')).toEqual({});
+    expect(readOpenAIStreamEvent("[DONE]")).toEqual({ done: true });
+    expect(readOpenAIStreamEvent("pas du json")).toEqual({});
+  });
+
+  it("lit la liste des modèles à essayer, « auto » par défaut", () => {
+    expect(parseTextModels("gemini-3.8-flash, gpt-oss-120b ,llama-3.3-70b")).toEqual([
+      "gemini-3.8-flash",
+      "gpt-oss-120b",
+      "llama-3.3-70b",
+    ]);
+    expect(parseTextModels("  ")).toEqual(["auto"]);
+    expect(parseTextModels(undefined)).toEqual(["auto"]);
+    expect(parseTextModels("auto,auto")).toEqual(["auto"]);
   });
 });

@@ -258,6 +258,37 @@ export function readStreamEvent(data: string): { delta?: string; final?: string 
   return {};
 }
 
+/**
+ * Un événement du flux d'un serveur au format OpenAI (freellmapi, pour la
+ * lecture des écrits) : `data: {"choices":[{"delta":{"content":"…"}}]}`,
+ * terminé par `data: [DONE]`. Rend le morceau de texte, s'il y en a un.
+ */
+export function readOpenAIStreamEvent(data: string): { delta?: string; done?: boolean } {
+  if (data === "[DONE]") return { done: true };
+  let event: unknown;
+  try {
+    event = JSON.parse(data);
+  } catch {
+    return {};
+  }
+  const choice = (event as { choices?: { delta?: { content?: unknown } }[] } | null)?.choices?.[0];
+  const content = choice?.delta?.content;
+  return typeof content === "string" && content !== "" ? { delta: content } : {};
+}
+
+/**
+ * Les modèles à essayer chez freellmapi, dans l'ordre (RULES_BOT_TEXT_MODEL,
+ * séparés par des virgules) : le suivant prend le relais quand le précédent
+ * est saturé ou inconnu. « auto » par défaut : freellmapi choisit.
+ */
+export function parseTextModels(raw: string | undefined): string[] {
+  const list = (raw ?? "")
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
+  return list.length > 0 ? [...new Set(list)] : ["auto"];
+}
+
 /** « 4:32 » ou « 1:04:32 » → secondes. */
 function toSeconds(h: string | undefined, m: string, s: string): number {
   return Number(h ?? 0) * 3600 + Number(m) * 60 + Number(s);

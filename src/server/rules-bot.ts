@@ -43,6 +43,8 @@ import {
   type BotUsage,
   writtenVerdict,
   BOT_NOT_IN_GUIDE,
+  parseTextModels,
+  readOpenAIStreamEvent,
 } from "@/lib/rules-bot";
 import {
   contextOptions,
@@ -83,9 +85,32 @@ function apiKey(): string | null {
   return process.env.GEMINI_API_KEY?.trim() || null;
 }
 
-/** Le bot n'apparaît que si une clé est configurée (GEMINI_API_KEY). */
+/**
+ * freellmapi (ou tout serveur au format OpenAI), hébergé à côté de l'app :
+ * s'il est réglé, c'est lui qui répond d'après les écrits (guide, règles
+ * maison, aide de jeu) — le cas courant. Les livrets PDF et la vidéo
+ * restent chez Gemini, qui seul sait les lire.
+ *   RULES_BOT_TEXT_URL   : son adresse, jusqu'à /v1 ;
+ *   RULES_BOT_TEXT_KEY   : sa clé d'API unifiée ;
+ *   RULES_BOT_TEXT_MODEL : le ou les modèles, séparés par des virgules,
+ *                          essayés dans l'ordre (« auto » par défaut).
+ */
+type TextProvider = { url: string; key: string; models: string[] };
+
+function textProvider(): TextProvider | null {
+  const url = process.env.RULES_BOT_TEXT_URL?.trim();
+  const key = process.env.RULES_BOT_TEXT_KEY?.trim();
+  if (!url || !key) return null;
+  return {
+    url: url.replace(/\/+$/, ""),
+    key,
+    models: parseTextModels(process.env.RULES_BOT_TEXT_MODEL),
+  };
+}
+
+/** Le bot apparaît dès qu'un fournisseur est réglé (Gemini, ou freellmapi). */
 export function isRulesBotConfigured(): boolean {
-  return apiKey() !== null;
+  return apiKey() !== null || textProvider() !== null;
 }
 
 /**
@@ -210,7 +235,8 @@ type GeminiFile = { name?: string; uri?: string; state?: string };
 
 class BotError extends Error {
   constructor(
-    readonly stage: "upload" | "answer",
+    /** « text » : freellmapi (écrits) ; sinon Gemini. */
+    readonly stage: "upload" | "answer" | "text",
     readonly status: number,
     /** Début du message d'erreur de Google, pour le journal. */
     readonly detail = "",
@@ -220,7 +246,7 @@ class BotError extends Error {
 }
 
 /** L'erreur d'une réponse refusée, avec le début de son message. */
-async function failure(stage: "upload" | "answer", res: Response): Promise<BotError> {
+async function failure(stage: BotError["stage"], res: Response): Promise<BotError> {
   const detail = (await res.text().catch(() => "")).slice(0, 300);
   return new BotError(stage, res.status, detail);
 }
@@ -397,6 +423,15 @@ function explainFailure(where: string, err: unknown, hadVideo: boolean): string 
   const status = err instanceof BotError ? err.status : 0;
   const detail = err instanceof BotError ? err.detail : "";
   logger.error(where, { err, status, detail });
+  // freellmapi : ses réglages, pas ceux de Google.
+  if (err instanceof BotError && err.stage === "text") {
+    if (status === 0) return "freellmapi est injoignable. Vérifie RULES_BOT_TEXT_URL et qu'il tourne.";
+    if (status === 401 || status === 403) return "freellmapi refuse la clé. Vérifie RULES_BOT_TEXT_KEY.";
+    if (status === 404) return "freellmapi ne connaît pas ce modèle. Vérifie RULES_BOT_TEXT_MODEL.";
+    if (status === 429) return "Les quotas gratuits de freellmapi sont épuisés. Réessaie plus tard.";
+    if (err.name === "TimeoutError") return "Le bot met trop de temps à répondre. Réessaie.";
+    return "freellmapi n'a pas pu répondre pour l'instant. Réessaie dans un moment.";
+  }
   if (status === 429) {
     todayUsage().exhaustedAt = parisNow().time;
     return "Le quota gratuit du bot est atteint. Réessaie dans une minute.";
@@ -422,6 +457,88 @@ function explainFailure(where: string, err: unknown, hadVideo: boolean): string 
 const NO_SOURCE =
   "Ajoute d'abord un guide des règles, un livret (PDF) ou une vidéo de règles à ce jeu.";
 
+/**
+ * Les écrits chez freellmapi (format OpenAI) : la même consigne et le même
+ * texte qu'à Gemini, en flux. Le modèle suivant de la liste prend le relais
+ * quand le précédent est saturé (429), indisponible (5xx) ou inconnu (404).
+ */
+async function generateTextStream(
+  provider: TextProvider,
+  input: GenerateInput,
+): Promise<ReadableStream<Uint8Array>> {
+  let res: Response | null = null;
+  for (let i = 0; i < provider.models.length; i++) {
+    countRequest(false);
+    try {
+      res = await fetch(`${provider.url}/chat/completions`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${provider.key}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: provider.models[i],
+          stream: true,
+          messages: [
+            { role: "system", content: input.system },
+            { role: "user", content: input.text },
+          ],
+        }),
+        signal: AbortSignal.timeout(input.timeoutMs),
+      });
+    } catch (err) {
+      if (err instanceof Error && err.name === "TimeoutError") throw err;
+      throw new BotError("text", 0, err instanceof Error ? err.message : "");
+    }
+    const retry = res.status === 429 || res.status === 404 || res.status >= 500;
+    if (!res.ok && retry && i < provider.models.length - 1) {
+      logger.info("rules-bot-text-fallback", { from: provider.models[i], to: provider.models[i + 1] });
+      continue;
+    }
+    if (!res.ok) throw await failure("text", res);
+    break;
+  }
+  if (!res?.body) throw new BotError("text", 0, "réponse vide");
+  todayUsage().exhaustedAt = null;
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let buffer = "";
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) {
+            controller.close();
+            return;
+          }
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split(/\r?\n/);
+          buffer = lines.pop() ?? "";
+          let chunk = "";
+          for (const line of lines) {
+            if (!line.startsWith("data:")) continue;
+            const event = readOpenAIStreamEvent(line.slice(5).trim());
+            if (event.delta) chunk += event.delta;
+          }
+          if (chunk) {
+            controller.enqueue(encoder.encode(chunk));
+            return;
+          }
+        }
+      } catch (err) {
+        logger.error("generateTextStream", { err });
+        controller.close();
+      }
+    },
+    cancel() {
+      void reader.cancel();
+    },
+  });
+}
+
 /** Un flux qui ne contient qu'un texte fixe (réponse de l'app, pas du fournisseur). */
 function textStream(text: string): ReadableStream<Uint8Array> {
   return new ReadableStream<Uint8Array>({
@@ -442,8 +559,11 @@ export type BotStream =
  * l'abandonne (null), sinon on rend un flux qui redonne ce début puis la
  * suite.
  */
-async function answerFromWritten(input: GenerateInput): Promise<ReadableStream<Uint8Array> | null> {
-  const stream = await generateStream(input);
+async function answerFromWritten(
+  input: GenerateInput,
+  generate: (input: GenerateInput) => Promise<ReadableStream<Uint8Array>> = generateStream,
+): Promise<ReadableStream<Uint8Array> | null> {
+  const stream = await generate(input);
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   const head: Uint8Array[] = [];
@@ -501,7 +621,12 @@ export async function askRulesBot(input: {
   partyCookie?: string;
 }): Promise<BotStream> {
   const key = apiKey();
-  if (!key) return { ok: false, error: "Le bot de règles n'est pas configuré." };
+  const text = textProvider();
+  if (!key && !text) return { ok: false, error: "Le bot de règles n'est pas configuré." };
+  // Les écrits : freellmapi s'il est réglé, sinon Gemini.
+  const fromWritten = text
+    ? (request: GenerateInput) => generateTextStream(text, request)
+    : generateStream;
   const limit = dailyLimit();
   if (limit != null && todayUsage().requests >= limit) {
     return {
@@ -543,7 +668,7 @@ export async function askRulesBot(input: {
       const overview = stored && !guide ? guideOverview(stored.guide) : null;
       if (guide || overview || aid || game.rules?.trim()) {
         const request = {
-          key,
+          key: key ?? "",
           system: writtenOnly ? BOT_WRITTEN_ONLY_INSTRUCTION : BOT_WRITTEN_INSTRUCTION,
           sources: { parts: [], rulebookIds: [], rulebookTitles: [], videoTitle: null },
           text: buildQuestionText({
@@ -559,8 +684,8 @@ export async function askRulesBot(input: {
           }),
           timeoutMs: 60_000,
         };
-        if (writtenOnly) return { ok: true, stream: await generateStream(request) };
-        const stream = await answerFromWritten(request);
+        if (writtenOnly) return { ok: true, stream: await fromWritten(request) };
+        const stream = await answerFromWritten(request, fromWritten);
         if (stream) return { ok: true, stream };
         // Guide d'abord : avec un guide, le livret ne s'ouvre que sur
         // demande. L'écran propose alors « Chercher dans le livret ».
@@ -568,7 +693,13 @@ export async function askRulesBot(input: {
       }
     }
 
-    // 2. Les livrets (et la vidéo).
+    // 2. Les livrets (et la vidéo) : Gemini seul sait les lire.
+    if (!key) {
+      return {
+        ok: false,
+        error: "Lire le livret ou la vidéo passe par Gemini : ajoute GEMINI_API_KEY.",
+      };
+    }
     const sources = await gatherSources(key, input.gameId, input.withVideo ?? false);
     if (sources.parts.length === 0) return { ok: false, error: NO_SOURCE };
     hadVideo = sources.videoTitle !== null;

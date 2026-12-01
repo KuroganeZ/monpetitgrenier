@@ -17,12 +17,20 @@ type Props = {
   importHref?: string;
   /** Le guide dépend de la partie : afficher « Régler ma partie ». */
   partySetup?: boolean;
+  /** La partie réglée, en clair (« 2 joueurs · Compétitif »), ou null. */
+  partySummary?: string | null;
 };
 
 const HIGHLIGHT =
   "rounded-2xl border-2 border-mustard-300 bg-gradient-to-br from-mustard-50 via-mustard-100/70 to-mustard-200/40 p-5 shadow-[0_3px_0_var(--paper-shadow)] dark:border-mustard-300/40 dark:from-mustard-300/15 dark:via-mustard-300/10 dark:to-transparent";
 
-export function RulesGuideCard({ base, summary, importHref, partySetup = false }: Props) {
+export function RulesGuideCard({
+  base,
+  summary,
+  importHref,
+  partySetup = false,
+  partySummary = null,
+}: Props) {
   if (!base) {
     return importHref ? (
       <section aria-labelledby="guide-import-titre" className={`${HIGHLIGHT} flex flex-col gap-3`}>
@@ -72,7 +80,10 @@ export function RulesGuideCard({ base, summary, importHref, partySetup = false }
           className="flex min-h-11 items-center gap-2 rounded-xl border border-dashed border-mustard-500 bg-card px-3 text-sm transition hover:border-solid dark:border-mustard-300/50"
         >
           <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="min-w-0 flex-1 font-semibold">Ma partie</span>
+          <span className="min-w-0 flex-1 truncate">
+            <span className="font-semibold">Ma partie</span>
+            {partySummary ? <span className="text-teal"> · {partySummary}</span> : null}
+          </span>
           <span className="font-semibold text-primary">Régler</span>
         </Link>
       ) : null}

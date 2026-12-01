@@ -3,6 +3,11 @@
 //
 // Idempotent (upserts) : relançable sans reset. La config a déjà validé la
 // présence d'E2E_DATABASE_URL.
+//
+// Une exception : les guides des règles sont effacés à chaque lancement.
+// Plusieurs parcours en importent un sur E2E Catan et supposent de partir
+// sans guide ; un guide resté d'un lancement précédent les faisait échouer
+// à tort en local (la CI, elle, part d'une base neuve).
 
 import { execSync } from "node:child_process";
 import { hash } from "bcryptjs";
@@ -25,6 +30,7 @@ export default async function globalSetup() {
 
   const db = new PrismaClient({ datasources: { db: { url } } });
   try {
+    await db.rulesGuide.deleteMany();
     const passwordHash = await hash(E2E_OWNER.password, 10);
     const owner = await db.user.upsert({
       where: { email: E2E_OWNER.email },

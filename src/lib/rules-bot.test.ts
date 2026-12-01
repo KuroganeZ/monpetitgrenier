@@ -30,6 +30,12 @@ describe("buildQuestionText", () => {
     expect(text.endsWith("Question du joueur :\nCombien de cartes en main ?")).toBe(true);
   });
 
+  it("donne la partie réglée juste après le jeu, quand il y en a une", () => {
+    const text = buildQuestionText({ ...base, partie: "2 joueurs · Compétitif · jeu de base seul" });
+    expect(text.startsWith("Jeu : Root\n\nLa partie : 2 joueurs · Compétitif · jeu de base seul")).toBe(true);
+    expect(buildQuestionText(base)).not.toContain("La partie");
+  });
+
   it("joint les règles maison et les échanges précédents", () => {
     const text = buildQuestionText({
       ...base,

@@ -42,7 +42,14 @@ import {
   type BotTurn,
   type BotUsage,
   writtenVerdict,
+  BOT_NOT_IN_GUIDE,
 } from "@/lib/rules-bot";
+import {
+  contextOptions,
+  contextSummary,
+  isContextActive,
+  parseContext,
+} from "@/lib/rules-guide/context";
 import { guideExcerpt, guideOverview } from "@/lib/rules-guide/bot-excerpt";
 import type { PlayerAid } from "@/lib/validation/player-aid";
 import { db } from "@/lib/db";
@@ -415,6 +422,16 @@ function explainFailure(where: string, err: unknown, hadVideo: boolean): string 
 const NO_SOURCE =
   "Ajoute d'abord un guide des règles, un livret (PDF) ou une vidéo de règles à ce jeu.";
 
+/** Un flux qui ne contient qu'un texte fixe (réponse de l'app, pas du fournisseur). */
+function textStream(text: string): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(text));
+      controller.close();
+    },
+  });
+}
+
 export type BotStream =
   | { ok: true; stream: ReadableStream<Uint8Array> }
   | { ok: false; error: string };
@@ -468,13 +485,20 @@ async function answerFromWritten(input: GenerateInput): Promise<ReadableStream<U
  *      rapide, et léger pour le quota.
  *   2. S'ils ne suffisent pas, ou si la vidéo est demandée : ses livrets
  *      (et ceux de ses extensions), et sa vidéo de règles si `withVideo`,
- *      ou s'il n'a aucun livret.
+ *      ou s'il n'a aucun livret. Guide d'abord : quand le jeu a un guide
+ *      des règles, cette lecture lourde ne part que sur demande
+ *      (`withRulebook`) ; sinon Griotte répond BOT_NOT_IN_GUIDE.
+ * La partie réglée pour ce jeu (cookie) accompagne la question.
  */
 export async function askRulesBot(input: {
   gameId: string;
   question: string;
   history: BotTurn[];
   withVideo?: boolean;
+  /** Seconde lecture demandée (« Chercher dans le livret »). */
+  withRulebook?: boolean;
+  /** Le cookie de la partie réglée pour ce jeu, tel quel (lu par la route). */
+  partyCookie?: string;
 }): Promise<BotStream> {
   const key = apiKey();
   if (!key) return { ok: false, error: "Le bot de règles n'est pas configuré." };
@@ -495,10 +519,16 @@ export async function askRulesBot(input: {
 
   let hadVideo = false;
   try {
-    // 1. Les écrits seuls, si le jeu en a et qu'on n'a pas demandé la vidéo.
-    if (!input.withVideo) {
-      const [stored, books, videos] = await Promise.all([
-        getRulesGuide(input.gameId),
+    const stored = await getRulesGuide(input.gameId);
+    // La partie réglée (joueurs, mode, modules) : Griotte répond pour elle.
+    const party = stored ? parseContext(input.partyCookie, contextOptions(stored.guide)) : null;
+    const partie =
+      stored && party && isContextActive(party) ? contextSummary(party, contextOptions(stored.guide)) : null;
+
+    // 1. Les écrits seuls, si le jeu en a et qu'on n'a demandé ni la vidéo
+    //    ni le livret.
+    if (!input.withVideo && !input.withRulebook) {
+      const [books, videos] = await Promise.all([
         listRulebooksForBot(input.gameId, 1),
         listGameVideos(input.gameId),
       ]);
@@ -508,7 +538,9 @@ export async function askRulesBot(input: {
       const previous =
         [...input.history].reverse().find((t) => t.role === "user")?.text ?? null;
       const guide = stored ? guideExcerpt(stored.guide, input.question, previous) : null;
-      const overview = stored && writtenOnly && !guide ? guideOverview(stored.guide) : null;
+      // Pas de fiche trouvée : le guide en bref, pour savoir au moins ce
+      // qu'il couvre (et ne pas filer au livret pour une question vague).
+      const overview = stored && !guide ? guideOverview(stored.guide) : null;
       if (guide || overview || aid || game.rules?.trim()) {
         const request = {
           key,
@@ -523,12 +555,16 @@ export async function askRulesBot(input: {
             aid,
             history: input.history,
             question: input.question,
+            partie,
           }),
           timeoutMs: 60_000,
         };
         if (writtenOnly) return { ok: true, stream: await generateStream(request) };
         const stream = await answerFromWritten(request);
         if (stream) return { ok: true, stream };
+        // Guide d'abord : avec un guide, le livret ne s'ouvre que sur
+        // demande. L'écran propose alors « Chercher dans le livret ».
+        if (stored) return { ok: true, stream: textStream(BOT_NOT_IN_GUIDE) };
       }
     }
 
@@ -549,6 +585,7 @@ export async function askRulesBot(input: {
         aid,
         history: input.history,
         question: input.question,
+        partie,
       }),
       // Une vidéo est bien plus longue à lire qu'un livret.
       timeoutMs: hadVideo ? 180_000 : 90_000,

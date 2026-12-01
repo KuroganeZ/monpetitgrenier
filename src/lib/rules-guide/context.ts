@@ -12,8 +12,11 @@
 //   - le module de la fiche (via sa catégorie) : actif ou non.
 // Rien de tout ça sur une fiche (guide v1) : elle s'applique toujours.
 //
-// Le contexte est gardé dans un cookie propre à chaque guide (son adresse),
-// pour que le serveur rende toutes les pages déjà filtrées.
+// Le contexte est gardé dans un cookie propre à chaque jeu, rangé à
+// l'adresse de sa fiche (PARTY_COOKIE) : le serveur rend toutes les pages
+// du guide déjà filtrées, et la fiche du jeu (sa carte « Ma partie », le
+// bot) le lit aussi. L'ancien cookie, rangé à l'adresse du guide seul
+// (CONTEXT_COOKIE), est encore lu tant que le nouveau n'existe pas.
 
 import type { GuideBlock, GuideFiche, RulesGuide } from "@/lib/validation/rules-guide";
 import { moduleOfFiche } from "./navigation";
@@ -29,8 +32,24 @@ export type GuideContext = {
 
 export const NO_CONTEXT: GuideContext = { joueurs: null, mode: null, modules: null };
 
-/** Nom du cookie (un par guide : son chemin le distingue). */
+/** Le cookie de la partie, un par jeu : son chemin (la fiche du jeu) le distingue. */
+export const PARTY_COOKIE = "mpg-ma-partie";
+
+/** L'ancien cookie, à l'adresse du guide seul : lu en repli, effacé au premier réglage. */
 export const CONTEXT_COOKIE = "mpg-guide-contexte";
+
+/** Le chemin du cookie de la partie : la fiche du jeu, au-dessus de son guide. */
+export function partyCookiePath(guideBase: string): string {
+  return guideBase.replace(/\/guide$/, "");
+}
+
+/** Le cookie à lire : le nouveau, sinon l'ancien (réglage d'avant le changement). */
+export function pickContextCookie(
+  current: string | undefined,
+  legacy: string | undefined,
+): string | undefined {
+  return current ?? legacy;
+}
 
 /** Ce que la barre de contexte peut proposer pour ce guide. */
 export type ContextOptions = {

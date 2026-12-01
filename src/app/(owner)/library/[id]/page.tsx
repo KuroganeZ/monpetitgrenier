@@ -11,7 +11,15 @@ import { getRulesGuide } from "@/server/rules-guide";
 import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
 import { incompleteCoverage } from "@/lib/validation/rules-guide";
 import { findSetupFiche } from "@/lib/rules-guide/navigation";
-import { hasContextFilters } from "@/lib/rules-guide/context";
+import {
+  contextOptions,
+  contextSummary,
+  hasContextFilters,
+  isContextActive,
+  parseContext,
+  PARTY_COOKIE,
+} from "@/lib/rules-guide/context";
+import { cookies } from "next/headers";
 import { PLAYER_AID_ENABLED } from "@/lib/features";
 import { isPlayerAidEmpty } from "@/lib/validation/player-aid";
 import {
@@ -134,6 +142,17 @@ export default async function LibraryGameDetailPage({
     ]);
   const activeLoan = game.loans[0];
 
+  // « Ma partie » sur la carte du guide : le réglage gardé pour ce jeu
+  // (cookie à l'adresse de la fiche), en clair.
+  const partyContext =
+    rulesGuide && hasContextFilters(rulesGuide.guide)
+      ? parseContext((await cookies()).get(PARTY_COOKIE)?.value, contextOptions(rulesGuide.guide))
+      : null;
+  const partySummary =
+    rulesGuide && partyContext && isContextActive(partyContext)
+      ? contextSummary(partyContext, contextOptions(rulesGuide.guide))
+      : null;
+
   // Page des livrets PDF (et de l'aide de jeu quand elle est active).
   const editAidHref = `/library/${id}/aid/edit`;
   const [rulebooks, returnNote, videos] = await Promise.all([
@@ -234,6 +253,7 @@ export default async function LibraryGameDetailPage({
                 partial: incompleteCoverage(rulesGuide.guide).length > 0,
               }}
               partySetup={hasContextFilters(rulesGuide.guide)}
+              partySummary={partySummary}
             />
           ) : null
         }

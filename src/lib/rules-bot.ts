@@ -6,7 +6,10 @@
 //      des règles, aide de jeu) : rapide et peu coûteux ;
 //   2. s'ils ne suffisent pas (Griotte répond BOT_NEEDS_RULEBOOK), ses
 //      livrets (PDF) — et, si on le demande ou s'il n'y a pas de livret,
-//      la vidéo de règles du jeu (YouTube). Il cite la page
+//      la vidéo de règles du jeu (YouTube). Quand le jeu a un guide des
+//      règles, cette seconde lecture, la plus lourde, ne part pas d'elle-
+//      même : Griotte répond BOT_NOT_IN_GUIDE et l'écran propose « Chercher
+//      dans le livret » (guide d'abord : moins de quota, plus rapide). Il cite la page
 // ou le minutage, et dit clairement quand il sort de ce cadre. Rien n'est gardé : la discussion vit dans la page
 // et s'efface en la quittant.
 //
@@ -32,7 +35,8 @@ const BOT_VOICE = `Tu es ${MASCOT_NAME}, la mascotte de « Mon Petit Grenier » 
 Ta voix : tu tutoies, tu parles au féminin, en phrases courtes. Chaleureuse et enjouée, jamais bavarde : une touche de bonne humeur au début ou à la fin, pas de plaisanterie au milieu d'un point de règle. Tu ne te présentes pas et tu ne parles pas de toi, sauf si on te le demande. Quand tu ne sais pas, tu le dis franchement.`;
 
 /** Règles de réponse communes aux deux lectures (écrits, puis livrets). */
-const BOT_ANSWER_RULES = `- Réponds en français, même si la source est en anglais (garde entre parenthèses le terme original d'un mot-clé du jeu quand il aide à le retrouver).
+const BOT_ANSWER_RULES = `- Si le message donne « La partie » (nombre de joueurs, mode, modules sortis), réponds pour cette partie-là ; si la règle change à un autre nombre de joueurs, dans un autre mode ou avec un autre module, dis-le en une phrase.
+- Réponds en français, même si la source est en anglais (garde entre parenthèses le terme original d'un mot-clé du jeu quand il aide à le retrouver).
 - Va droit à la réponse en une ou deux phrases, puis le détail utile en quelques lignes ou une courte liste. On te lit sur un téléphone, en pleine partie.
 - Si les sources se contredisent ou sont ambiguës, dis-le et présente les lectures possibles.
 - Ne réponds qu'aux questions sur ce jeu (mise en place, règles, cas en cours de partie, lexique). Pour tout autre sujet, dis simplement que tu ne traites que les règles de ce jeu.`;
@@ -43,6 +47,14 @@ const BOT_ANSWER_RULES = `- Réponds en français, même si la source est en ang
  * livrets PDF. Jamais montré au joueur.
  */
 export const BOT_NEEDS_RULEBOOK = "[LIVRET]";
+
+/**
+ * Ce que l'app répond quand le jeu a un guide des règles et que les écrits
+ * ne suffisent pas : au lieu d'ouvrir le livret d'office, Griotte le dit,
+ * et l'écran propose « Chercher dans le livret » (ou « Regarder la vidéo de
+ * règles », sans livret).
+ */
+export const BOT_NOT_IN_GUIDE = "Ce n'est pas dans le guide des règles.";
 
 /**
  * Première lecture, rapide et légère : seulement les écrits du jeu, en
@@ -123,8 +135,11 @@ export function buildQuestionText(input: {
   aid: string | null;
   history: BotTurn[];
   question: string;
+  /** La partie réglée (« 2 joueurs · Compétitif · jeu de base seul »), s'il y en a une. */
+  partie?: string | null;
 }): string {
   const parts = [`Jeu : ${input.gameName}`];
+  if (input.partie) parts.push(`La partie : ${input.partie}`);
   if (input.rulebookTitles.length > 0) {
     parts.push(
       `Livrets joints, dans l'ordre : ${input.rulebookTitles

@@ -27,6 +27,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  BookOpen,
   Check,
   Loader2,
   MessageCircleQuestion,
@@ -40,6 +41,7 @@ import { Mascot } from "@/components/shared/mascot";
 import { botAnswerMood, MASCOT_NAME } from "@/lib/mascot";
 import {
   BOT_MAX_QUESTION,
+  BOT_NOT_IN_GUIDE,
   botUsageLabel,
   linkCitations,
   type BotTurn,
@@ -118,10 +120,15 @@ export function RulesBot({
     if (turns.length > 0) endRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [turns, pending]);
 
-  async function ask(text: string) {
+  /**
+   * Pose une question. `withRulebook` : la reposer en cherchant dans le
+   * livret, après un « pas dans le guide » (sa réponse est alors remplacée :
+   * `history` repart d'avant la question).
+   */
+  async function ask(text: string, opts: { history?: BotTurn[]; withRulebook?: boolean } = {}) {
     const q = text.trim();
     if (!q || pending) return;
-    const history = turns;
+    const history = opts.history ?? turns;
     setTurns([...history, { role: "user", text: q }]);
     setQuestion("");
     setError(null);
@@ -141,7 +148,12 @@ export function RulesBot({
       const response = await fetch(`/library/${gameId}/bot`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: q, history, withVideo: useVideo }),
+        body: JSON.stringify({
+          question: q,
+          history,
+          withVideo: useVideo,
+          withRulebook: opts.withRulebook ?? false,
+        }),
       });
       // Un refus revient en JSON ; une réponse, en texte au fil de l'eau.
       if (response.headers.get("content-type")?.includes("application/json")) {
@@ -246,7 +258,9 @@ export function RulesBot({
               <div className="flex items-center gap-3">
                 <Mascot mood="dandy" size={64} />
                 <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-                  {hasRulebook
+                  {hasRulebook && hasGuide
+                    ? `${MASCOT_NAME} répond d'après le guide des règles de ${gameName} et tes règles maison, pour ta partie, en citant la fiche. Si ce n'est pas dans le guide, elle peut chercher dans le livret.`
+                    : hasRulebook
                     ? `${MASCOT_NAME} cherche d'abord dans tes règles maison, le guide et l'aide de jeu de ${gameName}, puis dans le livret si besoin, et cite sa source.`
                     : hasGuide
                       ? `${MASCOT_NAME} répond d'après le guide des règles de ${gameName} (et tes règles maison), en citant la fiche. Pas de livret : ce qui n'est pas dans le guide, elle te le dit.`
@@ -295,7 +309,26 @@ export function RulesBot({
                   ) : (
                     <>
                       <MarkdownContent value={linkCitations(t.text, { rulebooks, videoUrl })} />
-                      {(writing && i === turns.length - 1) || KEEP_TARGETS.length === 0 ? null : (
+                      {t.text === BOT_NOT_IN_GUIDE ? (
+                        // Guide d'abord : la lecture du livret, sur demande.
+                        i === turns.length - 1 && !pending && (hasRulebook || hasVideo) ? (
+                          <div className="mt-2 border-t border-paper-edge pt-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void ask(turns[i - 1]?.text ?? "", {
+                                  history: turns.slice(0, i - 1),
+                                  withRulebook: true,
+                                })
+                              }
+                              className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+                            >
+                              <BookOpen className="size-4" aria-hidden />
+                              {hasRulebook ? "Chercher dans le livret" : "Regarder la vidéo de règles"}
+                            </button>
+                          </div>
+                        ) : null
+                      ) : (writing && i === turns.length - 1) || KEEP_TARGETS.length === 0 ? null : (
                         <div className="mt-2 flex flex-wrap gap-2 border-t border-paper-edge pt-2">
                           {KEEP_TARGETS.map((where) => {
                             const done = kept[i]?.includes(where) ?? false;

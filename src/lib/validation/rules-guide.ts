@@ -19,7 +19,7 @@
 // Version du format (formatVersion) :
 //   - "1" : le format d'origine ;
 //   - "2" : la v1, plus des champs FACULTATIFS — sur `jeu` (aNePasConfondre,
-//     mecaniqueSignature, modesDisponibles, bienDemarrer), sur chaque fiche
+//     mecaniqueSignature, modesDisponibles, bienDemarrer, decompte), sur chaque fiche
 //     (spoiler, joueurs, modes), sur chaque bloc (joueurs, modes), et deux
 //     blocs (iconographie, arbre).
 // Tout guide v1 reste valide tel quel. Les champs v2 sont lus quelle que
@@ -234,6 +234,20 @@ const guideShapeSchema = z
             lireAdversaires: z.array(textSchema).optional(),
           })
           .optional(),
+        // v2 — Les catégories de points du décompte final, dans l'ordre de
+        // la feuille de score du jeu : la « Feuille de score » de l'app en
+        // fait une ligne chacune, et additionne.
+        decompte: z
+          .array(
+            z.object({
+              id: idSchema,
+              nom: textSchema,
+              /** Comment on la compte, en une phrase (« 3 PV par navire »). */
+              aide: z.string().optional(),
+            }),
+          )
+          .min(1)
+          .optional(),
       })
       .loose(),
     modules: z
@@ -391,6 +405,7 @@ export type GuideFiche = RulesGuide["fiches"][number];
 export type GuideBlock = z.infer<typeof blockSchema>;
 export type GuideJeu = RulesGuide["jeu"];
 export type GuideBienDemarrer = NonNullable<GuideJeu["bienDemarrer"]>;
+export type GuideDecompte = NonNullable<GuideJeu["decompte"]>;
 export type GuideReference = z.infer<typeof referenceSchema>;
 export type GuideSource = RulesGuide["sources"][number];
 export type GuidePointAVerifier = RulesGuide["pointsAVerifier"][number];
@@ -460,6 +475,7 @@ export function findBrokenReferences(
   if (jeu.mecaniqueSignature) {
     need(fiches, jeu.mecaniqueSignature, "Mécanique signature", "fiche");
   }
+  if (jeu.decompte) unique("Catégorie de décompte", jeu.decompte.map((d) => d.id));
   for (const pair of jeu.aNePasConfondre ?? []) {
     const where = `À ne pas confondre « ${pair.notionA} / ${pair.notionB} »`;
     for (const t of [pair.notionA, pair.notionB, pair.explication]) checkText(t, where);

@@ -853,6 +853,9 @@ Ce que l'app en fait :
   l'essentiel reste visible ;
 - **"jeu.bienDemarrer"** : un onglet « Bien démarrer », badgé « Aide au
   démarrage — hors règles officielles », séparé des règles ;
+- **"jeu.decompte"** : la « Feuille de score » de l'app, quand on compte les
+  points d'une partie : une ligne par catégorie, une colonne par joueur, le
+  total calculé tout seul ;
 - blocs **"iconographie"** et **"arbre"** (voir « Blocs de contenu »).
 L'app propose aussi, sans champ à remplir : « Comparer » l'essentiel de
 deux factions (`"faction": true`, leur PREMIÈRE fiche) ou de deux profils
@@ -906,7 +909,16 @@ Champs v2 de "jeu" (facultatifs, "formatVersion": "2") :
   quels signes surveiller). Uniquement des conseils tirés des documents
   (encadrés de stratégie, conseils de l'éditeur) ou déductibles sans
   ambiguïté des règles ; jamais une règle (elle va dans une fiche), jamais
-  un conseil inventé. Si les documents n'en donnent pas, omets le champ.
+  un conseil inventé. Si les documents n'en donnent pas, omets le champ ;
+- "decompte" : les catégories de points du décompte final, DANS L'ORDRE de
+  la feuille de score ou du décompte du livret. Liste d'objets
+  `{ "id": "navires", "nom": "Navires amarrés", "aide": "3 PV par navire au port" }` :
+  "id" (format des identifiants, unique dans la liste), "nom" (texte court,
+  ce qu'on lit sur la ligne de la feuille), "aide" facultatif (comment on la
+  compte, en une phrase). Seulement si le jeu se termine par une addition de
+  points par catégorie (pas pour un jeu à élimination ou coopératif sans
+  score). N'y mets que des catégories du livret, ni bonus ni règle maison ;
+  si une catégorie dépend d'un module, nomme le module dans "aide".
 
 ### MODULES — "modules"
 
@@ -1319,6 +1331,8 @@ Avant de livrer, relis le JSON et vérifie point par point :
   cité ("modes" d'une fiche ou d'un bloc) figure dans "jeu.modesDisponibles" ;
   "joueurs" ne contient que des entiers de 1 à 20 ; les [[id]] de
   "aNePasConfondre" et de "bienDemarrer" pointent vers des fiches existantes ;
+  les "id" de "decompte" sont uniques et ses catégories suivent l'ordre du
+  livret ;
   "bienDemarrer" ne contient que des conseils, aucune règle ; l'essentiel
   d'une fiche "spoiler" ne dévoile rien ;
 - aucune entrée de lexique sans "def", ni avec "definition" ;

@@ -27,7 +27,12 @@
       "premiersTours": ["Amarre un premier navire dès le tour 1.", "Garde une pièce pour le péage."],
       "piegeDebutant": "Accumuler des pièces sans jamais amarrer.",
       "lireAdversaires": ["Un adversaire qui garde 3 pièces prépare un gros contrat."]
-    }
+    },
+    "decompte": [
+      { "id": "navires", "nom": "Navires amarrés", "aide": "3 PV par navire au port" },
+      { "id": "contrats", "nom": "Contrats remplis" },
+      { "id": "pieces", "nom": "Pièces", "aide": "1 PV par pièce" }
+    ]
   },
   "modules": [
     { "id": "base", "titre": "Jeu de base" },

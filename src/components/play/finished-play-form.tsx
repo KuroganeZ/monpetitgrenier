@@ -31,6 +31,9 @@ import {
 } from "@/lib/score";
 import { PLAY_CONTEXTS } from "@/lib/validation/play";
 import { ChoiceGroup } from "@/components/shared/choice-group";
+import { ScoreSheetButton } from "./score-sheet";
+import type { SheetValues } from "@/lib/score-sheet";
+import type { GuideDecompte } from "@/lib/validation/rules-guide";
 
 type ActionResult =
   | { ok: true; playId: string }
@@ -46,6 +49,8 @@ type Props = {
   suggestedNames: string[];
   record: { playerName: string; score: number } | null;
   action: (gameId: string, input: unknown) => Promise<ActionResult>;
+  /** Le décompte du guide des règles (catégories de points), s'il y en a un. */
+  scoreSheet?: GuideDecompte | null;
 };
 
 const DIRECTION_OPTIONS = [
@@ -75,8 +80,11 @@ export function FinishedPlayForm({
   suggestedNames,
   record,
   action,
+  scoreSheet = null,
 }: Props) {
   const router = useRouter();
+  // Les cases de la feuille de score : gardées ici, la feuille refermée.
+  const [sheet, setSheet] = useState<SheetValues>({});
   const [pending, startTransition] = useTransition();
 
   const [direction, setDirection] = useState<ScoreDirection>(initialDirection);
@@ -343,6 +351,20 @@ export function FinishedPlayForm({
           );
         })}
       </div>
+
+      {scoreSheet && direction !== "COOP" ? (
+        <ScoreSheetButton
+          categories={scoreSheet}
+          players={lines.filter((l) => l.name.trim()).map((l) => ({ key: l.key, name: l.name.trim() }))}
+          values={sheet}
+          onValuesChange={setSheet}
+          onApply={(totals) =>
+            setLines((prev) =>
+              prev.map((l) => (l.key in totals ? { ...l, score: String(totals[l.key]) } : l)),
+            )
+          }
+        />
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-3">
         <Button

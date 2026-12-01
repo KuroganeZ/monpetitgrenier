@@ -134,6 +134,20 @@ describe("format v2", () => {
   });
 });
 
+describe("décompte des points (feuille de score)", () => {
+  it("accepte une liste de catégories, refuse un doublon ou une liste vide", () => {
+    expect(parse(v2).jeu.decompte?.map((d) => d.id)).toEqual(["navires", "contrats", "pieces"]);
+    const doublon = clone(v2);
+    doublon.jeu.decompte.push({ id: "pieces", nom: "Encore" });
+    const r = rulesGuideImportSchema.safeParse(doublon);
+    expect(r.success).toBe(false);
+    expect(r.error?.issues[0]?.message).toBe("Catégorie de décompte en double : « pieces »");
+    const vide = clone(v2);
+    vide.jeu.decompte = [];
+    expect(rulesGuideImportSchema.safeParse(vide).success).toBe(false);
+  });
+});
+
 describe("barre de contexte", () => {
   const g = parse(v2) as RulesGuide;
   const options = contextOptions(g);

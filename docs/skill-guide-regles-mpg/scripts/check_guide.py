@@ -17,7 +17,7 @@ Le script reprend, règle par règle, le validateur de l'app
 l'import. Il accepte formatVersion "1" et "2" ; tout guide v1 reste valide.
 Les champs v2 (facultatifs) :
     jeu.aNePasConfondre, jeu.mecaniqueSignature, jeu.modesDisponibles,
-    jeu.bienDemarrer ; fiche.spoiler, fiche.joueurs, fiche.modes ;
+    jeu.bienDemarrer, jeu.decompte ; fiche.spoiler, fiche.joueurs, fiche.modes ;
     bloc.joueurs, bloc.modes ; blocs "iconographie" et "arbre".
 
 Code de sortie : 0 sans erreur, 1 avec au moins une erreur, 2 si le fichier
@@ -324,6 +324,15 @@ def check_guide(g, r: Report) -> dict:
                             check_text(r, f"jeu.bienDemarrer.{f}[{k}]", t)
                 if "piegeDebutant" in bd:
                     check_text(r, "jeu.bienDemarrer.piegeDebutant", bd["piegeDebutant"])
+        if "decompte" in jeu:
+            used["v2"] = True
+            for k, d in enumerate(check_list(r, "jeu.decompte", jeu["decompte"], min_len=1)):
+                d = check_obj(r, f"jeu.decompte[{k}]", d)
+                if d is not None:
+                    check_id(r, f"jeu.decompte[{k}].id", d.get("id"))
+                    check_text(r, f"jeu.decompte[{k}].nom", d.get("nom"))
+                    if "aide" in d and not isinstance(d["aide"], str):
+                        r.error(f"jeu.decompte[{k}].aide", "texte attendu")
 
     # modules
     modules = []
@@ -538,6 +547,8 @@ def check_guide(g, r: Report) -> dict:
     mset = unique("Module", modules)
     sset = unique("Source", sources)
     pset = unique("Point à vérifier", pvs)
+    if isinstance(jeu.get("decompte"), list):
+        unique("Catégorie de décompte", [d.get("id") for d in jeu["decompte"] if isinstance(d, dict)])
 
     def need(s, i, where, kind):
         if isinstance(i, str) and i not in s:

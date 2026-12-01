@@ -20,6 +20,7 @@ import { getGameById, listGames } from "@/server/games";
 import { getGameRecord, suggestPlayersForGame } from "@/server/players";
 import { formatPlayers } from "@/lib/format-game";
 import { logFinishedPlayAction } from "./actions";
+import { getRulesGuide } from "@/server/rules-guide";
 
 export const metadata = {
   title: "Une partie — Mon Petit Grenier",
@@ -61,9 +62,11 @@ export default async function NewPlayPage({ searchParams }: Props) {
       );
     }
 
-    const [suggested, record] = await Promise.all([
+    const [suggested, record, stored] = await Promise.all([
       suggestPlayersForGame(gameId),
       getGameRecord(gameId, game.scoreDirection),
+      // Le décompte du guide, pour la feuille de score.
+      getRulesGuide(gameId),
     ]);
 
     return (
@@ -92,6 +95,7 @@ export default async function NewPlayPage({ searchParams }: Props) {
             record ? { playerName: record.playerName, score: record.score } : null
           }
           action={logFinishedPlayAction}
+          scoreSheet={stored?.guide.jeu.decompte ?? null}
         />
       </div>
     );

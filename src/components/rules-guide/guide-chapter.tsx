@@ -19,7 +19,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, X } from "lucide-react";
+import { ArrowLeft, BookCheck, Check, X } from "lucide-react";
 import { Mascot } from "@/components/shared/mascot";
 import { MASCOT_NAME } from "@/lib/mascot";
 import type { PathCard, PathChapter } from "@/lib/rules-guide/path";
@@ -67,6 +67,7 @@ export function GuideChapter({
   links,
   cheminHref,
   storageKey,
+  knownRules = null,
 }: {
   chapter: PathChapter;
   /** Nombre de chapitres du jeu de base (« chapitre 2 sur 5 »). */
@@ -75,6 +76,8 @@ export function GuideChapter({
   links: GuideLinks;
   cheminHref: string;
   storageKey: string;
+  /** Invité d'une soirée : « Je connais les règles », proposé à la fin du chemin. */
+  knownRules?: KnownRules | null;
 }) {
   const progress = useCheminProgress(storageKey);
   const saved = progress.chapters[chapter.id];
@@ -266,6 +269,7 @@ export function GuideChapter({
             next={next}
             cheminHref={`${cheminHref}?fini=${chapter.id}`}
             onReplay={() => start(0)}
+            knownRules={!next && chapter.main ? knownRules : null}
           />
         ) : null}
       </div>
@@ -880,6 +884,55 @@ function useCountUp(target: number, delayMs: number, stepMs: number): number {
   return value;
 }
 
+/**
+ * Invité d'une soirée, au bout du chemin : le dire à l'hôte coche « Je
+ * connais les règles » pour ce jeu (même action que sur la page de la
+ * soirée), et l'hôte le voit dans « Connu de… ».
+ */
+export type KnownRules = {
+  known: boolean;
+  toggle: () => Promise<{ ok: true; known: boolean } | { ok: false; error: string }>;
+};
+
+function KnownRulesButton({ knownRules }: { knownRules: KnownRules }) {
+  const [known, setKnown] = useState(knownRules.known);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (known) {
+    return (
+      <p className="flex items-center justify-center gap-1.5 text-sm font-semibold text-sapin-700 dark:text-sapin-300">
+        <Check className="size-4" aria-hidden />
+        L&apos;hôte sait que tu connais les règles.
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <button
+        type="button"
+        disabled={pending}
+        onClick={async () => {
+          setPending(true);
+          setError(null);
+          const result = await knownRules.toggle();
+          setPending(false);
+          if (result.ok) setKnown(result.known);
+          else setError(result.error);
+        }}
+        className={cn(chunky("teal"), "flex min-h-12 items-center justify-center gap-2")}
+      >
+        <BookCheck className="size-5" aria-hidden />
+        Dire à l&apos;hôte que je connais les règles
+      </button>
+      {error ? (
+        <p role="alert" className="text-center text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function End({
   chapter,
   kicker,
@@ -887,6 +940,7 @@ function End({
   next,
   cheminHref,
   onReplay,
+  knownRules,
 }: {
   chapter: PathChapter;
   kicker: string;
@@ -894,6 +948,7 @@ function End({
   next: NextChapter | null;
   cheminHref: string;
   onReplay: () => void;
+  knownRules: KnownRules | null;
 }) {
   const asked = chapter.questions.length;
   const cards = useCountUp(chapter.cards.length, 850, 90);
@@ -954,6 +1009,7 @@ function End({
         ) : null}
       </div>
       <div className="relative flex flex-col gap-2 pt-5">
+        {knownRules ? <KnownRulesButton knownRules={knownRules} /> : null}
         {next ? (
           <Link href={next.href} className={cn(chunky("primary"), "flex min-h-14 items-center justify-center text-lg")}>
             Chapitre suivant

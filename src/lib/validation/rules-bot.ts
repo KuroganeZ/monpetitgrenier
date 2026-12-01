@@ -23,6 +23,9 @@ export const rulesBotQuestionSchema = z.object({
   // Joindre aussi la vidéo de règles du jeu : plus lent, et compté dans le
   // quota vidéo du fournisseur. Sans livret, la vidéo est jointe d'office.
   withVideo: z.boolean().optional(),
+  // Chercher dans le livret (seconde lecture) : quand le jeu a un guide,
+  // elle ne part que sur demande (« Chercher dans le livret »).
+  withRulebook: z.boolean().optional(),
 });
 
 export type RulesBotQuestion = z.infer<typeof rulesBotQuestionSchema>;

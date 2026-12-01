@@ -927,3 +927,25 @@ export async function getUpcomingNightYesForGame(
   if (!night || night._count.participants === 0) return null;
   return { title: night.title, yes: night._count.participants };
 }
+
+/**
+ * Pour la fin du chemin de Griotte (guide des règles, côté invité) : le jeu
+ * de cette soirée et si cet invité a déjà dit qu'il en connaît les règles.
+ * null : jeu hors de la soirée, ou soirée terminée.
+ */
+export async function getGuestKnownState(
+  shareCode: string,
+  gameId: string,
+  participantId: string,
+): Promise<{ nightGameId: string; known: boolean } | null> {
+  const nightGame = await db.nightGame.findFirst({
+    where: { gameId, night: { shareCode } },
+    select: {
+      id: true,
+      night: { select: { date: true } },
+      knownBy: { where: { participantId }, select: { participantId: true } },
+    },
+  });
+  if (!nightGame || isNightOver(nightGame.night.date, new Date())) return null;
+  return { nightGameId: nightGame.id, known: nightGame.knownBy.length > 0 };
+}

@@ -28,6 +28,7 @@ import {
   BookCheck,
   BookOpen,
   Clock,
+  Compass,
   Dices,
   Factory,
   Heart,
@@ -107,6 +108,11 @@ type Props = {
   fitWarning: string | null;
   /** Où réviser ses règles (aide, vidéo, livret), s'il y a de quoi. */
   rulesHref: string | null;
+  /**
+   * Le jeu a un guide des règles : son chemin d'apprentissage. Le lien
+   * devient « Apprendre le jeu » et y mène tout droit.
+   */
+  learnHref?: string | null;
 };
 
 export function ProposedGameCard({
@@ -126,6 +132,7 @@ export function ProposedGameCard({
   toggleKnownAction,
   fitWarning,
   rulesHref,
+  learnHref = null,
 }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -285,7 +292,16 @@ export function ProposedGameCard({
           Connu de {knownNames.join(", ")}
         </p>
       ) : null}
-      {rulesHref ? (
+      {learnHref ? (
+        <Link
+          href={learnHref}
+          onClick={(e) => e.stopPropagation()}
+          className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium underline underline-offset-4"
+        >
+          <Compass className="size-4" aria-hidden />
+          Apprendre le jeu
+        </Link>
+      ) : rulesHref ? (
         <Link
           href={rulesHref}
           onClick={(e) => e.stopPropagation()}

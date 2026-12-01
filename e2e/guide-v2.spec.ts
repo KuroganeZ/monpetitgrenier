@@ -83,6 +83,12 @@ test("guide v2 : vue d'ensemble, blocs, spoiler, contexte, épingles, comparer, 
   await page.reload();
   await expect(page.getByRole("region", { name: "Ma partie" })).toBeVisible();
   await expect(sheet).toHaveCount(0);
+  // La fiche du jeu résume la partie réglée (même cookie que le guide).
+  await page.goto(`/library/${gameId}`);
+  await expect(
+    page.getByRole("link", { name: "Ma partie · 2 joueurs · Compétitif · jeu de base seul Régler" }),
+  ).toBeVisible();
+  await page.goto(base);
 
   // ── Vue d'ensemble ──
   await expect(page.getByText("La mécanique signature")).toBeVisible();
@@ -166,11 +172,36 @@ test("guide v2 : vue d'ensemble, blocs, spoiler, contexte, épingles, comparer, 
   await ensureYesAtNight(nightId);
   const guest = await browser.newContext();
   const guestPage = await guest.newPage();
+  // L'invité rejoint la soirée (pour pouvoir dire qu'il connaît les règles).
+  await guestPage.goto(`/n/${E2E_NIGHT_SHARECODE}`);
+  await guestPage.getByPlaceholder("Ton prénom").fill(`Chemin ${Date.now() % 100000}`);
+  await guestPage.getByRole("button", { name: "Rejoindre la soirée" }).click();
+  // Les jeux s'affichent une fois la présence donnée.
+  await guestPage.getByRole("button", { name: "Oui", exact: true }).click();
+  // Sur la soirée, le jeu à guide propose « Apprendre le jeu ».
+  await expect(guestPage.getByRole("link", { name: "Apprendre le jeu" }).first()).toBeVisible();
+
   await guestPage.goto(`/n/${E2E_NIGHT_SHARECODE}/jeux/${gameId}/guide`);
   const guestSheet = guestPage.getByRole("dialog", { name: "Ta partie" });
   await expect(guestSheet).toBeVisible();
   await expect(
     guestSheet.getByText(/D'après la soirée « Soirée E2E » : \d+ oui \+ l'organisateur/),
   ).toBeVisible();
+  await guestSheet.getByRole("button", { name: "Toutes les règles, sans filtre" }).click();
+
+  // Au bout du chemin, l'invité peut le dire à l'hôte.
+  await guestPage.goto(`/n/${E2E_NIGHT_SHARECODE}/jeux/${gameId}/guide/chemin/c1`);
+  const bravo = guestPage.getByRole("heading", { name: /Bravo/ });
+  // Le bouton actif de l'étape en cours (une réponse reste désactivée tant
+  // que la carte n'est pas retournée).
+  const step = guestPage.locator("button:enabled", {
+    hasText: /^(C'est parti !|J'ai compris|Noté !.*|Étape suivante|Retourner la carte|Pas tout à fait.*|Terminer le chapitre|Question suivante)$/,
+  });
+  for (let i = 0; i < 20 && !(await bravo.isVisible()); i++) {
+    await step.first().click();
+  }
+  await expect(bravo).toBeVisible();
+  await guestPage.getByRole("button", { name: "Dire à l'hôte que je connais les règles" }).click();
+  await expect(guestPage.getByText("L'hôte sait que tu connais les règles.")).toBeVisible();
   await guest.close();
 });

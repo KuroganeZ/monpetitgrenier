@@ -6,11 +6,13 @@
 // aux étapes 7.3 et 8.
 
 import type { Metadata } from "next";
+import Link from "next/link";
 import {
   BookOpen,
   Calendar,
   CalendarPlus,
   ChevronDown,
+  Compass,
   Gamepad2,
   GlassWater,
   MapPin,
@@ -220,6 +222,18 @@ export default async function GuestNightPage({ params }: Props) {
   // le reste (invités, jeux, contributions). Sur une soirée terminée (read-
   // only), on affiche tout.
   const hasAnswered = me.rsvp != null;
+  // « Avant la soirée » : dans les 2 jours qui la précèdent, les jeux qui
+  // ont un guide des règles et que cet invité ne connaît pas encore.
+  const PREP_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
+  const toLearn =
+    !isOver && !night.datePending && night.date.getTime() - new Date().getTime() <= PREP_WINDOW_MS
+      ? night.nightGames.filter(
+          (ng) =>
+            material.get(ng.game.id)?.hasGuide &&
+            !ng.knownBy.some((k) => k.participant.id === me.id),
+        )
+      : [];
+
   const showRest = isOver || hasAnswered;
   const myContrib = Boolean(me.foodContribution || me.drinkContribution);
 
@@ -413,6 +427,34 @@ export default async function GuestNightPage({ params }: Props) {
             </ul>
           </section>
 
+          {/* Avant la soirée : apprendre les jeux qu'on ne connaît pas encore. */}
+          {toLearn.length > 0 ? (
+            <section
+              aria-labelledby="h-avant-soiree"
+              className="flex flex-col gap-2 rounded-2xl border-2 border-dashed border-teal/50 bg-card p-4"
+            >
+              <h2 id="h-avant-soiree" className="flex items-center gap-2 font-heading text-lg font-bold">
+                <Compass className="size-5 text-teal" aria-hidden />
+                Avant la soirée : {toLearn.length} jeu{toLearn.length > 1 ? "x" : ""} à découvrir
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Quelques minutes avec Griotte, et tu arrives en connaissant les règles.
+              </p>
+              <ul className="flex flex-wrap gap-2">
+                {toLearn.map((ng) => (
+                  <li key={ng.id}>
+                    <Link
+                      href={`/n/${shareCode}/jeux/${ng.game.id}/guide/decouvrir`}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-teal px-4 text-sm font-semibold text-white dark:text-ink"
+                    >
+                      Apprendre {ng.game.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
           {/* 3. Jeux proposés */}
           <section className="space-y-3">
             <h2 className="flex flex-wrap items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
@@ -541,6 +583,11 @@ export default async function GuestNightPage({ params }: Props) {
                       rulesHref={
                         hasMaterial(material.get(ng.game.id) ?? NO_MATERIAL)
                           ? `/n/${shareCode}/jeux/${ng.game.id}?onglet=regles`
+                          : null
+                      }
+                      learnHref={
+                        material.get(ng.game.id)?.hasGuide
+                          ? `/n/${shareCode}/jeux/${ng.game.id}/guide/decouvrir`
                           : null
                       }
                     />

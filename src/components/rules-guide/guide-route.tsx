@@ -9,6 +9,8 @@ import { notFound } from "next/navigation";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
 import {
   CONTEXT_COOKIE,
+  PARTY_COOKIE,
+  pickContextCookie,
   contextOptions,
   hasContextFilters,
   NO_CONTEXT,
@@ -18,6 +20,7 @@ import { FACTIONS_GROUP } from "@/lib/rules-guide/compare";
 import type { PartyHint } from "@/lib/rules-guide/party-hint";
 import { guideOfflinePages } from "@/lib/rules-guide/offline-pages";
 import { GuideOffline, GuideOfflineNote } from "./guide-offline";
+import type { KnownRules } from "./guide-chapter";
 import { GuideCompare } from "./guide-compare";
 import { GuideContextBar } from "./guide-context-bar";
 import { GuideStart } from "./guide-start";
@@ -61,6 +64,8 @@ export type GuideFrame = {
   liveGameId?: string;
   /** Garder tout le guide pour le hors ligne (propriétaire, app installée). */
   keepOffline?: boolean;
+  /** Invité d'une soirée : dire à l'hôte qu'il connaît les règles, à la fin du chemin. */
+  knownRules?: KnownRules | null;
 };
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -110,7 +115,10 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
   // guide (son chemin). Un guide sans rien à filtrer n'a pas de barre.
   const filterable = hasContextFilters(guide);
   const options = contextOptions(guide);
-  const raw = filterable ? (await cookies()).get(CONTEXT_COOKIE)?.value : undefined;
+  const store = filterable ? await cookies() : null;
+  const raw = store
+    ? pickContextCookie(store.get(PARTY_COOKIE)?.value, store.get(CONTEXT_COOKIE)?.value)
+    : undefined;
   const context = filterable ? parseContext(raw, options) : NO_CONTEXT;
   // Pas de cookie : la partie n'a jamais été réglée, « Ta partie » s'ouvre.
   const neverSet = filterable && raw === undefined;
@@ -139,6 +147,7 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
         links={links}
         cheminHref={`${frame.base}/decouvrir`}
         storageKey={cheminKey(frame.base)}
+        knownRules={frame.knownRules ?? null}
       />
     );
   }

@@ -12,7 +12,9 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { db } from "@/lib/db";
+import { logger } from "@/lib/logger";
 import { MAX_RULEBOOKS_PER_GAME } from "@/lib/validation/rulebook";
+import { compressPdf } from "@/server/pdf-compress";
 
 function rulebooksDir(): string {
   return process.env.RULEBOOKS_DIR ?? path.join(process.cwd(), ".rulebooks");
@@ -37,7 +39,7 @@ export async function addRulebook(input: {
   title: string;
   fileName: string;
   bytes: Uint8Array;
-}): Promise<{ ok: true } | { ok: false; error: string }> {
+}): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const { gameId, title, fileName, bytes } = input;
   const game = await db.game.findUnique({
     where: { id: gameId },
@@ -55,7 +57,7 @@ export async function addRulebook(input: {
   await mkdir(rulebooksDir(), { recursive: true });
   await writeFile(filePath(storedName), bytes);
   try {
-    await db.gameRulebook.create({
+    const row = await db.gameRulebook.create({
       data: {
         gameId,
         title,
@@ -63,12 +65,54 @@ export async function addRulebook(input: {
         storedName,
         sizeBytes: bytes.byteLength,
       },
+      select: { id: true },
     });
+    return { ok: true, id: row.id };
   } catch (err) {
     await rm(filePath(storedName), { force: true });
     throw err;
   }
-  return { ok: true };
+}
+
+/**
+ * Compresse un livret déjà enregistré (server/pdf-compress.ts) et le
+ * remplace si le résultat est plus léger. Lancé après la réponse à
+ * l'envoi : le livret a pu être retiré entre-temps.
+ */
+export async function compressRulebook(id: string): Promise<void> {
+  const before = await db.gameRulebook.findUnique({
+    where: { id },
+    select: { storedName: true },
+  });
+  if (!before) return;
+  const bytes = await readRulebookBytes(before.storedName);
+  if (!bytes) return;
+
+  const smaller = await compressPdf(bytes);
+  if (!smaller || smaller.byteLength >= bytes.byteLength) {
+    logger.info("livret non compressé", { rulebookId: id, size: bytes.byteLength });
+    return;
+  }
+
+  // Nouveau fichier, puis la fiche, puis l'ancien fichier : un livret
+  // ouvert pendant ce temps reste lisible.
+  const storedName = `${randomUUID()}.pdf`;
+  await writeFile(filePath(storedName), smaller);
+  const updated = await db.gameRulebook.updateMany({
+    where: { id, storedName: before.storedName },
+    data: { storedName, sizeBytes: smaller.byteLength },
+  });
+  if (updated.count === 0) {
+    // Retiré (ou déjà remplacé) pendant la compression.
+    await rm(filePath(storedName), { force: true });
+    return;
+  }
+  await rm(filePath(before.storedName), { force: true });
+  logger.info("livret compressé", {
+    rulebookId: id,
+    sizeBefore: bytes.byteLength,
+    sizeAfter: smaller.byteLength,
+  });
 }
 
 /** Le jeu du livret retiré, ou null s'il n'existe plus. */

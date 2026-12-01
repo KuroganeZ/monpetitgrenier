@@ -12,6 +12,8 @@ import { LivePlayForm } from "@/components/play/live-play-form";
 import { getGameById } from "@/server/games";
 import { getGameRecord, suggestPlayersForGame } from "@/server/players";
 import { logFinishedPlayAction } from "../nouvelle/actions";
+import { getRulesGuide } from "@/server/rules-guide";
+import { plainText } from "@/lib/rules-guide/inline";
 
 export const metadata = {
   title: "Partie en cours — Mon Petit Grenier",
@@ -33,10 +35,28 @@ export default async function LivePlayPage({ searchParams }: Props) {
   const game = await getGameById(gameId);
   if (!game || game.wishlist) notFound();
 
-  const [suggested, record] = await Promise.all([
+  const [suggested, record, stored] = await Promise.all([
     suggestPlayersForGame(gameId),
     getGameRecord(gameId, game.scoreDirection),
+    getRulesGuide(gameId),
   ]);
+  // Le guide du jeu, s'il y en a un : sa feuille de score (décompte) et les
+  // règles sous la main pendant la partie.
+  const guide = stored?.guide ?? null;
+  const base = `/library/${gameId}/guide`;
+  const titles = new Map(guide?.fiches.map((f) => [f.id, f.titre]) ?? []);
+  const rules = guide
+    ? {
+        base,
+        fiches: Object.fromEntries(
+          guide.fiches.map((f) => [f.id, { titre: f.titre, href: `${base}/fiche/${f.id}` }]),
+        ),
+        tour: guide.boucle.map((b) => ({
+          texte: plainText(b.texte, (id) => titles.get(id)),
+          href: b.fiches[0] ? `${base}/fiche/${b.fiches[0]}` : null,
+        })),
+      }
+    : null;
 
   return (
     <div className="flex flex-col gap-6 py-2">
@@ -65,6 +85,8 @@ export default async function LivePlayPage({ searchParams }: Props) {
           record ? { playerName: record.playerName, score: record.score } : null
         }
         action={logFinishedPlayAction}
+        scoreSheet={guide?.jeu.decompte ?? null}
+        rules={rules}
       />
     </div>
   );

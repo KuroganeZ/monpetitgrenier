@@ -10,6 +10,11 @@
 // le reste de l'app devrait ensuite apprendre à ignorer — les stats, la
 // dormance, le coût par partie. Le brouillon vit donc du côté où il a du
 // sens, et disparaît tout seul.
+//
+// À la table, il sert aussi de « mode partie en cours » : à qui le tour
+// (et la manche), depuis quand on joue, l'écran gardé allumé, la feuille
+// de score du guide (décompte final) et ses règles sous la main. Tout ça
+// est gardé avec le brouillon : aller lire une fiche ne perd rien.
 
 "use client";
 
@@ -23,7 +28,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import type { ScoreDirection } from "@prisma/client";
-import { Check, Loader2, Minus, Plus, RotateCcw, Trophy } from "lucide-react";
+import { Check, ChevronRight, Loader2, Minus, Plus, RotateCcw, Trophy } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -40,6 +45,12 @@ import {
 import { cn } from "@/lib/utils";
 import { ChoiceGroup } from "@/components/shared/choice-group";
 import { liveDraftKey } from "@/lib/rules-guide/party-hint";
+import type { SheetValues } from "@/lib/score-sheet";
+import { clampTurn, elapsedLabel, nextTurn, startTurn, type Turn } from "@/lib/live-turn";
+import type { GuideDecompte } from "@/lib/validation/rules-guide";
+import { ScoreSheetButton } from "./score-sheet";
+import { PlayRulesButton, type PlayRules } from "./play-rules";
+import { useWakeLock } from "./use-wake-lock";
 
 type ActionResult =
   | { ok: true; playId: string }
@@ -50,6 +61,12 @@ type Line = { key: string; name: string; score: number };
 type Draft = {
   direction: ScoreDirection;
   lines: Line[];
+  /** Les cases de la feuille de score, s'il y en a une. */
+  sheet?: SheetValues;
+  /** À qui le tour, et la manche. */
+  turn?: Turn | null;
+  /** Le début de la partie (ISO), pour « commencée il y a 42 min ». */
+  startedAt?: string;
 };
 
 type Props = {
@@ -59,6 +76,10 @@ type Props = {
   suggestedNames: string[];
   record: { playerName: string; score: number } | null;
   action: (gameId: string, input: unknown) => Promise<ActionResult>;
+  /** Le décompte du guide des règles (catégories de points), s'il y en a un. */
+  scoreSheet?: GuideDecompte | null;
+  /** Les règles sous la main (fiches épinglées, étapes du tour), s'il y a un guide. */
+  rules?: PlayRules | null;
 };
 
 /** Incréments proposés. Couvre la majorité des jeux à points. */
@@ -121,10 +142,17 @@ export function LivePlayForm({
   suggestedNames,
   record,
   action,
+  scoreSheet = null,
+  rules = null,
 }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [started, setStarted] = useState(false);
+  const [sheet, setSheet] = useState<SheetValues>({});
+  const [turn, setTurn] = useState<Turn | null>(null);
+  const [startedAt, setStartedAt] = useState<string | null>(null);
+  const [keepAwake, setKeepAwake] = useState(true);
+  const [now, setNow] = useState(() => Date.now());
   const [direction, setDirection] = useState<ScoreDirection>(initialDirection);
   const [coopWon, setCoopWon] = useState(false);
   const [step, setStep] = useState<(typeof STEPS)[number]>(1);
@@ -160,13 +188,29 @@ export function LivePlayForm({
     try {
       window.localStorage.setItem(
         draftKey(gameId),
-        JSON.stringify({ direction, lines } satisfies Draft),
+        JSON.stringify({
+          direction,
+          lines,
+          sheet,
+          turn,
+          startedAt: startedAt ?? undefined,
+        } satisfies Draft),
       );
     } catch {
       // Navigation privée ou stockage plein : on continue sans filet.
       // Perdre la reprise est ennuyeux, bloquer la partie serait pire.
     }
-  }, [started, gameId, direction, lines]);
+  }, [started, gameId, direction, lines, sheet, turn, startedAt]);
+
+  // « Commencée il y a 42 min » : l'heure se rafraîchit chaque minute.
+  useEffect(() => {
+    if (!started) return;
+    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, [started]);
+
+  // L'écran reste allumé pendant la partie (jusqu'au podium).
+  const { supported: canKeepAwake } = useWakeLock(started && keepAwake);
 
   const clearDraft = useCallback(() => {
     try {
@@ -224,6 +268,9 @@ export function LivePlayForm({
   }
 
   const playerNames = lines.map((l) => l.name.trim()).filter(Boolean);
+  // Les joueurs nommés, dans l'ordre : celui du tour de jeu.
+  const named = lines.filter((l) => l.name.trim());
+  const elapsed = elapsedLabel(startedAt, now);
 
   function bump(key: string, delta: number) {
     setLines((prev) =>
@@ -295,6 +342,12 @@ export function LivePlayForm({
                 onClick={() => {
                   setLines(draft.lines);
                   setDirection(draft.direction);
+                  setSheet(draft.sheet ?? {});
+                  setTurn(
+                    clampTurn(draft.turn, draft.lines.filter((l) => l.name.trim()).length),
+                  );
+                  setStartedAt(draft.startedAt ?? new Date().toISOString());
+                  setNow(Date.now());
                   setStarted(true);
                 }}
               >
@@ -373,7 +426,12 @@ export function LivePlayForm({
           size="lg"
           className="w-full text-base"
           disabled={lines.every((l) => l.name.trim() === "")}
-          onClick={() => setStarted(true)}
+          onClick={() => {
+            setStartedAt(new Date().toISOString());
+            setNow(Date.now());
+            setTurn(startTurn(0));
+            setStarted(true);
+          }}
         >
           C&apos;est parti
         </Button>
@@ -392,12 +450,95 @@ export function LivePlayForm({
           onDone={goToHistory}
         />
       ) : null}
-      <WhoStarts
-        names={playerNames}
-        variant="ghost"
-        size="sm"
-        className="self-end"
-      />
+      {/* À qui le tour : l'ordre des joueurs saisis, à partir de celui
+          qui commence. La manche change quand le tour lui revient. */}
+      {turn && named[turn.index] ? (
+        <section
+          aria-label="Tour de jeu"
+          className="flex flex-col gap-3 rounded-xl bg-ink p-3 text-ink-foreground shadow-box"
+        >
+          <div className="flex items-center gap-3">
+            <PlayerAvatar name={named[turn.index].name} size={44} />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold tracking-wide uppercase opacity-80">
+                Manche {turn.round}
+                {elapsed ? ` · commencée ${elapsed}` : null}
+              </p>
+              <p aria-live="polite" className="truncate font-heading text-xl font-extrabold">
+                C&apos;est à {named[turn.index].name}
+              </p>
+            </div>
+            {named.length > 1 ? (
+              <Button
+                type="button"
+                onClick={() => setTurn((t) => (t ? nextTurn(t, named.length) : t))}
+                className="h-12 shrink-0 bg-mustard-300 text-ink hover:bg-mustard-200"
+              >
+                Suivant
+                <ChevronRight />
+              </Button>
+            ) : null}
+          </div>
+          {turn.round === 1 && turn.index === turn.first && named.length > 1 ? (
+            <div role="group" aria-label="Premier joueur" className="flex flex-wrap items-center gap-1.5 text-sm">
+              <span className="opacity-80">Premier joueur&nbsp;:</span>
+              {named.map((l, i) => (
+                <button
+                  key={l.key}
+                  type="button"
+                  aria-pressed={i === turn.first}
+                  onClick={() => setTurn(startTurn(i))}
+                  className={cn(
+                    "min-h-9 rounded-full border px-3 font-medium transition",
+                    i === turn.first
+                      ? "border-mustard-300 bg-mustard-300 text-ink"
+                      : "border-ink-foreground/30 hover:bg-ink-foreground/10",
+                  )}
+                >
+                  {l.name}
+                </button>
+              ))}
+              <WhoStarts names={playerNames} variant="ghost" size="sm" />
+            </div>
+          ) : null}
+        </section>
+      ) : (
+        <WhoStarts names={playerNames} variant="ghost" size="sm" className="self-end" />
+      )}
+
+      {/* Les outils de la table : les règles, la feuille de score du
+          guide, l'écran gardé allumé. */}
+      {rules || (scoreSheet && direction !== "COOP") || canKeepAwake ? (
+        <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-2 gap-2 empty:hidden">
+            {rules ? <PlayRulesButton rules={rules} /> : null}
+            {scoreSheet && direction !== "COOP" ? (
+              <ScoreSheetButton
+                categories={scoreSheet}
+                players={named.map((l) => ({ key: l.key, name: l.name.trim() }))}
+                values={sheet}
+                onValuesChange={setSheet}
+                onApply={(totals) =>
+                  setLines((prev) =>
+                    prev.map((l) => (l.key in totals ? { ...l, score: totals[l.key] } : l)),
+                  )
+                }
+              />
+            ) : null}
+          </div>
+          {canKeepAwake ? (
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={keepAwake}
+                onChange={(e) => setKeepAwake(e.target.checked)}
+                className="size-5 accent-primary"
+              />
+              Garder l&apos;écran allumé pendant la partie
+            </label>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* Pas de tri à l'écran : la ligne de quelqu'un ne doit pas se
           déplacer sous son doigt quand un autre marque des points. */}

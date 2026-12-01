@@ -51,6 +51,9 @@ import type { GuideDecompte } from "@/lib/validation/rules-guide";
 import { ScoreSheetButton } from "./score-sheet";
 import { PlayRulesButton, type PlayRules } from "./play-rules";
 import { useWakeLock } from "./use-wake-lock";
+import * as m from "motion/react-m";
+import { SNAP_SPRING } from "@/components/motion/springs";
+import { AnimatedList } from "@/components/motion/animated-list";
 
 type ActionResult =
   | { ok: true; playId: string }
@@ -372,9 +375,13 @@ export function LivePlayForm({
           </p>
         </fieldset>
 
-        <div className="overflow-hidden rounded-xl bg-card shadow-xs">
+        <AnimatedList
+          collapse
+          className="overflow-hidden rounded-xl bg-card shadow-xs"
+          itemClassName="border-b last:border-b-0"
+        >
           {lines.map((line) => (
-            <div key={line.key} className="flex items-center gap-3 border-b p-2 last:border-b-0">
+            <div key={line.key} className="flex items-center gap-3 p-2">
               {line.name.trim() ? (
                 <PlayerAvatar name={line.name} size={36} />
               ) : (
@@ -406,7 +413,7 @@ export function LivePlayForm({
               </Button>
             </div>
           ))}
-        </div>
+        </AnimatedList>
 
         <Button
           type="button"
@@ -453,9 +460,20 @@ export function LivePlayForm({
       {/* À qui le tour : l'ordre des joueurs saisis, à partir de celui
           qui commence. La manche change quand le tour lui revient. */}
       {turn && named[turn.index] ? (
-        <section
+        <m.section
           aria-label="Tour de jeu"
-          className="flex flex-col gap-3 rounded-xl bg-ink p-3 text-ink-foreground shadow-box"
+          // Balayé vers la gauche : joueur suivant (le bouton fait pareil).
+          drag={named.length > 1 ? "x" : false}
+          dragSnapToOrigin
+          dragElastic={{ left: 0.5, right: 0.15 }}
+          dragConstraints={{ left: 0, right: 0 }}
+          onDragEnd={(_, info) => {
+            if (info.offset.x < -60 || info.velocity.x < -400) {
+              setTurn((t) => (t ? nextTurn(t, named.length) : t));
+            }
+          }}
+          style={{ touchAction: "pan-y" }}
+          className="flex flex-col gap-3 overflow-hidden rounded-xl bg-ink p-3 text-ink-foreground shadow-box"
         >
           <div className="flex items-center gap-3">
             <PlayerAvatar name={named[turn.index].name} size={44} />
@@ -464,9 +482,18 @@ export function LivePlayForm({
                 Manche {turn.round}
                 {elapsed ? ` · commencée ${elapsed}` : null}
               </p>
-              <p aria-live="polite" className="truncate font-heading text-xl font-extrabold">
-                C&apos;est à {named[turn.index].name}
-              </p>
+              {/* Le prénom suivant arrive par la droite (nouvelle clé à chaque tour). */}
+              <div aria-live="polite" className="overflow-hidden">
+                <m.p
+                  key={`${turn.round}-${turn.index}`}
+                  initial={{ x: 48, opacity: 0 }}
+                  animate={{ x: 0, opacity: 1 }}
+                  transition={SNAP_SPRING}
+                  className="truncate font-heading text-xl font-extrabold"
+                >
+                  C&apos;est à {named[turn.index].name}
+                </m.p>
+              </div>
             </div>
             {named.length > 1 ? (
               <Button
@@ -501,7 +528,7 @@ export function LivePlayForm({
               <WhoStarts names={playerNames} variant="ghost" size="sm" />
             </div>
           ) : null}
-        </section>
+        </m.section>
       ) : (
         <WhoStarts names={playerNames} variant="ghost" size="sm" className="self-end" />
       )}

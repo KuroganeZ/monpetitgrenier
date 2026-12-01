@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { cleanCell, sheetTotal, sheetTotals, type SheetValues } from "@/lib/score-sheet";
 import type { GuideDecompte } from "@/lib/validation/rules-guide";
 import { cn } from "@/lib/utils";
+import { AnimatedNumber } from "@/components/motion/animated-number";
 
 type Player = { key: string; name: string };
 
@@ -93,7 +94,7 @@ export function ScoreSheetButton({
                     )}
                   >
                     {p.name}
-                    <span className="tabular-nums opacity-80">{sheetTotal(values[p.key], ids)}</span>
+                    <AnimatedNumber className="tabular-nums opacity-80" value={sheetTotal(values[p.key], ids)} />
                   </button>
                 ))}
               </div>
@@ -122,7 +123,7 @@ export function ScoreSheetButton({
                 })}
                 <li className="flex items-center justify-between px-3 py-3 font-heading text-lg font-extrabold">
                   <span>Total de {current.name}</span>
-                  <span className="tabular-nums">{sheetTotal(values[current.key], ids)}</span>
+                  <AnimatedNumber className="tabular-nums" value={sheetTotal(values[current.key], ids)} />
                 </li>
               </ul>
             </div>

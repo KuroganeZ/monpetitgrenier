@@ -12,7 +12,8 @@
 
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
+import { ActivePill } from "@/components/motion/active-pill";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +44,8 @@ export function ChoiceGroup<T extends string>({
   className,
   itemClassName,
 }: Props<T>) {
+  // Un repère par groupe : deux groupes à l'écran glissent chacun de leur côté.
+  const pillId = `choice-${useId()}`;
   return (
     <ToggleGroup
       aria-label={label}
@@ -64,15 +67,23 @@ export function ChoiceGroup<T extends string>({
           value={option.value}
           variant="outline"
           className={cn(
-            "w-full bg-card",
+            "relative isolate w-full bg-card",
             // L'ambre de la marque sur l'option retenue : la couleur seule
             // ne suffit pas, aria-pressed (posé par ToggleGroup) porte
-            // l'information pour les lecteurs d'écran.
-            "aria-pressed:border-mustard-500 aria-pressed:bg-mustard-100 aria-pressed:font-medium aria-pressed:text-mustard-900",
-            "dark:aria-pressed:bg-mustard-900/40 dark:aria-pressed:text-mustard-100",
+            // l'information pour les lecteurs d'écran. Le fond ambré est un
+            // repère qui glisse d'une option à l'autre (ActivePill) : le
+            // bouton choisi devient transparent pour le laisser voir.
+            "aria-pressed:border-transparent aria-pressed:bg-transparent aria-pressed:font-medium aria-pressed:text-mustard-900",
+            "dark:aria-pressed:bg-transparent dark:aria-pressed:text-mustard-100",
             itemClassName,
           )}
         >
+          {option.value === value ? (
+            <ActivePill
+              id={pillId}
+              className="border border-mustard-500 bg-mustard-100 dark:bg-mustard-900/40"
+            />
+          ) : null}
           {option.label}
         </ToggleGroupItem>
       ))}

@@ -55,6 +55,7 @@ import {
   formatPlayers,
 } from "@/lib/format-game";
 import { Gamepad2 } from "lucide-react";
+import { AnimatedList } from "@/components/motion/animated-list";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -297,7 +298,7 @@ export function OwnerNightGames({
           description="Propose des jeux depuis ta ludothèque pour que les invités puissent voter."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <AnimatedList className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {nightGames.map((ng) => {
             const duration = formatDuration(
               ng.game.durationMin,
@@ -514,7 +515,7 @@ export function OwnerNightGames({
               </Card>
             );
           })}
-        </div>
+        </AnimatedList>
       )}
 
       <Dialog

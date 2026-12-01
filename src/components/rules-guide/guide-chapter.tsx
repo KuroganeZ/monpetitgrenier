@@ -21,6 +21,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, BookCheck, Check, X } from "lucide-react";
 import { Mascot } from "@/components/shared/mascot";
+import { TapMascot } from "@/components/motion/tap-mascot";
 import { MASCOT_NAME } from "@/lib/mascot";
 import type { PathCard, PathChapter } from "@/lib/rules-guide/path";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,9 @@ export type NextChapter = { titre: string; href: string; fiches: number; questio
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 /** Au-delà de cette distance (px), un glissé change de carte. */
 const SWIPE = 70;
+/** Un lancer : au moins ce déplacement, à cette vitesse (px/ms). */
+const FLICK_MIN = 24;
+const FLICK_VELOCITY = 0.5;
 /** Durée de la sortie d'une carte (cf. chemin-card-out). */
 const CARD_OUT_MS = 280;
 
@@ -371,7 +375,7 @@ function Intro({
 
       <div className="flex flex-1 flex-col items-center gap-3 pt-2 text-center">
         <span className="chemin-jump inline-flex">
-          <Mascot mood="dandy" size={140} />
+          <TapMascot moods={["dandy", "joie", "determinee", "magicienne", "cool"]} size={140} />
         </span>
         <div className="animate-pop relative rounded-2xl bg-card px-4 py-3 text-left shadow-box [animation-delay:350ms]">
           <span aria-hidden className="absolute -top-2 left-1/2 size-4 -translate-x-1/2 rotate-45 bg-card" />
@@ -462,11 +466,24 @@ function SwipeCard({
   onNext: () => void;
 }) {
   const [dx, setDx] = useState(0);
-  const start = useRef<{ x: number; y: number; horizontal: boolean | null } | null>(null);
+  // Pendant le geste, la carte colle au doigt (pas de transition).
+  const [dragging, setDragging] = useState(false);
+  // Le geste en cours, et ses deux derniers points : de quoi mesurer l'élan
+  // au moment où on lâche (un lancer rapide passe la carte, même court).
+  const start = useRef<{
+    x: number;
+    y: number;
+    horizontal: boolean | null;
+    last: { x: number; t: number };
+    prev: { x: number; t: number };
+  } | null>(null);
   const warn = card.kind === "attention";
 
   const onPointerDown = (e: React.PointerEvent) => {
-    if (!leaving) start.current = { x: e.clientX, y: e.clientY, horizontal: null };
+    if (!leaving) {
+      const p = { x: e.clientX, t: e.timeStamp };
+      start.current = { x: e.clientX, y: e.clientY, horizontal: null, last: p, prev: p };
+    }
   };
   const onPointerMove = (e: React.PointerEvent) => {
     const s = start.current;
@@ -476,18 +493,28 @@ function SwipeCard({
     // On décide une fois le sens du geste : vertical = on fait défiler.
     if (s.horizontal === null && Math.abs(mx) + Math.abs(my) > 8) {
       s.horizontal = Math.abs(mx) > Math.abs(my);
+      if (s.horizontal) setDragging(true);
     }
+    s.prev = s.last;
+    s.last = { x: e.clientX, t: e.timeStamp };
     if (s.horizontal) setDx(isFirst && mx > 0 ? mx / 3 : mx);
   };
   const onPointerEnd = () => {
     const moved = dx;
+    const s = start.current;
     start.current = null;
-    if (moved < -SWIPE) onNext();
+    setDragging(false);
+    // L'élan au lâcher, en px/ms : un lancer franc compte comme un glisser long.
+    const dt = s ? s.last.t - s.prev.t : 0;
+    const velocity = s && dt > 0 ? (s.last.x - s.prev.x) / dt : 0;
+    const flick = Math.abs(moved) > FLICK_MIN && Math.abs(velocity) > FLICK_VELOCITY;
+    if (moved < -SWIPE || (flick && velocity < 0)) onNext();
     else {
       setDx(0);
-      if (moved > SWIPE && !isFirst) onPrev();
+      if ((moved > SWIPE || (flick && velocity > 0)) && !isFirst) onPrev();
     }
   };
+
 
   const nextLabel = isLast
     ? hasQuestions
@@ -513,6 +540,9 @@ function SwipeCard({
       style={
         {
           transform: dx && !leaving ? `translateX(${dx}px) rotate(${dx / 25}deg)` : undefined,
+          // Lâchée trop tôt, la carte revient en place avec un rebond
+          // (pendant le geste, elle colle au doigt).
+          transition: dragging || leaving ? undefined : "transform 420ms var(--ease-spring)",
           touchAction: "pan-y",
           "--dx": `${dx}px`,
           "--rot": `${dx / 25}deg`,

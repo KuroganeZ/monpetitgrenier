@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
 import { incompleteCoverage } from "@/lib/validation/rules-guide-values";
+import { ActivePill } from "@/components/motion/active-pill";
 
 export type GuideSection =
   | "accueil"
@@ -150,15 +151,20 @@ export function GuideShell({
             <Link
               key={item.key}
               href={`${base}${item.path}`}
+              data-pin-target={item.key === "partie" ? "" : undefined}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "inline-flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm font-medium transition",
+                "relative isolate inline-flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm font-medium transition-colors",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 active
-                  ? "bg-mustard-100 text-mustard-900 dark:bg-mustard-900/40 dark:text-mustard-100"
+                  ? "text-mustard-900 dark:text-mustard-100"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
+              {/* Le fond de la section active glisse d'une section à l'autre. */}
+              {active ? (
+                <ActivePill id="guide-nav" className="bg-mustard-100 dark:bg-mustard-900/40" />
+              ) : null}
               {item.label}
             </Link>
           );

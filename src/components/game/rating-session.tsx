@@ -3,11 +3,23 @@
 // arrive ; « Passer » laisse un jeu pour plus tard.
 //
 // Pensée pour un moment creux, au téléphone : une boîte, son nom, ses
-// faits, cinq grosses étoiles.
+// faits, cinq grosses étoiles. La carte se glisse du doigt (Motion) :
+// lancée à gauche, le jeu est passé ; une fois noté, elle part à droite.
+// Le bouton « Passer » fait la même chose, sans geste.
 
 "use client";
 
 import { useState, useTransition } from "react";
+import {
+  AnimatePresence,
+  useMotionValue,
+  useTransform,
+  type PanInfo,
+  type Variants,
+  useIsPresent,
+} from "motion/react";
+import * as m from "motion/react-m";
+import { SNAP_SPRING } from "@/components/motion/springs";
 import Link from "next/link";
 import { Check, SkipForward } from "lucide-react";
 import { toast } from "sonner";
@@ -37,9 +49,12 @@ export function RatingSession({ games, rate }: Props) {
   const [rated, setRated] = useState(0);
   const [value, setValue] = useState<number | null>(null);
   const [pending, startTransition] = useTransition();
+  // Le sens dans lequel la carte s'en va : passée (gauche) ou notée (droite).
+  const [leaving, setLeaving] = useState<"left" | "right">("left");
   const game = games[index];
 
-  function next() {
+  function next(direction: "left" | "right" = "left") {
+    setLeaving(direction);
     setValue(null);
     setIndex((i) => i + 1);
   }
@@ -57,7 +72,7 @@ export function RatingSession({ games, rate }: Props) {
       setRated((n) => n + 1);
       // Un temps pour voir ses étoiles se poser, puis le jeu suivant.
       await new Promise((r) => setTimeout(r, 350));
-      next();
+      next("right");
     });
   }
 
@@ -102,10 +117,8 @@ export function RatingSession({ games, rate }: Props) {
         </div>
       </div>
 
-      <article
-        key={game.id}
-        className="animate-fade-up flex flex-col items-center gap-4 rounded-2xl border border-paper-edge bg-paper p-4 text-center text-paper-foreground shadow-[0_4px_0_var(--paper-shadow)]"
-      >
+      <AnimatePresence mode="popLayout" initial={false} custom={leaving}>
+        <SwipeableCard key={game.id} leaving={leaving} disabled={pending} onSkip={() => next("left")}>
         <div className="relative aspect-square w-56 max-w-full overflow-hidden rounded-xl bg-paper-tint">
           {game.imageUrl ?? game.thumbnailUrl ? (
             <GameImage imageUrl={game.imageUrl} thumbnailUrl={game.thumbnailUrl} sizes="224px" fit="contain" />
@@ -122,12 +135,76 @@ export function RatingSession({ games, rate }: Props) {
           <p className="text-xs font-bold tracking-wider text-paper-muted uppercase">Ta note</p>
           <StarRating value={value} onChange={choose} size="lg" disabled={pending} />
         </div>
-      </article>
+        </SwipeableCard>
+      </AnimatePresence>
+      <p className="text-center text-xs text-muted-foreground">Glisse la carte à gauche pour passer.</p>
 
-      <Button type="button" variant="outline" size="lg" onClick={next} disabled={pending}>
+      <Button type="button" variant="outline" size="lg" onClick={() => next("left")} disabled={pending}>
         <SkipForward />
         Passer, je le noterai plus tard
       </Button>
     </div>
+  );
+}
+
+const CARD_VARIANTS: Variants = {
+  enter: { opacity: 0, y: 24, scale: 0.96 },
+  shown: { opacity: 1, y: 0, scale: 1 },
+  leave: (direction: "left" | "right") => ({
+    x: direction === "left" ? -420 : 420,
+    rotate: direction === "left" ? -18 : 18,
+    opacity: 0,
+    transition: { duration: 0.32, ease: [0.4, 0, 1, 1] },
+  }),
+};
+
+/** Au-delà, une carte lâchée part : de la distance, ou de l'élan. */
+const SWIPE_DISTANCE = 110;
+const SWIPE_VELOCITY = 500;
+
+/**
+ * La carte d'un jeu : elle suit le doigt à l'horizontale, penche avec lui,
+ * revient en place si on la lâche trop tôt, et part du côté du geste.
+ */
+function SwipeableCard({
+  children,
+  leaving,
+  disabled,
+  onSkip,
+}: {
+  children: React.ReactNode;
+  leaving: "left" | "right";
+  disabled: boolean;
+  onSkip: () => void;
+}) {
+  const x = useMotionValue(0);
+  const rotate = useTransform(x, [-240, 0, 240], [-14, 0, 14]);
+  // La carte qui s'en va n'est plus là que pour l'œil.
+  const present = useIsPresent();
+  const onDragEnd = (_: unknown, info: PanInfo) => {
+    if (info.offset.x < -SWIPE_DISTANCE || info.velocity.x < -SWIPE_VELOCITY) onSkip();
+  };
+  return (
+    <m.article
+      custom={leaving}
+      aria-hidden={present ? undefined : true}
+      inert={!present}
+      drag={disabled ? false : "x"}
+      dragSnapToOrigin
+      dragElastic={0.6}
+      dragTransition={SNAP_SPRING}
+      onDragEnd={onDragEnd}
+      style={{ x, rotate, touchAction: "pan-y" }}
+      // Le sens de sortie vient d'AnimatePresence (custom) : celui du
+      // dernier geste, connu seulement quand la carte s'en va.
+      variants={CARD_VARIANTS}
+      initial="enter"
+      animate="shown"
+      exit="leave"
+      transition={SNAP_SPRING}
+      className="flex cursor-grab flex-col items-center gap-4 rounded-2xl border border-paper-edge bg-paper p-4 text-center text-paper-foreground shadow-[0_4px_0_var(--paper-shadow)] active:cursor-grabbing"
+    >
+      {children}
+    </m.article>
   );
 }

@@ -38,6 +38,9 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { MarkdownContent } from "@/components/shared/markdown-content";
 import { Mascot } from "@/components/shared/mascot";
+import { TapMascot } from "@/components/motion/tap-mascot";
+import * as m from "motion/react-m";
+import { POP_SPRING } from "@/components/motion/springs";
 import { botAnswerMood, MASCOT_NAME } from "@/lib/mascot";
 import {
   BOT_MAX_QUESTION,
@@ -256,7 +259,7 @@ export function RulesBot({
           {turns.length === 0 ? (
             <div className="space-y-2">
               <div className="flex items-center gap-3">
-                <Mascot mood="dandy" size={64} />
+                <TapMascot moods={["dandy", "cool", "joie", "magicienne", "zen", "surprise"]} size={64} />
                 <p className="min-w-0 flex-1 text-sm text-muted-foreground">
                   {hasRulebook && hasGuide
                     ? `${MASCOT_NAME} répond d'après le guide des règles de ${gameName} et tes règles maison, pour ta partie, en citant la fiche. Si ce n'est pas dans le guide, elle peut chercher dans le livret.`
@@ -290,10 +293,19 @@ export function RulesBot({
                   {/* Griotte à côté de sa réponse : elle montre du doigt
                       quand c'est dans le livret, réfléchit quand ça en sort. */}
                   {t.role === "bot" ? (
-                    <Mascot
-                      mood={writing && i === turns.length - 1 ? "loupe" : botAnswerMood(t.text)}
-                      size={44}
-                    />
+                    // Elle saute quand la réponse arrive (l'humeur change).
+                    <m.span
+                      key={writing && i === turns.length - 1 ? "loupe" : botAnswerMood(t.text)}
+                      initial={{ y: -12, scale: 0.85 }}
+                      animate={{ y: 0, scale: 1 }}
+                      transition={POP_SPRING}
+                      className="shrink-0"
+                    >
+                      <Mascot
+                        mood={writing && i === turns.length - 1 ? "loupe" : botAnswerMood(t.text)}
+                        size={44}
+                      />
+                    </m.span>
                   ) : null}
                   <div
                     className={cn(

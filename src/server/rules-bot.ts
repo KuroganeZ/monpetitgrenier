@@ -57,6 +57,7 @@ import type { PlayerAid } from "@/lib/validation/player-aid";
 import { db } from "@/lib/db";
 import { listGameVideos } from "@/server/game-videos";
 import { listRulebooksForBot, readRulebookBytes } from "@/server/rulebooks";
+import { BOT_MAX_PDF_BYTES } from "@/lib/validation/rulebook";
 import { getRulesGuide } from "@/server/rules-guide";
 
 // L'adresse de Google ; GEMINI_API_URL ne sert qu'à brancher un faux
@@ -288,6 +289,13 @@ async function gatherSources(
   for (const book of books) {
     const bytes = await readRulebookBytes(book.storedName);
     if (!bytes) continue;
+    // Trop lourd pour Gemini, même compressé : on le saute plutôt que de
+    // faire échouer toute la demande (la vidéo prend le relais s'il était
+    // seul).
+    if (bytes.byteLength > BOT_MAX_PDF_BYTES) {
+      logger.info("livret trop lourd pour le bot", { rulebookId: book.id });
+      continue;
+    }
     sources.parts.push({
       type: "document",
       uri: await uploadPdf(key, book.id, bytes),

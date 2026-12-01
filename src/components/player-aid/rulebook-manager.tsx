@@ -8,8 +8,12 @@ import { BookMarked, FileUp, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  MAX_RULEBOOK_BYTES,
+  BOT_MAX_PDF_BYTES,
   MAX_RULEBOOKS_PER_GAME,
+  MAX_UPLOAD_BYTES,
+  megabytes,
+  rulebookUploadResultSchema,
+  uploadNote,
 } from "@/lib/validation/rulebook";
 
 type Book = { id: string; title: string; sizeBytes: number };
@@ -23,10 +27,6 @@ type Props = {
   /** Le bot peut rédiger un brouillon d'aide : on le rappelle à l'envoi. */
   canDraft: boolean;
 };
-
-function megabytes(bytes: number): string {
-  return `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} Mo`;
-}
 
 export function RulebookManager({
   gameId,
@@ -42,8 +42,8 @@ export function RulebookManager({
   const [isDeleting, startDeleting] = useTransition();
 
   async function upload(file: File) {
-    if (file.size > MAX_RULEBOOK_BYTES) {
-      toast.error("Ce fichier dépasse 40 Mo.");
+    if (file.size > MAX_UPLOAD_BYTES) {
+      toast.error("Ce fichier dépasse 150 Mo.");
       return;
     }
     setUploading(true);
@@ -52,23 +52,22 @@ export function RulebookManager({
       body.append("gameId", gameId);
       body.append("file", file);
       const response = await fetch("/livrets", { method: "POST", body });
-      const result = (await response.json()) as {
-        ok: boolean;
-        error?: string;
-      };
-      if (!result.ok) {
-        toast.error(result.error ?? "L'envoi a échoué.");
+      const json: unknown = await response.json();
+      const result = rulebookUploadResultSchema.safeParse(json);
+      if (!result.success) {
+        const error = (json as { error?: unknown } | null)?.error;
+        toast.error(typeof error === "string" ? error : "L'envoi a échoué.");
         return;
       }
+      const note = uploadNote(result.data.size, result.data.compressing);
+      const description =
+        note ??
+        (canDraft
+          ? "Le bot peut maintenant pré-remplir l'aide : bouton « Pré-remplir depuis le livret », en haut de la page."
+          : null);
       toast.success(
         "Livret ajouté",
-        canDraft
-          ? {
-              description:
-                "Le bot peut maintenant pré-remplir l'aide : bouton « Pré-remplir depuis le livret », en haut de la page.",
-              duration: 10_000,
-            }
-          : undefined,
+        description ? { description, duration: 10_000 } : undefined,
       );
       router.refresh();
     } catch {
@@ -114,8 +113,11 @@ export function RulebookManager({
               >
                 {book.title}
               </a>
-              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+              <span className="shrink-0 text-right text-xs text-muted-foreground tabular-nums">
                 {megabytes(book.sizeBytes)}
+                {book.sizeBytes > BOT_MAX_PDF_BYTES ? (
+                  <span className="block">trop lourd pour Griotte</span>
+                ) : null}
               </span>
               <Button
                 type="button"
@@ -159,7 +161,7 @@ export function RulebookManager({
             onClick={() => input.current?.click()}
           >
             {uploading ? <Loader2 className="animate-spin" /> : <FileUp />}
-            {uploading ? "Envoi en cours…" : "Ajouter un livret (PDF, 40 Mo)"}
+            {uploading ? "Envoi en cours…" : "Ajouter un livret (PDF, 150 Mo)"}
           </Button>
         </>
       ) : null}

@@ -43,7 +43,8 @@ RUN npm run build
 
 # ─── Stage 2 : runner ────────────────────────────────────────────────────
 FROM node:22-alpine AS runner
-RUN apk add --no-cache libc6-compat openssl
+# ghostscript : compresse les livrets PDF trop lourds (server/pdf-compress.ts).
+RUN apk add --no-cache libc6-compat openssl ghostscript
 WORKDIR /app
 
 ENV NODE_ENV=production

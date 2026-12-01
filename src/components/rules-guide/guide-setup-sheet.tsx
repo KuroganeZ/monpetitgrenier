@@ -34,6 +34,13 @@ import {
   type GuideContext,
 } from "@/lib/rules-guide/context";
 import { MASCOT_NAME } from "@/lib/mascot";
+import {
+  applyHint,
+  liveDraftHint,
+  liveDraftKey,
+  liveDraftPlayers,
+  type PartyHint,
+} from "@/lib/rules-guide/party-hint";
 
 type Props = {
   open: boolean;
@@ -43,16 +50,61 @@ type Props = {
   current: GuideContext;
   /** Première fois : aucun module coché d'avance (on coche ce qu'on a sorti). */
   firstTime: boolean;
+  /** Le nombre de joueurs suggéré par la soirée. */
+  partyHint?: PartyHint | null;
+  /** Le jeu, pour lire une partie en cours sur ce téléphone (propriétaire). */
+  liveGameId?: string;
   onApply: (ctx: GuideContext) => void;
 };
 
-export function GuideSetupSheet({ open, onOpenChange, options, current, firstTime, onApply }: Props) {
+/** Une partie en cours de ce jeu sur ce téléphone : la suggestion la plus sûre. */
+function liveHint(gameId: string | undefined): PartyHint | null {
+  if (!gameId) return null;
+  try {
+    const players = liveDraftPlayers(window.localStorage.getItem(liveDraftKey(gameId)));
+    return players ? liveDraftHint(players) : null;
+  } catch {
+    // Stockage indisponible : pas de suggestion, rien d'autre ne change.
+    return null;
+  }
+}
+
+/** Le nombre à cocher d'avance et la phrase qui dit d'où il vient. */
+function suggestion(
+  current: GuideContext,
+  choices: number[],
+  partyHint: PartyHint | null | undefined,
+  liveGameId: string | undefined,
+): { value: string; note: string | null } {
+  // Déjà réglé : on repart du réglage, sans rien suggérer.
+  if (current.joueurs !== null) return { value: String(current.joueurs), note: null };
+  const hint = liveHint(liveGameId) ?? partyHint ?? null;
+  return hint && choices.length > 0 ? applyHint(hint, choices) : { value: "", note: null };
+}
+
+export function GuideSetupSheet({
+  open,
+  onOpenChange,
+  options,
+  current,
+  firstTime,
+  partyHint,
+  liveGameId,
+  onApply,
+}: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent sheet className="max-h-[90dvh]">
         {/* Remonté à chaque ouverture : les choix repartent du réglage en cours. */}
         {open ? (
-          <SetupForm options={options} current={current} firstTime={firstTime} onApply={onApply} />
+          <SetupForm
+            options={options}
+            current={current}
+            firstTime={firstTime}
+            partyHint={partyHint}
+            liveGameId={liveGameId}
+            onApply={onApply}
+          />
         ) : null}
       </DialogContent>
     </Dialog>
@@ -63,9 +115,13 @@ function SetupForm({
   options,
   current,
   firstTime,
+  partyHint,
+  liveGameId,
   onApply,
 }: Omit<Props, "open" | "onOpenChange">) {
-  const [players, setPlayers] = useState(current.joueurs !== null ? String(current.joueurs) : "");
+  // Monté à l'ouverture, dans le navigateur : le stockage local se lit ici.
+  const [hinted] = useState(() => suggestion(current, options.joueurs, partyHint, liveGameId));
+  const [players, setPlayers] = useState(hinted.value);
   const [mode, setMode] = useState(current.mode ?? "");
   const [modules, setModules] = useState<string[]>(
     current.modules ?? (firstTime ? [] : options.modules.map((m) => m.id)),
@@ -106,6 +162,7 @@ function SetupForm({
               className="grid-cols-4"
               itemClassName="h-12 text-base"
             />
+            {hinted.note ? <p className="text-xs text-muted-foreground">{hinted.note}</p> : null}
           </Question>
         ) : null}
         {options.modes.length > 0 ? (

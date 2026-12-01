@@ -878,3 +878,52 @@ export async function listNightsAwaitingRecap(now: Date) {
     .filter((n) => shouldRemindRecap(n, now))
     .map(({ id, title, date }) => ({ id, title, date }));
 }
+
+/**
+ * Pour « Ta partie » (guide des règles) : les « oui » d'une soirée, dont le
+ * nombre de joueurs suggéré est tiré (oui + l'organisateur). null pendant
+ * un sondage de date (on ne sait pas encore qui vient) ou sans aucun oui.
+ */
+export async function getNightYesForGuest(
+  shareCode: string,
+): Promise<{ title: string; yes: number } | null> {
+  const night = await db.night.findUnique({
+    where: { shareCode },
+    select: {
+      title: true,
+      datePending: true,
+      _count: { select: { participants: { where: { rsvp: "YES" } } } },
+    },
+  });
+  if (!night || night.datePending || night._count.participants === 0) return null;
+  return { title: night.title, yes: night._count.participants };
+}
+
+/**
+ * Même chose côté propriétaire : la prochaine soirée qui a ce jeu au
+ * programme, si elle se tient dans les `days` jours (ou a commencé il y a
+ * moins de 12 h : la soirée en cours).
+ */
+export async function getUpcomingNightYesForGame(
+  gameId: string,
+  now: Date,
+  days = 2,
+): Promise<{ title: string; yes: number } | null> {
+  const night = await db.night.findFirst({
+    where: {
+      datePending: false,
+      date: {
+        gte: new Date(now.getTime() - 12 * 60 * 60 * 1000),
+        lte: new Date(now.getTime() + days * 24 * 60 * 60 * 1000),
+      },
+      nightGames: { some: { gameId } },
+    },
+    orderBy: { date: "asc" },
+    select: {
+      title: true,
+      _count: { select: { participants: { where: { rsvp: "YES" } } } },
+    },
+  });
+  if (!night || night._count.participants === 0) return null;
+  return { title: night.title, yes: night._count.participants };
+}

@@ -93,3 +93,37 @@ test("collection et fiche restent consultables hors ligne", async ({
     )
     .toEqual(["/hors-ligne"]);
 });
+
+test("le guide des règles est gardé en entier pour la table", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const { gameId } = await seededIds();
+  await loginAsOwner(page);
+  const base = `/library/${gameId}/guide`;
+
+  // Un guide à importer (le guide d'essai v2) : il s'ouvre sur « Ta partie ».
+  await page.goto(`${base}/importer`);
+  await expect(async () => {
+    await page.getByLabel("Fichier du guide (JSON)").setInputFiles("e2e/fixtures/guide-v2.json");
+    await expect(page.getByText("Guide valide : Jeu d'essai v2")).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await page.getByRole("button", { name: /Enregistrer le guide|Remplacer le guide actuel/ }).click();
+  await page.waitForURL(`**${base}`);
+  await page.getByRole("button", { name: "Toutes les règles, sans filtre" }).click();
+
+  // La copie se fait en fond, puis le guide le dit.
+  await expect(page.getByRole("status").filter({ hasText: /Disponible hors ligne · \d+ pages/ })).toBeVisible({
+    timeout: 60_000,
+  });
+  // Une fiche jamais ouverte est déjà gardée, onglet « détail » compris.
+  await waitForCachedPage(page, `${base}/fiche/kraken?vue=detail`);
+
+  await context.setOffline(true);
+  await page.goto(`${base}/fiche/kraken?vue=detail`);
+  await expect(page.getByRole("heading", { level: 1, name: /Kraken/ })).toBeVisible();
+  // Ce qui attend le réseau est dit clairement.
+  await expect(page.getByRole("note").filter({ hasText: "Sans réseau" })).toBeVisible();
+  // Une recherche n'est pas gardée : la page de repli.
+  await page.goto(`${base}?q=navire`);
+  await expect(page.getByRole("heading", { name: "Pas de réseau" })).toBeVisible();
+  await context.setOffline(false);
+});

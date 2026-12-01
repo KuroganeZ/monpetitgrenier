@@ -37,6 +37,9 @@ type Props = {
   query?: string;
   /** La barre de contexte de partie (guides v2 qui ont de quoi filtrer). */
   contextBar?: React.ReactNode;
+  /** Hors ligne (propriétaire) : la note sans réseau, et l'état de la copie. */
+  offlineNote?: React.ReactNode;
+  offlineStatus?: React.ReactNode;
   children: React.ReactNode;
 };
 
@@ -58,6 +61,8 @@ export function GuideShell({
   section,
   query = "",
   contextBar = null,
+  offlineNote = null,
+  offlineStatus = null,
   children,
 }: Props) {
   // « Bien démarrer » : un onglet à part, seulement si le guide en a un.
@@ -171,6 +176,8 @@ export function GuideShell({
 
       {contextBar}
 
+      {offlineNote}
+
       {children}
 
       <Link
@@ -179,6 +186,8 @@ export function GuideShell({
       >
         Sources, périmètre et points à vérifier
       </Link>
+
+      {offlineStatus}
 
       {/* En bas de page : le contenu passe en premier. */}
       {draft || incomplete.length > 0 ? (

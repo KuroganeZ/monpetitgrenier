@@ -12,6 +12,9 @@ import type { GuideFrame } from "@/components/rules-guide/guide-route";
 import { getGameById } from "@/server/games";
 import { getRulesGuide } from "@/server/rules-guide";
 import { isRulesBotConfigured } from "@/server/rules-bot";
+import { getUpcomingNightYesForGame } from "@/server/nights";
+import { hasContextFilters } from "@/lib/rules-guide/context";
+import { nightHint } from "@/lib/rules-guide/party-hint";
 import { setRulesGuideStatutAction } from "./actions";
 
 export async function loadOwnerGuide(
@@ -48,6 +51,13 @@ export async function loadOwnerGuide(
     };
   }
 
+  // « Ta partie » : le nombre de joueurs de la prochaine soirée qui a ce
+  // jeu au programme (dans les 2 jours). Seulement si le guide filtre.
+  // Server Component : rendu par requête, lire l'heure ici est correct.
+  const night = hasContextFilters(stored.guide)
+    ? await getUpcomingNightYesForGame(id, new Date())
+    : null;
+
   return {
     frame: {
       guide: stored.guide,
@@ -58,6 +68,11 @@ export async function loadOwnerGuide(
       manageHref: `/library/${id}/guide/importer`,
       statutAction: setRulesGuideStatutAction.bind(null, id),
       hasBottomNav: true,
+      partyHint: night ? nightHint(night.title, night.yes) : null,
+      // Une partie en cours de ce jeu sur ce téléphone (compteur de points).
+      liveGameId: id,
+      // Le propriétaire a l'app installée : tout le guide pour la table.
+      keepOffline: true,
       // Griotte vit dans l'onglet Règles de la fiche (pas en wishlist).
       botHref:
         isRulesBotConfigured() && !game.wishlist

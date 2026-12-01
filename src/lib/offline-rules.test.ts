@@ -18,6 +18,7 @@ type Rules = {
   CACHE_PREFIX: string;
   CACHED_AT_HEADER: string;
   isCacheablePage(pathname: string): boolean;
+  isCacheableUrl(href: string, origin?: string): boolean;
   strategyFor(
     request: {
       method: string;
@@ -86,6 +87,24 @@ describe("isCacheablePage", () => {
     "/n/CODE",
     "/login",
   ])("ne garde pas %s", (path) => expect(rules.isCacheablePage(path)).toBe(false));
+
+  it("garde le guide des règles du propriétaire, pas son import ni une recherche", () => {
+    for (const path of [
+      "/library/abc/guide",
+      "/library/abc/guide/partie",
+      "/library/abc/guide/fiche/amarrer",
+      "/library/abc/guide/theme/actions",
+      "/library/abc/guide/chemin/but",
+    ]) {
+      expect(rules.isCacheableUrl(path)).toBe(true);
+    }
+    expect(rules.isCacheableUrl("/library/abc/guide/fiche/amarrer?vue=detail")).toBe(true);
+    expect(rules.isCacheableUrl("/library/abc/guide/importer")).toBe(false);
+    expect(rules.isCacheableUrl("/library/abc/guide?q=pioche")).toBe(false);
+    expect(rules.isCacheableUrl("/library/new/guide")).toBe(false);
+    // Le guide d'un invité reste hors du cache, comme toute page /n/.
+    expect(rules.isCacheableUrl("/n/CODE/jeux/abc/guide")).toBe(false);
+  });
 });
 
 describe("strategyFor", () => {
@@ -94,6 +113,8 @@ describe("strategyFor", () => {
     expect(strategy("/?view=table")).toBe("page");
     expect(strategy("/library/abc")).toBe("page");
     expect(strategy("/library/abc/table")).toBe("page");
+    expect(strategy("/library/abc/guide/fiche/amarrer")).toBe("page");
+    expect(strategy("/library/abc/guide?q=pioche")).toBe("navigate");
   });
 
   it("une autre page : réseau seul, repli sur la page hors ligne", () => {

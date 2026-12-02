@@ -33,7 +33,8 @@ test("une partie enregistrée fait avancer un défi", async ({ page }) => {
 
   // Le nouveau jeu fait partie de ceux à sortir… parmi d'autres : on
   // passe par l'écran « Partie » de la barre du bas.
-  await page.goto("/parties/nouvelle");
+  // La porte « C'est déjà fini » : sans elle, un jeu mène au compteur en direct.
+  await page.goto("/parties/nouvelle?mode=fini");
   await page.getByRole("link", { name: new RegExp(name) }).first().click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
 

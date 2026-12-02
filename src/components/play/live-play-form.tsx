@@ -15,6 +15,12 @@
 // (et la manche), depuis quand on joue, l'écran gardé allumé, la feuille
 // de score du guide (décompte final) et ses règles sous la main. Tout ça
 // est gardé avec le brouillon : aller lire une fiche ne perd rien.
+//
+// Trois façons de compter, au choix pendant la partie (et la feuille du
+// guide d'emblée quand il y en a une) : le compteur (+/−, avec le pas
+// retenu pour ce jeu), le tableau par manche, ou la feuille du guide en
+// grand. Toutes écrivent au même journal (lib/live-score.ts) : annuler le
+// dernier coup, la courbe et la revanche en découlent.
 
 "use client";
 
@@ -28,7 +34,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import type { ScoreDirection } from "@prisma/client";
-import { Check, ChevronRight, Loader2, Minus, Plus, RotateCcw, Trophy } from "lucide-react";
+import { Check, ChevronRight, Loader2, Plus, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -48,11 +54,30 @@ import { liveDraftKey } from "@/lib/rules-guide/party-hint";
 import type { SheetValues } from "@/lib/score-sheet";
 import { clampTurn, elapsedLabel, nextTurn, startTurn, type Turn } from "@/lib/live-turn";
 import type { GuideDecompte } from "@/lib/validation/rules-guide";
-import { ScoreSheetButton } from "./score-sheet";
+import { ScoreSheetButton, ScoreSheetPanel, sheetApply } from "./score-sheet";
+import { LiveTable } from "./live-table";
+import { LiveRounds } from "./live-rounds";
+import { LiveHistory } from "./live-history";
+import {
+  beatsRecord,
+  defaultMode,
+  deltaTo,
+  isStep,
+  logEvent,
+  soleLeader,
+  STEP_CHOICES,
+  undoLast,
+  type ScoreEvent,
+  type ScoreMode,
+  type Step,
+} from "@/lib/live-score";
 import { PlayRulesButton, type PlayRules } from "./play-rules";
 import { useWakeLock } from "./use-wake-lock";
 import * as m from "motion/react-m";
 import { SNAP_SPRING } from "@/components/motion/springs";
+import { PlayerNameOptions, PlayerPicker } from "./player-picker";
+import { addName, tableLines } from "@/lib/player-picks";
+import type { PlayerPicks } from "@/server/players";
 import { AnimatedList } from "@/components/motion/animated-list";
 
 type ActionResult =
@@ -70,6 +95,10 @@ type Draft = {
   turn?: Turn | null;
   /** Le début de la partie (ISO), pour « commencée il y a 42 min ». */
   startedAt?: string;
+  /** Le journal des coups (live-score.ts). */
+  events?: ScoreEvent[];
+  /** Compteur, par manche, ou feuille du guide. */
+  mode?: ScoreMode;
 };
 
 type Props = {
@@ -77,6 +106,8 @@ type Props = {
   gameName: string;
   initialDirection: ScoreDirection;
   suggestedNames: string[];
+  /** Le carnet et les tablées récentes (getPlayerPicks). */
+  picks: PlayerPicks;
   record: { playerName: string; score: number } | null;
   action: (gameId: string, input: unknown) => Promise<ActionResult>;
   /** Le décompte du guide des règles (catégories de points), s'il y en a un. */
@@ -85,8 +116,6 @@ type Props = {
   rules?: PlayRules | null;
 };
 
-/** Incréments proposés. Couvre la majorité des jeux à points. */
-const STEPS = [1, 5, 10] as const;
 
 const DIRECTION_OPTIONS = [
   { value: "HIGHEST", label: "Le plus" },
@@ -94,10 +123,38 @@ const DIRECTION_OPTIONS = [
   { value: "COOP", label: "Coopératif" },
 ] as const satisfies readonly { value: ScoreDirection; label: string }[];
 
-const STEP_OPTIONS = STEPS.map((s) => ({ value: String(s), label: `+${s}` }));
+/** Les pas du compteur. Le dernier choisi est retenu pour ce jeu. */
+const STEP_OPTIONS = STEP_CHOICES.map((s) => ({ value: String(s), label: `+${s}` }));
+
+const stepKey = (gameId: string) => `mpg:pas:${gameId}`;
+
+/** Le pas retenu pour ce jeu (1 par défaut, ou si le stockage refuse). */
+function readStep(gameId: string): Step {
+  try {
+    const saved = Number(window.localStorage.getItem(stepKey(gameId)));
+    return isStep(saved) ? saved : 1;
+  } catch {
+    return 1;
+  }
+}
+
+function writeStep(gameId: string, step: Step) {
+  try {
+    window.localStorage.setItem(stepKey(gameId), String(step));
+  } catch {
+    // Sans effet : le pas sera à refaire la prochaine fois.
+  }
+}
+
+const MODE_OPTIONS = [
+  { value: "compteur", label: "Compteur" },
+  { value: "manches", label: "Par manche" },
+  { value: "decompte", label: "Feuille du guide" },
+] as const satisfies readonly { value: ScoreMode; label: string }[];
 
 let keyCounter = 0;
 const nextKey = () => `p${keyCounter++}`;
+const blankLine = (): Line => ({ key: nextKey(), name: "", score: 0 });
 
 // La même clé est lue par « Ta partie » dans le guide des règles, pour
 // proposer le nombre de joueurs de la partie en cours.
@@ -143,6 +200,7 @@ export function LivePlayForm({
   gameName,
   initialDirection,
   suggestedNames,
+  picks,
   record,
   action,
   scoreSheet = null,
@@ -158,7 +216,9 @@ export function LivePlayForm({
   const [now, setNow] = useState(() => Date.now());
   const [direction, setDirection] = useState<ScoreDirection>(initialDirection);
   const [coopWon, setCoopWon] = useState(false);
-  const [step, setStep] = useState<(typeof STEPS)[number]>(1);
+  const [step, setStep] = useState<Step>(1);
+  const [events, setEvents] = useState<ScoreEvent[]>([]);
+  const [mode, setMode] = useState<ScoreMode>(() => defaultMode(scoreSheet != null));
   const [confirming, setConfirming] = useState(false);
 
   const [lines, setLines] = useState<Line[]>(() =>
@@ -197,13 +257,15 @@ export function LivePlayForm({
           sheet,
           turn,
           startedAt: startedAt ?? undefined,
+          events,
+          mode,
         } satisfies Draft),
       );
     } catch {
       // Navigation privée ou stockage plein : on continue sans filet.
       // Perdre la reprise est ennuyeux, bloquer la partie serait pire.
     }
-  }, [started, gameId, direction, lines, sheet, turn, startedAt]);
+  }, [started, gameId, direction, lines, sheet, turn, startedAt, events, mode]);
 
   // « Commencée il y a 42 min » : l'heure se rafraîchit chaque minute.
   useEffect(() => {
@@ -254,7 +316,11 @@ export function LivePlayForm({
 
   // Le podium affiché après l'enregistrement (PlayPodium), figé au moment
   // de l'envoi.
-  const [podium, setPodium] = useState<{ players: PodiumPlayer[]; sentence: string } | null>(null);
+  const [podium, setPodium] = useState<{
+    players: PodiumPlayer[];
+    sentence: string;
+    newRecord: boolean;
+  } | null>(null);
 
   /** Le classement pour le podium, ou null : coopératif ou moins de deux scores. */
   function podiumPlayers(): PodiumPlayer[] | null {
@@ -274,11 +340,49 @@ export function LivePlayForm({
   // Les joueurs nommés, dans l'ordre : celui du tour de jeu.
   const named = lines.filter((l) => l.name.trim());
   const elapsed = elapsedLabel(startedAt, now);
+  const sheetPlayers = named.map((l) => ({ key: l.key, name: l.name.trim() }));
+  const leader = soleLeader(
+    named.map((l) => ({ key: l.key, score: l.score })),
+    direction === "LOWEST",
+  );
+  const modeOptions = MODE_OPTIONS.filter((o) => o.value !== "decompte" || scoreSheet != null);
 
-  function bump(key: string, delta: number) {
+  /** Un coup : la ligne avance, le journal le retient (manche du tour en cours). */
+  function bump(key: string, delta: number, round = turn?.round ?? 1) {
+    if (delta === 0) return;
     setLines((prev) =>
       prev.map((l) => (l.key === key ? { ...l, score: l.score + delta } : l)),
     );
+    setEvents((prev) => logEvent(prev, { key, delta, round }));
+  }
+
+  /** Un total tapé, ou reporté de la feuille : l'écart devient un coup. */
+  function setScores(totals: Record<string, number>) {
+    for (const l of lines) {
+      if (l.key in totals) bump(l.key, deltaTo(l.score, totals[l.key]));
+    }
+  }
+
+  function undo() {
+    const { events: rest, undone } = undoLast(events);
+    if (!undone) return;
+    setEvents(rest);
+    setLines((prev) =>
+      prev.map((l) => (l.key === undone.key ? { ...l, score: l.score - undone.delta } : l)),
+    );
+  }
+
+  /** La revanche, après le podium : mêmes joueurs, scores à zéro. */
+  function rematch() {
+    setPodium(null);
+    setConfirming(false);
+    setLines((prev) => prev.map((l) => ({ ...l, score: 0 })));
+    setEvents([]);
+    setSheet({});
+    setCoopWon(false);
+    setTurn(startTurn(0));
+    setStartedAt(new Date().toISOString());
+    setNow(Date.now());
   }
 
   function finish() {
@@ -306,7 +410,9 @@ export function LivePlayForm({
       // Une partie à scores : le podium d'abord, le carnet ensuite.
       const players = podiumPlayers();
       if (players) {
-        setPodium({ players, sentence });
+        const best = players.find((p) => p.winner)?.score ?? null;
+        const record_ = beatsRecord(best, record?.score ?? null, direction === "LOWEST");
+        setPodium({ players, sentence, newRecord: record_ });
         return;
       }
       toast.success(sentence);
@@ -350,6 +456,9 @@ export function LivePlayForm({
                     clampTurn(draft.turn, draft.lines.filter((l) => l.name.trim()).length),
                   );
                   setStartedAt(draft.startedAt ?? new Date().toISOString());
+                  setEvents(Array.isArray(draft.events) ? draft.events : []);
+                  if (draft.mode) setMode(draft.mode);
+                  setStep(readStep(gameId));
                   setNow(Date.now());
                   setStarted(true);
                 }}
@@ -398,6 +507,8 @@ export function LivePlayForm({
                 }
                 placeholder="Prénom"
                 aria-label="Prénom du joueur"
+                list="mpg-carnet"
+                autoComplete="off"
                 className="border-0 bg-transparent text-base shadow-none focus-visible:ring-1"
               />
               <Button
@@ -414,13 +525,20 @@ export function LivePlayForm({
             </div>
           ))}
         </AnimatedList>
+        <PlayerNameOptions id="mpg-carnet" known={picks.known} />
+
+        <PlayerPicker
+          known={picks.known}
+          tables={picks.tables}
+          current={lines.map((l) => l.name)}
+          onAdd={(name) => setLines((prev) => addName(prev, name, blankLine))}
+          onUseTable={(names) => setLines(tableLines(names, blankLine))}
+        />
 
         <Button
           type="button"
           variant="outline"
-          onClick={() =>
-            setLines((prev) => [...prev, { key: nextKey(), name: "", score: 0 }])
-          }
+          onClick={() => setLines((prev) => [...prev, blankLine()])}
         >
           <Plus />
           Ajouter un joueur
@@ -437,6 +555,8 @@ export function LivePlayForm({
             setStartedAt(new Date().toISOString());
             setNow(Date.now());
             setTurn(startTurn(0));
+            setEvents([]);
+            setStep(readStep(gameId));
             setStarted(true);
           }}
         >
@@ -454,7 +574,9 @@ export function LivePlayForm({
           gameName={gameName}
           players={podium.players}
           sentence={podium.sentence}
+          newRecord={podium.newRecord}
           onDone={goToHistory}
+          onRematch={rematch}
         />
       ) : null}
       {/* À qui le tour : l'ordre des joueurs saisis, à partir de celui
@@ -535,21 +657,17 @@ export function LivePlayForm({
 
       {/* Les outils de la table : les règles, la feuille de score du
           guide, l'écran gardé allumé. */}
-      {rules || (scoreSheet && direction !== "COOP") || canKeepAwake ? (
+      {rules || (scoreSheet && direction !== "COOP" && mode !== "decompte") || canKeepAwake ? (
         <div className="flex flex-col gap-2">
           <div className="grid grid-cols-2 gap-2 empty:hidden">
             {rules ? <PlayRulesButton rules={rules} /> : null}
-            {scoreSheet && direction !== "COOP" ? (
+            {scoreSheet && direction !== "COOP" && mode !== "decompte" ? (
               <ScoreSheetButton
                 categories={scoreSheet}
-                players={named.map((l) => ({ key: l.key, name: l.name.trim() }))}
+                players={sheetPlayers}
                 values={sheet}
                 onValuesChange={setSheet}
-                onApply={(totals) =>
-                  setLines((prev) =>
-                    prev.map((l) => (l.key in totals ? { ...l, score: totals[l.key] } : l)),
-                  )
-                }
+                onApply={setScores}
               />
             ) : null}
           </div>
@@ -567,84 +685,51 @@ export function LivePlayForm({
         </div>
       ) : null}
 
-      {/* Pas de tri à l'écran : la ligne de quelqu'un ne doit pas se
-          déplacer sous son doigt quand un autre marque des points. */}
-      <div className="flex flex-col gap-3">
-        {lines.map((line) => {
-          const rank = rankByKey.get(line.key);
-          const isLeader = winners.has(line.key);
-          return (
-            <div
-              key={line.key}
-              className={cn(
-                // transition-colors : la carte du meneur se teinte en
-                // douceur au lieu de clignoter quand la tête change.
-                "rounded-xl border border-transparent bg-card p-3 shadow-xs transition-colors",
-                isLeader && "border-mustard-400 bg-mustard-50 dark:bg-mustard-300/10",
-              )}
-            >
-              <div className="flex items-center gap-3">
-                <PlayerAvatar name={line.name || "?"} size={40} />
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-1.5 truncate font-medium">
-                    {line.name}
-                    {isLeader ? (
-                      // Le trophée n'est monté que pour le meneur : pop
-                      // joue à chaque prise de tête, pas à chaque point.
-                      <Trophy
-                        className="size-4 shrink-0 animate-pop text-mustard-600"
-                        aria-label="En tête"
-                      />
-                    ) : null}
-                  </p>
-                  {direction !== "COOP" && rank ? (
-                    <p className="text-xs text-muted-foreground">
-                      {rank}
-                      <sup>{rank === 1 ? "er" : "e"}</sup>
-                    </p>
-                  ) : null}
-                </div>
-                {/* key = le score : chaque changement remonte le <span>,
-                    ce qui rejoue « bump ». Le téléphone est posé au milieu
-                    de la table ; ce petit toc confirme de loin que le
-                    point est bien compté, sans relire le chiffre. */}
-                <span
-                  key={line.score}
-                  className="animate-bump text-3xl font-semibold tabular-nums"
-                >
-                  {line.score}
-                </span>
-              </div>
-
-              {direction !== "COOP" ? (
-                <div className="mt-3 flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => bump(line.key, -step)}
-                    aria-label={`Retirer ${step} à ${line.name}`}
-                    className="h-12 flex-1"
-                  >
-                    <Minus />
-                    {step}
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => bump(line.key, step)}
-                    aria-label={`Ajouter ${step} à ${line.name}`}
-                    className="h-12 flex-1"
-                  >
-                    <Plus />
-                    {step}
-                  </Button>
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
-
+      {/* Comment on compte : au fil des coups, manche par manche, ou avec
+          la feuille du guide (décompte final). Pas en coopératif. */}
       {direction !== "COOP" ? (
+        <ChoiceGroup
+          label="Comment on compte ?"
+          value={mode}
+          options={modeOptions}
+          onChange={(v) => setMode(v as ScoreMode)}
+        />
+      ) : null}
+
+      <LiveTable
+        lines={lines}
+        leader={direction === "COOP" ? null : leader}
+        rankByKey={rankByKey}
+        turnKey={turn ? (named[turn.index]?.key ?? null) : null}
+        step={step}
+        showButtons={direction !== "COOP" && mode === "compteur"}
+        showRank={direction !== "COOP"}
+        onBump={(key, delta) => bump(key, delta)}
+        onSet={(key, value) => setScores({ [key]: value })}
+      />
+
+      {direction !== "COOP" && mode === "manches" ? (
+        <LiveRounds
+          lines={named}
+          events={events}
+          currentRound={turn?.round ?? 1}
+          onSetCell={(key, round, shown, typed) => bump(key, deltaTo(shown, typed), round)}
+          onNextRound={() =>
+            setTurn((t) => (t ? { ...t, index: t.first, round: t.round + 1 } : startTurn(0)))
+          }
+        />
+      ) : null}
+
+      {scoreSheet && direction !== "COOP" && mode === "decompte" ? (
+        <section aria-label="Feuille de score" className="flex flex-col gap-3 rounded-2xl bg-card p-3 shadow-paper">
+          <ScoreSheetPanel categories={scoreSheet} players={sheetPlayers} values={sheet} onValuesChange={setSheet} />
+          <Button type="button" className="h-12" onClick={() => setScores(sheetApply(scoreSheet, sheetPlayers, sheet))}>
+            Reporter les totaux
+          </Button>
+        </section>
+      ) : null}
+
+      {direction !== "COOP" && mode === "compteur" ? (
         <fieldset className="space-y-2">
           {/* « Pas d'incrément » se lisait « aucun incrément » : en
               français, « pas » est autant la négation que la mesure. */}
@@ -655,10 +740,16 @@ export function LivePlayForm({
             label="Combien de points à la fois ?"
             value={String(step)}
             options={STEP_OPTIONS}
-            onChange={(v) => setStep(Number(v) as (typeof STEPS)[number])}
+            onChange={(v) => {
+              const next = Number(v);
+              if (!isStep(next)) return;
+              setStep(next);
+              writeStep(gameId, next);
+            }}
           />
         </fieldset>
-      ) : (
+      ) : null}
+      {direction === "COOP" ? (
         <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
           <input
             type="checkbox"
@@ -668,7 +759,9 @@ export function LivePlayForm({
           />
           On a battu le jeu
         </label>
-      )}
+      ) : null}
+
+      {direction !== "COOP" ? <LiveHistory lines={named} events={events} onUndo={undo} /> : null}
 
       {record && direction !== "COOP" ? (
         <p className="rounded-lg border border-dashed bg-muted/30 px-4 py-2 text-center text-sm text-muted-foreground">

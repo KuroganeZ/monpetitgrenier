@@ -24,7 +24,8 @@ test("l'owner saisit une partie et retrouve les joueurs dans le carnet", async (
   const winner = `Ana${run}`;
   const loser = `Bob${run}`;
 
-  await page.goto("/parties/nouvelle");
+  // La porte « C'est déjà fini » : sans elle, un jeu mène au compteur en direct.
+  await page.goto("/parties/nouvelle?mode=fini");
   await page.getByRole("link", { name: /E2E Catan/ }).first().click();
   await expect(page.getByRole("heading", { name: "E2E Catan" })).toBeVisible();
 

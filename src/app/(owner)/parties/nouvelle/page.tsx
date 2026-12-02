@@ -8,19 +8,39 @@
 // « J'y ai joué » vivait dans le troisième onglet d'une fiche jeu qu'il
 // fallait d'abord trouver : six surfaces lisaient le journal, une seule
 // l'écrivait, au bout de six interactions.
+//
+// L'étape 1 (sans ?jeu=) est l'écran « Une partie » :
+//   - la partie en direct laissée en plan, à reprendre en un toucher
+//     (LiveDraftBanner, lue dans le navigateur) ;
+//   - deux grandes portes, « Compter en direct » et « C'est déjà fini ».
+//     Le mode vit dans l'URL (?mode=, « direct » par défaut) : le compteur
+//     était jusqu'ici une petite icône au bout de chaque ligne, que
+//     personne ne voyait. Chaque ligne garde un accès à l'autre mode ;
+//   - les six jeux joués en dernier, en grandes boîtes : c'est presque
+//     toujours l'un d'eux ;
+//   - toute la collection, filtrée pendant la frappe (PlayGameList), avec
+//     ses repères : joueurs, durée, guide avec feuille de score, record.
+// Quatre lectures groupées pour toute la page, aucune par jeu.
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Dices, Plus, Search, Timer } from "lucide-react";
+import { ArrowLeft, Check, ClipboardCheck, Dices, Plus, Timer } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FinishedPlayForm } from "@/components/play/finished-play-form";
+import { GameImage } from "@/components/game/game-image";
+import { GamePlaceholder } from "@/components/game/game-placeholder";
+import { LiveDraftBanner, type DraftGame } from "@/components/play/live-draft-banner";
+import { PlayGameList, type PickGame } from "@/components/play/play-game-list";
 import { getGameById, listGames } from "@/server/games";
-import { getGameRecord, suggestPlayersForGame } from "@/server/players";
-import { formatPlayers } from "@/lib/format-game";
+import { getBestScores, getGameRecord, getPlayerPicks, suggestPlayersForGame } from "@/server/players";
+import { getPlayAggregates } from "@/server/plays";
+import { formatDuration, formatPlayers } from "@/lib/format-game";
+import { parsePlayMode, pickRecentGames, playHref, type PlayMode } from "@/lib/play-picker";
+import { cn } from "@/lib/utils";
 import { logFinishedPlayAction } from "./actions";
-import { getRulesGuide } from "@/server/rules-guide";
+import { getRulesGuide, listGameIdsWithScoreSheet } from "@/server/rules-guide";
 
 export const metadata = {
   title: "Une partie — Mon Petit Grenier",
@@ -62,8 +82,9 @@ export default async function NewPlayPage({ searchParams }: Props) {
       );
     }
 
-    const [suggested, record, stored] = await Promise.all([
+    const [suggested, picks, record, stored] = await Promise.all([
       suggestPlayersForGame(gameId),
+      getPlayerPicks(gameId),
       getGameRecord(gameId, game.scoreDirection),
       // Le décompte du guide, pour la feuille de score.
       getRulesGuide(gameId),
@@ -91,6 +112,7 @@ export default async function NewPlayPage({ searchParams }: Props) {
           gameName={game.name}
           initialDirection={game.scoreDirection}
           suggestedNames={suggested.map((p) => p.name)}
+        picks={picks}
           record={
             record ? { playerName: record.playerName, score: record.score } : null
           }
@@ -101,107 +123,189 @@ export default async function NewPlayPage({ searchParams }: Props) {
     );
   }
 
-  // ─── Étape 1 : quel jeu ? ─────────────────────────────────────────────
-  const games = await listGames();
-  const owned = games.filter((g) => !g.wishlist);
-  const q = query.toLowerCase();
-  const shown = q
-    ? owned.filter((g) => g.name.toLowerCase().includes(q))
-    : owned;
+  // ─── Étape 1 : comment, et quel jeu ? ─────────────────────────────────
+  const mode = parsePlayMode(first(sp.mode));
+  const [owned, lastPlayed, guideIds, records] = await Promise.all([
+    listGames({ wishlist: false }),
+    getPlayAggregates(),
+    listGameIdsWithScoreSheet(),
+    getBestScores(),
+  ]);
+
+  if (owned.length === 0) {
+    return (
+      <div className="flex flex-col gap-6 py-2">
+        <h1 className="text-title">Une partie</h1>
+        <EmptyState
+          icon={Dices}
+          title="Ta collection est vide"
+          description="Ajoute un jeu à ta collection pour pouvoir enregistrer une partie."
+          action={
+            <Link href="/library/new" className={buttonVariants()}>
+              <Plus />
+              Ajouter un jeu
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
+  const recent = pickRecentGames(owned, lastPlayed);
+  const pickGames: PickGame[] = owned.map((g) => ({
+    id: g.id,
+    name: g.name,
+    imageUrl: g.imageUrl,
+    thumbnailUrl: g.thumbnailUrl,
+    players: `${formatPlayers(g.minPlayers, g.maxPlayers)} joueur${g.maxPlayers > 1 ? "s" : ""}`,
+    duration: formatDuration(g.durationMin, g.durationMax),
+    hasGuide: guideIds.has(g.id),
+    record: records.get(g.id) ?? null,
+  }));
+  // Le brouillon d'une partie en direct ne connaît que l'id du jeu.
+  const draftGames: Record<string, DraftGame> = Object.fromEntries(
+    owned.map((g) => [
+      g.id,
+      { name: g.name, imageUrl: g.imageUrl, thumbnailUrl: g.thumbnailUrl },
+    ]),
+  );
 
   return (
     <div className="flex flex-col gap-6 py-2">
       <header className="space-y-1">
         <h1 className="text-title">Une partie</h1>
         <p className="text-sm text-muted-foreground">
-          À quoi avez-vous joué&nbsp;? Touche un jeu pour saisir une partie
-          terminée, ou compte les points en direct.
+          Comment on compte&nbsp;? Choisis, puis touche le jeu.
         </p>
       </header>
 
-      {/* Formulaire GET : filtre dans l'URL, zéro JavaScript, bouton
-          Précédent fonctionnel — même approche que « Ce soir ? ». */}
-      <form method="GET" className="flex gap-2">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            name="q"
-            defaultValue={query}
-            placeholder="Chercher un jeu"
-            aria-label="Chercher un jeu"
-            className="h-11 pl-9"
-          />
-        </div>
-        <button
-          type="submit"
-          className={buttonVariants({ variant: "outline" }) + " min-h-11"}
-        >
-          Filtrer
-        </button>
-      </form>
+      <LiveDraftBanner games={draftGames} />
 
-      {shown.length === 0 ? (
-        <EmptyState
-          icon={Dices}
-          title={q ? "Aucun jeu à ce nom" : "Ta collection est vide"}
-          description={
-            q
-              ? "Essaie avec moins de lettres."
-              : "Ajoute un jeu à ta collection pour pouvoir enregistrer une partie."
-          }
-          action={
-            // Pas de bouton quand c'est la recherche qui ne trouve rien :
-            // le geste utile est de corriger le texte, juste au-dessus.
-            q ? undefined : (
-              <Link href="/library/new" className={buttonVariants()}>
-                <Plus />
-                Ajouter un jeu
-              </Link>
-            )
-          }
+      <nav aria-label="Comment compter la partie" className="grid grid-cols-2 gap-3">
+        <ModeDoor
+          mode="direct"
+          current={mode}
+          icon={Timer}
+          title="Compter en direct"
+          hint="Le téléphone sur la table, les points au fil du jeu."
+          iconClassName="bg-vermillon-600 text-white"
         />
-      ) : (
-        <ul className="divide-y overflow-hidden rounded-xl bg-card shadow-xs">
-          {shown.map((game) => (
-            <li key={game.id} className="flex items-center">
-              {/* Deux chemins sur une seule ligne, plutot qu'une feuille a
-                  deux portes qui ajouterait un ecran au cas le plus
-                  frequent. Toucher la ligne = « c'est deja fini ». */}
-              <Link
-                href={`/parties/nouvelle?jeu=${game.id}`}
-                className="flex min-h-16 flex-1 items-center gap-3 p-3 transition active:bg-muted/50"
-              >
-                {game.thumbnailUrl ?? game.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={game.thumbnailUrl ?? game.imageUrl ?? ""}
-                    alt=""
-                    loading="lazy"
-                    className="size-12 shrink-0 rounded-lg object-cover"
-                  />
-                ) : (
-                  <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-muted">
-                    <Dices className="size-5 text-muted-foreground" />
+        <ModeDoor
+          mode="fini"
+          current={mode}
+          icon={ClipboardCheck}
+          title="C'est déjà fini"
+          hint="Qui a joué, et les scores de la fin."
+          iconClassName="bg-sapin-700 text-white"
+        />
+      </nav>
+
+      {recent.length > 0 ? (
+        <section aria-labelledby="recents" className="space-y-3">
+          <h2 id="recents" className="font-heading text-xl font-bold">
+            Joués récemment
+          </h2>
+          <ul className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+            {recent.map((g) => (
+              <li key={g.id}>
+                <Link
+                  href={playHref(mode, g.id)}
+                  className="group block h-full rounded-xl outline-offset-4"
+                >
+                  <span className="flex h-full flex-col gap-1.5 rounded-xl border border-paper-edge bg-paper p-1.5 pb-2 text-paper-foreground shadow-[0_3px_0_var(--paper-shadow)] transition-[translate,box-shadow] duration-150 ease-glide group-active:translate-y-[3px] group-active:shadow-none motion-reduce:transform-none">
+                    <span className="relative block aspect-square overflow-hidden rounded-lg bg-paper-tint">
+                      {g.thumbnailUrl ?? g.imageUrl ? (
+                        <GameImage
+                          imageUrl={g.imageUrl}
+                          thumbnailUrl={g.thumbnailUrl}
+                          sizes="(min-width: 640px) 120px, 33vw"
+                        />
+                      ) : (
+                        <GamePlaceholder name={g.name} size="sm" className="size-full" />
+                      )}
+                    </span>
+                    <span className="line-clamp-2 px-0.5 text-xs leading-tight font-semibold">
+                      {g.name}
+                    </span>
                   </span>
-                )}
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{game.name}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {formatPlayers(game.minPlayers, game.maxPlayers)}
-                  </span>
-                </span>
-              </Link>
-              <Link
-                href={`/parties/en-cours?jeu=${game.id}`}
-                aria-label={`Compter les points en direct pour ${game.name}`}
-                className="mr-2 flex size-11 shrink-0 items-center justify-center rounded-lg border text-muted-foreground transition active:bg-muted"
-              >
-                <Timer className="size-5" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <section aria-labelledby="collection" className="space-y-3">
+        <div className="space-y-0.5">
+          <h2 id="collection" className="font-heading text-xl font-bold">
+            Toute la collection
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {mode === "direct"
+              ? "Touche un jeu pour compter les points en direct."
+              : "Touche un jeu pour saisir une partie terminée."}
+          </p>
+        </div>
+        <PlayGameList games={pickGames} mode={mode} initialQuery={query} />
+      </section>
     </div>
+  );
+}
+
+/**
+ * Une des deux portes. Un lien, pas un bouton : le mode est dans l'URL, le
+ * bouton Précédent et un lien partagé le retrouvent. `replace` : changer
+ * de porte n'ajoute pas une page à l'historique.
+ */
+function ModeDoor({
+  mode,
+  current,
+  icon: Icon,
+  title,
+  hint,
+  iconClassName,
+}: {
+  mode: PlayMode;
+  current: PlayMode;
+  icon: LucideIcon;
+  title: string;
+  hint: string;
+  iconClassName: string;
+}) {
+  const selected = mode === current;
+  return (
+    <Link
+      href={`/parties/nouvelle?mode=${mode}`}
+      replace
+      scroll={false}
+      aria-current={selected ? "true" : undefined}
+      className="group block rounded-2xl outline-offset-4"
+    >
+      <span
+        className={cn(
+          "relative flex h-full flex-col gap-2 rounded-2xl border-2 p-3 text-paper-foreground transition-[translate,box-shadow] duration-150 ease-glide motion-reduce:transform-none",
+          selected
+            ? "border-paper-foreground bg-mustard-200 shadow-[0_4px_0_var(--paper-shadow)]"
+            : "border-paper-edge bg-paper shadow-[0_3px_0_var(--paper-shadow)] group-active:translate-y-[3px] group-active:shadow-none",
+        )}
+      >
+        <span
+          className={cn(
+            "flex size-11 items-center justify-center rounded-full",
+            iconClassName,
+          )}
+        >
+          <Icon className="size-6" aria-hidden />
+        </span>
+        <span className="font-heading text-lg leading-tight font-extrabold">{title}</span>
+        <span className="text-[13px] leading-snug">{hint}</span>
+        {selected ? (
+          <span className="absolute top-2.5 right-2.5 flex size-6 items-center justify-center rounded-full bg-paper-foreground text-paper">
+            <Check className="size-4" aria-hidden />
+            <span className="sr-only">Choisi</span>
+          </span>
+        ) : null}
+      </span>
+    </Link>
   );
 }

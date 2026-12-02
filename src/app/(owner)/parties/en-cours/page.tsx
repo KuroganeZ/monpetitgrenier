@@ -10,7 +10,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { LivePlayForm } from "@/components/play/live-play-form";
 import { getGameById } from "@/server/games";
-import { getGameRecord, suggestPlayersForGame } from "@/server/players";
+import { getGameRecord, getPlayerPicks, suggestPlayersForGame } from "@/server/players";
 import { logFinishedPlayAction } from "../nouvelle/actions";
 import { getRulesGuide } from "@/server/rules-guide";
 import { plainText } from "@/lib/rules-guide/inline";
@@ -35,8 +35,9 @@ export default async function LivePlayPage({ searchParams }: Props) {
   const game = await getGameById(gameId);
   if (!game || game.wishlist) notFound();
 
-  const [suggested, record, stored] = await Promise.all([
+  const [suggested, picks, record, stored] = await Promise.all([
     suggestPlayersForGame(gameId),
+      getPlayerPicks(gameId),
     getGameRecord(gameId, game.scoreDirection),
     getRulesGuide(gameId),
   ]);
@@ -81,6 +82,7 @@ export default async function LivePlayPage({ searchParams }: Props) {
         gameName={game.name}
         initialDirection={game.scoreDirection}
         suggestedNames={suggested.map((p) => p.name)}
+        picks={picks}
         record={
           record ? { playerName: record.playerName, score: record.score } : null
         }

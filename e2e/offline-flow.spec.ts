@@ -8,7 +8,7 @@
 // workers ; celui-ci les autorise.
 
 import { expect, test, type Page } from "@playwright/test";
-import { loginAsOwner, seededIds } from "./helpers";
+import { chooseGuideFile, loginAsOwner, seededIds } from "./helpers";
 
 test.use({ serviceWorkers: "allow" });
 
@@ -102,10 +102,7 @@ test("le guide des règles est gardé en entier pour la table", async ({ page, c
 
   // Un guide à importer (le guide d'essai v2) : il s'ouvre sur « Ta partie ».
   await page.goto(`${base}/importer`);
-  await expect(async () => {
-    await page.getByLabel("Fichier du guide (JSON)").setInputFiles("e2e/fixtures/guide-v2.json");
-    await expect(page.getByText("Guide valide : Jeu d'essai v2")).toBeVisible({ timeout: 2_000 });
-  }).toPass();
+  await chooseGuideFile(page, "e2e/fixtures/guide-v2.json", "Jeu d'essai v2");
   await page.getByRole("button", { name: /Enregistrer le guide|Remplacer le guide actuel/ }).click();
   await page.waitForURL(`**${base}`);
   await page.getByRole("button", { name: "Toutes les règles, sans filtre" }).click();

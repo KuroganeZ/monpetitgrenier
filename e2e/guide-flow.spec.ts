@@ -9,6 +9,7 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { E2E_NIGHT_SHARECODE, E2E_OWNER } from "./global-setup";
+import { chooseGuideFile } from "./helpers";
 
 const FIXTURE = path.resolve("e2e/fixtures/guide-exemple.json");
 
@@ -37,8 +38,7 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
   // E2E Catan a une aide de jeu seedée : elle est masquée (lib/features).
   await expect(page.getByRole("heading", { name: "Aides de jeu" })).toHaveCount(0);
   await page.getByRole("link", { name: /Importer le guide/ }).click();
-  await page.getByLabel("Fichier du guide (JSON)").setInputFiles(FIXTURE);
-  await expect(page.getByText("Guide valide : Jeu d'exemple")).toBeVisible();
+  await chooseGuideFile(page, FIXTURE, "Jeu d'exemple");
   await page.getByRole("button", { name: /Enregistrer le guide|Remplacer le guide actuel/ }).click();
   await page.waitForURL(`**/library/${gameId}/guide`);
 

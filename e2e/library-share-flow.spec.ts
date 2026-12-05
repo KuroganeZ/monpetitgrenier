@@ -2,9 +2,9 @@
 // un ami sans compte ouvre la collection et la fiche d'un jeu, puis le
 // propriétaire coupe le partage et le lien ne mène plus nulle part.
 
-import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { E2E_OWNER } from "./global-setup";
+import { chooseGuideFile } from "./helpers";
 
 test("partager sa ludothèque en lecture seule, puis couper le lien", async ({
   page,
@@ -24,14 +24,7 @@ test("partager sa ludothèque en lecture seule, puis couper le lien", async ({
   const href = await page.getByRole("link", { name: /E2E Catan/ }).first().getAttribute("href");
   const gameId = new URL(href ?? "", page.url()).searchParams.get("jeu")!;
   await page.goto(`/library/${gameId}/guide/importer`);
-  // Le fichier n'est lu qu'une fois la page interactive : on le redonne
-  // tant que l'aperçu « Guide valide » n'est pas apparu.
-  await expect(async () => {
-    await page
-      .getByLabel("Fichier du guide (JSON)")
-      .setInputFiles(path.resolve("e2e/fixtures/guide-exemple.json"));
-    await expect(page.getByText("Guide valide : Jeu d'exemple")).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 30_000 });
+  await chooseGuideFile(page, "e2e/fixtures/guide-exemple.json", "Jeu d'exemple");
   await page.getByRole("button", { name: /Enregistrer le guide|Remplacer le guide actuel/ }).click();
   await page.waitForURL(`**/library/${gameId}/guide`);
 

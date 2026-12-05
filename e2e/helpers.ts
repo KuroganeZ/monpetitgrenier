@@ -1,9 +1,35 @@
 // Outils partagés par les audits (accessibilité, mise en page) : connexion
 // du propriétaire et liste des écrans principaux.
 
-import type { Page } from "@playwright/test";
+import path from "node:path";
+import { expect, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { E2E_NIGHT_SHARECODE, E2E_OWNER } from "./global-setup";
+
+/**
+ * Sur la page d'import d'un guide, donne le fichier jusqu'à l'aperçu
+ * « Guide valide : {name} ».
+ *
+ * Le formulaire ne lit le fichier qu'une fois la page hydratée : donné
+ * avant, il est perdu. Et Chrome ne signale AUCUN changement quand on
+ * redonne le même fichier au champ : sans le vider d'abord, les essais
+ * suivants ne servaient à rien (échecs au hasard en CI, quand le test
+ * allait plus vite que l'hydratation).
+ */
+export async function chooseGuideFile(page: Page, file: string, name: string) {
+  const input = page.getByLabel("Fichier du guide (JSON)");
+  try {
+    await expect(async () => {
+      await input.setInputFiles([]);
+      await input.setInputFiles(path.resolve(file));
+      await expect(page.getByText(`Guide valide : ${name}`)).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+  } catch (err) {
+    // Diagnostic dans le journal de la CI : où est-on, et que dit la page ?
+    console.log("import du guide :", page.url(), (await page.locator("main").innerText()).slice(0, 600));
+    throw err;
+  }
+}
 
 export async function loginAsOwner(page: Page) {
   await page.goto("/login");

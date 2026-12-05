@@ -15,16 +15,13 @@
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_OWNER } from "./global-setup";
+import { chooseGuideFile } from "./helpers";
 
 const BIG = path.resolve("e2e/fixtures/guide-profils.json");
 
 async function importGuide(page: Page, gameId: string, file: string, name: string) {
   await page.goto(`/library/${gameId}/guide/importer`);
-  // Le champ fichier n'accepte le fichier qu'une fois la page hydratée.
-  await expect(async () => {
-    await page.getByLabel("Fichier du guide (JSON)").setInputFiles(file);
-    await expect(page.getByText(`Guide valide : ${name}`)).toBeVisible({ timeout: 2_000 });
-  }).toPass();
+  await chooseGuideFile(page, file, name);
   await page.getByRole("button", { name: /Enregistrer le guide|Remplacer le guide actuel/ }).click();
   await page.waitForURL(`**/library/${gameId}/guide`);
   // Guide à modules : « Ta partie » s'ouvre à la première visite. Ce

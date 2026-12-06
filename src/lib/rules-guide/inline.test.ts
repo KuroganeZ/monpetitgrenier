@@ -17,7 +17,7 @@ describe("splitLead", () => {
   it("reconnaît « **Terme** : suite » et « **Terme.** suite »", () => {
     expect(splitLead("**Dogme** : les Dogmes peuvent finir la partie.")).toEqual({
       term: "Dogme",
-      rest: "les Dogmes peuvent finir la partie.",
+      rest: "Les Dogmes peuvent finir la partie.",
     });
     expect(splitLead("**Croissance.** Chaque tour, l'Esprit grandit.")).toEqual({
       term: "Croissance",
@@ -25,14 +25,15 @@ describe("splitLead", () => {
     });
     expect(splitLead("**Situation 1**: utilisez l'icône.")).toEqual({
       term: "Situation 1",
-      rest: "utilisez l'icône.",
+      rest: "Utilisez l'icône.",
     });
   });
 
   it("garde le reste tel quel, gras et liens compris", () => {
     expect(splitLead("**Bonus** : pioche **deux** cartes ([[pioche]]).")?.rest).toBe(
-      "pioche **deux** cartes ([[pioche]]).",
+      "Pioche **deux** cartes ([[pioche]]).",
     );
+    expect(splitLead("**Bonus** : [[pioche]] d'abord.")?.rest).toBe("[[pioche]] d'abord.");
   });
 
   it("ignore un gras qui n'ouvre pas un terme", () => {

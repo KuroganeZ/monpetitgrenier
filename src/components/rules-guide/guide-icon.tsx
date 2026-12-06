@@ -1,7 +1,20 @@
-// L'icône d'une catégorie du guide des règles (cf. GUIDE_ICONS).
+// Une icône du guide des règles (cf. GUIDE_ICONS) : d'une catégorie, et en
+// format 3 d'un intertitre ou d'un point.
 
 import {
+  ArrowLeftRight,
+  Ban,
   BookOpen,
+  CircleCheck,
+  Eye,
+  Footprints,
+  Hammer,
+  Heart,
+  Hourglass,
+  KeyRound,
+  TriangleAlert,
+  Users,
+  Zap,
   Coins,
   Dices,
   Flag,
@@ -34,6 +47,18 @@ const ICONS: Record<GuideIconName, LucideIcon> = {
   faction: Shield,
   variante: Shuffle,
   regles: BookOpen,
+  joueurs: Users,
+  temps: Hourglass,
+  deplacement: Footprints,
+  construire: Hammer,
+  echange: ArrowLeftRight,
+  vision: Eye,
+  interdit: Ban,
+  cle: KeyRound,
+  eclair: Zap,
+  soin: Heart,
+  attention: TriangleAlert,
+  valide: CircleCheck,
 };
 
 export function GuideIcon({ name, className }: { name: GuideIconName; className?: string }) {

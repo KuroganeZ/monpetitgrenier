@@ -16,12 +16,20 @@ import { logger } from "@/lib/logger";
 import { MAX_RULEBOOKS_PER_GAME } from "@/lib/validation/rulebook";
 import { compressPdf } from "@/server/pdf-compress";
 
+// Le dossier vient de l'environnement : le build ne peut pas savoir quels
+// fichiers seront lus, et embarquait TOUT le projet dans l'image (src, e2e,
+// scripts…). Les commentaires turbopackIgnore lui disent de ne rien tracer
+// ici : les livrets ne sont jamais dans l'image, ils sont sur le disque du
+// NAS (docker-compose.yml).
 function rulebooksDir(): string {
-  return process.env.RULEBOOKS_DIR ?? path.join(process.cwd(), ".rulebooks");
+  return (
+    process.env.RULEBOOKS_DIR ??
+    path.join(/* turbopackIgnore: true */ process.cwd(), ".rulebooks")
+  );
 }
 
 function filePath(storedName: string): string {
-  return path.join(rulebooksDir(), storedName);
+  return path.join(/* turbopackIgnore: true */ rulebooksDir(), storedName);
 }
 
 export async function listRulebooks(gameId: string) {

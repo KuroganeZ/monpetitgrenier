@@ -177,6 +177,8 @@ Trois couches :
   temporaire pour prouver qu'elle se restaure (mêmes nombres de jeux,
   soirées, parties, participants que la base en service), puis la copie
   dans `Documents/Sauvegardes/MonPetitGrenier` (30 dernières gardées).
+  Les livrets PDF, qui ne sont pas dans la base, sont copiés dans le
+  sous-dossier `livrets` : seulement ceux qui manquent, aucun n'est supprimé.
 
 ```powershell
 .\backup.cmd
@@ -184,6 +186,15 @@ Trois couches :
 
 ```bash
 ./backup.sh
+```
+
+Sur le PC, `backup-planifier.ps1` (à lancer une fois) crée une tâche
+Windows qui fait cette sauvegarde chaque dimanche à 12 h, ou dès que le PC
+se réveille s'il était éteint. Compte rendu dans
+`Documents/Sauvegardes/MonPetitGrenier/derniere-sauvegarde.log`.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\backup-planifier.ps1
 ```
 
 Pour restaurer un dump, la procédure est en commentaire dans

@@ -10,6 +10,10 @@
   2. Copie du dump sur ce PC, dans Documents\Sauvegardes\MonPetitGrenier :
      si le disque du NAS lâche, l'historique ne part pas avec lui. Les
      30 copies les plus récentes sont gardées.
+  3. Copie des livrets PDF (hors de la base) dans le sous-dossier livrets :
+     seulement ceux qui manquent, aucun n'est jamais supprimé.
+
+  Planifié chaque semaine par backup-planifier.ps1 (tâche Windows).
 
   Lancé aussi par deploy.ps1 avant chaque déploiement. Pas de mot de
   passe : clé SSH, et l'utilisateur SSH est dans le groupe docker.
@@ -64,6 +68,33 @@ if ($LASTEXITCODE) {
 }
 $name = Split-Path $file -Leaf
 Write-Host "   OK  $LocalDir\$name" -ForegroundColor Green
+
+# Les livrets PDF ne sont pas dans la base. On ne recopie que ceux qui
+# manquent ici (leurs noms sont uniques et ne changent jamais), et on ne
+# supprime rien : un livret retiré par erreur reste récupérable. Pas de
+# rsync : celui d'UGOS refuse ce chemin, comme son SFTP (d'où scp -O).
+# Un échec n'annule pas la sauvegarde de la base, qui a réussi.
+Write-Host "-> Copie des livrets de règles..."
+$booksDir = Join-Path $LocalDir 'livrets'
+New-Item -ItemType Directory -Force -Path $booksDir | Out-Null
+$names = ssh -p $Port -o ConnectTimeout=10 $NasHost "ls -1 '$RemoteDir/rulebooks'" 2>$null
+if ($LASTEXITCODE) {
+  Write-Host "   !   livrets non copiés (dossier absent sur le NAS ?)" -ForegroundColor Yellow
+} else {
+  $copied = 0
+  $failed = 0
+  foreach ($book in @($names | Where-Object { $_ -match '^[\w-]+\.pdf$' })) {
+    if (Test-Path (Join-Path $booksDir $book)) { continue }
+    scp -O -q -P $Port "${NasHost}:$RemoteDir/rulebooks/$book" "$booksDir\" 2>$null
+    if ($LASTEXITCODE) { $failed++ } else { $copied++ }
+  }
+  $total = @(Get-ChildItem -Path $booksDir -Filter '*.pdf').Count
+  if ($failed -eq 0) {
+    Write-Host "   OK  $copied nouveau(x) livret(s), $total en tout : $booksDir" -ForegroundColor Green
+  } else {
+    Write-Host "   !   $failed livret(s) non copié(s)" -ForegroundColor Yellow
+  }
+}
 
 # Rotation locale : les $Keep plus récentes suffisent.
 Get-ChildItem -Path $LocalDir -Filter 'monpetitgrenier-*.sql.gz' |

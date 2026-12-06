@@ -473,7 +473,7 @@ export default async function GuestNightPage({ params }: Props) {
               })()}
             </h2>
 
-            {/* Accès mis en avant aux fiches + aides de jeu (mode table). */}
+            {/* Accès mis en avant aux fiches des jeux. */}
             <a
               href={`/n/${shareCode}/jeux`}
               className={buttonVariants({ variant: "outline", size: "sm" })}

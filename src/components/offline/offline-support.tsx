@@ -2,7 +2,7 @@
 // chaque page visitée, et affiche le bandeau « Hors ligne, données du
 // JJ/MM » quand l'appareil n'a plus de réseau.
 //
-// Posé dans le layout du propriétaire et dans le mode table : les pages
+// Posé dans le layout du propriétaire : les pages
 // gardées hors ligne sont les siennes. Le service worker lui-même est
 // décrit dans public/sw.js.
 

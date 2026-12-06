@@ -5,7 +5,7 @@
 //
 // Une discussion où
 // l'on pose ses questions en cours de partie. Il lit d'abord les écrits
-// (règles maison, guide des règles, aide de jeu), puis les livrets (PDF)
+// (règles maison, guide des règles), puis les livrets (PDF)
 // s'ils ne suffisent pas, en citant sa source.
 // Si le jeu a une vidéo de règles, on peut la lui faire regarder aussi,
 // le temps d'une question (case à cocher : c'est plus lent et coûteux) ;
@@ -16,13 +16,12 @@
 // page 12, « 4:32 » la vidéo au bon moment — on vérifie d'un toucher.
 //
 // La discussion vit dans la page et s'efface en quittant la fiche. Une
-// réponse qu'on veut retrouver se garde d'un toucher : dans la FAQ de
-// l'aide de jeu, ou dans les règles maison (cf. lib/rules-bot.ts,
-// server/rules-bot.ts).
+// réponse qu'on veut retrouver se garde d'un toucher dans les règles
+// maison (cf. lib/rules-bot.ts, server/rules-bot.ts).
 
 "use client";
 
-import { HOUSE_RULES_ENABLED, PLAYER_AID_ENABLED } from "@/lib/features";
+import { HOUSE_RULES_ENABLED } from "@/lib/features";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -52,7 +51,7 @@ import {
 } from "@/lib/rules-bot";
 import { cn } from "@/lib/utils";
 
-type KeepWhere = "faq" | "rules";
+type KeepWhere = "rules";
 
 type Props = {
   gameId: string;
@@ -77,16 +76,11 @@ type Props = {
 
 const EXAMPLES = ["Comment on met en place ?", "Que fait-on à son tour ?", "Comment compte-t-on les points ?"];
 
-// Où garder une réponse : la FAQ de l'aide de jeu, les règles maison. Un
-// endroit masqué (lib/features) n'est pas proposé ; sans aucun, pas de
-// boutons du tout.
-const KEEP_TARGETS: KeepWhere[] = [
-  ...(PLAYER_AID_ENABLED ? (["faq"] as const) : []),
-  ...(HOUSE_RULES_ENABLED ? (["rules"] as const) : []),
-];
+// Où garder une réponse : les règles maison. Masquées (lib/features), pas
+// de bouton du tout.
+const KEEP_TARGETS: KeepWhere[] = HOUSE_RULES_ENABLED ? ["rules"] : [];
 
 const KEEP_LABELS: Record<KeepWhere, { action: string; done: string }> = {
-  faq: { action: "Garder dans la FAQ", done: "Dans la FAQ" },
   rules: { action: "Ajouter aux règles maison", done: "Dans les règles maison" },
 };
 
@@ -205,11 +199,7 @@ export function RulesBot({
         return;
       }
       setKept((k) => ({ ...k, [index]: [...(k[index] ?? []), where] }));
-      toast.success(
-        where === "faq"
-          ? "Gardée dans la FAQ de l'aide de jeu."
-          : "Ajoutée aux règles maison.",
-      );
+      toast.success("Ajoutée aux règles maison.");
     });
   }
 
@@ -264,7 +254,7 @@ export function RulesBot({
                   {hasRulebook && hasGuide
                     ? `${MASCOT_NAME} répond d'après le guide des règles de ${gameName} et tes règles maison, pour ta partie, en citant la fiche. Si ce n'est pas dans le guide, elle peut chercher dans le livret.`
                     : hasRulebook
-                    ? `${MASCOT_NAME} cherche d'abord dans tes règles maison, le guide et l'aide de jeu de ${gameName}, puis dans le livret si besoin, et cite sa source.`
+                    ? `${MASCOT_NAME} cherche d'abord dans tes règles maison et le guide de ${gameName}, puis dans le livret si besoin, et cite sa source.`
                     : hasGuide
                       ? `${MASCOT_NAME} répond d'après le guide des règles de ${gameName} (et tes règles maison), en citant la fiche. Pas de livret : ce qui n'est pas dans le guide, elle te le dit.`
                       : `Pas de livret : ${MASCOT_NAME} regarde la vidéo de règles de ${gameName} et cite le minutage. C'est plus lent, et moins sûr qu'un livret.`}{" "}

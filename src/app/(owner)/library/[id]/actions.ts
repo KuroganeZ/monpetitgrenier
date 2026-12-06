@@ -28,7 +28,6 @@ import {
   lendGame,
   returnLoan,
 } from "@/server/loans";
-import { regeneratePlayerAidShareCode } from "@/server/player-aid";
 import {
   normalizePlayForDb,
   playFormSchema,
@@ -44,7 +43,6 @@ import {
 import { logger } from "@/lib/logger";
 import { keepBotAnswerSchema, type KeepBotAnswer } from "@/lib/validation/rules-bot";
 import { houseRuleFromAnswer } from "@/lib/rules-bot";
-import { appendFaqEntry } from "@/server/player-aid";
 import {
   gameVideoIdSchema,
   gameVideoSchema,
@@ -178,29 +176,6 @@ export async function setRatingAction(
   } catch (err) {
     logger.error("setRatingAction", { err });
     return { ok: false, error: "La note n'a pas été enregistrée. Réessaie." };
-  }
-}
-
-/**
- * Révoque le lien de partage de l'aide de jeu (nouveau shareCode : les
- * anciens liens/QR cessent de fonctionner). Retourne le nouveau code.
- */
-export async function regenerateAidShareCodeAction(
-  gameId: string,
-): Promise<{ ok: true; shareCode: string } | { ok: false; error: string }> {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return { ok: false, error: "Non authentifié" };
-  }
-
-  try {
-    const shareCode = await regeneratePlayerAidShareCode(gameId);
-    if (!shareCode) return { ok: false, error: "Aide introuvable." };
-    revalidatePath(`/library/${gameId}`);
-    return { ok: true, shareCode };
-  } catch (err) {
-    logger.error("regenerateAidShareCodeAction", { err });
-    return { ok: false, error: "Erreur lors de la régénération." };
   }
 }
 
@@ -517,8 +492,7 @@ export async function removeGameVideoAction(
 }
 
 /**
- * Garde une réponse du bot de règles : dans la FAQ de l'aide de jeu, ou à
- * la fin des règles maison. La question au bot elle-même passe par la
+ * Garde une réponse du bot de règles, à la fin des règles maison. La question au bot elle-même passe par la
  * route /library/[id]/bot, qui renvoie la réponse au fil de l'eau.
  */
 export async function keepBotAnswerAction(
@@ -529,13 +503,9 @@ export async function keepBotAnswerAction(
 
   const parsed = keepBotAnswerSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Réponse invalide." };
-  const { gameId, question, answer, where } = parsed.data;
+  const { gameId, question, answer } = parsed.data;
   try {
-    const result =
-      where === "faq"
-        ? // La FAQ s'affiche en texte simple : sans le gras du Markdown.
-          await appendFaqEntry(gameId, { q: question, a: answer.replace(/\*\*/g, "") })
-        : await appendHouseRule(gameId, houseRuleFromAnswer(question, answer));
+    const result = await appendHouseRule(gameId, houseRuleFromAnswer(question, answer));
     if (result.ok) revalidatePath(`/library/${gameId}`);
     return result;
   } catch (err) {

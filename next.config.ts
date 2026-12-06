@@ -22,6 +22,19 @@ const nextConfig: NextConfig = {
     }));
   },
 
+  // L'ancienne page d'édition de l'aide de jeu (retirée le 2026-12-06)
+  // gérait aussi les livrets : les anciens liens et favoris y mènent.
+  // Doc : node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/redirects.md
+  async redirects() {
+    return [
+      {
+        source: "/library/:id/aid/edit",
+        destination: "/library/:id/livrets",
+        permanent: false,
+      },
+    ];
+  },
+
   // Polices des images next/og (carte souvenir, cartes de la rétro), lues sur
   // le disque à l'exécution : le traçage ne les voit pas tout seul.
   outputFileTracingIncludes: {

@@ -5,8 +5,6 @@
 
 import { notFound, redirect } from "next/navigation";
 import { GameDetailView } from "@/components/game/game-detail-view";
-import { PlayerAidView } from "@/components/player-aid/player-aid-view";
-import { getPlayerAid } from "@/server/player-aid";
 import { getRulesGuide } from "@/server/rules-guide";
 import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
 import { incompleteCoverage } from "@/lib/validation/rules-guide";
@@ -20,8 +18,6 @@ import {
   PARTY_COOKIE,
 } from "@/lib/rules-guide/context";
 import { cookies } from "next/headers";
-import { PLAYER_AID_ENABLED } from "@/lib/features";
-import { isPlayerAidEmpty } from "@/lib/validation/player-aid";
 import {
   getGameById,
   getGamePlayHistory,
@@ -35,14 +31,14 @@ import { LendGameDialog } from "@/components/game/lend-game-dialog";
 import { ReturnLoanButton } from "@/components/game/return-loan-button";
 import { BringGameBackButton } from "@/components/game/bring-game-back-button";
 import { PartGameDialog } from "@/components/game/part-game-dialog";
-import { RulebookLinks } from "@/components/player-aid/rulebook-links";
+import { RulebookLinks } from "@/components/rulebook/rulebook-links";
 import { listRulebooks } from "@/server/rulebooks";
 import { listGameVideos } from "@/server/game-videos";
 import { RuleVideosManager } from "@/components/game/rule-videos";
 import { getOpenReturnNote } from "@/server/loans";
 import { ReturnNote } from "@/components/game/return-note";
 import { formatFullDate } from "@/lib/format-date";
-import { buildHref, parseGameTab } from "@/lib/game-detail-tabs";
+import { parseGameTab } from "@/lib/game-detail-tabs";
 import { RulesBot } from "@/components/game/rules-bot";
 import { getBotUsage, isRulesBotConfigured } from "@/server/rules-bot";
 import { pickBotVideo } from "@/lib/rules-bot";
@@ -58,7 +54,6 @@ import {
   lendGameAction,
   linkExtensionAction,
   logPlayAction,
-  regenerateAidShareCodeAction,
   returnLoanAction,
   toggleWishlistAction,
   unlinkExtensionAction,
@@ -88,7 +83,6 @@ export default async function LibraryGameDetailPage({
 }: Props) {
   const { id } = await params;
   const sp = await searchParams;
-  const expertMode = sp.aidMode === "expert";
   const activeTab = parseGameTab(sp.onglet);
   const pathname = `/library/${id}`;
   const game = await getGameById(id);
@@ -107,8 +101,7 @@ export default async function LibraryGameDetailPage({
   // ramene le journal complet, non borne.
   //
   // Toujours charge, car le hero et le bandeau en dependent quel que soit
-  // l'onglet : les stats, le nom du dernier vainqueur, et l'aide (dont le
-  // pitch s'affiche dans le hero).
+  // l'onglet : les stats et le nom du dernier vainqueur.
   const needPlays = activeTab === "parties";
   const needLinkable = activeTab === "jeu";
   const [
@@ -116,7 +109,6 @@ export default async function LibraryGameDetailPage({
     playHistory,
     plays,
     linkableGames,
-    playerAid,
     friendNames,
     rulesGuide,
   ] =
@@ -133,7 +125,6 @@ export default async function LibraryGameDetailPage({
           ? listGamesLinkableAsParent(id)
           : listGamesLinkableAsExtension(id)
         : Promise.resolve([]),
-      getPlayerAid(id),
       // Suggestions de « Prêter… » : inutiles si le jeu est déjà prêté.
       game.loans.length > 0 ? Promise.resolve([]) : listPlayerNames(),
       // Le guide sert à l'onglet « Règles » ET à l'encart « Prêt à jouer »
@@ -153,17 +144,13 @@ export default async function LibraryGameDetailPage({
       ? contextSummary(partyContext, contextOptions(rulesGuide.guide))
       : null;
 
-  // Page des livrets PDF (et de l'aide de jeu quand elle est active).
-  const editAidHref = `/library/${id}/aid/edit`;
+  // Page des livrets PDF.
+  const rulebooksHref = `/library/${id}/livrets`;
   const [rulebooks, returnNote, videos] = await Promise.all([
     listRulebooks(id),
     getOpenReturnNote(id),
     listGameVideos(id),
   ]);
-  // Une aide vidée (toutes sections vides) est traitée comme absente, et
-  // une aide masquée (lib/features) aussi.
-  const hasAid =
-    PLAYER_AID_ENABLED && playerAid !== null && !isPlayerAidEmpty(playerAid.aid);
   const setupFiche = rulesGuide ? findSetupFiche(rulesGuide.guide) : null;
   const firstVideo = videos[0] ?? null;
 
@@ -189,7 +176,6 @@ export default async function LibraryGameDetailPage({
           videoUrl: firstVideo?.url ?? null,
         }}
         rulesBadge={rulesGuide !== null || rulebooks.length > 0}
-        pitch={hasAid ? (playerAid.aid.pitch ?? null) : null}
         activeTab={activeTab}
         pathname={pathname}
         searchParams={sp}
@@ -274,7 +260,7 @@ export default async function LibraryGameDetailPage({
               }))}
               videoUrl={pickBotVideo(videos)?.url ?? null}
               hasGuide={rulesGuide !== null}
-              addRulebookHref={editAidHref}
+              addRulebookHref={rulebooksHref}
               usage={getBotUsage()}
               keepAction={keepBotAnswerAction}
             />
@@ -284,7 +270,7 @@ export default async function LibraryGameDetailPage({
           <RulebookLinks
             rulebooks={rulebooks}
             hrefFor={(bookId) => `/livrets/${bookId}`}
-            manageHref={editAidHref}
+            manageHref={rulebooksHref}
             prominent
           />
         }
@@ -296,36 +282,6 @@ export default async function LibraryGameDetailPage({
             addAction={addGameVideoAction}
             removeAction={removeGameVideoAction}
           />
-        }
-        aidPanel={
-          // L'ancienne aide de jeu, masquée tant que PLAYER_AID_ENABLED est
-          // faux (lib/features) : hasAid vaut alors false.
-          hasAid ? (
-            <PlayerAidView
-              aid={playerAid.aid}
-              rulebook={
-                rulebooks[0]
-                  ? {
-                      href: `/livrets/${rulebooks[0].id}`,
-                      title: rulebooks[0].title,
-                    }
-                  : undefined
-              }
-              editHref={editAidHref}
-              tableHref={`/library/${id}/table`}
-              shareCode={playerAid.shareCode}
-              regenerateShareAction={regenerateAidShareCodeAction.bind(null, id)}
-              expert={expertMode}
-              // Préserve ?onglet= : sinon basculer Débutant/Expert
-              // renverrait sur le premier onglet.
-              modeHrefs={{
-                beginner: buildHref(pathname, sp, { aidMode: "debutant" }),
-                expert: buildHref(pathname, sp, { aidMode: "expert" }),
-              }}
-              // La barre d'onglets occupe déjà le haut.
-              stickyTop="top-14"
-            />
-          ) : null
         }
       />
     </div>

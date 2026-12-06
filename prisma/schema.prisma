@@ -176,7 +176,6 @@ model Game {
 
   personalNote PersonalGameNote?
   nightGames   NightGame[]
-  playerAid    PlayerAid?
   rulesGuide   RulesGuide?
   plays        Play[]
   loans        Loan[]
@@ -336,22 +335,6 @@ model PlayScore {
 
   @@unique([playId, playerId])
   @@index([playerId])
-}
-
-/// Aide de jeu (player aid) attachée à un Game. Le contenu structuré
-/// (ordre du tour, actions, FAQ…) est stocké en JSON et validé côté app
-/// par playerAidSchema (Zod). Un seul enregistrement par jeu.
-model PlayerAid {
-  id        String   @id @default(cuid())
-  gameId    String   @unique
-  content   Json
-  // Code de partage public (/aide/[shareCode]) — même pattern que
-  // Night.shareCode (aléatoire, non dérivé d'un id). Nullable : généré à la
-  // sauvegarde ; les anciennes lignes en obtiennent un au prochain save.
-  shareCode String?  @unique
-  updatedAt DateTime @updatedAt
-
-  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
 }
 
 /// Guide des règles d'un jeu : fiches thématiques à deux niveaux

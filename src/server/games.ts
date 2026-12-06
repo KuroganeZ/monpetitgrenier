@@ -1017,8 +1017,6 @@ export type GuestGame = {
   parentGame: { id: string; name: string } | null;
   /** Extensions POSSÉDÉES uniquement (une wishlist ne regarde personne). */
   extensions: Array<{ id: string; name: string }>;
-  /** Code de partage de l'aide, s'il en existe une. */
-  aidShareCode: string | null;
   /** Un guide des règles existe (consultable via la soirée). */
   hasRulesGuide: boolean;
 };
@@ -1055,7 +1053,6 @@ const GUEST_GAME_SELECT = {
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     },
-    playerAid: { select: { shareCode: true } },
     rulesGuide: { select: { id: true } },
   } satisfies Prisma.GameSelect;
 
@@ -1084,12 +1081,8 @@ export async function getGameForGuest(
   });
   if (!row) return null;
 
-  const { playerAid, rulesGuide, ...game } = row;
-  return {
-    ...game,
-    aidShareCode: playerAid?.shareCode ?? null,
-    hasRulesGuide: rulesGuide !== null,
-  };
+  const { rulesGuide, ...game } = row;
+  return { ...game, hasRulesGuide: rulesGuide !== null };
 }
 
 /**
@@ -1112,12 +1105,8 @@ export async function getGameForLibraryShare(
     select: GUEST_GAME_SELECT,
   });
   if (!row) return null;
-  const { playerAid, rulesGuide, ...game } = row;
-  return {
-    ...game,
-    aidShareCode: playerAid?.shareCode ?? null,
-    hasRulesGuide: rulesGuide !== null,
-  };
+  const { rulesGuide, ...game } = row;
+  return { ...game, hasRulesGuide: rulesGuide !== null };
 }
 
 /** Longueur maximale des règles maison (cf. lib/validation/game.ts). */

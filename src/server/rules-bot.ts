@@ -1,8 +1,7 @@
 // Le bot de règles côté serveur : pose une question sur un jeu à Google
 // Gemini (API Interactions, quota gratuit) en deux lectures — d'abord ses
-// écrits en texte (règles maison, extraits du guide, aide de jeu), puis,
-// s'ils ne suffisent pas, ses livrets PDF (et au besoin sa vidéo de règles
-// YouTube) — ou lui demande un brouillon d'aide de jeu (lib/aid-draft.ts),
+// écrits en texte (règles maison, extraits du guide), puis, s'ils ne
+// suffisent pas, ses livrets PDF (et au besoin sa vidéo de règles YouTube),
 // et rend la réponse. SEUL module qui parle au fournisseur : pour en changer, c'est
 // ce fichier qu'on réécrit (l'écran et lib/rules-bot.ts ne bougent pas).
 //
@@ -25,18 +24,11 @@
 import "server-only";
 import { logger } from "@/lib/logger";
 import {
-  AID_DRAFT_INSTRUCTION,
-  buildAidDraftText,
-  parseAidDraft,
-  type AidCardId,
-} from "@/lib/aid-draft";
-import {
   BOT_MAX_RULEBOOKS,
   BOT_SYSTEM_INSTRUCTION,
   BOT_WRITTEN_INSTRUCTION,
   BOT_WRITTEN_ONLY_INSTRUCTION,
   buildQuestionText,
-  extractAnswer,
   pickBotVideo,
   readStreamEvent,
   type BotTurn,
@@ -53,7 +45,6 @@ import {
   parseContext,
 } from "@/lib/rules-guide/context";
 import { guideExcerpt, guideOverview } from "@/lib/rules-guide/bot-excerpt";
-import type { PlayerAid } from "@/lib/validation/player-aid";
 import { db } from "@/lib/db";
 import { listGameVideos } from "@/server/game-videos";
 import { listRulebooksForBot, readRulebookBytes } from "@/server/rulebooks";
@@ -89,7 +80,7 @@ function apiKey(): string | null {
 /**
  * freellmapi (ou tout serveur au format OpenAI), hébergé à côté de l'app :
  * s'il est réglé, c'est lui qui répond d'après les écrits (guide, règles
- * maison, aide de jeu) — le cas courant. Les livrets PDF et la vidéo
+ * maison) — le cas courant. Les livrets PDF et la vidéo
  * restent chez Gemini, qui seul sait les lire.
  *   RULES_BOT_TEXT_URL   : son adresse, jusqu'à /v1 ;
  *   RULES_BOT_TEXT_KEY   : sa clé d'API unifiée ;
@@ -366,12 +357,6 @@ async function callModel(input: GenerateInput, stream: boolean): Promise<Respons
   }
 }
 
-/** Envoie les sources et un texte au modèle ; rend le texte de sa réponse. */
-async function generate(input: GenerateInput): Promise<string | null> {
-  const res = await callModel(input, false);
-  return extractAnswer(await res.json());
-}
-
 /**
  * La même demande, mais la réponse arrive au fil de l'eau : un flux de
  * texte (UTF-8) à renvoyer tel quel au navigateur. Si aucun morceau n'est
@@ -609,7 +594,7 @@ async function answerFromWritten(
 /**
  * Pose une question sur un jeu ; la réponse arrive au fil de l'eau.
  *   1. Sans vidéo demandée, Griotte lit d'abord les écrits du jeu en texte
- *      (règles maison, extraits utiles du guide des règles, aide de jeu) :
+ *      (règles maison, extraits utiles du guide des règles) :
  *      rapide, et léger pour le quota.
  *   2. S'ils ne suffisent pas, ou si la vidéo est demandée : ses livrets
  *      (et ceux de ses extensions), et sa vidéo de règles si `withVideo`,
@@ -645,10 +630,9 @@ export async function askRulesBot(input: {
 
   const game = await db.game.findUnique({
     where: { id: input.gameId },
-    select: { name: true, rules: true, playerAid: { select: { content: true } } },
+    select: { name: true, rules: true },
   });
   if (!game) return { ok: false, error: "Jeu introuvable." };
-  const aid = game.playerAid ? JSON.stringify(game.playerAid.content) : null;
 
   let hadVideo = false;
   try {
@@ -674,7 +658,7 @@ export async function askRulesBot(input: {
       // Pas de fiche trouvée : le guide en bref, pour savoir au moins ce
       // qu'il couvre (et ne pas filer au livret pour une question vague).
       const overview = stored && !guide ? guideOverview(stored.guide) : null;
-      if (guide || overview || aid || game.rules?.trim()) {
+      if (guide || overview || game.rules?.trim()) {
         const request = {
           key: key ?? "",
           system: writtenOnly ? BOT_WRITTEN_ONLY_INSTRUCTION : BOT_WRITTEN_INSTRUCTION,
@@ -685,7 +669,6 @@ export async function askRulesBot(input: {
             houseRules: game.rules,
             guide,
             overview,
-            aid,
             history: input.history,
             question: input.question,
             partie,
@@ -721,7 +704,6 @@ export async function askRulesBot(input: {
         rulebookTitles: sources.rulebookTitles,
         videoTitle: sources.videoTitle,
         houseRules: game.rules,
-        aid,
         history: input.history,
         question: input.question,
         partie,
@@ -732,60 +714,5 @@ export async function askRulesBot(input: {
     return { ok: true, stream };
   } catch (err) {
     return { ok: false, error: explainFailure("askRulesBot", err, hadVideo) };
-  }
-}
-
-export type AidDraftResult =
-  | { ok: true; draft: PlayerAid; source: "livret" | "video" }
-  | { ok: false; error: string };
-
-/**
- * Fait rédiger un brouillon d'aide de jeu d'après les livrets du jeu — ou
- * d'après sa vidéo de règles s'il n'a aucun livret. Rien n'est enregistré :
- * le brouillon remplit l'éditeur, qui le fait relire (cf. lib/aid-draft.ts).
- * Avec `card`, le bot ne rédige que cette fiche (« refais le score »).
- */
-export async function draftPlayerAid(
-  gameId: string,
-  card?: AidCardId,
-): Promise<AidDraftResult> {
-  const key = apiKey();
-  if (!key) return { ok: false, error: "Le bot de règles n'est pas configuré." };
-
-  const game = await db.game.findUnique({
-    where: { id: gameId },
-    select: { name: true },
-  });
-  if (!game) return { ok: false, error: "Jeu introuvable." };
-
-  let hadVideo = false;
-  try {
-    // La vidéo ne sert ici que faute de livret : le livret fait autorité.
-    const sources = await gatherSources(key, gameId, false);
-    if (sources.parts.length === 0) return { ok: false, error: NO_SOURCE };
-    hadVideo = sources.videoTitle !== null;
-
-    const answer = await generate({
-      key,
-      system: AID_DRAFT_INSTRUCTION,
-      sources,
-      text: buildAidDraftText({
-        gameName: game.name,
-        sourceTitles: hadVideo ? [sources.videoTitle!] : sources.rulebookTitles,
-        card,
-      }),
-      // Lire tout un livret et rédiger huit fiches prend du temps.
-      timeoutMs: 180_000,
-    });
-    const draft = answer ? parseAidDraft(answer) : null;
-    if (!draft) {
-      return {
-        ok: false,
-        error: "Le bot n'a pas rendu une aide lisible. Réessaie.",
-      };
-    }
-    return { ok: true, draft, source: hadVideo ? "video" : "livret" };
-  } catch (err) {
-    return { ok: false, error: explainFailure("draftPlayerAid", err, hadVideo) };
   }
 }

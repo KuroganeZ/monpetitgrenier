@@ -1,8 +1,7 @@
 // Service worker de Mon Petit Grenier : le mode hors ligne.
 //
-// But : chez un ami sans réseau, la ludothèque, les fiches de jeu (et
-// leur aide), le mode table et les livrets déjà ouverts restent
-// consultables dans l'app installée.
+// But : chez un ami sans réseau, la ludothèque, les fiches de jeu, leur
+// guide des règles et les livrets déjà ouverts restent consultables dans l'app installée.
 //
 // Principe, page par page :
 //   - les pages de la liste blanche (sw-rules.js) : réseau d'abord, et la

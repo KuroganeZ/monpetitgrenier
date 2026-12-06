@@ -114,8 +114,6 @@ type Props = {
    * d'import est dans l'onglet (guidePanel).
    */
   guideCard?: React.ReactNode;
-  /** Pitch de l'aide de jeu — affiché en exergue sous le titre. */
-  pitch?: string | null;
   /** Onglet actif, lu depuis ?onglet= par la page hôte. */
   activeTab: GameTabKey;
   /** Chemin courant, pour construire les liens d'onglet. */
@@ -123,16 +121,9 @@ type Props = {
   /** searchParams courants, préservés dans les liens d'onglet. */
   searchParams: Record<string, string | string[] | undefined>;
   /**
-   * Aide de jeu complète, rendue dans l'onglet « Règles ».
-   * Passée en ReactNode par la page hôte (pattern d'interleaving) pour
-   * ne pas importer getPlayerAid ici — la wishlist n'en a pas.
-   */
-  aidPanel?: React.ReactNode;
-  /**
    * Onglet « Règles », dans l'ordre d'affichage : une question au bot, les
-   * livrets PDF, le guide des règles, (les règles maison), les vidéos,
-   * puis l'aide de jeu si elle est active. Chaque bloc est fourni par la
-   * page hôte (pattern d'interleaving).
+   * livrets PDF, le guide des règles, (les règles maison), les vidéos.
+   * Chaque bloc est fourni par la page hôte (pattern d'interleaving).
    */
   botPanel?: React.ReactNode;
   /** Pastille sur l'onglet « Règles » : un guide ou un livret existe. */
@@ -166,11 +157,9 @@ export function GameDetailView({
   unlinkExtensionAction,
   readyToPlay = null,
   guideCard = null,
-  pitch = null,
   activeTab,
   pathname,
   searchParams,
-  aidPanel = null,
   botPanel = null,
   rulesBadge = false,
   rulebooksPanel = null,
@@ -205,7 +194,6 @@ export function GameDetailView({
 
       <GameDetailHero
         game={game}
-        pitch={pitch}
         totalPlayed={playStats.totalPlayed}
         lastPlayedAgo={lastPlayedAgo}
         lastWinner={lastWinner}
@@ -213,8 +201,6 @@ export function GameDetailView({
         primaryActions={
           // Le geste attendu selon le statut : on note une partie d'un jeu
           // qu'on possède, on fait entrer dans la collection un jeu désiré.
-          // Le Mode table reste dans la carte « Prêt à jouer ? » juste
-          // dessous, pour ne pas l'afficher deux fois.
           game.wishlist ? (
             <>
               <ToggleWishlistButton
@@ -308,7 +294,7 @@ export function GameDetailView({
         pathname={pathname}
         searchParams={searchParams}
         playCount={playStats.totalPlayed}
-        hasAid={rulesBadge}
+        hasRulesBadge={rulesBadge}
       />
 
       {/* Panneau actif. Pas de `key` : forcer le remount rejouerait
@@ -377,10 +363,9 @@ export function GameDetailView({
               </section>
             ) : null}
             {videosPanel}
-            {aidPanel}
             {/* Onglet toujours présent même sans contenu : sa position ne
                 doit pas bouger d'un jeu à l'autre (fiche wishlist). */}
-            {!(HOUSE_RULES_ENABLED && game.rules) && !aidPanel && !guidePanel && !guideCard && !videosPanel && !rulebooksPanel ? (
+            {!(HOUSE_RULES_ENABLED && game.rules) && !guidePanel && !guideCard && !videosPanel && !rulebooksPanel ? (
               <p className="rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm italic text-muted-foreground">
                 Pas encore de règles pour ce jeu.
               </p>

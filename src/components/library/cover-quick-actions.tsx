@@ -5,7 +5,6 @@
 //   - Ma note            → cinq étoiles, enregistrées d'un toucher
 //   - J'y ai joué        → la feuille de score de ce jeu
 //   - Proposer pour …    → l'ajoute à la prochaine soirée
-//   - Mode table         → l'aide de jeu en grand (si le jeu en a une)
 //   - Voir la fiche
 //
 // Un toucher bref, lui, ouvre toujours la fiche : c'est le geste par
@@ -20,7 +19,7 @@
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookOpen, Check, Dices, Loader2, PartyPopper, PencilLine } from "lucide-react";
+import { Check, Dices, Loader2, PartyPopper, PencilLine } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -45,7 +44,6 @@ export type QuickGame = {
   meta: string;
   href: string;
   wishlist: boolean;
-  hasAid: boolean;
   /** Ma note (1..5), null = pas encore noté. */
   rating: number | null;
 };
@@ -251,15 +249,6 @@ export function CoverQuickActions({
                       </span>
                     </button>
                   )
-                ) : null}
-
-                {game.hasAid ? (
-                  <QuickAction
-                    href={`/library/${game.id}/table`}
-                    icon={BookOpen}
-                    title="Mode table"
-                    detail="L'aide de jeu en grand, pendant la partie"
-                  />
                 ) : null}
 
                 <QuickAction href={game.href} icon={Dices} title="Voir la fiche" />

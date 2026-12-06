@@ -1,5 +1,5 @@
 // Hero de la fiche jeu : la boîte en grand dans son cadre de papier, le
-// nom en capitales géantes, puis statuts, pitch, ligne mémoire, actions
+// nom en capitales géantes, puis statuts, ligne mémoire, actions
 // principales et badges de rebond. Tout est aligné à gauche, comme une
 // affiche ; l'ancien fond flouté et le texte centré ont disparu.
 //
@@ -37,8 +37,6 @@ import type { GameWithNote } from "@/server/games";
 
 type Props = {
   game: GameWithNote;
-  /** Pitch de l'aide de jeu, affiché en exergue. */
-  pitch: string | null;
   /** Nombre total de parties (0 = la ligne mémoire est masquée). */
   totalPlayed: number;
   /** « il y a 3 jours » — déjà formaté par l'appelant. */
@@ -65,7 +63,6 @@ type Props = {
 
 export function GameDetailHero({
   game,
-  pitch,
   totalPlayed,
   lastPlayedAgo,
   lastWinner,
@@ -206,13 +203,6 @@ export function GameDetailHero({
                 </Badge>
               ) : null}
             </div>
-          ) : null}
-
-          {/* Pitch de l'aide en exergue — la phrase qui donne envie. */}
-          {pitch ? (
-            <p className="text-lg italic leading-snug text-foreground/80">
-              « {pitch} »
-            </p>
           ) : null}
 
           {/* Mémoire : joué N fois · dernière il y a X — vainqueur Y.

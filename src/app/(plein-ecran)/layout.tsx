@@ -1,4 +1,4 @@
-// Les pages plein écran du propriétaire (mode table, rétrospective) vivent
+// Les pages plein écran du propriétaire (la rétrospective) vivent
 // hors de son layout, pour échapper à l'en-tête et à la barre du bas.
 // Elles gardent pourtant les jetons de ses amis : ce layout ne fait que
 // les poser, pour un propriétaire connecté. Chaque page garde sa propre

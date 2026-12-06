@@ -474,18 +474,6 @@ export function ProposedGameCard({
                 </span>
               </p>
             ) : null}
-            {game.playerAid?.shareCode ? (
-              <a
-                href={`/aide/${game.playerAid.shareCode}`}
-                target="_blank"
-                rel="noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-              >
-                <BookOpen className="size-3.5" aria-hidden />
-                Aide de jeu (règles rapides)
-              </a>
-            ) : null}
             {proposedBy ? (
               <p className="inline-flex items-center gap-1.5 text-sm text-sapin-700 dark:text-sapin-300">
                 <Sparkles className="size-3.5" />

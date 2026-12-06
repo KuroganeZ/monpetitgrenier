@@ -1,4 +1,4 @@
-// Page d'édition de l'aide : envoyer et retirer les livrets PDF d'un jeu.
+// Page des livrets d'un jeu : envoyer et retirer ses livrets PDF.
 
 "use client";
 
@@ -24,15 +24,12 @@ type Props = {
   deleteAction: (
     id: string,
   ) => Promise<{ ok: true } | { ok: false; error: string }>;
-  /** Le bot peut rédiger un brouillon d'aide : on le rappelle à l'envoi. */
-  canDraft: boolean;
 };
 
 export function RulebookManager({
   gameId,
   rulebooks,
   deleteAction,
-  canDraft,
 }: Props) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -60,14 +57,9 @@ export function RulebookManager({
         return;
       }
       const note = uploadNote(result.data.size, result.data.compressing);
-      const description =
-        note ??
-        (canDraft
-          ? "Le bot peut maintenant pré-remplir l'aide : bouton « Pré-remplir depuis le livret », en haut de la page."
-          : null);
       toast.success(
         "Livret ajouté",
-        description ? { description, duration: 10_000 } : undefined,
+        note ? { description: note, duration: 10_000 } : undefined,
       );
       router.refresh();
     } catch {

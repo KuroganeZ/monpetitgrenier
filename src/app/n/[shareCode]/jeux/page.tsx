@@ -1,10 +1,8 @@
-// Liste des jeux d'une soirée, pour les invités. Publique — comme /aide,
-// sans compte.
+// Liste des jeux d'une soirée, pour les invités. Publique, sans compte.
 //
 // Cartes COMPACTES : chaque jeu tient en quelques lignes et ouvre sa
 // propre fiche. Auparavant cette page empilait N fiches complètes (image,
-// quatre cartes de stats, description entière, règles dépliables, bouton
-// d'aide), ce qui la rendait interminable dès trois jeux — la vraie
+// quatre cartes de stats, description entière, règles dépliables), ce qui la rendait interminable dès trois jeux — la vraie
 // douleur des invités n'était pas la fiche, c'était cette liste.
 
 import type { Metadata } from "next";
@@ -13,7 +11,6 @@ import { CoverFlight } from "@/components/game/cover-flight";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
-  BookOpen,
   ChevronRight,
   Clock,
   Dices,
@@ -81,7 +78,7 @@ export default async function NightGamesPage({ params }: Props) {
         </h1>
         <p className="text-sm text-muted-foreground">
           {night.title} · {count} jeu{count > 1 ? "x" : ""}. Touche un jeu pour
-          voir sa fiche et son aide.
+          voir sa fiche et ses règles.
         </p>
       </header>
 
@@ -115,7 +112,6 @@ function GameRow({
   shareCode: string;
 }) {
   const duration = formatDuration(game.durationMin, game.durationMax);
-  const hasAid = game.playerAid?.shareCode != null;
   const ownedExtensions = (game.extensions ?? []).filter((e) => !e.wishlist);
 
   return (
@@ -172,12 +168,6 @@ function GameRow({
             <span className="inline-flex items-center gap-1">
               <PenLine className="size-3" />
               {game.complexity.toFixed(1)}
-            </span>
-          ) : null}
-          {hasAid ? (
-            <span className="inline-flex items-center gap-1 text-mustard-700 dark:text-mustard-400">
-              <BookOpen className="size-3" />
-              Aide dispo
             </span>
           ) : null}
         </p>

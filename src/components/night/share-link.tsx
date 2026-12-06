@@ -12,7 +12,7 @@
 //
 // À côté, un QR code à montrer à table : l'ami qui arrive sans avoir reçu
 // le lien le scanne sur ton téléphone. Généré dans le navigateur (lib
-// qrcode, déjà utilisée par l'aide de jeu), aucun appel externe.
+// qrcode, déjà utilisée ailleurs dans l'app), aucun appel externe.
 
 "use client";
 

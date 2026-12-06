@@ -19,7 +19,6 @@ describe("buildQuestionText", () => {
     gameName: "Root",
     rulebookTitles: ["Règles", "Extension Rivière"],
     houseRules: null,
-    aid: null,
     history: [],
     question: "  Combien de cartes en main ?  ",
   };

@@ -1,7 +1,7 @@
 // Accès serveur aux guides des règles (RulesGuide). Seul module autorisé à
 // toucher Prisma pour cette entité.
 //
-// Même contrat que player-aid.ts : la DB est la seule source de vérité, et un
+// La DB est la seule source de vérité, et un
 // contenu stocké qui ne valide plus le schéma est traité comme absent MAIS
 // loggé — jamais remplacé silencieusement.
 

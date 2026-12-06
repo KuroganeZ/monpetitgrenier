@@ -68,7 +68,6 @@ export type NightWithDetails = Prisma.NightGetPayload<{
             publisher: true;
             types: true;
             parentGame: { select: { id: true; name: true; wishlist: true } };
-            playerAid: { select: { shareCode: true } };
             extensions: {
               select: { id: true; name: true; wishlist: true };
             };
@@ -129,9 +128,6 @@ const DETAILS_INCLUDE = {
           publisher: true,
           types: true,
           parentGame: { select: { id: true, name: true, wishlist: true } },
-          // shareCode de l'aide de jeu (si elle existe) : permet aux cards
-          // (owner et invité) de proposer un lien "Aide de jeu" à la table.
-          playerAid: { select: { shareCode: true } },
           // Extensions du jeu : les extensions ne sont pas proposables en
           // soirée (cf. listGamesNotInNight), on les signale à la place
           // sur la fiche du jeu de base ("Avec l'extension X ?").

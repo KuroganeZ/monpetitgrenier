@@ -3,7 +3,7 @@
 //
 // Le bot répond aux questions sur UN jeu, en deux lectures :
 //   1. d'abord les écrits seuls, en texte (règles maison, extraits du guide
-//      des règles, aide de jeu) : rapide et peu coûteux ;
+//      des règles) : rapide et peu coûteux ;
 //   2. s'ils ne suffisent pas (Griotte répond BOT_NEEDS_RULEBOOK), ses
 //      livrets (PDF) — et, si on le demande ou s'il n'y a pas de livret,
 //      la vidéo de règles du jeu (YouTube). Quand le jeu a un guide des
@@ -42,8 +42,7 @@ const BOT_ANSWER_RULES = `- Si le message donne « La partie » (nombre de joueu
 - Ne réponds qu'aux questions sur ce jeu (mise en place, règles, cas en cours de partie, lexique). Pour tout autre sujet, dis simplement que tu ne traites que les règles de ce jeu.`;
 
 /**
- * Ce que Griotte répond, seul, quand les écrits (guide, aide, règles
- * maison) ne suffisent pas : l'app repose alors la question avec les
+ * Ce que Griotte répond, seul, quand les écrits (guide, règles maison) ne suffisent pas : l'app repose alors la question avec les
  * livrets PDF. Jamais montré au joueur.
  */
 export const BOT_NEEDS_RULEBOOK = "[LIVRET]";
@@ -58,18 +57,17 @@ export const BOT_NOT_IN_GUIDE = "Ce n'est pas dans le guide des règles.";
 
 /**
  * Première lecture, rapide et légère : seulement les écrits du jeu, en
- * texte (règles maison, extraits du guide des règles, aide de jeu).
+ * texte (règles maison, extraits du guide des règles).
  */
 export const BOT_WRITTEN_INSTRUCTION = `${BOT_VOICE}
 
 Tes sources, toutes dans le message, par ordre de priorité :
 1. les « Règles maison » : elles priment sur le reste ;
-2. les « Extraits du guide des règles » ;
-3. l'« Aide de jeu ».
+2. les « Extraits du guide des règles ».
 
 Règles de réponse :
 ${BOT_ANSWER_RULES}
-- Cite ta source après chaque point de règle : « (guide, Titre de la fiche) », « (règle maison) » ou « (aide de jeu) ».
+- Cite ta source après chaque point de règle : « (guide, Titre de la fiche) » ou « (règle maison) ».
 - IMPORTANT : si ces sources ne permettent pas de répondre avec certitude et en entier, n'invente rien et ne fais pas de réponse partielle : réponds uniquement ${BOT_NEEDS_RULEBOOK}, sans aucun autre mot. Le livret complet te sera alors fourni.`;
 
 /**
@@ -82,13 +80,12 @@ export const BOT_WRITTEN_ONLY_INSTRUCTION = `${BOT_VOICE}
 
 Tes sources, toutes dans le message, par ordre de priorité :
 1. les « Règles maison » : elles priment sur le reste ;
-2. les « Extraits du guide des règles » et, s'il y en a, le « Guide en bref » (principe, but, déroulement, liste des fiches) ;
-3. l'« Aide de jeu ».
+2. les « Extraits du guide des règles » et, s'il y en a, le « Guide en bref » (principe, but, déroulement, liste des fiches).
 Le jeu n'a pas de livret joint : ces écrits sont tout ce que tu as.
 
 Règles de réponse :
 ${BOT_ANSWER_RULES}
-- Cite ta source après chaque point de règle : « (guide, Titre de la fiche) », « (règle maison) » ou « (aide de jeu) ».
+- Cite ta source après chaque point de règle : « (guide, Titre de la fiche) » ou « (règle maison) ».
 - Si la réponse n'est pas dans ces sources, ne l'invente pas. Écris d'abord, sur sa propre ligne : « Hors du guide : » puis propose une réponse raisonnable (usage courant, logique du jeu) en précisant que ce n'est pas une règle officielle ; si une fiche du guide en parle sans trancher, nomme-la.`;
 
 /** Seconde lecture : les livrets (PDF), et la vidéo si on la demande. */
@@ -97,12 +94,11 @@ export const BOT_SYSTEM_INSTRUCTION = `${BOT_VOICE}
 Tes sources, par ordre de priorité :
 1. les « Règles maison » fournies dans le message : elles priment sur le livret ;
 2. les livrets de règles joints (PDF) ;
-3. la vidéo de règles jointe, s'il y en a une : en cas de désaccord avec un livret, le livret a raison (dis-le) ;
-4. l'« Aide de jeu » fournie dans le message.
+3. la vidéo de règles jointe, s'il y en a une : en cas de désaccord avec un livret, le livret a raison (dis-le).
 
 Règles de réponse :
 ${BOT_ANSWER_RULES}
-- Cite ta source après chaque point de règle : « (livret, p. 12) », « (vidéo, 4:32) », « (règle maison) » ou « (aide de jeu) ». Quand plusieurs livrets sont joints, nomme celui dont tu parles.
+- Cite ta source après chaque point de règle : « (livret, p. 12) », « (vidéo, 4:32) » ou « (règle maison) ». Quand plusieurs livrets sont joints, nomme celui dont tu parles.
 - Si la réponse n'est pas dans les sources, ne l'invente pas. Écris d'abord, sur sa propre ligne : « Hors du livret : » puis propose une réponse raisonnable (usage courant, logique du jeu) en précisant que ce n'est pas une règle officielle.`;
 
 /**
@@ -132,7 +128,6 @@ export function buildQuestionText(input: {
   guide?: string | null;
   /** Le guide en bref (pas de fiche trouvée, pas de livret derrière). */
   overview?: string | null;
-  aid: string | null;
   history: BotTurn[];
   question: string;
   /** La partie réglée (« 2 joueurs · Compétitif · jeu de base seul »), s'il y en a une. */
@@ -157,7 +152,6 @@ export function buildQuestionText(input: {
   if (input.guide) {
     parts.push(`Extraits du guide des règles :\n${input.guide.trim()}`);
   }
-  parts.push(`Aide de jeu :\n${input.aid?.trim() || "(aucune)"}`);
   const history = input.history.slice(-BOT_MAX_HISTORY);
   if (history.length > 0) {
     parts.push(

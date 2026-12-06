@@ -73,7 +73,7 @@ describe("constantes partagées avec la page", () => {
 });
 
 describe("isCacheablePage", () => {
-  it.each(["/", "/library/abc123", "/library/abc123/table", "/aide/xyz"])(
+  it.each(["/", "/library/abc123"])(
     "garde %s",
     (path) => expect(rules.isCacheablePage(path)).toBe(true),
   );
@@ -81,7 +81,7 @@ describe("isCacheablePage", () => {
   it.each([
     "/library/new",
     "/library/abc123/edit",
-    "/library/abc123/aid/edit",
+    "/library/abc123/livrets",
     "/nights",
     "/settings",
     "/n/CODE",
@@ -108,11 +108,10 @@ describe("isCacheablePage", () => {
 });
 
 describe("strategyFor", () => {
-  it("ludothèque, fiche et mode table : réseau d'abord avec copie", () => {
+  it("ludothèque et fiche : réseau d'abord avec copie", () => {
     expect(strategy("/")).toBe("page");
     expect(strategy("/?view=table")).toBe("page");
     expect(strategy("/library/abc")).toBe("page");
-    expect(strategy("/library/abc/table")).toBe("page");
     expect(strategy("/library/abc/guide/fiche/amarrer")).toBe("page");
     expect(strategy("/library/abc/guide?q=pioche")).toBe("navigate");
   });

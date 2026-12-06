@@ -12,7 +12,6 @@
 import Link from "next/link";
 import { ArrowLeft, BookOpen, Puzzle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import { GameDetailTabs } from "@/components/game/game-detail-tabs";
 import { CoverFlight } from "@/components/game/cover-flight";
 import { GameImage } from "@/components/game/game-image";
@@ -22,9 +21,9 @@ import { RuleVideoList, type RuleVideo } from "@/components/game/rule-videos";
 import { TagBadge } from "@/components/game/tag-badge";
 import { ExpandableText } from "@/components/shared/expandable-text";
 import { MarkdownContent } from "@/components/shared/markdown-content";
-import { RulebookLinks } from "@/components/player-aid/rulebook-links";
+import { RulebookLinks } from "@/components/rulebook/rulebook-links";
 import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
-import { HOUSE_RULES_ENABLED, PLAYER_AID_ENABLED } from "@/lib/features";
+import { HOUSE_RULES_ENABLED } from "@/lib/features";
 import { GUEST_TAB_KEYS, type GameTabKey } from "@/lib/game-detail-tabs";
 import type { GuestGame } from "@/server/games";
 
@@ -58,8 +57,6 @@ export function GuestGameView({
   pathname,
   searchParams: sp,
 }: Props) {
-  // Aide de jeu masquée (lib/features) : ni carte, ni pastille.
-  const showAid = PLAYER_AID_ENABLED && game.aidShareCode != null;
   return (
     <div className="flex flex-col gap-6 py-2">
       <Link
@@ -131,7 +128,7 @@ export function GuestGameView({
         active={activeTab}
         pathname={pathname}
         searchParams={sp}
-        hasAid={showAid || guideBase != null || rulebooks.length > 0}
+        hasRulesBadge={guideBase != null || rulebooks.length > 0}
       />
 
       <div className="animate-fade-up flex flex-col gap-6">
@@ -199,33 +196,7 @@ export function GuestGameView({
 
             <RuleVideoList videos={videos} />
 
-            {/* L'aide complète vit sur sa page publique dédiée, qui gère
-                déjà son mode table. On y renvoie plutôt que de la
-                dupliquer — et l'invité n'a ainsi jamais accès aux
-                contrôles d'édition ni au bouton de révocation du lien. */}
-            {showAid ? (
-              <section className="flex flex-wrap items-center gap-4 rounded-xl border border-mustard-200 bg-gradient-to-br from-mustard-50 to-mustard-100/50 p-5 dark:border-mustard-300/35 dark:from-mustard-300/15 dark:to-mustard-300/5">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-mustard-600 text-white shadow-sm">
-                  <BookOpen className="size-5" />
-                </span>
-                <div className="min-w-40 flex-1">
-                  <p className="font-semibold">Aide de jeu disponible</p>
-                  <p className="text-sm text-muted-foreground">
-                    Mise en place, tour de jeu, actions, décompte — prêt pour
-                    la table.
-                  </p>
-                </div>
-                <Link
-                  href={`/aide/${game.aidShareCode}`}
-                  className={buttonVariants({ size: "default" })}
-                >
-                  <BookOpen />
-                  Ouvrir l&apos;aide
-                </Link>
-              </section>
-            ) : null}
-
-            {!(HOUSE_RULES_ENABLED && game.rules) && !showAid && videos.length === 0 && !guideBase && rulebooks.length === 0 ? (
+            {!(HOUSE_RULES_ENABLED && game.rules) && videos.length === 0 && !guideBase && rulebooks.length === 0 ? (
               <p className="rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm italic text-muted-foreground">
                 Pas encore de règles pour ce jeu.
               </p>

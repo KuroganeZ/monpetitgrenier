@@ -37,8 +37,8 @@ type Props = {
   searchParams: Record<string, string | string[] | undefined>;
   /** Nombre de parties : badge sur l'onglet « Nos parties ». */
   playCount?: number;
-  /** Une aide de jeu existe : pastille sur « Règles ». */
-  hasAid?: boolean;
+  /** Un guide ou un livret existe : pastille sur « Règles ». */
+  hasRulesBadge?: boolean;
   /** Classes en plus (animation d'arrivée de la fiche). */
   className?: string;
 };
@@ -49,7 +49,7 @@ export function GameDetailTabs({
   pathname,
   searchParams,
   playCount = 0,
-  hasAid = false,
+  hasRulesBadge = false,
   className,
 }: Props) {
   // Un seul onglet ne mérite pas de barre : ce serait un mensonge
@@ -127,7 +127,7 @@ export function GameDetailTabs({
 
                 {/* Pastille « une aide existe » : distingue une aide prête
                     d'une aide à créer, sans occuper de place. */}
-                {key === "regles" && hasAid ? (
+                {key === "regles" && hasRulesBadge ? (
                   <span
                     aria-hidden
                     className="size-1.5 shrink-0 rounded-full bg-mustard-500"

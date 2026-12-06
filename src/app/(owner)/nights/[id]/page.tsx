@@ -370,14 +370,6 @@ export default async function OwnerNightDetailPage({ params }: Props) {
                             : "Rien pour l'expliquer : ni guide, ni vidéo, ni livret."}
                         </p>
                       </div>
-                      {g.material.hasAid ? (
-                        <Link
-                          href={`/library/${g.id}/table`}
-                          className="text-sm font-medium underline underline-offset-4"
-                        >
-                          Mode table
-                        </Link>
-                      ) : null}
                       <Link
                         href={`/library/${g.id}?onglet=regles`}
                         className="text-sm font-medium underline underline-offset-4"

@@ -7,15 +7,12 @@
 
 "use client";
 
-import { PLAYER_AID_ENABLED } from "@/lib/features";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { NightGame } from "@prisma/client";
 import type { AvailableGame, NightGameCard } from "@/server/nights";
-import Link from "next/link";
 import {
   BookCheck,
-  BookOpen,
   Check,
   Circle,
   Clock,
@@ -390,15 +387,6 @@ export function OwnerNightGames({
                           </p>
                         ) : null;
                       })()}
-                      {PLAYER_AID_ENABLED && ng.game.playerAid ? (
-                        <Link
-                          href={`/library/${ng.game.id}/table`}
-                          className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                        >
-                          <BookOpen className="size-3" aria-hidden />
-                          Aide de jeu
-                        </Link>
-                      ) : null}
                       <TagList tags={ng.game.types} max={4} size="sm" />
                     </div>
                     {ng.wasPlayed ? (

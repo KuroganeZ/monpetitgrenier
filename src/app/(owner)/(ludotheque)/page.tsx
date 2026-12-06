@@ -89,8 +89,6 @@ import { RetroBanner } from "@/components/retro/retro-banner";
 import { ChallengeTeaser } from "@/components/challenges/challenge-teaser";
 import { closestChallenge } from "@/lib/challenges";
 import { getChallenges } from "@/server/challenges";
-import { listAidSummaries } from "@/server/player-aid";
-import { PLAYER_AID_ENABLED } from "@/lib/features";
 import {
   proposeGameAction,
   proposeGamesAction,
@@ -134,7 +132,6 @@ export default async function LudothequePage({ searchParams }: Props) {
     nextNight,
     awaitingRecap,
     typicalPlayers,
-    aids,
     tableColumns,
     challenges,
   ] = await Promise.all([
@@ -146,7 +143,6 @@ export default async function LudothequePage({ searchParams }: Props) {
     // Server Component : rendu par requête, lire l'heure ici est correct.
     listNightsAwaitingRecap(new Date()),
     getTypicalPlayersCount(),
-    listAidSummaries(),
     getLibraryColumns(),
     // Server Component : rendu par requête, lire l'heure ici est correct.
     getChallenges(new Date()),
@@ -263,8 +259,6 @@ export default async function LudothequePage({ searchParams }: Props) {
         .join(" · "),
       href: g.wishlist ? `/wishlist/${g.id}` : `/library/${g.id}`,
       wishlist: g.wishlist,
-      // Aide de jeu masquée (lib/features) : pas de raccourci « Mode table ».
-      hasAid: PLAYER_AID_ENABLED && aids.has(g.id),
       rating: g.personalNote?.rating ?? null,
     };
   }

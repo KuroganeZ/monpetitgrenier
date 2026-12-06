@@ -1,7 +1,7 @@
 // GET /n/[shareCode]/livrets/[id] : un livret, pour les invités d'une soirée
 // où son jeu est proposé. Même autorisation que leur fiche du jeu : le lien
-// de la soirée. Le lien public /aide/… n'y donne pas accès : ces livrets
-// sont protégés par le droit d'auteur.
+// de la soirée. Ces livrets sont protégés par le droit d'auteur : aucun
+// lien public n'y donne accès.
 
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getRulebookFileForGuest, rulebookResponse } from "@/server/rulebooks";

@@ -32,17 +32,14 @@ var MAX_GUIDE_PAGES = 300;
 /** Une page de guide gardée depuis moins d'un jour n'est pas retéléchargée par la copie d'un guide entier. */
 var GUIDE_FRESH_MS = 24 * 60 * 60 * 1000;
 
-// Les seules pages gardées hors ligne : la ludothèque, les fiches, leur
-// mode table, les aides de jeu partagées et le guide des règles du
-// propriétaire (sauf son import). Une liste blanche plutôt
+// Les seules pages gardées hors ligne : la ludothèque, les fiches et le
+// guide des règles du propriétaire (sauf son import). Une liste blanche plutôt
 // qu'une liste noire : une page nouvelle (réglages, soirée, formulaire…)
 // n'entre pas dans le cache par oubli.
 var CACHEABLE_PAGES = [
   /^\/$/,
-  // Une fiche de jeu, et son mode table. « new » est l'ajout d'un jeu.
+  // Une fiche de jeu. « new » est l'ajout d'un jeu.
   /^\/library\/(?!new$)[^/]+$/,
-  /^\/library\/(?!new$)[^/]+\/table$/,
-  /^\/aide\/[^/]+$/,
   // Le guide des règles : sommaire, fiches, thèmes, chemin… pas l'import.
   /^\/library\/(?!new\/)[^/]+\/guide(?:\/(?!importer$)[^/]+(?:\/[^/]+)?)?$/,
 ];

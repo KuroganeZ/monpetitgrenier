@@ -93,8 +93,11 @@ jobs:
       # ni les fichiers statiques ni public/, il faut les poser à côté.
       - name: Prepare standalone server
         run: |
-          cp -r .next/static .next/standalone/.next/static
-          cp -r public .next/standalone/public
+          # « dossier/. » : copie le CONTENU, même si la destination existe déjà
+          # (le build y pose les fichiers de public/ qu'il a tracés).
+          mkdir -p .next/standalone/.next/static .next/standalone/public
+          cp -r .next/static/. .next/standalone/.next/static/
+          cp -r public/. .next/standalone/public/
 
       - name: Install Chromium
         run: npx playwright install --with-deps chromium

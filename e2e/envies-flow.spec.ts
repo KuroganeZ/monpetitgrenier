@@ -39,7 +39,7 @@ test("une envie se pose, compte juste, puis se retire", async ({ page }) => {
 
   await envies.getByRole("link", { name: /À 2/ }).click();
   await page.waitForURL((u) => u.searchParams.get("players") === "2");
-  expect(new URL(page.url()).searchParams.get("status")).toBe("owned");
+  expect(new URL(page.url()).searchParams.get("hideExt")).toBe("1");
   // L'envie reste sous les yeux, posée, et le jeu est dans les résultats.
   const a2 = envies.getByRole("link", { name: /À 2/ });
   await expect(a2).toHaveAttribute("aria-current", "true");
@@ -58,5 +58,5 @@ test("une envie se pose, compte juste, puis se retire", async ({ page }) => {
   await page.goto("/?players=2&hideExt=1");
   await envies.getByRole("link", { name: /À 2/ }).click();
   await page.waitForURL((u) => !u.searchParams.has("players"));
-  expect(new URL(page.url()).searchParams.has("status")).toBe(false);
+  expect(new URL(page.url()).searchParams.has("hideExt")).toBe(false);
 });

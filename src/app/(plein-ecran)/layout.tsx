@@ -4,7 +4,9 @@
 // les poser, pour un propriétaire connecté. Chaque page garde sa propre
 // garde d'accès.
 
+import { Suspense } from "react";
 import { auth } from "@/auth";
+import { VisitTracker } from "@/components/nav/visit-tracker";
 import { PlayerLooksProvider } from "@/components/player/player-looks";
 import { getPlayerLooks } from "@/server/players";
 
@@ -17,5 +19,12 @@ export default async function FullScreenLayout({
   if (!session?.user) return children;
   // Server Component : rendu par requête, lire l'heure ici est correct.
   const looks = await getPlayerLooks(new Date());
-  return <PlayerLooksProvider looks={looks}>{children}</PlayerLooksProvider>;
+  return (
+    <PlayerLooksProvider looks={looks}>
+      {children}
+      <Suspense fallback={null}>
+        <VisitTracker />
+      </Suspense>
+    </PlayerLooksProvider>
+  );
 }

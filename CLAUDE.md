@@ -45,3 +45,7 @@ App web personnelle : gestion d'une collection de jeux de société + organisati
 2. Étapes courtes et livrables — pas tout d'un coup
 3. Fichiers complets avec emplacement et rôle quand on code
 4. Validation utilisateur avant chaque étape suivante
+
+## Skill des guides de règles
+
+Le skill `guide-regles-mpg` vit dans `docs/skill-guide-regles-mpg/`, mais Claude n'en voit que la copie envoyée à la main. Une PR qui touche au skill ou au format du guide (`src/lib/validation/rules-guide*.ts`) le dit dans sa description et rappelle de lancer `./skill-zip.ps1`, qui fabrique le zip et dit s'il faut le renvoyer.

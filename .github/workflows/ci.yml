@@ -6,6 +6,9 @@
 #   check — lint + types + tests unitaires. Rapide, sans base : les tests
 #           Vitest sont de la logique pure. `npm ci` déclenche le
 #           postinstall qui génère le client Prisma, nécessaire à tsc.
+#           Vérifie aussi que le vérificateur du skill des guides
+#           (docs/skill-guide-regles-mpg) accepte les guides de test de
+#           l'app : il doit suivre le format quand celui-ci évolue.
 #
 #   e2e   — les parcours Playwright sur le BUILD de production, contre une
 #           Postgres 16 jetable (même version majeure que le NAS). La base
@@ -40,6 +43,15 @@ jobs:
 
       - name: Unit tests
         run: npm run test:run
+
+      # Python 3 est fourni par ubuntu-latest. Un guide refusé ici mais
+      # accepté par l'app : le skill ne suit plus le format.
+      - name: Skill guide-regles-mpg
+        run: |
+          for f in e2e/fixtures/guide*.json; do
+            python3 -I docs/skill-guide-regles-mpg/scripts/check_guide.py "$f" | tail -1
+            test "${PIPESTATUS[0]}" -eq 0
+          done
 
   e2e:
     runs-on: ubuntu-latest

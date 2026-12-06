@@ -14,6 +14,7 @@
 //     passe en `title`, visible au survol, et reste l'aria-label) ;
 //   - entre md et lg, le logo perd son texte.
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -30,6 +31,7 @@ import { auth, signOut } from "@/auth";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { BottomNav } from "@/components/nav/bottom-nav";
 import { OfflineSupport } from "@/components/offline/offline-support";
+import { VisitTracker } from "@/components/nav/visit-tracker";
 import { cn } from "@/lib/utils";
 import { Mascot } from "@/components/shared/mascot";
 import { PlayerLooksProvider } from "@/components/player/player-looks";
@@ -191,6 +193,10 @@ export default async function OwnerLayout({
       <BottomNav />
       {/* Mode hors ligne : service worker et bandeau (voir public/sw.js). */}
       <OfflineSupport />
+      {/* Paramètres → Fréquentation. Suspense : il lit ?onglet=. */}
+      <Suspense fallback={null}>
+        <VisitTracker />
+      </Suspense>
     </div>
   );
 }

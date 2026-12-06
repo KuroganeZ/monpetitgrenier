@@ -607,3 +607,14 @@ model Vote {
   @@unique([nightGameId, participantId])
 }
 
+
+// Compteur de visites par section et par jour (Paramètres →
+// Fréquentation). Pour voir ce qui sert et ce qui dort. Rien d'autre
+// n'est gardé : ni adresse, ni heure, ni appareil.
+model SectionVisit {
+  day     DateTime @db.Date
+  section String
+  count   Int      @default(0)
+
+  @@id([day, section])
+}

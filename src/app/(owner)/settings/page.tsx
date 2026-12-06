@@ -1,5 +1,6 @@
 // Page Paramètres, en sections de cartes : Apparence, Ludothèque
-// (colonnes, rangements, tags), BoardGameGeek, Données (export), puis une zone sensible à part, en bas, pour les actions
+// (colonnes, rangements, tags), BoardGameGeek, Données (export,
+// fréquentation), puis une zone sensible à part, en bas, pour les actions
 // qui détruisent des données.
 
 import type { ReactNode } from "react";
@@ -35,6 +36,9 @@ import { setThemeAction } from "@/app/theme-actions";
 import { auth } from "@/auth";
 import { LibraryShareCard } from "@/components/settings/library-share-card";
 import { getLibraryShareCode } from "@/server/library-share";
+import { firstVisitDay, listSectionVisits } from "@/server/visits";
+import { SectionVisits } from "@/components/settings/section-visits";
+import { formatFullDate } from "@/lib/format-date";
 import {
   disableLibraryShareAction,
   renewLibraryShareAction,
@@ -70,16 +74,31 @@ function Section({
   );
 }
 
+/** Fréquentation : la période regardée, en jours. */
+const VISIT_PERIOD_DAYS = 30;
+
 export default async function SettingsPage() {
   const session = await auth();
-  const [types, theme, bgg, columns, storageLocations, libraryShareCode] =
-    await Promise.all([
+  // Server Component : rendu par requête, lire l'heure ici est correct.
+  const now = new Date();
+  const [
+    types,
+    theme,
+    bgg,
+    columns,
+    storageLocations,
+    libraryShareCode,
+    visits,
+    countingSince,
+  ] = await Promise.all([
       listGameTypes(),
       getTheme(),
       getBggSummary(),
       getLibraryColumns(),
       listStorageLocations(),
       session?.user?.id ? getLibraryShareCode(session.user.id) : null,
+      listSectionVisits(now, VISIT_PERIOD_DAYS),
+      firstVisitDay(),
     ]);
   const tokenOk = hasBggToken();
 
@@ -265,6 +284,24 @@ export default async function SettingsPage() {
               <FileJson />
               Exporter en JSON
             </a>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Fréquentation</CardTitle>
+            <CardDescription>
+              Les parties de l&apos;app que tu as ouvertes ces{" "}
+              {VISIT_PERIOD_DAYS} derniers jours, pour repérer celles qui
+              dorment. Compté ici, sur ton serveur : ni cookie, ni service
+              tiers, et seulement tes visites, pas celles des invités.
+              {countingSince
+                ? ` Compté depuis le ${formatFullDate(countingSince)}.`
+                : " Le comptage commence à ta prochaine visite."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <SectionVisits stats={visits} now={now} />
           </CardContent>
         </Card>
       </Section>

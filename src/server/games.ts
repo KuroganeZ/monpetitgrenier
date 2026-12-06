@@ -254,7 +254,6 @@ export async function createGame(
         explainMinutes: data.explainMinutes,
         storageLocation: data.storageLocation,
         description: data.description,
-        rules: data.rules,
         publisher: data.publisher,
         designer: data.designer,
         imageUrl: data.imageUrl,
@@ -323,7 +322,6 @@ export async function updateGame(
         explainMinutes: data.explainMinutes,
         storageLocation: data.storageLocation,
         description: data.description,
-        rules: data.rules,
         publisher: data.publisher,
         designer: data.designer,
         imageUrl: data.imageUrl,
@@ -874,7 +872,6 @@ export function gameToFormValues(game: GameWithNote): GameFormValues {
   return {
     name: game.name,
     description: game.description ?? "",
-    rules: game.rules ?? "",
     minPlayers: game.minPlayers,
     maxPlayers: game.maxPlayers,
     durationMin: game.durationMin,
@@ -922,7 +919,6 @@ export type GuestGame = {
   setupMinutes: number | null;
   explainMinutes: number | null;
   description: string | null;
-  rules: string | null;
   imageUrl: string | null;
   thumbnailUrl: string | null;
   publisher: string | null;
@@ -954,7 +950,6 @@ const GUEST_GAME_SELECT = {
     setupMinutes: true,
     explainMinutes: true,
     description: true,
-    rules: true,
     imageUrl: true,
     thumbnailUrl: true,
     publisher: true,
@@ -1021,28 +1016,4 @@ export async function getGameForLibraryShare(
   if (!row) return null;
   const { rulesGuide, ...game } = row;
   return { ...game, hasRulesGuide: rulesGuide !== null };
-}
-
-/** Longueur maximale des règles maison (cf. lib/validation/game.ts). */
-const RULES_MAX = 20000;
-
-/**
- * Ajoute un paragraphe à la fin des règles maison d'un jeu. Sert à garder
- * une réponse du bot de règles.
- */
-export async function appendHouseRule(
-  gameId: string,
-  text: string,
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const game = await db.game.findUnique({
-    where: { id: gameId },
-    select: { rules: true },
-  });
-  if (!game) return { ok: false, error: "Jeu introuvable." };
-  const rules = game.rules?.trim() ? `${game.rules.trim()}\n\n${text}` : text;
-  if (rules.length > RULES_MAX) {
-    return { ok: false, error: "Les règles maison sont pleines : fais un peu de place d'abord." };
-  }
-  await db.game.update({ where: { id: gameId }, data: { rules } });
-  return { ok: true };
 }

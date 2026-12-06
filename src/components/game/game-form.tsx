@@ -181,33 +181,6 @@ export function GameForm({
     />
   );
 
-  const rulesField = (
-    <FormField
-      control={form.control}
-      name="rules"
-      render={({ field }) => (
-        <FormItem>
-          <FormLabel>Règles / explication</FormLabel>
-          <FormControl>
-            <Textarea
-              rows={8}
-              placeholder={
-                "Mise en place, déroulement, points-clés à expliquer…\n\nFormatage : **gras**, *italique*, listes avec -, liens [texte](url)"
-              }
-              {...field}
-              value={field.value ?? ""}
-            />
-          </FormControl>
-          <FormDescription>
-            Markdown supporté (gras, italique, listes, liens, titres).
-            Idéal pour te rappeler les règles avant une soirée.
-          </FormDescription>
-          <FormMessage />
-        </FormItem>
-      )}
-    />
-  );
-
   const imageField = (
     <FormField
       control={form.control}
@@ -819,7 +792,6 @@ export function GameForm({
                 {priceField}
                 {commentField}
                 {descriptionField}
-                {rulesField}
                 {imageField}
                 {complexityAgeFields}
                 {publisherDesignerFields}
@@ -835,7 +807,6 @@ export function GameForm({
 
               {nameField}
               {descriptionField}
-              {rulesField}
               {imageField}
               {tagsField}
               {playersFields}

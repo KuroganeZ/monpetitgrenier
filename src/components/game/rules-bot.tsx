@@ -4,8 +4,8 @@
 // le livret, réfléchit quand ça en sort, s'affole en cas d'erreur.
 //
 // Une discussion où
-// l'on pose ses questions en cours de partie. Il lit d'abord les écrits
-// (règles maison, guide des règles), puis les livrets (PDF)
+// l'on pose ses questions en cours de partie. Il lit d'abord le guide des
+// règles, puis les livrets (PDF)
 // s'ils ne suffisent pas, en citant sa source.
 // Si le jeu a une vidéo de règles, on peut la lui faire regarder aussi,
 // le temps d'une question (case à cocher : c'est plus lent et coûteux) ;
@@ -15,25 +15,21 @@
 // de l'eau). Ses citations sont des liens : « p. 12 » ouvre le livret à la
 // page 12, « 4:32 » la vidéo au bon moment — on vérifie d'un toucher.
 //
-// La discussion vit dans la page et s'efface en quittant la fiche. Une
-// réponse qu'on veut retrouver se garde d'un toucher dans les règles
-// maison (cf. lib/rules-bot.ts, server/rules-bot.ts).
+// La discussion vit dans la page et s'efface en quittant la fiche
+// (cf. lib/rules-bot.ts, server/rules-bot.ts).
 
 "use client";
 
-import { HOUSE_RULES_ENABLED } from "@/lib/features";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
-  Check,
   Loader2,
   MessageCircleQuestion,
   RotateCcw,
   Send,
 } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { MarkdownContent } from "@/components/shared/markdown-content";
 import { Mascot } from "@/components/shared/mascot";
@@ -51,8 +47,6 @@ import {
 } from "@/lib/rules-bot";
 import { cn } from "@/lib/utils";
 
-type KeepWhere = "rules";
-
 type Props = {
   gameId: string;
   gameName: string;
@@ -66,23 +60,9 @@ type Props = {
   addRulebookHref: string;
   /** Ce que le bot a consommé aujourd'hui. */
   usage: BotUsage;
-  keepAction: (input: {
-    gameId: string;
-    question: string;
-    answer: string;
-    where: KeepWhere;
-  }) => Promise<{ ok: true } | { ok: false; error: string }>;
 };
 
 const EXAMPLES = ["Comment on met en place ?", "Que fait-on à son tour ?", "Comment compte-t-on les points ?"];
-
-// Où garder une réponse : les règles maison. Masquées (lib/features), pas
-// de bouton du tout.
-const KEEP_TARGETS: KeepWhere[] = HOUSE_RULES_ENABLED ? ["rules"] : [];
-
-const KEEP_LABELS: Record<KeepWhere, { action: string; done: string }> = {
-  rules: { action: "Ajouter aux règles maison", done: "Dans les règles maison" },
-};
 
 export function RulesBot({
   gameId,
@@ -92,7 +72,6 @@ export function RulesBot({
   addRulebookHref,
   hasGuide,
   usage,
-  keepAction,
 }: Props) {
   const router = useRouter();
   const hasRulebook = rulebooks.length > 0;
@@ -107,9 +86,6 @@ export function RulesBot({
   const useVideo = hasVideo && (withVideo || (!hasRulebook && !hasGuide));
   // La question en cours regarde-t-elle la vidéo ? (la case est déjà décochée)
   const [watching, setWatching] = useState(false);
-  // Les réponses gardées, par position dans la discussion.
-  const [kept, setKept] = useState<Record<number, KeepWhere[]>>({});
-  const [keeping, startKeeping] = useTransition();
   const endRef = useRef<HTMLDivElement>(null);
 
   // La dernière réponse reste sous les yeux.
@@ -183,26 +159,6 @@ export function RulesBot({
     }
   }
 
-  function keep(index: number, where: KeepWhere) {
-    const answer = turns[index];
-    const asked = turns[index - 1];
-    if (!answer || !asked) return;
-    startKeeping(async () => {
-      const result = await keepAction({
-        gameId,
-        question: asked.text,
-        answer: answer.text,
-        where,
-      });
-      if (!result.ok) {
-        toast.error(result.error);
-        return;
-      }
-      setKept((k) => ({ ...k, [index]: [...(k[index] ?? []), where] }));
-      toast.success("Ajoutée aux règles maison.");
-    });
-  }
-
   const usageLine = botUsageLabel(usage);
   // La réponse en cours d'écriture : pas encore de boutons dessous.
   const writing = pending && turns[turns.length - 1]?.role === "bot";
@@ -222,7 +178,6 @@ export function RulesBot({
             type="button"
             onClick={() => {
               setTurns([]);
-              setKept({});
               setError(null);
             }}
             className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
@@ -252,14 +207,13 @@ export function RulesBot({
                 <TapMascot moods={["dandy", "cool", "joie", "magicienne", "zen", "surprise"]} size={64} />
                 <p className="min-w-0 flex-1 text-sm text-muted-foreground">
                   {hasRulebook && hasGuide
-                    ? `${MASCOT_NAME} répond d'après le guide des règles de ${gameName} et tes règles maison, pour ta partie, en citant la fiche. Si ce n'est pas dans le guide, elle peut chercher dans le livret.`
+                    ? `${MASCOT_NAME} répond d'après le guide des règles de ${gameName}, pour ta partie, en citant la fiche. Si ce n'est pas dans le guide, elle peut chercher dans le livret.`
                     : hasRulebook
-                    ? `${MASCOT_NAME} cherche d'abord dans tes règles maison et le guide de ${gameName}, puis dans le livret si besoin, et cite sa source.`
+                    ? `${MASCOT_NAME} cherche d'abord dans le guide de ${gameName}, puis dans le livret si besoin, et cite sa source.`
                     : hasGuide
-                      ? `${MASCOT_NAME} répond d'après le guide des règles de ${gameName} (et tes règles maison), en citant la fiche. Pas de livret : ce qui n'est pas dans le guide, elle te le dit.`
+                      ? `${MASCOT_NAME} répond d'après le guide des règles de ${gameName}, en citant la fiche. Pas de livret : ce qui n'est pas dans le guide, elle te le dit.`
                       : `Pas de livret : ${MASCOT_NAME} regarde la vidéo de règles de ${gameName} et cite le minutage. C'est plus lent, et moins sûr qu'un livret.`}{" "}
-                  La discussion s&apos;efface en quittant la fiche : garde les
-                  réponses utiles d&apos;un toucher.
+                  La discussion s&apos;efface en quittant la fiche.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -330,25 +284,7 @@ export function RulesBot({
                             </button>
                           </div>
                         ) : null
-                      ) : (writing && i === turns.length - 1) || KEEP_TARGETS.length === 0 ? null : (
-                        <div className="mt-2 flex flex-wrap gap-2 border-t border-paper-edge pt-2">
-                          {KEEP_TARGETS.map((where) => {
-                            const done = kept[i]?.includes(where) ?? false;
-                            return (
-                              <button
-                                key={where}
-                                type="button"
-                                disabled={done || keeping}
-                                onClick={() => keep(i, where)}
-                                className="inline-flex min-h-9 items-center gap-1 rounded-full border border-paper-edge px-3 text-xs font-medium hover:bg-background/60 disabled:opacity-70"
-                              >
-                                {done ? <Check className="size-3.5" aria-hidden /> : null}
-                                {done ? KEEP_LABELS[where].done : KEEP_LABELS[where].action}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
+                      ) : null}
                     </>
                   )}
                   </div>

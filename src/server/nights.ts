@@ -63,7 +63,6 @@ export type NightWithDetails = Prisma.NightGetPayload<{
             complexity: true;
             minAge: true;
             description: true;
-            rules: true;
             designer: true;
             publisher: true;
             types: true;
@@ -123,7 +122,6 @@ const DETAILS_INCLUDE = {
           complexity: true,
           minAge: true,
           description: true,
-          rules: true,
           designer: true,
           publisher: true,
           types: true,
@@ -296,11 +294,11 @@ export async function listGamesNotInNight(nightId: string) {
     // en prop d'un Client Component (GuestProposeGameDialog). Elle porte
     // TOUTE la bibliothèque, donc l'`include` d'avant envoyait à chaque
     // invité le lieu de rangement de chaque boîte de la maison — plus la
-    // description et les règles complètes de chaque jeu, rechargées à
+    // description complète de chaque jeu, rechargée à
     // chaque tick du poller.
     //
-    // Ni `description` ni `rules` ici : le dialogue de proposition ne les
-    // affiche pas. C'est de très loin le plus gros du payload.
+    // Pas de `description` ici : le dialogue de proposition ne l'affiche
+    // pas. C'est de très loin le plus gros du payload.
     select: {
       id: true,
       name: true,

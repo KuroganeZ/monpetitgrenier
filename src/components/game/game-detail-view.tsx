@@ -10,10 +10,8 @@
 
 import Link from "next/link";
 import { ViewTransition } from "react";
-import { ArrowLeft, BookOpen, Coins, Dices } from "lucide-react";
+import { ArrowLeft, Coins, Dices } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { MarkdownContent } from "@/components/shared/markdown-content";
-import { HOUSE_RULES_ENABLED } from "@/lib/features";
 import {
   type DeleteGameAction,
 } from "@/components/game/delete-game-dialog";
@@ -101,7 +99,7 @@ type Props = {
   searchParams: Record<string, string | string[] | undefined>;
   /**
    * Onglet « Règles », dans l'ordre d'affichage : une question au bot, les
-   * livrets PDF, le guide des règles, (les règles maison), les vidéos.
+   * livrets PDF, le guide des règles, les vidéos.
    * Chaque bloc est fourni par la page hôte (pattern d'interleaving).
    */
   botPanel?: React.ReactNode;
@@ -288,23 +286,10 @@ export function GameDetailView({
             {botPanel}
             {rulebooksPanel}
             {guidePanel}
-            {/* Règles maison : masquées pour l'instant (lib/features) ; le
-                bot continue de les lire. */}
-            {HOUSE_RULES_ENABLED && game.rules ? (
-              <section className="space-y-3">
-                <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-                  <BookOpen className="size-4" />
-                  Règles maison
-                </h2>
-                <div className="rounded-xl bg-card shadow-xs p-5">
-                  <MarkdownContent value={game.rules} />
-                </div>
-              </section>
-            ) : null}
             {videosPanel}
             {/* Onglet toujours présent même sans contenu : sa position ne
                 doit pas bouger d'un jeu à l'autre. */}
-            {!(HOUSE_RULES_ENABLED && game.rules) && !guidePanel && !guideCard && !videosPanel && !rulebooksPanel ? (
+            {!guidePanel && !guideCard && !videosPanel && !rulebooksPanel ? (
               <p className="rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm italic text-muted-foreground">
                 Pas encore de règles pour ce jeu.
               </p>

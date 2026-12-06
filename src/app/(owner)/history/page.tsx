@@ -139,7 +139,9 @@ export default async function HistoryPage() {
                             href={
                               p.nightId
                                 ? `/nights/${p.nightId}`
-                                : `/library/${p.gameId}`
+                                : // Hors soirée : la partie (joueurs, scores) est dans l'onglet
+                                  // « Nos parties » de la fiche.
+                                  `/library/${p.gameId}?onglet=parties`
                             }
                             title={`${p.gameName} · ${when}`}
                             className="relative block aspect-square overflow-hidden rounded-md bg-muted shadow-box ring-1 ring-foreground/10 transition motion-safe:active:scale-95 md:hover:ring-2 md:hover:ring-mustard-500"

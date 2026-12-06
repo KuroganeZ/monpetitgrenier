@@ -3,9 +3,10 @@
 // Journal unifié construit sur Play (source de vérité) :
 //   - Bandeau de stats : total joué + moyenne des notes + dernière partie.
 //   - Bouton « J'y ai joué » pour logger une partie hors soirée.
-//   - Liste chronologique inverse mêlant parties de soirée (enrichies :
-//     gagnant, note, scores, commentaire — via la session soirée) et
-//     parties hors soirée (date, contexte, joueurs, suppression).
+//   - Liste chronologique inverse mêlant parties de soirée et parties hors
+//     soirée, avec le même détail : gagnant et scores (la feuille de score
+//     de la soirée, ou celle de la partie notée à part). Les soirées y
+//     ajoutent leur note et leur commentaire.
 //
 // Les parties de soirée restent en lecture seule ici (elles se gèrent
 // depuis la soirée) ; seules les parties hors soirée ont une corbeille.
@@ -149,6 +150,7 @@ export function GamePlayHistory({
             const session = p.nightId ? sessionByNight.get(p.nightId) : null;
             const meta = CONTEXT_META[p.context];
             const Icon = meta.icon;
+            const result = playResult(p, session);
             return (
               <li key={p.id} className="space-y-2 px-4 py-3">
                 {/* Ligne 1 : date + contexte (lien soirée si applicable) */}
@@ -222,35 +224,35 @@ export function GamePlayHistory({
                   </div>
                 </div>
 
-                {/* Ligne 2 : gagnant + scores (parties de soirée seulement) */}
-                {session && (session.winner || session.playerScores.length > 0) ? (
+                {/* Ligne 2 : gagnant + scores, en soirée comme à la maison */}
+                {result.winners.length > 0 || result.lines.length > 0 ? (
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                    {session.winner ? (
+                    {result.winners.map((name) => (
                       <Badge
+                        key={`w-${name}`}
                         variant="secondary"
                         className="gap-1 bg-mustard-50 font-normal text-mustard-700 dark:bg-mustard-300/15 dark:text-mustard-300"
                       >
                         <Trophy className="size-3" />
-                        {session.winner.name}
+                        {name}
                       </Badge>
-                    ) : null}
-                    {session.playerScores.map((s) => {
-                      const isWinner = session.winner?.id === s.participantId;
-                      return (
-                        <Badge
-                          key={s.participantId}
-                          variant="secondary"
-                          className={cn(
-                            "gap-1 font-normal",
-                            isWinner &&
-                              "bg-mustard-50 text-mustard-700 dark:bg-mustard-300/15 dark:text-mustard-300",
-                          )}
-                        >
-                          {s.participantName}
+                    ))}
+                    {result.lines.map((s) => (
+                      <Badge
+                        key={s.key}
+                        variant="secondary"
+                        className={cn(
+                          "gap-1 font-normal",
+                          s.won &&
+                            "bg-mustard-50 text-mustard-700 dark:bg-mustard-300/15 dark:text-mustard-300",
+                        )}
+                      >
+                        {s.name}
+                        {s.score != null ? (
                           <span className="font-semibold">{s.score}</span>
-                        </Badge>
-                      );
-                    })}
+                        ) : null}
+                      </Badge>
+                    ))}
                   </div>
                 ) : null}
 
@@ -289,4 +291,38 @@ export function GamePlayHistory({
       )}
     </section>
   );
+}
+
+type ResultLine = { key: string; name: string; score: number | null; won: boolean };
+
+/**
+ * Gagnants et feuille de score d'une partie. Une partie de soirée se lit
+ * dans sa session (NightGame) ; une partie notée hors soirée, dans ses
+ * PlayScore. Les deux s'affichent de la même façon.
+ *
+ * Dans `lines`, un joueur sans score n'apparaît que s'il n'a pas gagné :
+ * en coopératif, les gagnants ont déjà leur trophée, inutile de les
+ * répéter.
+ */
+function playResult(
+  play: PlayEntry,
+  session: GamePlaySession | null | undefined,
+): { winners: string[]; lines: ResultLine[] } {
+  if (session) {
+    return {
+      winners: session.winner ? [session.winner.name] : [],
+      lines: session.playerScores.map((s) => ({
+        key: s.participantId,
+        name: s.participantName,
+        score: s.score,
+        won: session.winner?.id === s.participantId,
+      })),
+    };
+  }
+  return {
+    winners: play.scores.filter((s) => s.won).map((s) => s.name),
+    lines: play.scores
+      .filter((s) => s.score != null || !s.won)
+      .map((s) => ({ key: s.playerId, name: s.name, score: s.score, won: s.won })),
+  };
 }

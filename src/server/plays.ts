@@ -18,7 +18,30 @@ export type PlayEntry = {
   /** Non-null si la partie provient d'une soirée (titre pour l'affichage). */
   nightId: string | null;
   nightTitle: string | null;
+  /**
+   * La feuille de score : qui a joué, son score (null en coopératif ou
+   * non saisi) et qui a gagné. Vainqueurs d'abord, puis meilleur score.
+   */
+  scores: PlayEntryScore[];
 };
+
+export type PlayEntryScore = {
+  playerId: string;
+  name: string;
+  score: number | null;
+  won: boolean;
+};
+
+/** Vainqueurs d'abord, puis meilleur score (sans score en dernier), puis nom. */
+function byResult(a: PlayEntryScore, b: PlayEntryScore): number {
+  if (a.won !== b.won) return a.won ? -1 : 1;
+  if (a.score !== b.score) {
+    if (a.score == null) return 1;
+    if (b.score == null) return -1;
+    return b.score - a.score;
+  }
+  return a.name.localeCompare(b.name, "fr");
+}
 
 /** Journal des parties d'un jeu, la plus récente d'abord. */
 export async function listPlays(gameId: string): Promise<PlayEntry[]> {
@@ -32,6 +55,14 @@ export async function listPlays(gameId: string): Promise<PlayEntry[]> {
       context: true,
       nightId: true,
       night: { select: { title: true } },
+      scores: {
+        select: {
+          playerId: true,
+          score: true,
+          won: true,
+          player: { select: { name: true } },
+        },
+      },
     },
   });
   return rows.map((r) => ({
@@ -41,6 +72,14 @@ export async function listPlays(gameId: string): Promise<PlayEntry[]> {
     context: r.context,
     nightId: r.nightId,
     nightTitle: r.night?.title ?? null,
+    scores: r.scores
+      .map((s) => ({
+        playerId: s.playerId,
+        name: s.player.name,
+        score: s.score,
+        won: s.won,
+      }))
+      .sort(byResult),
   }));
 }
 

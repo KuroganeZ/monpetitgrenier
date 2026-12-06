@@ -6,12 +6,20 @@
 // Un bloc qui ne s'applique pas à la partie décrite dans la barre de
 // contexte (format v2 : bloc.joueurs, bloc.modes) reste affiché, atténué,
 // avec un badge qui dit pourquoi : on ne cache jamais une règle.
+//
+// Sans rien changer au JSON, l'affichage met en forme ce qu'il reconnaît :
+//   - des paragraphes qui s'ouvrent sur « **Terme** : » ou « **Terme.** »
+//     forment une liste « terme → explication » ;
+//   - « **Conseil** : … » ou « **Astuce** : … » devient un encadré vert ;
+//   - sur une fiche, la couleur de sa catégorie (`accent`) colore les
+//     numéros d'étapes et les termes.
 
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, GitFork, Lightbulb } from "lucide-react";
-import { parseInline } from "@/lib/rules-guide/inline";
+import { isTipTerm, parseInline, splitLead } from "@/lib/rules-guide/inline";
 import { blockMismatch, mismatchLabel, type GuideContext } from "@/lib/rules-guide/context";
 import type { GuideBlock } from "@/lib/validation/rules-guide";
+import { cn } from "@/lib/utils";
 import { ficheHref, type GuideLinks } from "./guide-links";
 
 export function GuideText({ text, links }: { text: string; links: GuideLinks }) {
@@ -35,21 +43,63 @@ export function GuideText({ text, links }: { text: string; links: GuideLinks }) 
   );
 }
 
+/** La couleur d'une catégorie (fond et texte lisible dessus). */
+export type GuideAccent = { bg: string; fg: string };
+
+/** Un paragraphe « **Terme** : explication » reconnu dans les blocs. */
+type TermLine = { term: string; rest: string };
+
+/**
+ * Ce qu'on affiche, dans l'ordre : un bloc tel quel, une suite de lignes
+ * « terme → explication » (paragraphes consécutifs), ou un conseil.
+ */
+type Item =
+  | { kind: "block"; block: GuideBlock; reasons: string[] }
+  | { kind: "terms"; lines: TermLine[] }
+  | { kind: "tip"; line: TermLine };
+
+function toItems(blocks: GuideBlock[], context?: GuideContext): Item[] {
+  const items: Item[] = [];
+  for (const block of blocks) {
+    const reasons = context ? blockMismatch(block, context) : [];
+    const lead = block.t === "p" && reasons.length === 0 ? splitLead(block.x) : null;
+    if (!lead) {
+      items.push({ kind: "block", block, reasons });
+      continue;
+    }
+    if (isTipTerm(lead.term)) {
+      items.push({ kind: "tip", line: lead });
+      continue;
+    }
+    const last = items[items.length - 1];
+    if (last?.kind === "terms") last.lines.push(lead);
+    else items.push({ kind: "terms", lines: [lead] });
+  }
+  return items;
+}
+
 export function GuideBlocks({
   blocks,
   links,
   context,
+  accent,
 }: {
   blocks: GuideBlock[];
   links: GuideLinks;
   /** La partie décrite dans la barre de contexte, s'il y en a une. */
   context?: GuideContext;
+  /** La couleur de la catégorie de la fiche, s'il y en a une. */
+  accent?: GuideAccent;
 }) {
   return (
     <div className="flex flex-col gap-3 text-[15px] leading-relaxed">
-      {blocks.map((b, i) => {
-        const reasons = context ? blockMismatch(b, context) : [];
-        if (reasons.length === 0) return <Block key={i} block={b} links={links} />;
+      {toItems(blocks, context).map((item, i) => {
+        if (item.kind === "terms") {
+          return <TermList key={i} lines={item.lines} links={links} accent={accent} />;
+        }
+        if (item.kind === "tip") return <TipNote key={i} line={item.line} links={links} />;
+        const { block: b, reasons } = item;
+        if (reasons.length === 0) return <Block key={i} block={b} links={links} accent={accent} />;
         return (
           <div key={i} className="flex flex-col gap-1.5">
             <OffContextBadge reasons={reasons} />
@@ -65,6 +115,61 @@ export function GuideBlocks({
   );
 }
 
+/**
+ * Des paragraphes « **Terme** : explication » : une carte, une ligne par
+ * terme, le terme en pastille à la couleur de la catégorie.
+ */
+function TermList({
+  lines,
+  links,
+  accent,
+}: {
+  lines: TermLine[];
+  links: GuideLinks;
+  accent?: GuideAccent;
+}) {
+  return (
+    <dl className="divide-y divide-border rounded-xl bg-card shadow-paper">
+      {lines.map((line, i) => (
+        <div key={i} className="flex flex-col gap-1 px-3 py-2.5">
+          <dt>
+            <span
+              className={cn(
+                "inline-block rounded-md px-2 py-0.5 text-sm font-bold",
+                !accent && "bg-mustard-100 text-mustard-900 dark:bg-mustard-900/50 dark:text-mustard-100",
+              )}
+              style={accent ? { backgroundColor: accent.bg, color: accent.fg } : undefined}
+            >
+              {line.term}
+            </span>
+          </dt>
+          <dd>
+            <GuideText text={line.rest} links={links} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** « **Conseil du livret** : … » : un encadré vert, le terme pour titre. */
+function TipNote({ line, links }: { line: TermLine; links: GuideLinks }) {
+  return (
+    <div
+      role="note"
+      className="rounded-lg border border-sapin-300 bg-sapin-50 px-3 py-2 text-sapin-950 dark:border-sapin-800 dark:bg-sapin-950 dark:text-sapin-100"
+    >
+      <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide uppercase text-sapin-800 dark:text-sapin-300">
+        <Lightbulb className="size-3.5" aria-hidden />
+        {line.term}
+      </p>
+      <p className="mt-1">
+        <GuideText text={line.rest} links={links} />
+      </p>
+    </div>
+  );
+}
+
 /** « Ne s'applique pas à 3 joueurs » : pourquoi un élément est atténué. */
 export function OffContextBadge({ reasons }: { reasons: string[] }) {
   return (
@@ -74,7 +179,15 @@ export function OffContextBadge({ reasons }: { reasons: string[] }) {
   );
 }
 
-function Block({ block, links }: { block: GuideBlock; links: GuideLinks }) {
+function Block({
+  block,
+  links,
+  accent,
+}: {
+  block: GuideBlock;
+  links: GuideLinks;
+  accent?: GuideAccent;
+}) {
   switch (block.t) {
     case "p":
       return (
@@ -99,7 +212,7 @@ function Block({ block, links }: { block: GuideBlock; links: GuideLinks }) {
         <ol className="flex flex-col gap-2">
           {block.x.map((item, i) => (
             <li key={i} className="flex gap-3 rounded-xl bg-card p-3 shadow-paper">
-              <StepBadge>{i + 1}</StepBadge>
+              <StepBadge accent={accent}>{i + 1}</StepBadge>
               <div className="min-w-0 pt-0.5">
                 <GuideText text={item} links={links} />
               </div>
@@ -112,7 +225,7 @@ function Block({ block, links }: { block: GuideBlock; links: GuideLinks }) {
         <ol className="flex flex-col gap-2">
           {block.x.map((step, i) => (
             <li key={i} className="flex gap-3 rounded-xl bg-card p-3 shadow-paper">
-              <StepBadge>{i + 1}</StepBadge>
+              <StepBadge accent={accent}>{i + 1}</StepBadge>
               <div className="min-w-0 pt-0.5">
                 <p className="font-bold">{step.k}</p>
                 <GuideText text={step.x} links={links} />
@@ -271,11 +384,15 @@ function DecisionTreeBlock({
   );
 }
 
-function StepBadge({ children }: { children: React.ReactNode }) {
+function StepBadge({ children, accent }: { children: React.ReactNode; accent?: GuideAccent }) {
   return (
     <span
       aria-hidden
-      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-mustard-100 font-heading text-base font-extrabold text-mustard-900 dark:bg-mustard-900/50 dark:text-mustard-100"
+      className={cn(
+        "flex size-8 shrink-0 items-center justify-center rounded-full font-heading text-base font-extrabold",
+        !accent && "bg-mustard-100 text-mustard-900 dark:bg-mustard-900/50 dark:text-mustard-100",
+      )}
+      style={accent ? { backgroundColor: accent.bg, color: accent.fg } : undefined}
     >
       {children}
     </span>

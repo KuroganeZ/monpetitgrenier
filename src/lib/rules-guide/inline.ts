@@ -37,6 +37,23 @@ export function parseInline(text: string): InlineSegment[] {
   return out;
 }
 
+/**
+ * Un paragraphe qui s'ouvre sur un terme en gras suivi de « : » ou « . »
+ * (« **Croissance.** Chaque tour… », « **Dogme** : … ») : le terme et la
+ * suite, pour l'afficher comme une ligne « terme → explication ». null
+ * sinon, ou si le terme est trop long pour en être un (60 caractères).
+ */
+export function splitLead(text: string): { term: string; rest: string } | null {
+  const m = /^\*\*([^*]{1,60}?)([.:])?\*\*\s*([.:])?\s+(\S[\s\S]*)$/.exec(text.trim());
+  if (!m || (!m[2] && !m[3])) return null;
+  return { term: m[1].trim(), rest: m[4] };
+}
+
+/** Un terme de tête qui annonce un conseil (« Conseil du livret », « Astuce »). */
+export function isTipTerm(term: string): boolean {
+  return /^(conseils?|astuces?)\b/i.test(term);
+}
+
 /** Texte brut (sans syntaxe), les liens remplacés par leur libellé. */
 export function plainText(
   text: string,

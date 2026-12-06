@@ -10,7 +10,7 @@
 // page appelante, avant de charger le jeu.
 
 import Link from "next/link";
-import { ArrowLeft, BookOpen, Puzzle } from "lucide-react";
+import { ArrowLeft, Puzzle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { GameDetailTabs } from "@/components/game/game-detail-tabs";
 import { CoverFlight } from "@/components/game/cover-flight";
@@ -20,10 +20,8 @@ import { GameStatsBand } from "@/components/game/game-stats-band";
 import { RuleVideoList, type RuleVideo } from "@/components/game/rule-videos";
 import { TagBadge } from "@/components/game/tag-badge";
 import { ExpandableText } from "@/components/shared/expandable-text";
-import { MarkdownContent } from "@/components/shared/markdown-content";
 import { RulebookLinks } from "@/components/rulebook/rulebook-links";
 import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
-import { HOUSE_RULES_ENABLED } from "@/lib/features";
 import { GUEST_TAB_KEYS, type GameTabKey } from "@/lib/game-detail-tabs";
 import type { GuestGame } from "@/server/games";
 
@@ -176,27 +174,14 @@ export function GuestGameView({
         {activeTab === "regles" ? (
           <>
             {/* Même ordre que la fiche du propriétaire (sans le bot, qui lui
-                est réservé) : le livret, le guide, (les règles maison,
-                masquées pour l'instant), la vidéo. */}
+                est réservé) : le livret, le guide, la vidéo. */}
             <RulebookLinks rulebooks={rulebooks} hrefFor={rulebookHref} prominent />
 
             <RulesGuideCard base={guideBase} />
 
-            {HOUSE_RULES_ENABLED && game.rules ? (
-              <section className="space-y-3">
-                <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-                  <BookOpen className="size-4" />
-                  Règles maison
-                </h2>
-                <div className="rounded-xl bg-card shadow-xs p-5">
-                  <MarkdownContent value={game.rules} />
-                </div>
-              </section>
-            ) : null}
-
             <RuleVideoList videos={videos} />
 
-            {!(HOUSE_RULES_ENABLED && game.rules) && videos.length === 0 && !guideBase && rulebooks.length === 0 ? (
+            {videos.length === 0 && !guideBase && rulebooks.length === 0 ? (
               <p className="rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm italic text-muted-foreground">
                 Pas encore de règles pour ce jeu.
               </p>

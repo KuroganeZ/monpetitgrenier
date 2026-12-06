@@ -5,7 +5,6 @@ import {
   botUsageLabel,
   buildQuestionText,
   extractAnswer,
-  houseRuleFromAnswer,
   linkCitations,
   parseTextModels,
   pickBotVideo,
@@ -18,7 +17,6 @@ describe("buildQuestionText", () => {
   const base = {
     gameName: "Root",
     rulebookTitles: ["Règles", "Extension Rivière"],
-    houseRules: null,
     history: [],
     question: "  Combien de cartes en main ?  ",
   };
@@ -27,7 +25,7 @@ describe("buildQuestionText", () => {
     const text = buildQuestionText(base);
     expect(text).toContain("Jeu : Root");
     expect(text).toContain("1. Règles ; 2. Extension Rivière");
-    expect(text).toContain("Règles maison :\n(aucune)");
+    expect(text).not.toContain("Règles maison");
     expect(text.endsWith("Question du joueur :\nCombien de cartes en main ?")).toBe(true);
   });
 
@@ -37,16 +35,14 @@ describe("buildQuestionText", () => {
     expect(buildQuestionText(base)).not.toContain("La partie");
   });
 
-  it("joint les règles maison et les échanges précédents", () => {
+  it("joint les échanges précédents", () => {
     const text = buildQuestionText({
       ...base,
-      houseRules: "On pioche 4 cartes.",
       history: [
         { role: "user", text: "Qui commence ?" },
         { role: "bot", text: "Le plus jeune (livret, p. 3)." },
       ],
     });
-    expect(text).toContain("Règles maison :\nOn pioche 4 cartes.");
     expect(text).toContain("Joueur : Qui commence ?\nArbitre : Le plus jeune (livret, p. 3).");
   });
 
@@ -198,14 +194,6 @@ describe("linkCitations", () => {
     const text = "Un tour (voir plus bas) dure 2:30 environ. (règle maison) (aide de jeu)";
     expect(linkCitations(text, { ...one, videoUrl: "https://y/watch?v=a" })).toBe(text);
     expect(linkCitations("(livret, p. 12)", { rulebooks: [], videoUrl: null })).toBe("(livret, p. 12)");
-  });
-});
-
-describe("houseRuleFromAnswer", () => {
-  it("met la question en gras au-dessus de la réponse", () => {
-    expect(houseRuleFromAnswer(" Qui commence ? ", "Le plus jeune.\n")).toBe(
-      "**Qui commence ?**\n\nLe plus jeune.",
-    );
   });
 });
 

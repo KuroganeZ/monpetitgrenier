@@ -1,6 +1,6 @@
 // Le bot de règles côté serveur : pose une question sur un jeu à Google
 // Gemini (API Interactions, quota gratuit) en deux lectures — d'abord ses
-// écrits en texte (règles maison, extraits du guide), puis, s'ils ne
+// écrits en texte (extraits du guide), puis, s'ils ne
 // suffisent pas, ses livrets PDF (et au besoin sa vidéo de règles YouTube),
 // et rend la réponse. SEUL module qui parle au fournisseur : pour en changer, c'est
 // ce fichier qu'on réécrit (l'écran et lib/rules-bot.ts ne bougent pas).
@@ -79,8 +79,8 @@ function apiKey(): string | null {
 
 /**
  * freellmapi (ou tout serveur au format OpenAI), hébergé à côté de l'app :
- * s'il est réglé, c'est lui qui répond d'après les écrits (guide, règles
- * maison) — le cas courant. Les livrets PDF et la vidéo
+ * s'il est réglé, c'est lui qui répond d'après les écrits (le guide) —
+ * le cas courant. Les livrets PDF et la vidéo
  * restent chez Gemini, qui seul sait les lire.
  *   RULES_BOT_TEXT_URL   : son adresse, jusqu'à /v1 ;
  *   RULES_BOT_TEXT_KEY   : sa clé d'API unifiée ;
@@ -594,7 +594,7 @@ async function answerFromWritten(
 /**
  * Pose une question sur un jeu ; la réponse arrive au fil de l'eau.
  *   1. Sans vidéo demandée, Griotte lit d'abord les écrits du jeu en texte
- *      (règles maison, extraits utiles du guide des règles) :
+ *      (extraits utiles du guide des règles) :
  *      rapide, et léger pour le quota.
  *   2. S'ils ne suffisent pas, ou si la vidéo est demandée : ses livrets
  *      (et ceux de ses extensions), et sa vidéo de règles si `withVideo`,
@@ -630,7 +630,7 @@ export async function askRulesBot(input: {
 
   const game = await db.game.findUnique({
     where: { id: input.gameId },
-    select: { name: true, rules: true },
+    select: { name: true },
   });
   if (!game) return { ok: false, error: "Jeu introuvable." };
 
@@ -658,7 +658,7 @@ export async function askRulesBot(input: {
       // Pas de fiche trouvée : le guide en bref, pour savoir au moins ce
       // qu'il couvre (et ne pas filer au livret pour une question vague).
       const overview = stored && !guide ? guideOverview(stored.guide) : null;
-      if (guide || overview || game.rules?.trim()) {
+      if (guide || overview) {
         const request = {
           key: key ?? "",
           system: writtenOnly ? BOT_WRITTEN_ONLY_INSTRUCTION : BOT_WRITTEN_INSTRUCTION,
@@ -666,7 +666,6 @@ export async function askRulesBot(input: {
           text: buildQuestionText({
             gameName: game.name,
             rulebookTitles: [],
-            houseRules: game.rules,
             guide,
             overview,
             history: input.history,
@@ -703,7 +702,6 @@ export async function askRulesBot(input: {
         gameName: game.name,
         rulebookTitles: sources.rulebookTitles,
         videoTitle: sources.videoTitle,
-        houseRules: game.rules,
         history: input.history,
         question: input.question,
         partie,

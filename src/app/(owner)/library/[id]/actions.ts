@@ -5,7 +5,6 @@
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import {
-  appendHouseRule,
   deleteGame,
   getGameById,
   linkExtensionToGame,
@@ -36,8 +35,6 @@ import {
   returnLoanSchema,
 } from "@/lib/validation/loan";
 import { logger } from "@/lib/logger";
-import { keepBotAnswerSchema, type KeepBotAnswer } from "@/lib/validation/rules-bot";
-import { houseRuleFromAnswer } from "@/lib/rules-bot";
 import {
   gameVideoIdSchema,
   gameVideoSchema,
@@ -434,28 +431,5 @@ export async function removeGameVideoAction(
   } catch (err) {
     logger.error("removeGameVideoAction", { err });
     return { ok: false, error: "La vidéo n'a pas pu être retirée." };
-  }
-}
-
-/**
- * Garde une réponse du bot de règles, à la fin des règles maison. La question au bot elle-même passe par la
- * route /library/[id]/bot, qui renvoie la réponse au fil de l'eau.
- */
-export async function keepBotAnswerAction(
-  input: KeepBotAnswer,
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const session = await auth();
-  if (!session?.user?.id) return { ok: false, error: "Non authentifié" };
-
-  const parsed = keepBotAnswerSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Réponse invalide." };
-  const { gameId, question, answer } = parsed.data;
-  try {
-    const result = await appendHouseRule(gameId, houseRuleFromAnswer(question, answer));
-    if (result.ok) revalidatePath(`/library/${gameId}`);
-    return result;
-  } catch (err) {
-    logger.error("keepBotAnswerAction", { err });
-    return { ok: false, error: "Enregistrement impossible. Réessaie." };
   }
 }

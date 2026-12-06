@@ -54,7 +54,6 @@ function makeGame(overrides: Partial<GameWithNote> = {}): GameWithNote {
     complexity: 2.5,
     minAge: null,
     description: null,
-    rules: null,
     imageUrl: null,
     publisher: null,
     designer: null,

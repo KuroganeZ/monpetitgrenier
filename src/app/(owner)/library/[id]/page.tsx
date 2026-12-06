@@ -40,7 +40,6 @@ import { RulesBot } from "@/components/game/rules-bot";
 import { getBotUsage, isRulesBotConfigured } from "@/server/rules-bot";
 import { pickBotVideo } from "@/lib/rules-bot";
 import {
-  keepBotAnswerAction,
   addGameVideoAction,
   removeGameVideoAction,
   bringGameBackAction,
@@ -254,7 +253,6 @@ export default async function LibraryGameDetailPage({
               hasGuide={rulesGuide !== null}
               addRulebookHref={rulebooksHref}
               usage={getBotUsage()}
-              keepAction={keepBotAnswerAction}
             />
           ) : null
         }

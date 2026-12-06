@@ -29,13 +29,3 @@ export const rulesBotQuestionSchema = z.object({
 });
 
 export type RulesBotQuestion = z.infer<typeof rulesBotQuestionSchema>;
-
-/** Garder une réponse du bot : dans les règles maison. */
-export const keepBotAnswerSchema = z.object({
-  gameId: z.string().min(1),
-  question: z.string().trim().min(2).max(BOT_MAX_QUESTION),
-  answer: z.string().trim().min(1).max(6000),
-  where: z.enum(["rules"]),
-});
-
-export type KeepBotAnswer = z.infer<typeof keepBotAnswerSchema>;

@@ -51,7 +51,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { MarkdownContent } from "@/components/shared/markdown-content";
 import { Mascot } from "@/components/shared/mascot";
 import { ComplexityDots } from "@/components/game/complexity-dots";
 import { StatCard } from "@/components/game/stat-card";
@@ -552,18 +551,6 @@ export function ProposedGameCard({
               Aucune description disponible.
             </p>
           )}
-
-          {/* Règles (markdown) — affichées seulement si renseignées par
-              l'owner. Dialog scrollable, donc pas de troncature. */}
-          {game.rules ? (
-            <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
-              <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                <BookOpen className="size-3.5" />
-                Règles
-              </p>
-              <MarkdownContent value={game.rules} />
-            </div>
-          ) : null}
 
           {/* CTA vote en footer, même bouton qu'en bas de card pour
               cohérence visuelle et tactile. */}

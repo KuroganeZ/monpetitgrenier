@@ -19,9 +19,6 @@ export const gameFormSchema = z
     name: z.string().trim().min(1, "Le nom est requis").max(120, "Trop long"),
     // Les descriptions BGG peuvent être longues (2k-5k chars typiques).
     description: z.string().trim().max(10000, "Trop long"),
-    // Règles libres au format Markdown léger. 20000 chars laissent la place
-    // pour une explication complète + variantes.
-    rules: z.string().trim().max(20000, "Trop long"),
 
     minPlayers: z
       .number({ message: "Requis" })
@@ -123,7 +120,6 @@ export const bggUsernameSchema = z
 export const defaultGameFormValues: GameFormValues = {
   name: "",
   description: "",
-  rules: "",
   minPlayers: 2,
   maxPlayers: 4,
   durationMin: null,
@@ -205,7 +201,6 @@ export function normalizeForDb(input: GameFormValues) {
   return {
     name: input.name,
     description: input.description || null,
-    rules: input.rules || null,
     minPlayers: input.minPlayers,
     maxPlayers: input.maxPlayers,
     durationMin: input.durationMin,

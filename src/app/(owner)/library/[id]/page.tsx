@@ -1,9 +1,6 @@
-// Fiche détaillée d'un jeu de la BIBLIOTHÈQUE (collection).
-//
-// Si le jeu est marqué wishlist, on redirige vers /wishlist/[id] :
-// une fiche par jeu, à l'URL canonique correspondant à son statut.
+// Fiche détaillée d'un jeu de la collection.
 
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { GameDetailView } from "@/components/game/game-detail-view";
 import { getRulesGuide } from "@/server/rules-guide";
 import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
@@ -55,7 +52,6 @@ import {
   linkExtensionAction,
   logPlayAction,
   returnLoanAction,
-  toggleWishlistAction,
   unlinkExtensionAction,
 } from "./actions";
 import type { Metadata } from "next";
@@ -87,9 +83,6 @@ export default async function LibraryGameDetailPage({
   const pathname = `/library/${id}`;
   const game = await getGameById(id);
   if (!game) notFound();
-
-  // Redirect cross-section : un jeu wishlist n'a pas sa place ici.
-  if (game.wishlist) redirect(`/wishlist/${id}`);
 
   // La liste des jeux candidats pour la liaison d'extension dépend du
   // statut du jeu courant (extension ou jeu de base potentiel).
@@ -167,7 +160,6 @@ export default async function LibraryGameDetailPage({
         backLabel="Retour à la ludothèque"
         deleteAction={deleteGameAction}
         redirectAfterDelete="/"
-        toggleWishlistAction={toggleWishlistAction}
         linkableGames={linkableGames}
         linkExtensionAction={linkExtensionAction}
         unlinkExtensionAction={unlinkExtensionAction}
@@ -205,7 +197,7 @@ export default async function LibraryGameDetailPage({
             <PartGameDialog
               gameId={game.id}
               gameName={game.name}
-              hasExtensions={game.extensions.some((e) => !e.wishlist)}
+              hasExtensions={game.extensions.length > 0}
               action={partGameAction}
             />
           )

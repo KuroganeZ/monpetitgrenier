@@ -25,7 +25,6 @@ const badgeVariants = cva(
         // porte pas l'information.
         owned:
           "rounded-sm bg-sapin-100 font-semibold text-sapin-800 dark:bg-sapin-300/15 dark:text-sapin-200",
-        wish: "rounded-sm bg-prune-100 font-semibold text-prune-800 dark:bg-prune-300/15 dark:text-prune-200",
         lent: "rounded-sm bg-ardoise-100 font-semibold text-ardoise-800 dark:bg-ardoise-300/15 dark:text-ardoise-200",
         extension:
           "rounded-sm bg-secondary font-semibold text-secondary-foreground",

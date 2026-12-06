@@ -7,7 +7,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { findOrCreatePlayer } from "@/server/players";
 
-/** Le jeu n'existe pas, ou n'est pas sur l'étagère (en wishlist). */
+/** Le jeu n'existe pas, ou n'est plus sur l'étagère (parti). */
 export class GameNotLendableError extends Error {
   constructor() {
     super("Seuls les jeux de ta collection peuvent être prêtés.");
@@ -36,9 +36,9 @@ export async function lendGame(input: {
 }): Promise<{ id: string }> {
   const game = await db.game.findUnique({
     where: { id: input.gameId },
-    select: { wishlist: true, partedAt: true },
+    select: { partedAt: true },
   });
-  if (!game || game.wishlist || game.partedAt) throw new GameNotLendableError();
+  if (!game || game.partedAt) throw new GameNotLendableError();
 
   const player = await findOrCreatePlayer(input.borrowerName);
   try {
@@ -87,7 +87,6 @@ const ACTIVE_LOAN_SELECT = {
     select: {
       id: true,
       name: true,
-      wishlist: true,
       imageUrl: true,
       thumbnailUrl: true,
     },

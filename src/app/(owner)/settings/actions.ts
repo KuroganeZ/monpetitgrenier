@@ -26,7 +26,6 @@ import {
 import { BggAuthError, getGameDetailsBatch } from "@/lib/bgg";
 import { logger } from "@/lib/logger";
 import { disableLibraryShare, renewLibraryShareCode } from "@/server/library-share";
-import { disableGiftList, renewGiftListCode } from "@/server/gift-list";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -76,7 +75,6 @@ export async function createGameTypeAction(
     });
     revalidatePath("/settings");
     revalidatePath("/");
-    revalidatePath("/wishlist");
     return { ok: true };
   } catch (err) {
     logger.error("createGameTypeAction", { err });
@@ -119,7 +117,6 @@ export async function updateGameTypeAction(
     });
     revalidatePath("/settings");
     revalidatePath("/");
-    revalidatePath("/wishlist");
     return { ok: true };
   } catch (err) {
     logger.error("updateGameTypeAction", { err });
@@ -137,7 +134,6 @@ export async function deleteGameTypeAction(
     await deleteGameType(id);
     revalidatePath("/settings");
     revalidatePath("/");
-    revalidatePath("/wishlist");
     return { ok: true };
   } catch (err) {
     logger.error("deleteGameTypeAction", { err });
@@ -160,7 +156,6 @@ export async function seedDefaultGameTypesAction(): Promise<
     const { count } = await seedDefaultGameTypes();
     revalidatePath("/settings");
     revalidatePath("/");
-    revalidatePath("/wishlist");
     return { ok: true, count };
   } catch (err) {
     logger.error("seedDefaultGameTypesAction", { err });
@@ -292,38 +287,5 @@ export async function disableLibraryShareAction(): Promise<ActionResult> {
   } catch (err) {
     logger.error("disableLibraryShareAction", { err });
     return { ok: false, error: "Le partage n'a pas pu être coupé." };
-  }
-}
-
-/**
- * Ouvre la liste de cadeaux, ou renouvelle son lien. Les réservations des
- * proches restent (cf. server/gift-list.ts).
- */
-export async function renewGiftListAction(): Promise<
-  { ok: true; shareCode: string } | { ok: false; error: string }
-> {
-  const ctx = await requireAuth();
-  if (!ctx.ok) return ctx;
-  try {
-    const shareCode = await renewGiftListCode(ctx.userId);
-    revalidatePath("/settings");
-    return { ok: true, shareCode };
-  } catch (err) {
-    logger.error("renewGiftListAction", { err });
-    return { ok: false, error: "Le lien n'a pas pu être créé." };
-  }
-}
-
-/** Coupe le lien de la liste de cadeaux. */
-export async function disableGiftListAction(): Promise<ActionResult> {
-  const ctx = await requireAuth();
-  if (!ctx.ok) return ctx;
-  try {
-    await disableGiftList(ctx.userId);
-    revalidatePath("/settings");
-    return { ok: true };
-  } catch (err) {
-    logger.error("disableGiftListAction", { err });
-    return { ok: false, error: "La liste n'a pas pu être coupée." };
   }
 }

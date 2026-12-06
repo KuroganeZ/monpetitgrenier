@@ -24,7 +24,7 @@ export async function loadOwnerGuide(
   if (!game) notFound();
 
   const stored = await getRulesGuide(id);
-  const ficheHref = game.wishlist ? `/wishlist/${id}` : `/library/${id}?onglet=regles`;
+  const ficheHref = `/library/${id}?onglet=regles`;
   if (!stored) {
     return {
       missing: (
@@ -73,9 +73,9 @@ export async function loadOwnerGuide(
       liveGameId: id,
       // Le propriétaire a l'app installée : tout le guide pour la table.
       keepOffline: true,
-      // Griotte vit dans l'onglet Règles de la fiche (pas en wishlist).
+      // Griotte vit dans l'onglet Règles de la fiche.
       botHref:
-        isRulesBotConfigured() && !game.wishlist
+        isRulesBotConfigured()
           ? `/library/${id}?onglet=regles#bot-regles`
           : undefined,
     },

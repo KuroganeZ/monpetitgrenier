@@ -6,10 +6,6 @@
 //   2. un lien discret vers la saisie manuelle (/library/new/manual) ;
 //   3. l'import de toute une collection BGG, replié en bas de page.
 //
-// Quand on arrive avec ?wishlist=1 (par exemple depuis /wishlist),
-// l'ajout cible la wishlist : titre adapté, BggSearch en mode wishlist,
-// lien vers le formulaire manuel qui propage le flag.
-//
 // ?extensionOf=<id> (action « Ajouter une extension » du message qui suit
 // un ajout) : le prochain jeu sera lié à ce jeu de base. Le paramètre
 // suit jusqu'à l'étape « Vérifie » ou la saisie à la main.
@@ -37,34 +33,25 @@ type Props = {
 
 export default async function NewGamePage({ searchParams }: Props) {
   const sp = await searchParams;
-  const wishlist = sp.wishlist === "1";
   const collectionOpen = sp.collection === "1";
   const parent =
     typeof sp.extensionOf === "string"
       ? await findExtensionParent(sp.extensionOf)
       : null;
-  const backHref = wishlist ? "/?status=wishlist" : "/";
-  const backLabel = wishlist
-    ? "Retour à la wishlist"
-    : "Retour à la ludothèque";
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
       <Link
-        href={backHref}
+        href="/"
         className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
-        {backLabel}
+        Retour à la ludothèque
       </Link>
 
       <div>
         <h1 className="text-title">
-          {parent
-            ? "Ajouter une extension"
-            : wishlist
-              ? "Ajouter une envie"
-              : "Ajouter un jeu"}
+          {parent ? "Ajouter une extension" : "Ajouter un jeu"}
         </h1>
         <p className="mt-1 text-muted-foreground">
           {parent ? "Cherche-la" : "Cherche-le"} sur BoardGameGeek : sa fiche
@@ -75,12 +62,11 @@ export default async function NewGamePage({ searchParams }: Props) {
       {parent ? (
         <ExtensionOfBanner
           parentName={parent.name}
-          cancelHref={addGameHref("/library/new", { wishlist })}
+          cancelHref={addGameHref("/library/new", {})}
         />
       ) : null}
 
       <BggSearch
-        addToWishlist={wishlist}
         extensionOf={parent?.id ?? null}
         // Venu pour importer sa collection : pas de focus (ni de clavier
         // sur téléphone) sur la recherche, tout en haut.
@@ -91,7 +77,6 @@ export default async function NewGamePage({ searchParams }: Props) {
         Introuvable sur BGG ?{" "}
         <Link
           href={addGameHref("/library/new/manual", {
-            wishlist,
             extensionOf: parent?.id,
           })}
           className="inline-flex items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline"
@@ -116,7 +101,7 @@ export default async function NewGamePage({ searchParams }: Props) {
                 Importer toute ma collection BGG
               </span>
               <span className="block text-xs text-muted-foreground">
-                Tes jeux possédés et ta wishlist, d&apos;un coup.
+                Tous tes jeux possédés, d&apos;un coup.
               </span>
             </span>
             <ChevronDown className="size-4 shrink-0 text-muted-foreground transition group-open:rotate-180" />

@@ -16,7 +16,7 @@ export function plural(n: number, word: string): string {
  * qui a été laissé de côté (la raison est la même pour tous ; chaque
  * phrase reçoit le nombre pour s'accorder).
  *
- *   « 12 jeux marqués déjà joués · 2 jeux laissés de côté (en wishlist) »
+ *   « 3 jeux rangés · 2 jeux laissés de côté »
  */
 export function describeBulkResult(
   result: { updated: number; skipped: number },

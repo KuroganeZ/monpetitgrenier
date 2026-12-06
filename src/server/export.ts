@@ -5,7 +5,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import type { ExportGame } from "@/lib/collection-export";
 
-/** Tous les jeux, collection et envies, par ordre alphabétique. */
+/** Tous les jeux, collection et partis, par ordre alphabétique. */
 export async function listGamesForExport(): Promise<ExportGame[]> {
   const games = await db.game.findMany({
     orderBy: { name: "asc" },
@@ -17,7 +17,6 @@ export async function listGamesForExport(): Promise<ExportGame[]> {
           rating: true,
           comment: true,
           priceCents: true,
-          wishPriority: true,
         },
       },
       // La plus récente seulement : sa date suffit.
@@ -28,7 +27,6 @@ export async function listGamesForExport(): Promise<ExportGame[]> {
 
   return games.map((g) => ({
     name: g.name,
-    wishlist: g.wishlist,
     parentName: g.parentGame?.name ?? null,
     minPlayers: g.minPlayers,
     maxPlayers: g.maxPlayers,
@@ -44,7 +42,6 @@ export async function listGamesForExport(): Promise<ExportGame[]> {
     tags: [...new Set(g.types.map((t) => t.name))],
     storageLocation: g.storageLocation,
     priceCents: g.personalNote?.priceCents ?? null,
-    wishPriority: g.personalNote?.wishPriority ?? null,
     playCount: g._count.plays,
     lastPlayedAt: g.plays[0]?.playedAt ?? null,
     playedBefore: g.playedBefore,

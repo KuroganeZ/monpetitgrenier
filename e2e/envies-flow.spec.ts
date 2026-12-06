@@ -55,7 +55,7 @@ test("une envie se pose, compte juste, puis se retire", async ({ page }) => {
   await expect(page.getByText("Aucun jeu ne correspond")).toBeVisible();
 
   // Un second toucher retire l'envie et rend toute la ludothèque.
-  await page.goto("/?players=2&status=owned&hideExt=1");
+  await page.goto("/?players=2&hideExt=1");
   await envies.getByRole("link", { name: /À 2/ }).click();
   await page.waitForURL((u) => !u.searchParams.has("players"));
   expect(new URL(page.url()).searchParams.has("status")).toBe(false);

@@ -59,7 +59,7 @@ const TONE_ICON: Record<Insight["tone"], string> = {
 
 export default async function BilanPage() {
   const [games, stats, playDates] = await Promise.all([
-    listGames({ wishlist: false }),
+    listGames(),
     getPlayAggregates(),
     listPlayDates(),
   ]);

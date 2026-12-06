@@ -35,9 +35,9 @@ const ITEMS: Item[] = [
     // « Ludothèque », en capitales, débordait de sa colonne au téléphone.
     label: "Jeux",
     icon: Library,
-    // Les fiches de jeu et la wishlist font partie de la
-    // ludothèque : l'onglet reste allumé quand on y descend.
-    match: ["/library", "/wishlist"],
+    // Les fiches de jeu font partie de la ludothèque : l'onglet reste
+    // allumé quand on y descend.
+    match: ["/library"],
   },
   { href: "/nights", label: "Soirées", icon: PartyPopper },
   {

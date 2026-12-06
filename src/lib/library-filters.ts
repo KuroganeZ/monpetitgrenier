@@ -1,4 +1,4 @@
-// Types et logique de filtrage partagés entre /library et /wishlist.
+// Types et logique de filtrage de la ludothèque.
 //
 // Pourquoi factoriser ?
 //   Les deux pages servent la même UX (recherche, tags, joueurs, etc.)
@@ -50,7 +50,7 @@ export type PlayStatsByGame = Map<
   { playCount: number; lastPlayedAt: Date }
 >;
 
-/** Valeurs des filtres + état d'affichage de la bibliothèque/wishlist. */
+/** Valeurs des filtres + état d'affichage de la bibliothèque. */
 export type LibraryFilterValues = {
   /** Recherche texte (nom, description, éditeur, designer, rangement). */
   q: string;
@@ -93,11 +93,6 @@ export type LibraryFilterValues = {
   sort: LibrarySort;
   /** Le même tri, à l'envers (second clic sur une colonne). */
   reverse: boolean;
-  /**
-   * "all" (défaut), "owned" (en collection), "wishlist" (souhaité).
-   * Piloté par le segment Tout / Collection / Wishlist de /library.
-   */
-  status: "all" | "owned" | "wishlist";
 };
 
 /** Lit un nombre depuis searchParams, retourne null si invalide ou absent. */
@@ -131,12 +126,6 @@ function readSortParam(v: string | string[] | undefined): LibrarySort {
     : DEFAULT_LIBRARY_SORT;
 }
 
-function readStatusParam(
-  v: string | string[] | undefined,
-): "all" | "owned" | "wishlist" {
-  return v === "owned" || v === "wishlist" ? v : "all";
-}
-
 function readViewParam(v: string | string[] | undefined): "grid" | "table" {
   // Les couvertures par défaut : on reconnaît les boîtes d'un coup d'œil.
   // Le tableau (tri par colonne, plus de jeux à la fois) reste à un toucher.
@@ -164,7 +153,6 @@ export function parseLibraryFilters(
     view: readViewParam(sp.view),
     sort: readSortParam(sp.sort),
     reverse: sp.ordre === "inverse",
-    status: readStatusParam(sp.status),
   };
 }
 
@@ -180,7 +168,6 @@ export type FilterableGame = {
   designer?: string | null;
   /** Lieu de rangement : chercher « salon » trouve ce qui y est rangé. */
   storageLocation?: string | null;
-  wishlist: boolean;
   minPlayers: number;
   maxPlayers: number;
   durationMin: number | null;
@@ -210,12 +197,6 @@ export function applyLibraryFilters<G extends FilterableGame>(
   f: LibraryFilterValues,
 ): G[] {
   return games.filter((g) => {
-    // Collection ou wishlist. Le segment écrivait bien ?status= dans
-    // l'URL, mais personne ne le lisait : les trois onglets donnaient la
-    // même liste, et « Ma wishlist » depuis le menu affichait tout.
-    if (f.status === "owned" && g.wishlist) return false;
-    if (f.status === "wishlist" && !g.wishlist) return false;
-
     // Recherche texte sur les champs textuels concaténés. Sensible aux
     // accents (toLowerCase suffit, on ne normalise pas — coût marginal
     // pour gain marginal sur une biblio FR de jeux étiquetés "à la main").
@@ -427,7 +408,7 @@ export function hasActiveFilters(f: LibraryFilterValues): boolean {
 
 /**
  * Les filtres réglés dans le panneau, remis à zéro : il ne reste que la
- * recherche, le segment Tout / Collection / Wishlist et la complexité
+ * recherche et la complexité
  * minimale (que le panneau ne règle pas). Les jeux qui passent ce premier
  * tri sont ceux que le panneau compte.
  */
@@ -459,7 +440,6 @@ export type FilterFacet = Omit<
 export function toFilterFacets(games: FilterableGame[]): FilterFacet[] {
   return games.map((g) => ({
     name: g.name,
-    wishlist: g.wishlist,
     minPlayers: g.minPlayers,
     maxPlayers: g.maxPlayers,
     durationMin: g.durationMin,
@@ -494,7 +474,6 @@ export function libraryHref(f: LibraryFilterValues): string {
   if (f.sort !== DEFAULT_LIBRARY_SORT) sp.set("sort", f.sort);
   if (f.reverse) sp.set("ordre", "inverse");
   if (f.view !== "grid") sp.set("view", f.view);
-  if (f.status !== "all") sp.set("status", f.status);
   const qs = sp.toString();
   return qs ? `/?${qs}` : "/";
 }

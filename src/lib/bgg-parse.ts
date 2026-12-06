@@ -46,11 +46,11 @@ export type BggSearchResult = {
   /** Nombre de notes BGG : notre mesure de popularité pour trier. */
   usersRated?: number | null;
   /**
-   * Le jeu est déjà dans le grenier (ou la wishlist). Rempli par la route
+   * Le jeu est déjà dans le grenier. Rempli par la route
    * /api/bgg/search à chaque requête, jamais mis en cache : la base change
    * plus vite que BGG.
    */
-  existing?: { id: string; wishlist: boolean } | null;
+  existing?: { id: string } | null;
 };
 
 export type BggGameDetails = {
@@ -87,7 +87,6 @@ export type BggCollectionItem = {
   bggId: number;
   name: string;
   owned: boolean;
-  wishlist: boolean;
 };
 
 const parser = new XMLParser({
@@ -471,7 +470,7 @@ export function parseDetailsXmlMany(xml: string): BggGameDetails[] {
  *   (pseudo inconnu — HTTP 200 quand même, quirk de l'API).
  * - Déduplique par bggId : une collection peut contenir plusieurs entrées
  *   pour le même jeu (une par collid, ex : deux exemplaires possédés) —
- *   les statuts owned/wishlist sont fusionnés par OU logique.
+ *   le statut owned est fusionné par OU logique.
  */
 export function parseCollectionXml(xml: string): BggCollectionItem[] {
   const parsed = parser.parse(xml) as {
@@ -493,14 +492,12 @@ export function parseCollectionXml(xml: string): BggCollectionItem[] {
 
     const status = (item.status ?? {}) as Record<string, unknown>;
     const owned = toNumberOrNull(status["@_own"]) === 1;
-    const wishlist = toNumberOrNull(status["@_wishlist"]) === 1;
 
     const existing = byId.get(bggId);
     if (existing) {
       existing.owned = existing.owned || owned;
-      existing.wishlist = existing.wishlist || wishlist;
     } else {
-      byId.set(bggId, { bggId, name, owned, wishlist });
+      byId.set(bggId, { bggId, name, owned });
     }
   }
   return [...byId.values()];

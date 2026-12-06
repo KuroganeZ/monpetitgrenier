@@ -178,8 +178,7 @@ export function ProposedGameCard({
   const knownNames = [...(optimisticKnown ? ["toi"] : []), ...othersWhoKnow];
 
   const duration = formatDuration(game.durationMin, game.durationMax);
-  // Seules les extensions possédées sont signalées (pas la wishlist).
-  const ownedExtensions = (game.extensions ?? []).filter((e) => !e.wishlist);
+  const ownedExtensions = (game.extensions ?? []);
 
   function handleToggle() {
     if (!canVote) {

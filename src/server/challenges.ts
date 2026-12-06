@@ -18,7 +18,6 @@ export async function getChallenges(now: Date): Promise<Challenge[]> {
   const [games, plays, nights] = await Promise.all([
     // Les jeux partis restent : leurs parties de l'année comptent.
     db.game.findMany({
-      where: { wishlist: false },
       select: {
         id: true,
         name: true,

@@ -11,7 +11,7 @@
 // Les extensions ne comptent pas comme des jeux à sortir (on ne joue pas
 // une extension seule), comme partout ailleurs dans l'app.
 
-/** Ce que les défis savent d'un jeu (wishlist exclue). */
+/** Ce que les défis savent d'un jeu. */
 export type ChallengeGame = {
   id: string;
   name: string;

@@ -75,7 +75,6 @@ describe("bggDetailsToFormValues", () => {
       complexity: 1.8,
       publisher: "Days of Wonder",
       typeIds: [],
-      wishlist: false,
     });
     expect(gameFormSchema.safeParse(values).success).toBe(true);
   });
@@ -111,7 +110,4 @@ describe("bggDetailsToFormValues", () => {
     expect(gameFormSchema.safeParse(values).success).toBe(true);
   });
 
-  it("classe en wishlist sur demande", () => {
-    expect(bggDetailsToFormValues(details, { wishlist: true }).wishlist).toBe(true);
-  });
 });

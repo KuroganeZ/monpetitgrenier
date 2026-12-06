@@ -35,7 +35,7 @@ export type RetroData = {
   nightCount: number;
   /** Jeux différents sortis au moins une fois. */
   distinctGames: number;
-  /** Jeux entrés dans la collection (hors wishlist et extensions). */
+  /** Jeux entrés dans la collection (hors extensions). */
   newGames: number;
   /** Les jeux les plus joués, du premier au dernier. */
   topGames: { name: string; cover: string | null; playCount: number }[];

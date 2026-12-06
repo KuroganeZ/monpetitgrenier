@@ -17,8 +17,7 @@
 // intertitres et une barre d'outils les repoussaient sous la ligne de
 // flottaison.
 //
-// Collection ET wishlist, segmentées par Tout / Collection / Wishlist
-// (?status=). Les filtres vivent dans l'URL (parseLibraryFilters) et
+// Les filtres vivent dans l'URL (parseLibraryFilters) et
 // s'appliquent côté serveur après chargement : moins de 200 jeux, inutile
 // de compliquer la requête Prisma.
 
@@ -26,7 +25,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { pageTitle } from "@/lib/page-title";
 import {
-  BookmarkPlus,
   Check,
   Download,
   Library,
@@ -98,7 +96,6 @@ import {
   setGamesPlayedBeforeAction,
   setGamesRatingAction,
   setGamesStorageAction,
-  setGamesWishlistAction,
   setTagOnGamesAction,
 } from "./selection-actions";
 import { getPlayAggregates, getTypicalPlayersCount } from "@/server/plays";
@@ -106,11 +103,7 @@ import { getRecommendationContext } from "@/server/recommendation-context";
 import { cn } from "@/lib/utils";
 import { AnimatedList } from "@/components/motion/animated-list";
 
-/** Le segment « Envies » (?status=wishlist) se distingue dans l'onglet. */
-export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
-  const { status } = parseLibraryFilters(await searchParams);
-  return { title: pageTitle(status === "wishlist" ? "Envies" : null, "Ma ludothèque") };
-}
+export const metadata: Metadata = { title: pageTitle(null, "Ma ludothèque") };
 
 /** Cartes du rayon « À ressortir ». */
 const SHELF_COUNT = 8;
@@ -177,7 +170,7 @@ export default async function LudothequePage({ searchParams }: Props) {
     sort: DEFAULT_LIBRARY_SORT,
   });
 
-  const owned = allGames.filter((g) => !g.wishlist);
+  const owned = allGames;
   let totalPlays = 0;
   for (const s of playStats.values()) totalPlays += s.playCount;
 
@@ -197,7 +190,7 @@ export default async function LudothequePage({ searchParams }: Props) {
   // Le jeu mis en avant, le billet et les rayons sont de la découverte :
   // ils s'effacent dès qu'on cherche ou qu'on filtre, pour laisser la
   // place aux résultats.
-  const discovery = !hasAnyFilter && filters.status === "all";
+  const discovery = !hasAnyFilter;
 
   // Ce qu'on peut sortir ce soir : les jeux de base, présents sur
   // l'étagère (un jeu prêté n'est pas là).
@@ -236,7 +229,6 @@ export default async function LudothequePage({ searchParams }: Props) {
     allGames.map((g) => ({
       id: g.id,
       name: g.name,
-      wishlist: g.wishlist,
       parentGameId: g.parentGameId,
     })),
   );
@@ -257,8 +249,7 @@ export default async function LudothequePage({ searchParams }: Props) {
       meta: [formatPlayersLong(g.minPlayers, g.maxPlayers), duration]
         .filter(Boolean)
         .join(" · "),
-      href: g.wishlist ? `/wishlist/${g.id}` : `/library/${g.id}`,
-      wishlist: g.wishlist,
+      href: `/library/${g.id}`,
       rating: g.personalNote?.rating ?? null,
     };
   }
@@ -330,7 +321,7 @@ export default async function LudothequePage({ searchParams }: Props) {
             )}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground tabular-nums">
-            {hasAnyFilter || filters.status !== "all"
+            {hasAnyFilter
               ? `${filtered.length} sur ${allGames.length} jeu${allGames.length > 1 ? "x" : ""}`
               : `${owned.length} jeu${owned.length > 1 ? "x" : ""} · ${totalPlays} partie${totalPlays > 1 ? "s" : ""}`}
           </p>
@@ -470,7 +461,6 @@ export default async function LudothequePage({ searchParams }: Props) {
                     href={libraryHref({
                       ...filters,
                       incomplete: true,
-                      status: "owned",
                       hideExtensions: true,
                     })}
                     className="font-medium underline underline-offset-2"
@@ -571,24 +561,6 @@ export default async function LudothequePage({ searchParams }: Props) {
                 </div>
               }
             />
-          ) : filtered.length === 0 &&
-            !hasAnyFilter &&
-            filters.status === "wishlist" ? (
-            <EmptyState
-              icon={BookmarkPlus}
-              mascot="loupe"
-              title="Ta wishlist est vide"
-              description="Note ici les jeux qui te font envie : ils resteront à part de ta collection, prêts à être offerts ou achetés."
-              action={
-                <Link
-                  href="/library/new?wishlist=1"
-                  className={buttonVariants()}
-                >
-                  <BookmarkPlus />
-                  Ajouter une envie
-                </Link>
-              }
-            />
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={SearchX}
@@ -679,7 +651,6 @@ export default async function LudothequePage({ searchParams }: Props) {
                   }
                   nextNight={quickNight}
                   setPlayedBeforeAction={setGamesPlayedBeforeAction}
-                  setWishlistAction={setGamesWishlistAction}
                   proposeAction={proposeGamesAction}
                   tags={allTypes}
                   places={[
@@ -768,7 +739,7 @@ export default async function LudothequePage({ searchParams }: Props) {
                                   key={g.id}
                                   game={g}
                                   playCount={playCount(g.id)}
-                                  neverPlayed={!g.wishlist && neverPlayed(g.id)}
+                                  neverPlayed={neverPlayed(g.id)}
                                   // Dans la collection, c'est le compteur
                                   // de parties qui marque les jeux déjà
                                   // sortis : l'autocollant « À jouer », sur

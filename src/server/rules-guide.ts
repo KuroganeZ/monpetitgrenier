@@ -44,7 +44,7 @@ export async function getRulesGuide(gameId: string): Promise<StoredRulesGuide | 
 /**
  * Guide d'un jeu pour un INVITÉ de soirée. Même règle d'accès que la fiche
  * invité (getGameForGuest) : le jeu doit être proposé à la soirée de ce
- * shareCode, et ne pas être en wishlist. La règle est dans le `where`,
+ * shareCode. La règle est dans le `where`,
  * pas dans un filtre d'affichage.
  */
 export async function getRulesGuideForGuest(
@@ -54,7 +54,7 @@ export async function getRulesGuideForGuest(
   const row = await db.rulesGuide.findFirst({
     where: {
       gameId,
-      game: { wishlist: false, nightGames: { some: { night: { shareCode } } } },
+      game: { nightGames: { some: { night: { shareCode } } } },
     },
     select: { content: true, updatedAt: true, game: { select: { name: true } } },
   });
@@ -66,7 +66,7 @@ export async function getRulesGuideForGuest(
 /**
  * Guide d'un jeu pour un AMI qui a le lien de la ludothèque partagée. Même
  * règle d'accès que la fiche partagée (getGameForLibraryShare) : le lien
- * doit être valide, le jeu ni en wishlist ni cédé. Lien révoqué : null.
+ * doit être valide, le jeu pas cédé. Lien révoqué : null.
  */
 export async function getRulesGuideForLibraryShare(
   shareCode: string,
@@ -78,7 +78,7 @@ export async function getRulesGuideForLibraryShare(
   });
   if (!owner) return null;
   const row = await db.rulesGuide.findFirst({
-    where: { gameId, game: { wishlist: false, partedAt: null } },
+    where: { gameId, game: { partedAt: null } },
     select: { content: true, updatedAt: true, game: { select: { name: true } } },
   });
   if (!row) return null;

@@ -1,4 +1,4 @@
-// Filtres + recherche pour la bibliothèque (et /wishlist par réutilisation).
+// Filtres + recherche pour la bibliothèque.
 //
 // Mise en page (pensée d'abord pour le téléphone) : la page sert d'abord
 // à parcourir sa collection, alors la barre tient sur UNE ligne.
@@ -8,8 +8,7 @@
 //   - Ligne 2, seulement s'il y en a : les filtres actifs, à l'encre,
 //     avec une croix pour les retirer d'un geste ; toucher leur libellé
 //     rouvre le panneau sur leur section.
-//   - Panneau « Filtres » : afficher (tout / collection / envies),
-//     joueurs, durée, complexité, note, tags, extensions, tri
+//   - Panneau « Filtres » : joueurs, durée, complexité, note, tags, extensions, tri
 //     (téléphone) — monte du bas de l'écran sur mobile.
 //     Chaque section s'y replie (<details>) et son titre dit la valeur
 //     choisie (« Joueurs · 4 ») : on voit tout le réglage d'un coup d'œil.
@@ -67,7 +66,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ChoiceGroup } from "@/components/shared/choice-group";
 import {
   CATEGORY_EMOJIS,
   CATEGORY_LABELS,
@@ -86,17 +84,6 @@ const PLAYER_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20];
 const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
 const COMPLEXITY_OPTIONS = [1.5, 2, 2.5, 3, 3.5, 4, 5];
 const RATING_OPTIONS = [5, 4, 3, 2, 1];
-
-const STATUS_OPTIONS = [
-  { value: "all", label: "Tout" },
-  { value: "owned", label: "Collection" },
-  { value: "wishlist", label: "Envies" },
-] as const;
-
-const STATUS_CHIPS: Record<"owned" | "wishlist", string> = {
-  owned: "Collection",
-  wishlist: "Envies",
-};
 
 const VIEW_LABELS = {
   grid: "Grille",
@@ -127,7 +114,7 @@ type AvailableType = {
 
 /** Sections du panneau qu'une pastille peut ouvrir directement. */
 type PanelSection =
-  "status" | "players" | "duration" | "complexity" | "rating" | "tags" | "sort";
+  "players" | "duration" | "complexity" | "rating" | "tags" | "sort";
 
 /** Complexité BGG à la française : 2,5 et non 2.5. */
 function formatComplexity(n: number): string {
@@ -137,7 +124,6 @@ function formatComplexity(n: number): string {
 /** Ce que le panneau modifie (tout sauf la recherche et la vue). */
 type PanelDraft = Pick<
   LibraryFilterValues,
-  | "status"
   | "sort"
   | "players"
   | "maxDuration"
@@ -148,7 +134,6 @@ type PanelDraft = Pick<
 >;
 
 const EMPTY_DRAFT: PanelDraft = {
-  status: "all",
   sort: DEFAULT_LIBRARY_SORT,
   players: null,
   maxDuration: null,
@@ -160,7 +145,6 @@ const EMPTY_DRAFT: PanelDraft = {
 
 function draftFrom(v: LibraryFilterValues): PanelDraft {
   return {
-    status: v.status,
     sort: v.sort,
     players: v.players,
     maxDuration: v.maxDuration,
@@ -173,7 +157,6 @@ function draftFrom(v: LibraryFilterValues): PanelDraft {
 
 function sameDraft(a: PanelDraft, b: PanelDraft): boolean {
   return (
-    a.status === b.status &&
     a.sort === b.sort &&
     a.players === b.players &&
     a.maxDuration === b.maxDuration &&
@@ -189,12 +172,7 @@ type Props = {
   initial: LibraryFilterValues;
   availableTypes: AvailableType[];
   /**
-   * Cache le toggle Tout/Collection/Wishlist. Utile sur les pages où le
-   * statut est implicite (par exemple /wishlist : forcément wishlist).
-   */
-  hideStatusToggle?: boolean;
-  /**
-   * Les jeux qui passent la recherche et le statut, réduits à ce que
+   * Les jeux qui passent la recherche, réduits à ce que
    * lisent les filtres : le panneau les compte en direct.
    */
   facets: FilterFacet[];
@@ -203,7 +181,6 @@ type Props = {
 export function LibraryFilters({
   initial,
   availableTypes,
-  hideStatusToggle = false,
   facets,
 }: Props) {
   const router = useRouter();
@@ -235,13 +212,12 @@ export function LibraryFilters({
   // fermeture (cf. en-tête).
   const [draft, setDraft] = useState<PanelDraft>(() => draftFrom(initial));
   const draftChanged = !sameDraft(draft, draftFrom(initial));
-  // Le compte du bouton suit le brouillon. Recherche et statut sont déjà
-  // appliqués aux facettes : on les neutralise ici.
+  // Le compte du bouton suit le brouillon. La recherche est déjà
+  // appliquée aux facettes : on la neutralise ici.
   const draftCount = applyLibraryFilters(facets, {
     ...initial,
     ...draft,
     q: "",
-    status: hideStatusToggle ? "all" : draft.status,
   }).length;
 
   function openPanel(section: PanelSection | null = null) {
@@ -273,7 +249,6 @@ export function LibraryFilters({
     setPanelOpen(false);
     if (draftChanged) {
       pushParams({
-        ...(hideStatusToggle ? {} : { status: draft.status }),
         sort: draft.sort,
         players: draft.players,
         maxDuration: draft.maxDuration,
@@ -306,7 +281,6 @@ export function LibraryFilters({
       hideExt: boolean;
       view: "grid" | "table";
       sort: LibrarySort;
-      status: "all" | "owned" | "wishlist";
     }>,
   ) {
     const sp = new URLSearchParams(searchParams.toString());
@@ -349,8 +323,6 @@ export function LibraryFilters({
     }
     // grille = défaut → on omet le param ; le tableau est explicite.
     if ("view" in next) apply("view", next.view === "grid" ? null : next.view);
-    if ("status" in next)
-      apply("status", next.status === "all" ? null : next.status);
     const qs = sp.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
@@ -398,14 +370,6 @@ export function LibraryFilters({
     onRemove: () => void;
   };
   const chips: Chip[] = [];
-  if (!hideStatusToggle && initial.status !== "all") {
-    chips.push({
-      key: "status",
-      label: STATUS_CHIPS[initial.status],
-      section: "status",
-      onRemove: () => pushParams({ status: "all" }),
-    });
-  }
   if (initial.players != null) {
     chips.push({
       key: "players",
@@ -659,27 +623,6 @@ export function LibraryFilters({
           </DialogHeader>
 
           <div className="divide-y overflow-y-auto px-4">
-            {/* Quoi afficher : tout, la collection ou les envies. Avant, un
-                segment permanent au-dessus des jeux ; « Tout » suffit la
-                plupart du temps, et les envies ont leur page (Mes listes). */}
-            {!hideStatusToggle ? (
-              <FilterSection
-                id="filtre-status"
-                title="Afficher"
-                value={
-                  draft.status !== "all" ? STATUS_CHIPS[draft.status] : null
-                }
-                defaultOpen={startsOpen("status", panelStart.status !== "all")}
-              >
-                <ChoiceGroup
-                  label="Afficher"
-                  value={draft.status}
-                  options={STATUS_OPTIONS}
-                  onChange={(status) => editDraft({ status })}
-                />
-              </FilterSection>
-            ) : null}
-
             {/* Ensuite, ce qu'on règle le plus souvent (combien on est,
                 combien de temps). */}
             <NumberChoice
@@ -810,7 +753,7 @@ export function LibraryFilters({
             ) : null}
 
             {/* Section "Type" : extensions ou non. Au futur on pourra y ajouter
-                d'autres flags binaires (wishlist mixte, expansions, etc.). */}
+                d'autres flags binaires. */}
             <FilterSection
               title="Type"
               value={draft.hideExtensions ? "Sans extensions" : null}

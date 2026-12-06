@@ -12,8 +12,7 @@
 // déconnecter » coupé à 1280. Deux replis le font tenir :
 //   - les outils restent en icônes à toutes les tailles (leur libellé
 //     passe en `title`, visible au survol, et reste l'aria-label) ;
-//   - entre md et lg, le logo perd son texte et le lien Wishlist se
-//     cache (la wishlist reste un onglet de la bibliothèque).
+//   - entre md et lg, le logo perd son texte.
 
 import Link from "next/link";
 import { redirect } from "next/navigation";

@@ -5,8 +5,7 @@
 // partager, QR code, renouveler, couper). Renouveler et couper rendent les
 // anciens liens inutilisables.
 //
-// Sert aussi à la liste de cadeaux (/cadeaux/[code]) : même carte, autre
-// adresse et autres libellés (props `path`, `labels`).
+// Adresse et libellés réglables (props `path`, `labels`).
 
 "use client";
 

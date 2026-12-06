@@ -67,9 +67,9 @@ export type NightWithDetails = Prisma.NightGetPayload<{
             designer: true;
             publisher: true;
             types: true;
-            parentGame: { select: { id: true; name: true; wishlist: true } };
+            parentGame: { select: { id: true; name: true } };
             extensions: {
-              select: { id: true; name: true; wishlist: true };
+              select: { id: true; name: true };
             };
           };
         };
@@ -127,11 +127,11 @@ const DETAILS_INCLUDE = {
           designer: true,
           publisher: true,
           types: true,
-          parentGame: { select: { id: true, name: true, wishlist: true } },
+          parentGame: { select: { id: true, name: true } },
           // Extensions du jeu : les extensions ne sont pas proposables en
           // soirée (cf. listGamesNotInNight), on les signale à la place
           // sur la fiche du jeu de base ("Avec l'extension X ?").
-          extensions: { select: { id: true, name: true, wishlist: true } },
+          extensions: { select: { id: true, name: true } },
         },
       },
       votes: { select: { participantId: true } },
@@ -279,13 +279,12 @@ export async function getNightForOwner(
 
 /**
  * Liste les jeux de la bibliothèque qui ne sont PAS encore proposés dans la
- * soirée. Exclut aussi les jeux marqués comme wishlist (pas possédés).
+ * soirée. Exclut aussi les jeux partis.
  */
 export async function listGamesNotInNight(nightId: string) {
   return db.game.findMany({
     where: {
       nightGames: { none: { nightId } },
-      wishlist: false,
       partedAt: null,
       // On ne propose que des jeux de base : une extension ne se joue pas
       // seule. Les extensions possédées sont signalées sur la fiche du jeu
@@ -314,7 +313,7 @@ export async function listGamesNotInNight(nightId: string) {
       designer: true,
       publisher: true,
       types: true,
-      parentGame: { select: { id: true, name: true, wishlist: true } },
+      parentGame: { select: { id: true, name: true } },
     },
   });
 }
@@ -351,7 +350,6 @@ export async function addGamesToNight(
   const playable = await db.game.findMany({
     where: {
       id: { in: gameIds },
-      wishlist: false,
       partedAt: null,
       loans: { none: { returnedAt: null } },
     },
@@ -813,7 +811,7 @@ export async function closeNightRecap(
   const extraIds = [...new Set(input.extraGames.map((g) => g.gameId))];
   if (extraIds.length > 0) {
     const owned = await db.game.count({
-      where: { id: { in: extraIds }, wishlist: false, partedAt: null },
+      where: { id: { in: extraIds }, partedAt: null },
     });
     if (owned !== extraIds.length) {
       return { ok: false, error: "Un jeu ajouté n'est pas dans la collection." };

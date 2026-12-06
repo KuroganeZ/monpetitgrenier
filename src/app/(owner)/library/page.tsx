@@ -1,7 +1,7 @@
 // L'ancienne adresse de la bibliothèque.
 //
 // La ludothèque est devenue l'accueil de l'app (/). Cette page renvoie
-// vers elle en gardant les filtres (?status=wishlist, ?q=…), pour qu'aucun
+// vers elle en gardant les filtres (?q=…), pour qu'aucun
 // favori ni aucun lien déjà partagé ne casse. Les fiches de jeu, elles,
 // restent sous /library/[id].
 

@@ -15,7 +15,6 @@ import {
 function game(overrides: Partial<FilterableGame> = {}): FilterableGame {
   return {
     name: "Jeu",
-    wishlist: false,
     minPlayers: 2,
     maxPlayers: 4,
     durationMin: 45,
@@ -38,7 +37,6 @@ describe("addEnvie", () => {
   it("vise la collection, sans extensions, aux fiches renseignées", () => {
     const f = addEnvie(base(), envie("30min"));
     expect(f.maxDuration).toBe(30);
-    expect(f.status).toBe("owned");
     expect(f.hideExtensions).toBe(true);
     expect(f.knownOnly).toBe(true);
   });
@@ -88,7 +86,6 @@ describe("buildEnvies", () => {
     expect(a2.active).toBe(true);
     expect(a2.count).toBe(2);
     expect(a2.target.players).toBeNull();
-    expect(a2.target.status).toBe("all");
     expect(a2.target.hideExtensions).toBe(false);
     // « En 30 min » s'y ajouterait : un seul jeu court se joue à 2.
     expect(court.active).toBe(false);
@@ -108,7 +105,6 @@ describe("buildEnvies", () => {
     const a2 = buildEnvies([game({ durationMax: 20 })], [], both).find((e) => e.key === "a2")!;
     expect(a2.target.players).toBeNull();
     expect(a2.target.maxDuration).toBe(30);
-    expect(a2.target.status).toBe("owned");
   });
 
   it("ne propose que les envies qui mènent à un jeu", () => {
@@ -132,10 +128,9 @@ describe("buildEnvies", () => {
     expect(byKey.get("leger")).toBe(1);
   });
 
-  it("ignore la wishlist et les extensions", () => {
+  it("ignore les extensions", () => {
     expect(
       keys([
-        game({ wishlist: true, durationMax: 20 }),
         game({ parentGame: { id: "p" }, durationMax: 20 }),
       ]),
     ).toEqual([]);
@@ -180,7 +175,6 @@ describe("countIncomplete", () => {
         game(),
         game({ complexity: null }),
         game({ durationMin: null, durationMax: null }),
-        game({ complexity: null, wishlist: true }),
         game({ complexity: null, parentGame: { id: "p" } }),
       ]),
     ).toBe(2);

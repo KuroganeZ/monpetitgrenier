@@ -60,7 +60,6 @@ export type GameLeaderboardEntry = {
   slug: string;
   imageUrl: string | null;
   thumbnailUrl: string | null;
-  wishlist: boolean;
   playCount: number;
 };
 
@@ -100,7 +99,6 @@ export async function getMostPlayedGames(
       slug: true,
       imageUrl: true,
       thumbnailUrl: true,
-      wishlist: true,
     },
   });
   const byId = new Map(games.map((g) => [g.id, g]));
@@ -116,7 +114,6 @@ export async function getMostPlayedGames(
         slug: game.slug,
         imageUrl: game.imageUrl,
         thumbnailUrl: game.thumbnailUrl,
-        wishlist: game.wishlist,
         playCount: g._count._all,
       };
     })

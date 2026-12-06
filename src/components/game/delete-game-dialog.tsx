@@ -30,8 +30,7 @@ type Props = {
   gameName: string;
   action: DeleteGameAction;
   /**
-   * URL où rediriger après une suppression réussie. Par défaut /library,
-   * mais une fiche wishlist passera /wishlist.
+   * URL où rediriger après une suppression réussie. Par défaut /library.
    */
   redirectAfterDelete?: string;
 };

@@ -17,7 +17,6 @@ import type { GameTypeCategory } from "@prisma/client";
 import { formatStars } from "@/lib/rating";
 import Link from "next/link";
 import {
-  BookmarkPlus,
   Check,
   Clock,
   Dices,
@@ -50,7 +49,6 @@ export type CoverGame = {
   durationMax: number | null;
   /** Complexité BGG (1 à 5) : donne le niveau, « Léger » à « Expert ». */
   complexity: number | null;
-  wishlist: boolean;
   extensions: { id: string }[];
   /** Prêt en cours (0 ou 1 élément) : la boîte n'est pas sur l'étagère. */
   loans?: { player: { name: string } }[];
@@ -110,10 +108,10 @@ export function GameCover({
   className,
 }: Props) {
   const href =
-    hrefOverride ?? (game.wishlist ? `/wishlist/${game.id}` : `/library/${game.id}`);
+    hrefOverride ?? `/library/${game.id}`;
   const duration = formatDurationWords(game.durationMin, game.durationMax);
   const level = formatLevel(game.complexity);
-  const rating = game.wishlist ? null : (game.personalNote?.rating ?? null);
+  const rating = game.personalNote?.rating ?? null;
 
   // Un seul statut par boîte, en haut à gauche ; les extensions en bas.
   // Fond plein et liseré couleur carte : lisible sur n'importe quelle
@@ -189,12 +187,7 @@ export function GameCover({
             cover
           )}
 
-          {game.wishlist ? (
-            <Badge variant="wish" className={sticker}>
-              <BookmarkPlus aria-hidden />
-              Wishlist
-            </Badge>
-          ) : borrower ? (
+          {borrower ? (
             // Prêté : le statut qui compte, avant « À jouer » ou la dormance.
             // « Prêté » tient sur une boîte ; le prénom est pour le survol et
             // le lecteur d'écran.

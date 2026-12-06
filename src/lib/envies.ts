@@ -103,7 +103,6 @@ export function addEnvie(
     // Une envie sert à choisir un jeu à sortir : la collection, sans les
     // extensions (une extension seule ne se joue pas), et seulement les
     // jeux dont on connaît la durée et la complexité demandées.
-    status: "owned",
     hideExtensions: true,
     knownOnly: true,
   };
@@ -170,7 +169,7 @@ export function buildEnvies(
       target = removeEnvie(base, envie);
       // La dernière envie retirée : on rend la ludothèque entière.
       if (activeKeys.size === 1) {
-        target = { ...target, status: "all", hideExtensions: false, knownOnly: false };
+        target = { ...target, hideExtensions: false, knownOnly: false };
       }
     }
     return {
@@ -205,6 +204,6 @@ export function buildEnvies(
  */
 export function countIncomplete(games: FilterableGame[]): number {
   return games.filter(
-    (g) => !g.wishlist && g.parentGame == null && isIncomplete(g),
+    (g) => g.parentGame == null && isIncomplete(g),
   ).length;
 }

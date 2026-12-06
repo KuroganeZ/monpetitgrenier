@@ -46,7 +46,7 @@ export default async function FriendPage({ params }: Props) {
   const [player, everyone, collection, looks] = await Promise.all([
     getPlayerDetail(id),
     listPlayers(),
-    listGames({ wishlist: false }),
+    listGames(),
     // Server Component : rendu par requête, lire l'heure ici est correct.
     getPlayerLooks(new Date()),
   ]);

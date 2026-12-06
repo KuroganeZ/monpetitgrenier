@@ -63,25 +63,6 @@ export default async function NewPlayPage({ searchParams }: Props) {
   if (gameId) {
     const game = await getGameById(gameId);
     if (!game) notFound();
-    if (game.wishlist) {
-      return (
-        <div className="flex flex-col gap-4 py-2">
-          <Link
-            href="/parties/nouvelle"
-            className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" />
-            Choisir un autre jeu
-          </Link>
-          <EmptyState
-            icon={Dices}
-            title="Ce jeu est dans ta wishlist"
-            description="Tu ne l'as pas encore — difficile d'y avoir joué. Déplace-le dans ta collection d'abord."
-          />
-        </div>
-      );
-    }
-
     const [suggested, picks, record, stored] = await Promise.all([
       suggestPlayersForGame(gameId),
       getPlayerPicks(gameId),
@@ -126,7 +107,7 @@ export default async function NewPlayPage({ searchParams }: Props) {
   // ─── Étape 1 : comment, et quel jeu ? ─────────────────────────────────
   const mode = parsePlayMode(first(sp.mode));
   const [owned, lastPlayed, guideIds, records] = await Promise.all([
-    listGames({ wishlist: false }),
+    listGames(),
     getPlayAggregates(),
     listGameIdsWithScoreSheet(),
     getBestScores(),

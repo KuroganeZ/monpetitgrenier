@@ -18,7 +18,6 @@ import {
   setGamesPlayedBefore,
   setGamesRating,
   setGamesStorage,
-  setGamesWishlist,
   setTagOnGames,
   type BulkResult,
 } from "@/server/games";
@@ -61,16 +60,6 @@ export async function setGamesPlayedBeforeAction(
 ): Promise<BulkActionResult> {
   return runBulk("setGamesPlayedBeforeAction", gameIds, (ids) =>
     setGamesPlayedBefore(ids, playedBefore === true),
-  );
-}
-
-/** Passe la sélection en wishlist (true) ou en collection (false). */
-export async function setGamesWishlistAction(
-  gameIds: string[],
-  wishlist: boolean,
-): Promise<BulkActionResult> {
-  return runBulk("setGamesWishlistAction", gameIds, (ids) =>
-    setGamesWishlist(ids, wishlist === true),
   );
 }
 

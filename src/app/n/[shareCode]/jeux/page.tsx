@@ -112,7 +112,7 @@ function GameRow({
   shareCode: string;
 }) {
   const duration = formatDuration(game.durationMin, game.durationMax);
-  const ownedExtensions = (game.extensions ?? []).filter((e) => !e.wishlist);
+  const ownedExtensions = (game.extensions ?? []);
 
   return (
     <Link

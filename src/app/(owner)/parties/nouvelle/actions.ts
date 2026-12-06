@@ -45,12 +45,6 @@ export async function logFinishedPlayAction(
 
   const game = await getGameById(gameId);
   if (!game) return { ok: false, error: "Jeu introuvable." };
-  if (game.wishlist) {
-    return {
-      ok: false,
-      error: "Ce jeu est dans la wishlist — tu ne l'as pas encore.",
-    };
-  }
 
   const lines = parsed.data.lines.map(normalizeScoreLine);
 

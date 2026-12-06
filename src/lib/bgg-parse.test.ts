@@ -335,7 +335,7 @@ describe("decodeHtmlEntities", () => {
 // ─── parseCollectionXml ──────────────────────────────────────────────────────
 
 describe("parseCollectionXml", () => {
-  it("parse les items avec bggId, nom et statuts own/wishlist", () => {
+  it("parse les items avec bggId, nom et statut own", () => {
     const xml = `<items totalitems="2">
       <item objecttype="thing" objectid="13" subtype="boardgame">
         <name sortindex="1">Catan</name>
@@ -347,8 +347,8 @@ describe("parseCollectionXml", () => {
       </item>
     </items>`;
     expect(parseCollectionXml(xml)).toEqual([
-      { bggId: 13, name: "Catan", owned: true, wishlist: false },
-      { bggId: 822, name: "Carcassonne", owned: false, wishlist: true },
+      { bggId: 13, name: "Catan", owned: true },
+      { bggId: 822, name: "Carcassonne", owned: false },
     ]);
   });
 
@@ -356,7 +356,7 @@ describe("parseCollectionXml", () => {
     const xml = `<items><item objectid="13"><name>Catan</name>
       <status own="1" wishlist="0" /></item></items>`;
     expect(parseCollectionXml(xml)).toEqual([
-      { bggId: 13, name: "Catan", owned: true, wishlist: false },
+      { bggId: 13, name: "Catan", owned: true },
     ]);
   });
 
@@ -367,7 +367,7 @@ describe("parseCollectionXml", () => {
       <item objectid="9"><name>Ok</name><status own="1" /></item>
     </items>`;
     expect(parseCollectionXml(xml)).toEqual([
-      { bggId: 9, name: "Ok", owned: true, wishlist: false },
+      { bggId: 9, name: "Ok", owned: true },
     ]);
     expect(parseCollectionXml(`<items></items>`)).toEqual([]);
   });
@@ -377,15 +377,15 @@ describe("parseCollectionXml", () => {
     expect(() => parseCollectionXml(xml)).toThrow(BggInvalidUsernameError);
   });
 
-  it("déduplique par bggId en fusionnant les statuts (OR)", () => {
+  it("déduplique par bggId en fusionnant le statut possédé (OR)", () => {
     // Deux entrées collid pour le même jeu : un exemplaire possédé + une
-    // entrée wishlist. Attendu : une seule ligne, owned ET wishlist.
+    // entrée wishlist. Attendu : une seule ligne, possédée.
     const xml = `<items>
       <item objectid="13"><name>Catan</name><status own="1" wishlist="0" /></item>
       <item objectid="13"><name>Catan</name><status own="0" wishlist="1" /></item>
     </items>`;
     expect(parseCollectionXml(xml)).toEqual([
-      { bggId: 13, name: "Catan", owned: true, wishlist: true },
+      { bggId: 13, name: "Catan", owned: true },
     ]);
   });
 

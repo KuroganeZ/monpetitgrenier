@@ -2,8 +2,8 @@
 // lecture seule à des amis, sans compte. Seul module à toucher à
 // User.libraryShareCode (cf. CLAUDE.md, couches).
 //
-// Ce que le lien montre : les jeux de la collection (ni la wishlist, ni
-// les jeux partis), et pour chacun ce que voit un invité de soirée
+// Ce que le lien montre : les jeux de la collection (pas les jeux
+// partis), et pour chacun ce que voit un invité de soirée
 // (GuestGame). Jamais les notes perso, prix, rangement, prêts ou parties.
 
 import "server-only";
@@ -50,7 +50,7 @@ export async function getSharedLibrary(code: string) {
   });
   if (!owner) return null;
   const games = await db.game.findMany({
-    where: { wishlist: false, partedAt: null, parentGameId: null },
+    where: { partedAt: null, parentGameId: null },
     orderBy: { name: "asc" },
     select: {
       id: true,
@@ -62,9 +62,8 @@ export async function getSharedLibrary(code: string) {
       durationMin: true,
       durationMax: true,
       complexity: true,
-      wishlist: true,
       extensions: {
-        where: { wishlist: false, partedAt: null },
+        where: { partedAt: null },
         select: { id: true },
       },
     },

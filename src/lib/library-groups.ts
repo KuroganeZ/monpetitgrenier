@@ -74,7 +74,6 @@ function slotFor(
     }
 
     case "dormance": {
-      if (game.wishlist) return { rank: 9, label: "Wishlist" };
       if (!s) {
         return game.playedBefore
           ? { rank: 1, label: "Joués avant le journal" }
@@ -146,7 +145,6 @@ function slotFor(
         : { rank: 9, label: "Sans rangement" };
 
     case "parties": {
-      if (game.wishlist) return { rank: 9, label: "Wishlist" };
       const n = s?.playCount ?? 0;
       if (n >= 10) return { rank: 0, label: "10 parties et plus" };
       if (n >= 5) return { rank: 1, label: "De 5 à 9 parties" };

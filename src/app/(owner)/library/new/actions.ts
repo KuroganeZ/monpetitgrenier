@@ -50,7 +50,6 @@ async function linkAsExtension(parentId: string, gameId: string) {
     return;
   }
   revalidatePath(`/library/${parentId}`);
-  revalidatePath(`/wishlist/${parentId}`);
 }
 
 export async function createGameAction(
@@ -80,7 +79,6 @@ export async function createGameAction(
     const { id } = await createGame(parsed.data, session.user.id);
     if (parent.data) await linkAsExtension(parent.data, id);
     revalidatePath("/");
-    revalidatePath("/wishlist");
     return { ok: true, id };
   } catch (err) {
     logger.error("createGameAction", { err });
@@ -152,7 +150,6 @@ export async function importFromBggAction(
     });
     if (parent.data) await linkAsExtension(parent.data, id);
     revalidatePath("/");
-    revalidatePath("/wishlist");
     return { ok: true, id };
   } catch (err) {
     if (err instanceof BggAuthError) {
@@ -171,7 +168,7 @@ type CollectionImportResult =
   | { ok: false; error: string };
 
 /**
- * Importe toute la collection BGG d'un utilisateur (possédés + wishlist).
+ * Importe toute la collection BGG d'un utilisateur (les jeux possédés).
  * Dédup par bggId. Détails récupérés en batch. Retourne un résumé chiffré.
  *
  * ponytail: boucle de création séquentielle — OK pour une collection perso
@@ -194,8 +191,8 @@ export async function importBggCollectionAction(
 
   try {
     const collection = await getBggCollection(parsed.data);
-    // On ne garde que les jeux possédés ou en wishlist.
-    const wanted = collection.filter((c) => c.owned || c.wishlist);
+    // On ne garde que les jeux possédés.
+    const wanted = collection.filter((c) => c.owned);
     if (wanted.length === 0) {
       return { ok: true, imported: 0, skipped: 0, failed: 0 };
     }
@@ -227,8 +224,7 @@ export async function importBggCollectionAction(
         chunk.map((c) => {
           const d = detailsById.get(c.bggId);
           if (!d || !d.name) return Promise.reject(new Error("no-details"));
-          // Possédé prime sur wishlist si les deux flags sont posés.
-          return createGameFromBgg(d, { wishlist: !c.owned && c.wishlist });
+          return createGameFromBgg(d);
         }),
       );
       for (const r of results) {
@@ -238,7 +234,6 @@ export async function importBggCollectionAction(
     }
 
     revalidatePath("/");
-    revalidatePath("/wishlist");
     return { ok: true, imported, skipped, failed };
   } catch (err) {
     if (err instanceof BggAuthError) {

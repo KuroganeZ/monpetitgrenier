@@ -10,7 +10,6 @@ import {
 function game(overrides: Partial<ExportGame> = {}): ExportGame {
   return {
     name: "Azul",
-    wishlist: false,
     parentName: null,
     minPlayers: 2,
     maxPlayers: 4,
@@ -24,7 +23,6 @@ function game(overrides: Partial<ExportGame> = {}): ExportGame {
     tags: ["Abstrait", "Familial"],
     storageLocation: "Étagère salon",
     priceCents: 3490,
-    wishPriority: null,
     playCount: 12,
     lastPlayedAt: new Date("2026-10-31T21:30:00Z"),
     playedBefore: false,
@@ -98,7 +96,6 @@ describe("toCsv", () => {
       "Tags",
       "Rangement",
       "Prix (€)",
-      "Priorité d'envie",
       "Parties",
       "Dernière partie",
       "Joué avant le journal",
@@ -125,7 +122,6 @@ describe("toCsv", () => {
       "Abstrait, Familial",
       "Étagère salon",
       "34,90",
-      "",
       "12",
       "2026-10-31",
       "non",
@@ -147,12 +143,10 @@ describe("toCsv", () => {
     expect(cells.at(-1)).toBe("2026-11-09");
   });
 
-  it("écrit une envie avec sa priorité et un jeu manuel sans lien BGG", () => {
+  it("écrit un jeu manuel sans lien BGG", () => {
     const [, row] = lines(
       toCsv([
         game({
-          wishlist: true,
-          wishPriority: "HIGH",
           bggId: null,
           tags: [],
           priceCents: null,
@@ -162,13 +156,12 @@ describe("toCsv", () => {
       ]),
     );
     const cells = row.split(";");
-    expect(cells[1]).toBe("Envie");
+    expect(cells[1]).toBe("Collection");
     expect(cells[12]).toBe(""); // tags
     expect(cells[14]).toBe(""); // prix
-    expect(cells[15]).toBe("Très envie");
-    expect(cells[17]).toBe(""); // dernière partie
-    expect(cells[21]).toBe(""); // n° BGG
-    expect(cells[22]).toBe(""); // lien BGG
+    expect(cells[16]).toBe(""); // dernière partie
+    expect(cells[20]).toBe(""); // n° BGG
+    expect(cells[21]).toBe(""); // lien BGG
   });
 
   it("date la dernière partie au jour de Paris", () => {
@@ -176,7 +169,7 @@ describe("toCsv", () => {
     const [, row] = lines(
       toCsv([game({ lastPlayedAt: new Date("2026-10-31T23:30:00Z") })]),
     );
-    expect(row.split(";")[17]).toBe("2026-11-01");
+    expect(row.split(";")[16]).toBe("2026-11-01");
   });
 
   it("n'écrit que l'en-tête pour une collection vide", () => {
@@ -204,15 +197,15 @@ describe("toJson", () => {
     });
   });
 
-  it("marque les envies et laisse null ce qui manque", () => {
+  it("marque la collection et laisse null ce qui manque", () => {
     const data = JSON.parse(
       toJson(
-        [game({ wishlist: true, priceCents: null, bggId: null })],
+        [game({ priceCents: null, bggId: null })],
         new Date(),
       ),
     );
     expect(data.games[0]).toMatchObject({
-      status: "wishlist",
+      status: "collection",
       price: null,
       bggId: null,
       bggUrl: null,

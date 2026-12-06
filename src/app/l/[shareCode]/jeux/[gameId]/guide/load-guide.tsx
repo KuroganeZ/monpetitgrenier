@@ -2,7 +2,7 @@
 // (/l/[shareCode]/jeux/[gameId]/guide/…).
 //
 // Même règle d'accès que la fiche partagée : lien de ludothèque valide, jeu
-// ni en wishlist ni cédé (vérifié dans le `where` de
+// pas cédé (vérifié dans le `where` de
 // getRulesGuideForLibraryShare). Sinon 404.
 // Anti-hammering par lien + jeu, sans IP (RGPD).
 

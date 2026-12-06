@@ -1,6 +1,6 @@
 // Sélection multiple dans la ludothèque : « Sélectionner », cocher des
 // boîtes (ou des lignes du tableau), puis appliquer un même geste à toutes
-// — déjà joué, jamais joué, proposer pour la soirée, wishlist, collection.
+// — déjà joué, jamais joué, proposer pour la soirée, tag, rangement…
 //
 // Écoute PAR DÉLÉGATION, comme CoverQuickActions : un seul composant client
 // autour des résultats, qui repère l'élément touché par son data-cover-id.
@@ -28,11 +28,9 @@ import { formatStars } from "@/lib/rating";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  BookmarkPlus,
   CalendarPlus,
   CheckCheck,
   Dices,
-  Library,
   ListChecks,
   Loader2,
   MapPin,
@@ -63,7 +61,6 @@ type Props = {
   gameIds: string[];
   nextNight: { id: string; title: string } | null;
   setPlayedBeforeAction: (ids: string[], value: boolean) => Promise<BulkResult>;
-  setWishlistAction: (ids: string[], value: boolean) => Promise<BulkResult>;
   proposeAction: (nightId: string, ids: string[]) => Promise<BulkResult>;
   /** Tags existants, pour « Tag ». */
   tags: BulkTag[];
@@ -94,7 +91,6 @@ export function LibrarySelection({
   gameIds,
   nextNight,
   setPlayedBeforeAction,
-  setWishlistAction,
   proposeAction,
   tags,
   places,
@@ -118,9 +114,9 @@ export function LibrarySelection({
   // Annonce aux lecteurs d'écran (la coche, elle, n'est que visuelle).
   const [announce, setAnnounce] = useState("");
 
-  // Après une action, un jeu peut quitter l'affichage (passé en wishlist
-  // avec le filtre Collection, par exemple), ou sa section se replier : on
-  // ne garde que les jeux encore visibles.
+  // Après une action, un jeu peut quitter l'affichage (il ne passe plus
+  // un filtre, par exemple), ou sa section se replier : on ne garde que
+  // les jeux encore visibles.
   const fold = useLibraryFold();
   const shownIds = fold
     ? gameIds.filter((id) => !fold.hiddenGameIds.has(id))
@@ -285,8 +281,7 @@ export function LibrarySelection({
                   () => setPlayedBeforeAction(selected, true),
                   (k) =>
                     `${countGames(k)} ${plural(k, "marqué")} ${plural(k, "déjà joué")}`,
-                  (k) =>
-                    `${countGames(k)} en wishlist, ${plural(k, "laissé")} de côté`,
+                  (k) => `${countGames(k)} ${plural(k, "inchangé")}`,
                 )
               }
             />
@@ -314,37 +309,11 @@ export function LibrarySelection({
                     (k) =>
                       `${countGames(k)} ${plural(k, "proposé")} pour « ${nextNight.title} »`,
                     (k) =>
-                      `${countGames(k)} ${plural(k, "laissé")} de côté (déjà ${plural(k, "proposé")}, en wishlist ou ${plural(k, "prêté")})`,
+                      `${countGames(k)} ${plural(k, "laissé")} de côté (déjà ${plural(k, "proposé")} ou ${plural(k, "prêté")})`,
                   )
                 }
               />
             ) : null}
-            <ActionButton
-              icon={BookmarkPlus}
-              label="En wishlist"
-              disabled={n === 0 || isPending}
-              onClick={() =>
-                run(
-                  () => setWishlistAction(selected, true),
-                  (k) => `${countGames(k)} ${plural(k, "passé")} en wishlist`,
-                  (k) =>
-                    `${countGames(k)} ${plural(k, "laissé")} de côté (déjà en wishlist ou ${plural(k, "prêté")})`,
-                )
-              }
-            />
-            <ActionButton
-              icon={Library}
-              label="En collection"
-              disabled={n === 0 || isPending}
-              onClick={() =>
-                run(
-                  () => setWishlistAction(selected, false),
-                  (k) =>
-                    `${countGames(k)} ${plural(k, "rangé")} dans la collection`,
-                  (k) => `${countGames(k)} déjà dans la collection`,
-                )
-              }
-            />
             <ActionButton
               icon={Tag}
               label="Tag"

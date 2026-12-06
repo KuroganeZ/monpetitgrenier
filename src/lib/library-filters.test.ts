@@ -1,4 +1,4 @@
-// Tests unitaires pour les filtres de bibliothèque/wishlist.
+// Tests unitaires pour les filtres de la bibliothèque.
 //
 // Trois fonctions pures testées :
 //   1. parseLibraryFilters : searchParams → LibraryFilterValues (défauts,
@@ -58,7 +58,6 @@ function makeGame(overrides: Partial<GameWithNote> = {}): GameWithNote {
     imageUrl: null,
     publisher: null,
     designer: null,
-    wishlist: false,
     playedBefore: false,
     bggRating: null,
     parentGameId: null,
@@ -94,7 +93,6 @@ describe("parseLibraryFilters", () => {
       view: "grid",
       sort: "note",
       reverse: false,
-      status: "all",
     });
   });
 
@@ -109,16 +107,6 @@ describe("parseLibraryFilters", () => {
     expect(DEFAULT_LIBRARY_SORT).toBe("note");
     expect(parseLibraryFilters({ sort: "nimporte" }).sort).toBe("note");
     expect(parseLibraryFilters({ sort: "nom" }).sort).toBe("nom");
-  });
-
-  // Le segment Tout / Collection / Wishlist écrivait ?status= dans l'URL
-  // sans que personne ne le lise : les trois onglets donnaient la même
-  // liste. Ces deux tests figent la lecture ET l'application du filtre.
-  it("lit le statut depuis l'URL", () => {
-    expect(parseLibraryFilters({ status: "wishlist" }).status).toBe("wishlist");
-    expect(parseLibraryFilters({ status: "owned" }).status).toBe("owned");
-    expect(parseLibraryFilters({ status: "nimporte" }).status).toBe("all");
-    expect(parseLibraryFilters({}).status).toBe("all");
   });
 
   it("lit les nombres valides et ignore les invalides", () => {
@@ -167,19 +155,6 @@ describe("applyLibraryFilters", () => {
   it("sans filtre actif, retourne tous les jeux", () => {
     const games = [makeGame(), makeGame()];
     expect(applyLibraryFilters(games, defaults())).toHaveLength(2);
-  });
-
-  it("sépare la collection de la wishlist", () => {
-    const games = [
-      makeGame({ name: "Azul", wishlist: false }),
-      makeGame({ name: "Everdell", wishlist: true }),
-    ];
-    const noms = (status: "all" | "owned" | "wishlist") =>
-      applyLibraryFilters(games, { ...defaults(), status }).map((g) => g.name);
-
-    expect(noms("all")).toEqual(["Azul", "Everdell"]);
-    expect(noms("owned")).toEqual(["Azul"]);
-    expect(noms("wishlist")).toEqual(["Everdell"]);
   });
 
   it("recherche texte insensible à la casse sur plusieurs champs", () => {
@@ -290,7 +265,7 @@ describe("applyLibraryFilters", () => {
   it("masque les extensions quand hideExtensions est actif", () => {
     const games = [
       makeGame({ parentGame: null }),
-      makeGame({ parentGame: { id: "p1", name: "Base", wishlist: false } }),
+      makeGame({ parentGame: { id: "p1", name: "Base" } }),
     ];
     expect(
       applyLibraryFilters(games, { ...defaults(), hideExtensions: true }),
@@ -546,7 +521,6 @@ describe("toFilterFacets + withoutPanelFilters", () => {
       minPlayers: 1,
       maxPlayers: 4,
       durationMax: 150,
-      wishlist: true,
     }),
     makeGame({
       name: "Azul Pavillon",
@@ -556,23 +530,21 @@ describe("toFilterFacets + withoutPanelFilters", () => {
     }),
   ];
 
-  it("compte comme le serveur, recherche et segment compris", () => {
+  it("compte comme le serveur, recherche comprise", () => {
     const f: LibraryFilterValues = {
       ...defaults(),
       q: "azul",
-      status: "owned",
       players: 4,
       maxDuration: 60,
     };
     const server = applyLibraryFilters(games, f);
-    // Le serveur applique recherche et segment ; le navigateur, le reste.
+    // Le serveur applique la recherche ; le navigateur, le reste.
     const facets = toFilterFacets(
       applyLibraryFilters(games, withoutPanelFilters(f)),
     );
     const browser = applyLibraryFilters(facets, {
       ...f,
       q: "",
-      status: "all",
     });
     expect(browser.map((g) => g.name)).toEqual(server.map((g) => g.name));
   });
@@ -590,11 +562,10 @@ describe("toFilterFacets + withoutPanelFilters", () => {
     expect(facet).not.toHaveProperty("designer");
   });
 
-  it("withoutPanelFilters garde recherche, segment, vue et tri", () => {
+  it("withoutPanelFilters garde recherche, vue et tri", () => {
     const f: LibraryFilterValues = {
       ...defaults(),
       q: "root",
-      status: "wishlist",
       view: "table",
       sort: "note",
       players: 3,
@@ -604,7 +575,6 @@ describe("toFilterFacets + withoutPanelFilters", () => {
     expect(withoutPanelFilters(f)).toEqual({
       ...defaults(),
       q: "root",
-      status: "wishlist",
       view: "table",
       sort: "note",
     });
@@ -641,7 +611,6 @@ describe("libraryHref", () => {
       hideExtensions: true,
       sort: "dormance",
       view: "table",
-      status: "owned",
     };
     const qs = libraryHref(f).split("?")[1];
     expect(

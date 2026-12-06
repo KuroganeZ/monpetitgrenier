@@ -17,7 +17,7 @@ describe("describeBulkResult", () => {
   const done = (n: number) =>
     `${countGames(n)} ${plural(n, "marqué")} ${plural(n, "déjà joué")}`;
   const skipped = (n: number) =>
-    `${countGames(n)} ${plural(n, "laissé")} de côté (en wishlist)`;
+    `${countGames(n)} ${plural(n, "laissé")} de côté (déjà prêtés)`;
 
   it("dit ce qui a été fait", () => {
     expect(describeBulkResult({ updated: 12, skipped: 0 }, done, skipped)).toBe(
@@ -27,13 +27,13 @@ describe("describeBulkResult", () => {
 
   it("ajoute ce qui a été laissé de côté, accordé", () => {
     expect(describeBulkResult({ updated: 1, skipped: 2 }, done, skipped)).toBe(
-      "1 jeu marqué déjà joué · 2 jeux laissés de côté (en wishlist)",
+      "1 jeu marqué déjà joué · 2 jeux laissés de côté (déjà prêtés)",
     );
   });
 
   it("le dit quand rien n'a changé", () => {
     expect(describeBulkResult({ updated: 0, skipped: 1 }, done, skipped)).toBe(
-      "Rien n'a changé · 1 jeu laissé de côté (en wishlist)",
+      "Rien n'a changé · 1 jeu laissé de côté (déjà prêtés)",
     );
   });
 });

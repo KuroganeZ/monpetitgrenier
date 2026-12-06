@@ -4,7 +4,6 @@
 
 import Link from "next/link";
 import { Puzzle } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { BoxThumb } from "@/components/lists/box-thumb";
 import { gameHref } from "@/lib/lists";
@@ -24,7 +23,6 @@ export function ExtensionGroups({ groups }: { groups: ExtensionGroup[] }) {
   return (
     <ul className="flex flex-col gap-4">
       {groups.map((base) => {
-        const owned = base.extensions.filter((e) => !e.wishlist).length;
         return (
           <li
             key={base.id}
@@ -34,15 +32,14 @@ export function ExtensionGroups({ groups }: { groups: ExtensionGroup[] }) {
               href={gameHref(base)}
               className="flex items-center gap-3 border-b px-3 py-3 transition active:bg-muted/50 md:hover:bg-muted/40"
             >
-              <BoxThumb game={base} px={56} missing={base.wishlist} />
+              <BoxThumb game={base} px={56} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-heading text-lg font-semibold">
                   {base.name}
                 </span>
                 <span className="block text-xs text-muted-foreground tabular-nums">
-                  {owned} sur {base.extensions.length} extension
-                  {base.extensions.length > 1 ? "s" : ""} possédée
-                  {owned > 1 ? "s" : ""}
+                  {base.extensions.length} extension
+                  {base.extensions.length > 1 ? "s" : ""}
                 </span>
               </span>
             </Link>
@@ -53,15 +50,10 @@ export function ExtensionGroups({ groups }: { groups: ExtensionGroup[] }) {
                     href={gameHref(ext)}
                     className="flex min-h-14 items-center gap-3 py-2 pr-3 pl-6 transition active:bg-muted/50 md:hover:bg-muted/40"
                   >
-                    <BoxThumb game={ext} px={40} missing={ext.wishlist} />
+                    <BoxThumb game={ext} px={40} />
                     <span className="min-w-0 flex-1 truncate text-sm font-medium">
                       {ext.name}
                     </span>
-                    {ext.wishlist ? (
-                      <Badge variant="wish" className="shrink-0">
-                        Envie
-                      </Badge>
-                    ) : null}
                   </Link>
                 </li>
               ))}

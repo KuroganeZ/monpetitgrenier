@@ -10,7 +10,6 @@ function game(id: string, extra: Partial<GameWithNote> = {}): GameWithNote {
   return {
     id,
     name: id,
-    wishlist: false,
     playedBefore: false,
     bggRating: null,
     personalNote: null,
@@ -68,7 +67,6 @@ describe("groupLibraryGames", () => {
         game("vieux"),
         game("moyen"),
         game("recent"),
-        game("envie", { wishlist: true }),
       ],
       "dormance",
       stats,
@@ -80,7 +78,6 @@ describe("groupLibraryGames", () => {
       "Pas sortis depuis plus d'un an:vieux",
       "Entre 1 et 6 mois:moyen",
       "Sortis ce mois-ci:recent",
-      "Wishlist:envie",
     ]);
   });
 

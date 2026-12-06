@@ -2,8 +2,8 @@
 // sans compte. Les cartes de jeu du propriétaire, une recherche par nom et
 // un filtre par nombre de joueurs, dans l'URL (?q=, ?joueurs=).
 //
-// Ce qui n'y est pas : notes perso, prix, rangement, prêts, parties,
-// wishlist (cf. server/library-share.ts).
+// Ce qui n'y est pas : notes perso, prix, rangement, prêts, parties
+// (cf. server/library-share.ts).
 
 import type { Metadata } from "next";
 import Link from "next/link";

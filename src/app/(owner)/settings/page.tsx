@@ -35,12 +35,8 @@ import { setThemeAction } from "@/app/theme-actions";
 import { auth } from "@/auth";
 import { LibraryShareCard } from "@/components/settings/library-share-card";
 import { getLibraryShareCode } from "@/server/library-share";
-import { countGiftReservations, getGiftListCode } from "@/server/gift-list";
-import { ownerGiftSummary } from "@/lib/gift-list";
 import {
-  disableGiftListAction,
   disableLibraryShareAction,
-  renewGiftListAction,
   renewLibraryShareAction,
   refreshFromBggAction,
   createGameTypeAction,
@@ -76,7 +72,7 @@ function Section({
 
 export default async function SettingsPage() {
   const session = await auth();
-  const [types, theme, bgg, columns, storageLocations, libraryShareCode, giftListCode, gifts] =
+  const [types, theme, bgg, columns, storageLocations, libraryShareCode] =
     await Promise.all([
       listGameTypes(),
       getTheme(),
@@ -84,8 +80,6 @@ export default async function SettingsPage() {
       getLibraryColumns(),
       listStorageLocations(),
       session?.user?.id ? getLibraryShareCode(session.user.id) : null,
-      session?.user?.id ? getGiftListCode(session.user.id) : null,
-      countGiftReservations(),
     ]);
   const tokenOk = hasBggToken();
 
@@ -122,8 +116,8 @@ export default async function SettingsPage() {
             <CardDescription>
               Un lien pour montrer ta collection à des amis, sans compte et
               sans rien pouvoir modifier. Ils voient les jeux, leurs fiches,
-              règles et vidéos ; jamais tes notes, prix, rangements, prêts
-              ni ta liste d&apos;envies.
+              règles et vidéos ; jamais tes notes, prix, rangements ni
+              prêts.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -131,36 +125,6 @@ export default async function SettingsPage() {
               shareCode={libraryShareCode}
               renewAction={renewLibraryShareAction}
               disableAction={disableLibraryShareAction}
-            />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Ma liste de cadeaux</CardTitle>
-            <CardDescription>
-              Un lien vers ta liste d&apos;envies : tes proches y réservent
-              le jeu qu&apos;ils t&apos;offrent, et les autres le voient
-              pris. Toi, tu ne sauras pas lequel. Un jeu passé en
-              collection quitte la liste avec sa réservation.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-sm text-muted-foreground" data-testid="gift-summary">
-              {ownerGiftSummary(gifts.reserved, gifts.total)}
-            </p>
-            <LibraryShareCard
-              shareCode={giftListCode}
-              renewAction={renewGiftListAction}
-              disableAction={disableGiftListAction}
-              path="/cadeaux"
-              labels={{
-                create: "Créer le lien de la liste",
-                disable: "Couper la liste",
-                disableConfirm:
-                  "Couper la liste de cadeaux ? Le lien ne mènera plus nulle part (les réservations restent).",
-                shareTitle: "Ma liste de cadeaux",
-              }}
-              testId="gift-list-url"
             />
           </CardContent>
         </Card>
@@ -269,7 +233,7 @@ export default async function SettingsPage() {
           <CardHeader>
             <CardTitle>Exporter la collection</CardTitle>
             <CardDescription>
-              Tous tes jeux, collection et envies : joueurs, durée, ta note,
+              Tous tes jeux, collection et partis : joueurs, durée, ta note,
               tags, rangement, prix, parties… Le CSV s&apos;ouvre dans un
               tableur, le JSON sert de sauvegarde.
             </CardDescription>

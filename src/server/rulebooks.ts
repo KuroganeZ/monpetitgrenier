@@ -179,7 +179,7 @@ export async function getRulebookFileForLibraryShare(id: string, shareCode: stri
   });
   if (!owner) return null;
   return db.gameRulebook.findFirst({
-    where: { id, game: { wishlist: false, partedAt: null } },
+    where: { id, game: { partedAt: null } },
     select: FILE_SELECT,
   });
 }
@@ -193,7 +193,7 @@ export async function listRulebooksForBot(gameId: string, take: number) {
     where: {
       OR: [
         { gameId },
-        { game: { parentGameId: gameId, wishlist: false, partedAt: null } },
+        { game: { parentGameId: gameId, partedAt: null } },
       ],
     },
     orderBy: { uploadedAt: "asc" },

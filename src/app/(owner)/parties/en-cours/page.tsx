@@ -33,7 +33,7 @@ export default async function LivePlayPage({ searchParams }: Props) {
   if (!gameId) redirect("/parties/nouvelle");
 
   const game = await getGameById(gameId);
-  if (!game || game.wishlist) notFound();
+  if (!game) notFound();
 
   const [suggested, picks, record, stored] = await Promise.all([
     suggestPlayersForGame(gameId),

@@ -12,13 +12,10 @@
 // src/app/api/export/route.ts.
 
 import { ratingToStars } from "@/lib/rating";
-import type { WishPriority } from "@prisma/client";
-import { WISH_PRIORITY_LABELS } from "@/lib/wishes";
 
 /** Un jeu tel que l'export le reçoit de la base. */
 export type ExportGame = {
   name: string;
-  wishlist: boolean;
   /** Nom du jeu de base, si c'est une extension. */
   parentName: string | null;
   minPlayers: number;
@@ -33,7 +30,6 @@ export type ExportGame = {
   tags: string[];
   storageLocation: string | null;
   priceCents: number | null;
-  wishPriority: WishPriority | null;
   playCount: number;
   lastPlayedAt: Date | null;
   playedBefore: boolean;
@@ -78,7 +74,7 @@ const CSV_COLUMNS: { header: string; value: (g: ExportGame) => CsvCell }[] = [
   { header: "Nom", value: (g) => g.name },
   {
     header: "Statut",
-    value: (g) => (g.partedAt ? "Parti" : g.wishlist ? "Envie" : "Collection"),
+    value: (g) => (g.partedAt ? "Parti" : "Collection"),
   },
   { header: "Extension de", value: (g) => g.parentName },
   { header: "Joueurs min", value: (g) => g.minPlayers },
@@ -101,11 +97,6 @@ const CSV_COLUMNS: { header: string; value: (g: ExportGame) => CsvCell }[] = [
       g.priceCents == null
         ? null
         : frenchNumber((g.priceCents / 100).toFixed(2)),
-  },
-  {
-    header: "Priorité d'envie",
-    value: (g) =>
-      g.wishPriority ? WISH_PRIORITY_LABELS[g.wishPriority] : null,
   },
   { header: "Parties", value: (g) => g.playCount },
   {
@@ -165,7 +156,7 @@ export function toJson(games: ExportGame[], exportedAt: Date): string {
       count: games.length,
       games: games.map((g) => ({
         name: g.name,
-        status: g.partedAt ? "parted" : g.wishlist ? "wishlist" : "collection",
+        status: g.partedAt ? "parted" : "collection",
         expansionOf: g.parentName,
         players: { min: g.minPlayers, max: g.maxPlayers },
         durationMinutes: { min: g.durationMin, max: g.durationMax },
@@ -178,7 +169,6 @@ export function toJson(games: ExportGame[], exportedAt: Date): string {
         tags: g.tags,
         storageLocation: g.storageLocation,
         price: g.priceCents == null ? null : g.priceCents / 100,
-        wishPriority: g.wishPriority,
         playCount: g.playCount,
         lastPlayedAt: g.lastPlayedAt?.toISOString() ?? null,
         playedBefore: g.playedBefore,

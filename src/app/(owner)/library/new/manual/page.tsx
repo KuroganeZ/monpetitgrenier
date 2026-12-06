@@ -1,7 +1,6 @@
 // Page d'ajout MANUEL d'un jeu (sans passer par BGG). Même formulaire
 // court que l'étape « Vérifie » d'un import BGG.
 //
-// Avec ?wishlist=1 : le jeu part en wishlist (case masquée).
 // Avec ?extensionOf=<id> : il devient l'extension de ce jeu de base.
 // Après l'ajout : retour sur la recherche, message « X est rangé ».
 
@@ -24,7 +23,6 @@ type Props = {
 
 export default async function NewGameManualPage({ searchParams }: Props) {
   const sp = await searchParams;
-  const wishlist = sp.wishlist === "1";
   const parent =
     typeof sp.extensionOf === "string"
       ? await findExtensionParent(sp.extensionOf)
@@ -35,7 +33,6 @@ export default async function NewGameManualPage({ searchParams }: Props) {
     <div className="flex flex-col gap-6 py-4 lg:py-6">
       <Link
         href={addGameHref("/library/new", {
-          wishlist,
           extensionOf: parent?.id,
         })}
         className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
@@ -49,16 +46,14 @@ export default async function NewGameManualPage({ searchParams }: Props) {
           Saisir à la main
         </h1>
         <p className="mt-1 text-muted-foreground">
-          {wishlist
-            ? "Une envie introuvable sur BGG ? Note l'essentiel."
-            : "Un jeu introuvable sur BGG ? Note l'essentiel."}
+          Un jeu introuvable sur BGG ? Note l&apos;essentiel.
         </p>
       </div>
 
       {parent ? (
         <ExtensionOfBanner
           parentName={parent.name}
-          cancelHref={addGameHref("/library/new/manual", { wishlist })}
+          cancelHref={addGameHref("/library/new/manual", {})}
         />
       ) : null}
 
@@ -66,12 +61,9 @@ export default async function NewGameManualPage({ searchParams }: Props) {
         layout="essentials"
         availableTypes={types}
         action={createGameAction.bind(null, parent?.id ?? null)}
-        defaultValues={wishlist ? { wishlist: true } : undefined}
-        submitLabel={
-          wishlist ? "Ajouter à mes envies" : "Ranger dans le grenier"
-        }
+        submitLabel="Ranger dans le grenier"
         afterAdd={{
-          searchHref: addGameHref("/library/new", { wishlist }),
+          searchHref: addGameHref("/library/new", {}),
           extensionOf: parent,
           offerExtension: true,
         }}

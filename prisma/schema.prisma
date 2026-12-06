@@ -57,15 +57,6 @@ enum ScoreDirection {
   COOP
 }
 
-/// À quel point un jeu de la wishlist fait envie (Mes listes → Envies).
-/// L'ordre de déclaration est l'ordre d'affichage : Très envie, Envie,
-/// Un jour. Libellés dans src/lib/wishes.ts.
-enum WishPriority {
-  HIGH
-  MEDIUM
-  LOW
-}
-
 // ──────────────────────────────────────────────────────────────────────────
 //   Modèles
 // ──────────────────────────────────────────────────────────────────────────
@@ -79,9 +70,6 @@ model User {
   /// Lien de la ludothèque partagée (/l/[code]), en lecture seule. null =
   /// partage coupé. Code aléatoire, régénéré pour révoquer les anciens liens.
   libraryShareCode String? @unique
-  /// Lien de la liste de cadeaux (/cadeaux/[code]) : la wishlist, où les
-  /// proches réservent un jeu. null = lien coupé. Cf. server/gift-list.ts.
-  giftListCode     String? @unique
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -137,11 +125,6 @@ model Game {
   publisher    String?
   designer     String?
 
-  // Wishlist : ce jeu n'est pas (encore) dans la collection — l'utilisateur
-  // l'a noté pour le rajouter / l'acheter plus tard. Par défaut false
-  // (en collection).
-  wishlist Boolean @default(false)
-
   // « J'y ai déjà joué » sans date : joué avant de tenir le journal
   // (vieux jeux). Ne crée aucune partie (Play) et ne compte pas dans le
   // nombre de parties ; sert seulement à ne plus classer le jeu « jamais
@@ -181,7 +164,6 @@ model Game {
   loans        Loan[]
   rulebooks    GameRulebook[]
   videos       GameVideo[]
-  giftReservation GiftReservation?
 
   @@index([parentGameId])
 }
@@ -385,12 +367,7 @@ model PersonalGameNote {
   // Prix d'achat en CENTIMES (entier : pas de flottant sur de l'argent).
   // Sert au coût par partie affiché sur la fiche. Null = non renseigné.
   // Donnée perso → ici plutôt que sur Game, pour survivre à un réimport BGG.
-  // Sur une envie, c'est le prix repéré (« ~54,90 € ») ; « Je l'ai ! » le
-  // garde tel quel, il devient le prix d'achat.
   priceCents   Int?
-  // Priorité d'une envie. Null = pas encore classée. Gardée si le jeu
-  // passe en collection : sans effet tant qu'il n'est pas en wishlist.
-  wishPriority WishPriority?
   overrides    Json? // champs édités manuellement après import BGG
 
   createdAt DateTime @default(now())
@@ -630,21 +607,3 @@ model Vote {
   @@unique([nightGameId, participantId])
 }
 
-/// Un jeu de la wishlist réservé par un proche, via la liste de cadeaux
-/// (/cadeaux/[code]). Au plus une réservation par jeu (gameId unique).
-/// Jamais montrée au propriétaire : c'est une surprise. Elle disparaît
-/// quand le jeu quitte la wishlist (cf. server/gift-list.ts).
-model GiftReservation {
-  id        String   @id @default(cuid())
-  gameId    String   @unique
-  /// Le prénom donné par le proche (montré à lui seul).
-  name      String
-  /// Identifie le navigateur qui a réservé (cookie mpg_gift) : lui seul
-  /// peut annuler. Aléatoire, aucune donnée perso.
-  cookieId  String
-  createdAt DateTime @default(now())
-
-  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
-
-  @@index([cookieId])
-}

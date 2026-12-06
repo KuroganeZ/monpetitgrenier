@@ -4,8 +4,6 @@
 // du propriétaire sont des données privées. Côté propriétaire, la note
 // d'un jeu en collection se pose ici d'un toucher (GameRatingInput).
 
-import { formatStars } from "@/lib/rating";
-import { Star } from "lucide-react";
 import { ExpandableText } from "@/components/shared/expandable-text";
 import { GameRatingInput } from "@/components/game/game-rating-input";
 import type { GameWithNote } from "@/server/games";
@@ -45,35 +43,8 @@ export function GameTabOverview({ game, showPersonalNote = true }: Props) {
             Mes notes
           </h2>
           <div className="space-y-3 rounded-xl bg-card shadow-xs p-5">
-            {!game.wishlist ? (
-              // Notée d'un toucher, sans ouvrir le formulaire d'édition.
-              <GameRatingInput gameId={game.id} rating={note?.rating ?? null} />
-            ) : note?.rating ? (
-              <div
-                className="inline-flex items-center gap-1 text-mustard-600"
-                aria-label={`Note perso ${formatStars(note.rating)} sur 5`}
-              >
-                {/* Demi-étoiles : la note est stockée de 1 à 10. */}
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <Star
-                    key={i}
-                    className={
-                      "size-5 " +
-                      (note.rating! >= (i + 1) * 2
-                        ? "fill-mustard-500 text-mustard-500"
-                        : "text-muted-foreground/30")
-                    }
-                  />
-                ))}
-                <span className="ml-1 text-sm font-medium text-foreground">
-                  {formatStars(note.rating)}/5
-                </span>
-              </div>
-            ) : (
-              <p className="text-sm italic text-muted-foreground">
-                Pas encore de note.
-              </p>
-            )}
+            {/* Notée d'un toucher, sans ouvrir le formulaire d'édition. */}
+            <GameRatingInput gameId={game.id} rating={note?.rating ?? null} />
 
             {note?.comment ? (
               <p className="border-t pt-3 text-sm leading-relaxed">

@@ -32,6 +32,10 @@ const nextConfig: NextConfig = {
         destination: "/library/:id/livrets",
         permanent: false,
       },
+      // Les souhaits (retirés le 2026-12-06) : une ancienne fiche mène à
+      // la même fiche dans la ludothèque.
+      { source: "/wishlist/:id", destination: "/library/:id", permanent: false },
+      { source: "/wishlist", destination: "/", permanent: false },
     ];
   },
 

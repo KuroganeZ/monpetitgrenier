@@ -17,7 +17,6 @@ import Link from "next/link";
 import {
   ArrowDown,
   ArrowUp,
-  BookmarkPlus,
   Check,
   Dices,
   Puzzle,
@@ -30,7 +29,6 @@ import { LibraryTableRow } from "@/components/game/library-table-row";
 import { LibraryTableScroller } from "@/components/game/library-table-scroller";
 import { FoldBody, FoldToggle } from "@/components/library/library-fold";
 import { TagList } from "@/components/game/tag-list";
-import { Badge } from "@/components/ui/badge";
 import { formatRelativeTime } from "@/lib/format-date";
 import {
   formatBggRating,
@@ -257,11 +255,7 @@ function GameRow({
   columns: LibraryColumn[];
   stats: PlayStats | null;
 }) {
-  // L'URL canonique dépend du statut wishlist. Si l'utilisateur se trompe
-  // de page, /library et /wishlist se redirigent l'une l'autre.
-  const detailHref = game.wishlist
-    ? `/wishlist/${game.id}`
-    : `/library/${game.id}`;
+  const detailHref = `/library/${game.id}`;
 
   return (
     <LibraryTableRow
@@ -327,20 +321,10 @@ function GameRow({
                   {game.extensions.map((ext) => (
                     <li key={ext.id}>
                       <Link
-                        href={
-                          ext.wishlist
-                            ? `/wishlist/${ext.id}`
-                            : `/library/${ext.id}`
-                        }
+                        href={`/library/${ext.id}`}
                         className="inline-flex items-center gap-1.5 text-xs underline-offset-2 hover:underline"
                       >
                         {ext.name}
-                        {ext.wishlist ? (
-                          <Badge variant="wish">
-                            <BookmarkPlus aria-hidden />
-                            Wishlist
-                          </Badge>
-                        ) : null}
                       </Link>
                     </li>
                   ))}

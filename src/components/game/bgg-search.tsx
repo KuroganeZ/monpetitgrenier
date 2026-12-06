@@ -17,7 +17,6 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Bookmark,
   Check,
   ChevronRight,
   Clock,
@@ -39,11 +38,6 @@ import { formatDuration, formatPlayers } from "@/lib/format-game";
 const BGG_REGISTER_URL = "https://boardgamegeek.com/using_the_xml_api";
 
 type Props = {
-  /**
-   * Si true, l'étape « Vérifie » ajoutera le jeu à la wishlist. Utilisé
-   * quand on accède à /library/new avec ?wishlist=1.
-   */
-  addToWishlist?: boolean;
   /** Focus sur le champ à l'arrivée. Par défaut : oui. */
   autoFocus?: boolean;
   /** Id du jeu de base : le jeu choisi deviendra son extension. */
@@ -51,7 +45,6 @@ type Props = {
 };
 
 export function BggSearch({
-  addToWishlist = false,
   autoFocus = true,
   extensionOf = null,
 }: Props) {
@@ -202,7 +195,6 @@ export function BggSearch({
             <BggResultRow
               key={r.bggId}
               result={r}
-              wishlistMode={addToWishlist}
               extensionOf={extensionOf}
             />
           ))}
@@ -222,7 +214,6 @@ export function BggSearch({
 
 type BggResultRowProps = {
   result: BggSearchResult;
-  wishlistMode: boolean;
   extensionOf: string | null;
 };
 
@@ -233,7 +224,6 @@ type BggResultRowProps = {
  */
 function BggResultRow({
   result: r,
-  wishlistMode,
   extensionOf,
 }: BggResultRowProps) {
   const players =
@@ -274,17 +264,10 @@ function BggResultRow({
         ) : null}
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
           {r.existing ? (
-            r.existing.wishlist ? (
-              <Badge variant="wish">
-                <Bookmark />
-                Déjà dans tes envies
-              </Badge>
-            ) : (
-              <Badge variant="owned">
-                <Check />
-                Déjà dans ton grenier
-              </Badge>
-            )
+            <Badge variant="owned">
+              <Check />
+              Déjà dans ton grenier
+            </Badge>
           ) : null}
           {r.isExpansion ? (
             <Badge variant="extension">
@@ -310,14 +293,13 @@ function BggResultRow({
   );
 
   // La ligne entière est un lien. Déjà là : vers la fiche, pas de second
-  // import (/library/[id] renvoie vers /wishlist/[id] si c'est une envie).
+  // import.
   // Sinon : vers l'étape « Vérifie », avec le nom AFFICHÉ, souvent le
   // titre français trouvé par la recherche (gardé s'il est connu de BGG).
   const href = r.existing
     ? `/library/${r.existing.id}`
     : addGameHref(`/library/new/bgg/${r.bggId}`, {
         name: r.name,
-        wishlist: wishlistMode,
         extensionOf,
       });
 

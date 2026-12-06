@@ -70,7 +70,7 @@ export function GuestGameView({
       {/* Même en-tête que la fiche du propriétaire (game-detail-hero) :
           la boîte en grand dans son cadre de papier, le nom en capitales
           géantes. Sans menu d'actions, sans liens vers la bibliothèque
-          (pages protégées), sans badge wishlist. */}
+          (pages protégées). */}
       <section className="animate-fade-up flex flex-col gap-5 sm:flex-row sm:items-end sm:gap-8">
         <div className="w-64 max-w-full shrink-0 sm:w-72">
           <div className="rounded-2xl border border-paper-edge bg-paper p-2 shadow-[0_4px_0_var(--paper-shadow)]">

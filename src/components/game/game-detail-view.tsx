@@ -1,4 +1,4 @@
-// Vue détaillée d'un jeu — partagée entre /library/[id] et /wishlist/[id].
+// Vue détaillée d'un jeu (/library/[id]).
 //
 // Orchestrateur : il assemble des sections extraites dans leurs propres
 // fichiers (hero, menu d'actions, carte prêt-à-jouer, bandeau stats,
@@ -7,10 +7,6 @@
 // Découpage préparatoire aux onglets : les sections sont déjà isolées,
 // mais la page reste rendue d'un seul tenant — le DOM est identique à
 // l'avant-refonte. Le branchement des onglets vient ensuite.
-//
-// La fiche est identique pour un jeu en collection ou en wishlist. Seuls
-// changent le lien de retour et la destination après suppression — passés
-// en prop par la page hôte.
 
 import Link from "next/link";
 import { ViewTransition } from "react";
@@ -32,17 +28,8 @@ import { GameDetailHero } from "@/components/game/game-detail-hero";
 import { GamePlayHistory } from "@/components/game/game-play-history";
 import { GameReadyToPlayCard } from "@/components/game/game-ready-to-play-card";
 import { GameStatsBand, StatItem } from "@/components/game/game-stats-band";
-import { PriceSearchLinks } from "@/components/game/price-search-links";
 import { GameTabOverview } from "@/components/game/game-tab-overview";
 import { GameDetailTabs } from "@/components/game/game-detail-tabs";
-import {
-  ToggleWishlistButton,
-  type ToggleWishlistAction,
-} from "@/components/game/toggle-wishlist-button";
-import {
-  WishSettingsDialog,
-  type WishSettingsAction,
-} from "@/components/lists/wish-settings-dialog";
 import { formatFullDate, formatRelativeTime } from "@/lib/format-date";
 import { computeCostPerPlay } from "@/lib/format-game";
 import {
@@ -77,21 +64,13 @@ type Props = {
   logPlayAction: LogPlayAction;
   /** Supprime une partie hors soirée du journal. */
   deletePlayAction: DeletePlayAction;
-  /** Lien de retour ("Retour à la bibliothèque" / "Retour à la wishlist"). */
+  /** Lien de retour vers la ludothèque. */
   backHref: string;
   backLabel: string;
   /** Action de suppression — délégué à la page hôte. */
   deleteAction: DeleteGameAction;
-  /**
-   * Destination après suppression. /library pour la bibliothèque,
-   * /wishlist pour la wishlist.
-   */
+  /** Destination après suppression. */
   redirectAfterDelete: string;
-  /**
-   * Action de bascule wishlist ↔ collection. Le bouton correspondant est
-   * dans le menu « ⋯ ».
-   */
-  toggleWishlistAction: ToggleWishlistAction;
   /**
    * Jeux candidats pour la liaison d'extension : selon que le jeu courant
    * est lui-même une extension ou non, ces candidats sont soit des jeux
@@ -136,8 +115,6 @@ type Props = {
   partControl?: React.ReactNode;
   /** Un message à lire avant le reste (note de retour de prêt). */
   notice?: React.ReactNode;
-  /** « Priorité et prix », à côté de « Je l'ai ! » (fiche wishlist). */
-  wishSettingsAction?: WishSettingsAction;
 };
 
 export function GameDetailView({
@@ -151,7 +128,6 @@ export function GameDetailView({
   backLabel,
   deleteAction,
   redirectAfterDelete,
-  toggleWishlistAction,
   linkableGames,
   linkExtensionAction,
   unlinkExtensionAction,
@@ -168,7 +144,6 @@ export function GameDetailView({
   loanControl,
   partControl,
   notice,
-  wishSettingsAction,
 }: Props) {
   const lastWinner = playHistory[0]?.winner?.name ?? null;
   const lastPlayedAgo = formatRelativeTime(playStats.lastPlayedAt);
@@ -199,45 +174,19 @@ export function GameDetailView({
         lastWinner={lastWinner}
         historyHref={href("parties")}
         primaryActions={
-          // Le geste attendu selon le statut : on note une partie d'un jeu
-          // qu'on possède, on fait entrer dans la collection un jeu désiré.
-          game.wishlist ? (
-            <>
-              <ToggleWishlistButton
-                gameId={game.id}
-                isWishlist
-                action={toggleWishlistAction}
-                prominent
-              />
-              {wishSettingsAction ? (
-                <WishSettingsDialog
-                  gameId={game.id}
-                  gameName={game.name}
-                  priority={game.personalNote?.wishPriority ?? null}
-                  priceCents={game.personalNote?.priceCents ?? null}
-                  action={wishSettingsAction}
-                  trigger="button"
-                />
-              ) : null}
-            </>
-          ) : (
-            <Link
-              href={`/parties/nouvelle?jeu=${game.id}`}
-              className={buttonVariants()}
-            >
-              <Dices />
-              Noter une partie
-            </Link>
-          )
+          <Link
+            href={`/parties/nouvelle?jeu=${game.id}`}
+            className={buttonVariants()}
+          >
+            <Dices />
+            Noter une partie
+          </Link>
         }
         actionsSlot={
           <GameDetailActionsMenu
             gameId={game.id}
             bggId={game.bggId}
             gameName={game.name}
-            isWishlist={game.wishlist}
-            isParted={game.partedAt != null}
-            toggleWishlistAction={toggleWishlistAction}
             deleteAction={deleteAction}
             redirectAfterDelete={redirectAfterDelete}
             loanControl={loanControl}
@@ -262,14 +211,6 @@ export function GameDetailView({
       <div className="animate-arrive [animation-delay:320ms]">
         <GameStatsBand game={game} />
       </div>
-
-      {/* Liste d'envies : où l'acheter au meilleur prix. */}
-      {game.wishlist ? (
-        <PriceSearchLinks
-          gameName={game.name}
-          spottedPriceCents={game.personalNote?.priceCents ?? null}
-        />
-      ) : null}
 
       {/* Avec un guide, c'est lui qu'on vient chercher ici ; sinon, le
           raccourci vers la mise en place (ou la vidéo). */}
@@ -316,13 +257,11 @@ export function GameDetailView({
             <ExtensionsSection
               gameId={game.id}
               parentGame={game.parentGame}
-              isOwned={!game.wishlist}
               extensions={game.extensions.map((e) => ({
                 id: e.id,
                 name: e.name,
                 imageUrl: e.imageUrl,
                 thumbnailUrl: e.thumbnailUrl,
-                wishlist: e.wishlist,
               }))}
               linkableGames={linkableGames}
               linkAction={linkExtensionAction}
@@ -364,7 +303,7 @@ export function GameDetailView({
             ) : null}
             {videosPanel}
             {/* Onglet toujours présent même sans contenu : sa position ne
-                doit pas bouger d'un jeu à l'autre (fiche wishlist). */}
+                doit pas bouger d'un jeu à l'autre. */}
             {!(HOUSE_RULES_ENABLED && game.rules) && !guidePanel && !guideCard && !videosPanel && !rulebooksPanel ? (
               <p className="rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm italic text-muted-foreground">
                 Pas encore de règles pour ce jeu.
@@ -380,7 +319,6 @@ export function GameDetailView({
               stats={playStats}
               history={playHistory}
               plays={plays}
-              canLog={!game.wishlist}
               playedBefore={game.playedBefore}
               logPlayAction={logPlayAction}
               deletePlayAction={deletePlayAction}

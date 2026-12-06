@@ -9,7 +9,7 @@
 // se mettent à jour à chaque changement de période.
 
 import Link from "next/link";
-import { Bookmark, Crown, Gamepad2, Sword, Trophy, Users } from "lucide-react";
+import { Crown, Gamepad2, Sword, Trophy, Users } from "lucide-react";
 import { PlayerAvatar } from "@/components/player/player-avatar";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
@@ -75,9 +75,7 @@ function GameRow({
   entry: GameLeaderboardEntry;
   rank: number;
 }) {
-  const href = entry.wishlist
-    ? `/wishlist/${entry.gameId}`
-    : `/library/${entry.gameId}`;
+  const href = `/library/${entry.gameId}`;
   return (
     <li>
       <Link
@@ -101,12 +99,6 @@ function GameRow({
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 truncate font-medium">
             {entry.name}
-            {entry.wishlist ? (
-              <Bookmark
-                className="size-3.5 shrink-0 text-prune-600 dark:text-prune-400"
-                aria-label="En wishlist"
-              />
-            ) : null}
           </p>
           <p className="text-xs text-muted-foreground">
             {entry.playCount} partie{entry.playCount > 1 ? "s" : ""}

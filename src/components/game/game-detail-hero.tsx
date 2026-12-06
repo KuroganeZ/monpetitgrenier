@@ -13,7 +13,6 @@
 
 import Link from "next/link";
 import {
-  BookmarkPlus,
   Clock,
   Dices,
   Handshake,
@@ -29,10 +28,8 @@ import { PlayedStamp } from "@/components/game/played-stamp";
 import { Odometer } from "@/components/shared/odometer";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { TagBadge } from "@/components/game/tag-badge";
-import { formatPrice } from "@/lib/format-game";
 import { isFavorite } from "@/lib/rating";
 import { formatLoanAge, loanAge } from "@/lib/loans";
-import { WISH_PRIORITY_LABELS } from "@/lib/wishes";
 import type { GameWithNote } from "@/server/games";
 
 type Props = {
@@ -55,8 +52,8 @@ type Props = {
   primaryActions?: React.ReactNode;
   /**
    * Affiche les liens de rebond vers la bibliothèque (tags, joueurs,
-   * durée) et le badge wishlist. Faux côté invité : ces liens mènent à
-   * des pages protégées, et le statut wishlist est une info de gestion.
+   * durée) et les infos de gestion (prêt, coup de cœur). Faux côté
+   * invité : ces liens mènent à des pages protégées.
    */
   showLibraryLinks?: boolean;
 };
@@ -71,22 +68,15 @@ export function GameDetailHero({
   primaryActions,
   showLibraryLinks = true,
 }: Props) {
-  // Jamais sorti : ni partie au journal, ni « déjà joué avant ». Sans
-  // objet pour un jeu de la wishlist, qu'on n'a pas encore.
-  const neverPlayed = !game.wishlist && totalPlayed === 0 && !game.playedBefore;
-  // Envie : sa priorité et le prix repéré, choses du propriétaire.
-  const wishPriority = game.wishlist ? game.personalNote?.wishPriority : null;
-  const wishPrice = game.wishlist ? game.personalNote?.priceCents : null;
+  // Jamais sorti : ni partie au journal, ni « déjà joué avant ».
+  const neverPlayed = totalPlayed === 0 && !game.playedBefore;
   // Prêt en cours : affaire du propriétaire, pas des invités.
   const loan = showLibraryLinks ? game.loans[0] : undefined;
   const coverSrc = game.imageUrl ?? game.thumbnailUrl;
   // Via l'optimiseur : l'original BGG pèse souvent 1 à 3 Mo.
   const coverSizes = "(min-width: 640px) 288px, 256px";
   // Coup de cœur (5 étoiles) : ma note, donc jamais côté invité.
-  const favorite =
-    showLibraryLinks &&
-    !game.wishlist &&
-    isFavorite(game.personalNote?.rating);
+  const favorite = showLibraryLinks && isFavorite(game.personalNote?.rating);
 
   return (
     // Arrivée sur la fiche : la boîte se pose (animate-cover-in), puis
@@ -140,26 +130,11 @@ export function GameDetailHero({
             ) : null}
           </div>
           {/* Statuts : une étiquette par fait, icône + libellé. */}
-          {(showLibraryLinks && game.wishlist) ||
-          loan ||
+          {loan ||
           neverPlayed ||
           game.parentGame ||
           game.extensions.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5">
-              {showLibraryLinks && game.wishlist ? (
-                <Badge variant="wish">
-                  <BookmarkPlus aria-hidden />
-                  Wishlist
-                  {wishPriority
-                    ? ` · ${WISH_PRIORITY_LABELS[wishPriority]}`
-                    : null}
-                </Badge>
-              ) : null}
-              {showLibraryLinks && wishPrice != null ? (
-                <Badge variant="outline" className="rounded-sm tabular-nums">
-                  Prix repéré ~{formatPrice(wishPrice)}
-                </Badge>
-              ) : null}
               {loan ? (
                 <Badge variant="lent">
                   <Handshake aria-hidden />
@@ -176,11 +151,7 @@ export function GameDetailHero({
               {game.parentGame ? (
                 showLibraryLinks ? (
                   <Link
-                    href={
-                      game.parentGame.wishlist
-                        ? `/wishlist/${game.parentGame.id}`
-                        : `/library/${game.parentGame.id}`
-                    }
+                    href={`/library/${game.parentGame.id}`}
                     className="rounded-sm transition hover:opacity-80"
                   >
                     <Badge variant="extension">

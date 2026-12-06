@@ -55,7 +55,7 @@ export async function getYearRetro(year: number, now: Date): Promise<RetroData> 
         _count: { _all: true },
       }),
       db.game.count({
-        where: { createdAt: inYear, wishlist: false, parentGameId: null },
+        where: { createdAt: inYear, parentGameId: null },
       }),
       db.night.findMany({
         where: pastNightsWhere(year, now),

@@ -20,12 +20,11 @@ export async function partGame(id: string): Promise<Result> {
   const game = await db.game.findUnique({
     where: { id },
     select: {
-      wishlist: true,
       partedAt: true,
       loans: { where: { returnedAt: null }, select: { id: true } },
     },
   });
-  if (!game || game.wishlist) {
+  if (!game) {
     return { ok: false, error: "Ce jeu n'est pas dans ta collection." };
   }
   if (game.partedAt) return { ok: true };
@@ -44,7 +43,6 @@ export async function partGame(id: string): Promise<Result> {
           { id },
           {
             parentGameId: id,
-            wishlist: false,
             partedAt: null,
             loans: { none: { returnedAt: null } },
           },

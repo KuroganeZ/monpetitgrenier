@@ -1,10 +1,5 @@
-// Page d'édition d'un jeu existant — partagée entre les jeux de la
-// bibliothèque et les jeux de la wishlist (pas de duplication).
-//
-// Le lien "Retour à la fiche" pointe vers /library/[id] ou /wishlist/[id]
-// selon le statut wishlist ACTUEL du jeu. Si l'utilisateur change ce
-// statut dans le formulaire, GameForm redirige automatiquement vers la
-// bonne fiche (cf. successRedirect par défaut, qui lit values.wishlist).
+// Page d'édition d'un jeu existant. Le lien « Retour à la fiche » mène à
+// /library/[id].
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -39,7 +34,7 @@ export default async function EditGamePage({ params }: Props) {
   const updateAction = await makeUpdateGameAction(id);
   const defaultValues = gameToFormValues(game);
   const types = await listGameTypes();
-  const backHref = game.wishlist ? `/wishlist/${id}` : `/library/${id}`;
+  const backHref = `/library/${id}`;
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">

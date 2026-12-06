@@ -15,7 +15,7 @@ export default async function RatingSessionPage() {
   const [games, stats] = await Promise.all([listGames(), getPlayAggregates()]);
 
   // Les jeux de base de la collection, sur l'étagère ou partis exceptés.
-  const owned = games.filter((g) => !g.wishlist && !g.parentGameId && !g.partedAt);
+  const owned = games.filter((g) => !g.parentGameId && !g.partedAt);
   const toRate = ratingQueue(
     owned
       .filter((g) => g.personalNote?.rating == null)

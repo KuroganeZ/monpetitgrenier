@@ -1,8 +1,4 @@
-// Server Actions au niveau d'un jeu (détail).
-//
-// Ces actions servent à la fois la fiche /library/[id] ET la fiche
-// /wishlist/[id] — elles sont ré-exportées depuis wishlist/[id]/actions.ts
-// pour éviter la duplication.
+// Server Actions au niveau d'un jeu (fiche /library/[id]).
 
 "use server";
 
@@ -15,7 +11,6 @@ import {
   linkExtensionToGame,
   setGamePlayedBefore,
   setPersonalRating,
-  toggleGameWishlist,
   unlinkExtensionFromGame,
 } from "@/server/games";
 import { createPlay, deletePlay } from "@/server/plays";
@@ -51,9 +46,7 @@ import {
 import { addGameVideo, removeGameVideo } from "@/server/game-videos";
 
 /**
- * Enregistre une partie hors soirée pour un jeu de la collection.
- * Refuse les jeux en wishlist (on ne joue pas un jeu qu'on ne possède
- * pas). Le contexte SOIREE n'est jamais créé ici (réservé au couplage
+ * Enregistre une partie hors soirée pour un jeu de la collection. Le contexte SOIREE n'est jamais créé ici (réservé au couplage
  * soirée, livrable 1c).
  */
 export async function logPlayAction(
@@ -73,9 +66,6 @@ export async function logPlayAction(
   try {
     const game = await getGameById(gameId);
     if (!game) return { ok: false, error: "Jeu introuvable." };
-    if (game.wishlist) {
-      return { ok: false, error: "Ce jeu est en wishlist — pas encore joué." };
-    }
 
     await createPlay(gameId, normalizePlayForDb(parsed.data));
     revalidatePath(`/library/${gameId}`);
@@ -170,7 +160,6 @@ export async function setRatingAction(
       session.user.id,
     );
     revalidatePath(`/library/${gameId}`);
-    revalidatePath(`/wishlist/${gameId}`);
     revalidatePath("/");
     return { ok: true };
   } catch (err) {
@@ -191,7 +180,6 @@ export async function deleteGameAction(
     const result = await deleteGame(id);
     if (result.ok) {
       revalidatePath("/");
-      revalidatePath("/wishlist");
     }
     return result;
   } catch (err) {
@@ -224,10 +212,7 @@ export async function linkExtensionAction(
     if (!result.ok) return { ok: false, error: result.reason };
     revalidatePath(`/library/${parentId}`);
     revalidatePath(`/library/${extensionId}`);
-    revalidatePath(`/wishlist/${parentId}`);
-    revalidatePath(`/wishlist/${extensionId}`);
     revalidatePath("/");
-    revalidatePath("/wishlist");
     return { ok: true };
   } catch (err) {
     logger.error("linkExtensionAction", { err });
@@ -247,50 +232,11 @@ export async function unlinkExtensionAction(
   try {
     await unlinkExtensionFromGame(extensionId);
     revalidatePath(`/library/${extensionId}`);
-    revalidatePath(`/wishlist/${extensionId}`);
     revalidatePath("/");
-    revalidatePath("/wishlist");
     return { ok: true };
   } catch (err) {
     logger.error("unlinkExtensionAction", { err });
     return { ok: false, error: "Erreur lors du déliage." };
-  }
-}
-
-/**
- * Bascule un jeu entre la bibliothèque (collection) et la wishlist.
- * Idempotent : un second appel remet dans l'état initial.
- *
- * Retourne le nouveau statut wishlist pour que le client puisse
- * rediriger vers l'URL canonique correspondante (/library/[id] ou
- * /wishlist/[id]).
- */
-export async function toggleWishlistAction(
-  id: string,
-): Promise<
-  { ok: true; wishlist: boolean } | { ok: false; error: string }
-> {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return { ok: false, error: "Non authentifié" };
-  }
-
-  try {
-    const { wishlist } = await toggleGameWishlist(id);
-    // Le statut a basculé : les deux listes et les deux URLs canoniques
-    // sont impactées.
-    revalidatePath("/");
-    revalidatePath("/wishlist");
-    revalidatePath("/listes");
-    revalidatePath(`/library/${id}`);
-    revalidatePath(`/wishlist/${id}`);
-    return { ok: true, wishlist };
-  } catch (err) {
-    logger.error("toggleWishlistAction", { err });
-    return {
-      ok: false,
-      error: "Erreur lors du déplacement. Réessaie.",
-    };
   }
 }
 

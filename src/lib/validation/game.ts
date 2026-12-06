@@ -64,7 +64,6 @@ export const gameFormSchema = z
     publisher: z.string().trim().max(120, "Trop long"),
     designer: z.string().trim().max(120, "Trop long"),
 
-    wishlist: z.boolean(),
     typeIds: z.array(z.string()),
 
     imageUrl: z
@@ -136,7 +135,6 @@ export const defaultGameFormValues: GameFormValues = {
   storageLocation: "",
   publisher: "",
   designer: "",
-  wishlist: false,
   typeIds: [],
   imageUrl: "",
   rating: null,
@@ -157,7 +155,7 @@ export const defaultGameFormValues: GameFormValues = {
  */
 export function bggDetailsToFormValues(
   details: BggGameDetails,
-  options: { name?: string; wishlist?: boolean } = {},
+  options: { name?: string } = {},
 ): GameFormValues {
   const knownNames = [details.name, ...details.alternateNames];
   const name =
@@ -199,7 +197,6 @@ export function bggDetailsToFormValues(
     publisher: (details.publisher ?? "").slice(0, 120),
     designer: (details.designer ?? "").slice(0, 120),
     imageUrl: details.imageUrl ?? "",
-    wishlist: options.wishlist ?? false,
   };
 }
 
@@ -220,7 +217,6 @@ export function normalizeForDb(input: GameFormValues) {
     storageLocation: input.storageLocation || null,
     publisher: input.publisher || null,
     designer: input.designer || null,
-    wishlist: input.wishlist,
     typeIds: input.typeIds,
     imageUrl: input.imageUrl || null,
     rating: input.rating,

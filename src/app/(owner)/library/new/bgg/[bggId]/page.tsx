@@ -8,7 +8,6 @@
 // Paramètres d'URL :
 //   ?name=     le nom choisi dans la recherche (souvent le titre français),
 //              gardé seulement s'il est connu de BGG ;
-//   ?wishlist=1  ajout à la wishlist plutôt qu'au grenier ;
 //   ?extensionOf=<id>  le jeu devient l'extension de ce jeu de base.
 //
 // Jeu déjà en base → on file vers sa fiche plutôt qu'un second import.
@@ -43,17 +42,13 @@ export default async function VerifyBggGamePage({
   const bggId = Number(rawId);
   if (!Number.isInteger(bggId) || bggId <= 0) notFound();
 
-  const wishlist = sp.wishlist === "1";
   const name = typeof sp.name === "string" ? sp.name : undefined;
   const parent =
     typeof sp.extensionOf === "string"
       ? await findExtensionParent(sp.extensionOf)
       : null;
   const extensionOf = parent?.id;
-  const manualHref = addGameHref("/library/new/manual", {
-    wishlist,
-    extensionOf,
-  });
+  const manualHref = addGameHref("/library/new/manual", { extensionOf });
 
   const existing = await findGameByBggId(bggId);
   if (existing) redirect(`/library/${existing.id}`);
@@ -77,7 +72,7 @@ export default async function VerifyBggGamePage({
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
       <Link
-        href={addGameHref("/library/new", { wishlist, extensionOf })}
+        href={addGameHref("/library/new", { extensionOf })}
         className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
@@ -114,10 +109,7 @@ export default async function VerifyBggGamePage({
           {parent ? (
             <ExtensionOfBanner
               parentName={parent.name}
-              cancelHref={addGameHref(`/library/new/bgg/${bggId}`, {
-                name,
-                wishlist,
-              })}
+              cancelHref={addGameHref(`/library/new/bgg/${bggId}`, { name })}
             />
           ) : null}
 
@@ -125,12 +117,10 @@ export default async function VerifyBggGamePage({
             layout="essentials"
             availableTypes={types}
             action={importFromBggAction.bind(null, bggId, parent?.id ?? null)}
-            defaultValues={bggDetailsToFormValues(details, { name, wishlist })}
-            submitLabel={
-              wishlist ? "Ajouter à mes envies" : "Ranger dans le grenier"
-            }
+            defaultValues={bggDetailsToFormValues(details, { name })}
+            submitLabel="Ranger dans le grenier"
             afterAdd={{
-              searchHref: addGameHref("/library/new", { wishlist }),
+              searchHref: addGameHref("/library/new", {}),
               extensionOf: parent,
               // Une extension BGG n'a pas d'extension à elle.
               offerExtension: !details.isExpansion,

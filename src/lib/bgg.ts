@@ -226,7 +226,7 @@ const BATCH_SIZE = 20;
 const COLLECTION_MAX_RETRIES = 8;
 
 /**
- * Collection d'un utilisateur BGG (jeux possédés + wishlist, statuts).
+ * Collection d'un utilisateur BGG (jeux et statut « possédé »).
  * excludesubtype=boardgameexpansion : l'API inclut les extensions par
  * défaut — on ne veut importer que les jeux de base (les extensions se
  * lient manuellement dans l'app).

@@ -3,8 +3,7 @@
 // Deux mises en page pour les mêmes champs :
 // - "full" (édition) : tous les champs à plat, comme une fiche.
 // - "essentials" (ajout) : nom, joueurs, durée et tags ; le reste est
-//   replié dans « Plus de détails ». La case wishlist disparaît : c'est
-//   la page (?wishlist=1) qui décide.
+//   replié dans « Plus de détails ».
 //
 // Après un ajout (prop `afterAdd`), on revient sur la recherche pour
 // enchaîner, avec un message « X est rangé » qui mène à la fiche et
@@ -83,11 +82,9 @@ type Props = {
   successMessage?: string;
   /**
    * Destination après succès. Si une fonction est passée, elle reçoit l'id
-   * du jeu créé/édité et le statut wishlist choisi dans le formulaire (utile
-   * pour rediriger vers /library/[id] ou /wishlist/[id] selon le cas).
-   * Par défaut on va sur la fiche du jeu, en respectant son statut wishlist.
+   * du jeu créé/édité. Par défaut on va sur la fiche du jeu.
    */
-  successRedirect?: string | ((id: string, wishlist: boolean) => string);
+  successRedirect?: string | ((id: string) => string);
   /** Mise en page : tout à plat ("full", défaut) ou l'essentiel d'abord. */
   layout?: "full" | "essentials";
   /**
@@ -111,8 +108,7 @@ export function GameForm({
   action,
   submitLabel,
   successMessage,
-  successRedirect = (id, wishlist) =>
-    wishlist ? `/wishlist/${id}` : `/library/${id}`,
+  successRedirect = (id) => `/library/${id}`,
   layout = "full",
   afterAdd,
 }: Props) {
@@ -141,7 +137,7 @@ export function GameForm({
       toast.success(successMessage ?? "Jeu enregistré");
       const dest =
         typeof successRedirect === "function"
-          ? successRedirect(result.id, values.wishlist)
+          ? successRedirect(result.id)
           : successRedirect;
       router.push(dest);
       router.refresh();
@@ -249,36 +245,6 @@ export function GameForm({
           </FormItem>
         );
       }}
-    />
-  );
-
-  const wishlistField = (
-    <FormField
-      control={form.control}
-      name="wishlist"
-      render={({ field }) => (
-        <FormItem className="flex flex-row items-center gap-3 rounded-lg border bg-muted/30 p-3">
-          <FormControl>
-            <input
-              type="checkbox"
-              checked={field.value}
-              onChange={(e) => field.onChange(e.target.checked)}
-              disabled={isPending}
-              className="size-4 rounded border-input accent-mustard-600"
-            />
-          </FormControl>
-          <div className="space-y-0.5 leading-tight">
-            <FormLabel className="text-sm font-medium">
-              Dans ma wishlist
-            </FormLabel>
-            <FormDescription className="text-xs">
-              Coche si tu ne possèdes pas (encore) ce jeu mais que tu
-              veux le suivre.
-            </FormDescription>
-          </div>
-          <FormMessage />
-        </FormItem>
-      )}
     />
   );
 
@@ -871,7 +837,6 @@ export function GameForm({
               {descriptionField}
               {rulesField}
               {imageField}
-              {wishlistField}
               {tagsField}
               {playersFields}
               {durationFields}
@@ -924,7 +889,7 @@ function showAddedToast(
   afterAdd: NonNullable<Props["afterAdd"]>,
   navigate: (href: string) => void,
 ) {
-  const ficheHref = values.wishlist ? `/wishlist/${id}` : `/library/${id}`;
+  const ficheHref = `/library/${id}`;
   const extensionParentId = afterAdd.extensionOf?.id ?? id;
   const offer = afterAdd.extensionOf !== null || afterAdd.offerExtension;
 
@@ -936,7 +901,7 @@ function showAddedToast(
       >
         {values.name}
       </Link>{" "}
-      {values.wishlist ? "est dans tes envies" : "est rangé"}
+      est rangé
     </span>,
     {
       description: afterAdd.extensionOf

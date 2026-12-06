@@ -183,7 +183,7 @@ export async function proposeGameAction(
 
 /**
  * Propose plusieurs jeux d'un coup, depuis la sélection multiple de la
- * ludothèque. Les jeux en wishlist, prêtés ou déjà proposés sont ignorés
+ * ludothèque. Les jeux prêtés ou déjà proposés sont ignorés
  * (cf. addGamesToNight) et comptés dans `skipped`.
  */
 export async function proposeGamesAction(

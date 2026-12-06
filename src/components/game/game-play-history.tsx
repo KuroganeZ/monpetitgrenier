@@ -9,9 +9,6 @@
 //
 // Les parties de soirée restent en lecture seule ici (elles se gèrent
 // depuis la soirée) ; seules les parties hors soirée ont une corbeille.
-//
-// Section masquée seulement si le jeu n'est pas jouable ET jamais joué
-// (ex. wishlist) — sinon on affiche au moins le bouton de log.
 
 import Link from "next/link";
 import {
@@ -46,8 +43,6 @@ type Props = {
   stats: GamePlayStats;
   history: GamePlaySession[];
   plays: PlayEntry[];
-  /** Le jeu peut-il être joué (collection, pas wishlist) ? */
-  canLog: boolean;
   /** Marqué « j'y ai déjà joué » sans date (Game.playedBefore). */
   playedBefore: boolean;
   logPlayAction: LogPlayAction;
@@ -69,14 +64,10 @@ export function GamePlayHistory({
   stats,
   history,
   plays,
-  canLog,
   playedBefore,
   logPlayAction,
   deletePlayAction,
 }: Props) {
-  // Wishlist jamais jouée : rien à montrer (pas de log possible non plus).
-  if (!canLog && stats.totalPlayed === 0) return null;
-
   // Enrichissement des lignes de soirée : une partie Play rattachée à une
   // soirée retrouve son détail (gagnant, note, scores) par nightId.
   // Un jeu n'apparaît qu'une fois par soirée (@@unique[nightId, gameId]).
@@ -89,22 +80,20 @@ export function GamePlayHistory({
           <History className="size-4" />
           Historique des parties
         </h2>
-        {canLog ? (
-          <div className="flex flex-wrap justify-end gap-2">
-            {plays.length > 0 ? (
-              // La page de partie reprend d'elle-même les joueurs de la
-              // dernière fois : la revanche n'a besoin de rien de plus.
-              <Link
-                href={`/parties/en-cours?jeu=${gameId}`}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                <RotateCcw />
-                Revanche
-              </Link>
-            ) : null}
-            <LogPlayButton gameId={gameId} action={logPlayAction} />
-          </div>
-        ) : null}
+        <div className="flex flex-wrap justify-end gap-2">
+          {plays.length > 0 ? (
+            // La page de partie reprend d'elle-même les joueurs de la
+            // dernière fois : la revanche n'a besoin de rien de plus.
+            <Link
+              href={`/parties/en-cours?jeu=${gameId}`}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <RotateCcw />
+              Revanche
+            </Link>
+          ) : null}
+          <LogPlayButton gameId={gameId} action={logPlayAction} />
+        </div>
       </div>
 
       {/* Bandeau stats — affiché dès qu'il y a au moins une partie. */}
@@ -285,9 +274,7 @@ export function GamePlayHistory({
             avant de tenir le journal. La prochaine partie enregistrée
             datera la dernière sortie.
           </p>
-          {canLog ? (
-            <PlayedBeforeButton gameId={gameId} playedBefore />
-          ) : null}
+          <PlayedBeforeButton gameId={gameId} playedBefore />
         </div>
       ) : (
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-muted/30 p-4 text-center text-sm text-muted-foreground">
@@ -297,9 +284,7 @@ export function GamePlayHistory({
           </p>
           {/* Un vieux jeu dont on ne retrouve pas la date : on dit juste
               qu'il est déjà sorti de sa boîte. */}
-          {canLog ? (
-            <PlayedBeforeButton gameId={gameId} playedBefore={false} />
-          ) : null}
+          <PlayedBeforeButton gameId={gameId} playedBefore={false} />
         </div>
       )}
     </section>

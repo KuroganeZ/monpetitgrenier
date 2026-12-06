@@ -12,7 +12,7 @@
 
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
-import { bggGameUrl } from "@/lib/price-search";
+import { bggGameUrl } from "@/lib/bgg-url";
 import {
   formatBestPlayers,
   formatBggRating,

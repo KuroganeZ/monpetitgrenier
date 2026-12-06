@@ -27,12 +27,9 @@ export async function makeUpdateGameAction(gameId: string) {
 
     try {
       const { id } = await updateGame(gameId, parsed.data, session.user.id);
-      // On invalide les deux listes et les deux URLs canoniques car le
-      // statut wishlist a pu basculer dans cette update.
+      // La ludothèque et la fiche affichent ce qui vient de changer.
       revalidatePath("/");
-      revalidatePath("/wishlist");
       revalidatePath(`/library/${id}`);
-      revalidatePath(`/wishlist/${id}`);
       return { ok: true, id };
     } catch (err) {
       logger.error("updateGameAction", { err });

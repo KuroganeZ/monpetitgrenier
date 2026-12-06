@@ -43,7 +43,6 @@ export type QuickGame = {
   /** « 2–4 joueurs · 45 min » */
   meta: string;
   href: string;
-  wishlist: boolean;
   /** Ma note (1..5), null = pas encore noté. */
   rating: number | null;
 };
@@ -197,31 +196,26 @@ export function CoverQuickActions({
                 </span>
               </DialogHeader>
 
-              {/* La note d'abord : c'est elle qui range la ludothèque. Pas
-                  pour la wishlist, on ne note pas un jeu jamais joué. */}
-              {!game.wishlist ? (
-                <div className="flex flex-wrap items-center justify-between gap-x-2 border-b px-4 py-2">
-                  <span className="text-sm font-medium">Ma note</span>
-                  <GameRatingInput
-                    key={game.id}
-                    gameId={game.id}
-                    rating={game.rating}
-                  />
-                </div>
-              ) : null}
+              {/* La note d'abord : c'est elle qui range la ludothèque. */}
+              <div className="flex flex-wrap items-center justify-between gap-x-2 border-b px-4 py-2">
+                <span className="text-sm font-medium">Ma note</span>
+                <GameRatingInput
+                  key={game.id}
+                  gameId={game.id}
+                  rating={game.rating}
+                />
+              </div>
 
               <div className="flex flex-col gap-2 overflow-y-auto p-4">
-                {!game.wishlist ? (
-                  <QuickAction
-                    href={`/parties/nouvelle?jeu=${game.id}`}
-                    icon={PencilLine}
-                    title="J'y ai joué"
-                    detail="La feuille de score, avec les joueurs de la dernière fois"
-                    primary
-                  />
-                ) : null}
+                <QuickAction
+                  href={`/parties/nouvelle?jeu=${game.id}`}
+                  icon={PencilLine}
+                  title="J'y ai joué"
+                  detail="La feuille de score, avec les joueurs de la dernière fois"
+                  primary
+                />
 
-                {nextNight && !game.wishlist ? (
+                {nextNight ? (
                   alreadyProposed ? (
                     <div className="flex min-h-14 items-center gap-3 rounded-xl border px-3 text-sm text-muted-foreground">
                       <Check className="size-5 shrink-0" />

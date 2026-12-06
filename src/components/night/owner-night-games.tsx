@@ -373,9 +373,7 @@ export function OwnerNightGames({
                         </p>
                       ) : null}
                       {(() => {
-                        const owned = (ng.game.extensions ?? []).filter(
-                          (e) => !e.wishlist,
-                        );
+                        const owned = ng.game.extensions ?? [];
                         return owned.length > 0 ? (
                           <p className="text-xs text-muted-foreground">
                             <Puzzle

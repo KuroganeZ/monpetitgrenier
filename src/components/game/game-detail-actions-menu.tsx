@@ -1,15 +1,14 @@
-// Menu « ⋯ » du hero : wishlist / prêt / éditer / étagère / séparation /
-// supprimer.
+// Menu « ⋯ » du hero : prêt / éditer / étagère / séparation / supprimer.
 //
 // Extrait de game-detail-view pour alléger l'orchestrateur. Server
-// Component dont deux enfants sont clients (ToggleWishlistButton,
-// DeleteGameDialog) : ils appellent des Server Actions.
+// Component dont un enfant est client (DeleteGameDialog) : il appelle une
+// Server Action.
 //
 // <details> natif, enveloppé dans DismissibleDetails : Échap, un clic ou
 // un focus en dehors le referment. Ne pas lui ajouter d'attribut `open`
 // conditionnel : ce serait un mismatch d'hydratation.
 
-import { bggGameUrl } from "@/lib/price-search";
+import { bggGameUrl } from "@/lib/bgg-url";
 import Link from "next/link";
 import { Edit, ExternalLink, MoreHorizontal } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -18,25 +17,17 @@ import {
   DeleteGameDialog,
   type DeleteGameAction,
 } from "@/components/game/delete-game-dialog";
-import {
-  ToggleWishlistButton,
-  type ToggleWishlistAction,
-} from "@/components/game/toggle-wishlist-button";
 
 type Props = {
   gameId: string;
   /** Identifiant BGG : ajoute « Voir sur BoardGameGeek ». */
   bggId?: number | null;
   gameName: string;
-  isWishlist: boolean;
-  /** Un jeu parti n'a plus rien à faire dans l'envie ni sur l'étagère. */
-  isParted: boolean;
-  toggleWishlistAction: ToggleWishlistAction;
   deleteAction: DeleteGameAction;
   redirectAfterDelete: string;
   /**
    * « Prêter… » ou « Rendu », préparé par la page hôte (elle seule a les
-   * prénoms du carnet et le prêt en cours). Absent sur une fiche wishlist.
+   * prénoms du carnet et le prêt en cours).
    */
   loanControl?: React.ReactNode;
   /** « Je m'en suis séparé » ou « Il est revenu », préparé par la page. */
@@ -47,9 +38,6 @@ export function GameDetailActionsMenu({
   gameId,
   bggId,
   gameName,
-  isWishlist,
-  isParted,
-  toggleWishlistAction,
   deleteAction,
   redirectAfterDelete,
   loanControl,
@@ -64,13 +52,6 @@ export function GameDetailActionsMenu({
         <MoreHorizontal className="size-4" />
       </summary>
       <div className="animate-fade-up absolute right-0 mt-2 flex w-56 flex-col items-stretch gap-1.5 rounded-xl bg-card p-2 shadow-lg">
-        {!isParted ? (
-          <ToggleWishlistButton
-            gameId={gameId}
-            isWishlist={isWishlist}
-            action={toggleWishlistAction}
-          />
-        ) : null}
         {loanControl}
         <Link
           href={`/library/${gameId}/edit`}

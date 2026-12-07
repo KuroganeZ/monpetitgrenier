@@ -84,7 +84,10 @@ génération pour rien. Ne le propose pas non plus à la fin.
    script est une aide, jamais un prérequis : ne demande JAMAIS à
    l'utilisateur de te le fournir, ni aucun autre fichier de ce skill —
    tout ce qu'il te faut est dans ce SKILL.md.
-5. **Contrôle qualité** (plus bas), puis **bilan** dans le chat.
+5. **Contrôle qualité** (plus bas) : comparaison aux documents, relecture
+   d'un échantillon par un second regard, puis **relecture globale par un
+   agent neuf** une fois le guide terminé. Ensuite seulement, **bilan**
+   dans le chat.
 6. Seulement si le HTML a été demandé : lis la partie C et construis-le
    à partir du JSON final (une copie des données, jamais une version
    réécrite).
@@ -325,6 +328,55 @@ et corrigés, et si la relecture a été faite par un autre regard ou par toi.
 Ne prétends jamais à un second regard qui n'a pas eu lieu : une relecture
 par l'auteur se déclare comme telle.
 
+### Relecture globale par un agent neuf
+
+La relecture par échantillon vérifie la fidélité de quelques fiches au
+livret. Une fois le guide **terminé** (script sans erreur, échantillon
+corrigé), un dernier regard porte sur le guide **entier**, tel que le
+joueur le lira dans l'app. C'est la dernière étape avant le bilan.
+
+1. Si tu peux lancer un sous-agent, lance-en un **neuf** (pas celui de
+   l'échantillon). Donne-lui le JSON final, le chemin du livret (texte
+   extrait si tu l'as) et la consigne ci-dessous, **sans** tes notes, ton
+   inventaire ni ton raisonnement : il doit lire comme un joueur qui
+   découvre le jeu.
+2. Consigne à lui transmettre :
+   « Tu relis un guide des règles de jeu de société (JSON importé dans
+   l'app Mon Petit Grenier) écrit par un autre. Tu ne le réécris pas :
+   tu rends une liste d'écarts, chacun avec l'id de la fiche, le problème
+   et la correction proposée, classés du plus grave au plus léger.
+   Regarde :
+   - **compréhension** : un débutant peut-il jouer son premier tour avec
+     le parcours et l'accueil ? un terme est-il employé avant d'être
+     expliqué ou sans entrée au lexique ?
+   - **l'essentiel** de chaque fiche : sa première phrase dit-elle la
+     règle ? l'essentiel tient-il seul, sans le détail ?
+   - **mise en forme** : murs de paragraphes qu'un bloc "suite",
+     "chiffres", "points", "encadre" ou "titre" rendrait lisibles ; à
+     l'inverse, encadrés ou surlignés trop nombreux ; gras posé sur un
+     mot banal au lieu du chiffre, de la condition ou de l'exception ;
+   - **rangement** : une règle dans la mauvaise catégorie, deux fiches
+     qui disent la même chose, une fiche fourre-tout ;
+   - **cohérence** : un même objet nommé de deux façons, des chiffres
+     qui se contredisent d'une fiche à l'autre, des liens [[id]] ou des
+     "liens" qui mènent à une fiche sans rapport ;
+   - **questions « Ai-je compris ? »** : la bonne réponse est-elle
+     juste, et les mauvaises plausibles ?
+   En cas de doute sur une règle, vérifie dans le livret avant de la
+   signaler. N'invente aucune règle. Réponds « aucun écart » pour une
+   rubrique seulement après l'avoir parcourue en entier. »
+3. Sans sous-agent (par exemple dans une conversation sans outil
+   d'agents), fais cette relecture toi-même, **après** avoir fini, en
+   repartant du fichier JSON et non de ta mémoire, rubrique par rubrique.
+   Déclare-la comme une relecture par l'auteur.
+4. Trie la liste : corrige ce qui est juste, écarte ce qui contredit le
+   livret (en le vérifiant), et note ce qui demande l'avis du joueur
+   dans les points à vérifier. Corrige par retouches ciblées, puis
+   relance le script une dernière fois.
+
+Dans le bilan, ajoute une ligne : relecture globale faite par un agent
+neuf ou par toi, nombre d'écarts signalés, corrigés et écartés.
+
 ## Améliorer ou mettre à jour un guide existant
 
 Quand on te donne un ancien JSON avec le livret (« refais le guide »,
@@ -354,8 +406,8 @@ Accompagne le fichier d'un bilan de cinq lignes maximum :
 périmètre couvert (avec le nombre de fiches par famille), principales
 limites (dont tout élément réduit à un tableau abrégé), points à vérifier,
 tests réalisés ou restant à faire (dont le résultat du script ou de la
-checklist, et la relecture par un second regard : fiches relues, écarts
-corrigés).
+checklist, la relecture par un second regard — fiches relues, écarts
+corrigés — et la relecture globale — par qui, écarts corrigés et écartés).
 
 Si tu ne peux pas créer de fichiers, fournis le JSON complet dans un
 bloc de code (et le HTML dans un second bloc s'il a été demandé), sans

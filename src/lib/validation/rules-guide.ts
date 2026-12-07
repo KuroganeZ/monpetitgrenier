@@ -21,7 +21,9 @@
 //   - "2" : la v1, plus des champs FACULTATIFS — sur `jeu` (aNePasConfondre,
 //     mecaniqueSignature, modesDisponibles, bienDemarrer, decompte), sur chaque fiche
 //     (spoiler, joueurs, modes), sur chaque bloc (joueurs, modes), et deux
-//     blocs (iconographie, arbre).
+//     blocs (iconographie, arbre) ;
+//   - "3" : la v2, plus la mise en forme — cinq blocs (titre, encadre,
+//     suite, chiffres, points) et le surligné ==texte== dans les textes.
 // Tout guide v1 reste valide tel quel. Les champs v2 sont lus quelle que
 // soit la version déclarée : un guide v1 qui en porte n'est pas refusé
 // (le script du skill le signale en conseil). Seule une version INCONNUE
@@ -50,7 +52,7 @@ const idSchema = z
 const textSchema = z.string().min(1);
 
 /** Versions du format connues. */
-export const GUIDE_FORMAT_VERSIONS = ["1", "2"] as const;
+export const GUIDE_FORMAT_VERSIONS = ["1", "2", "3"] as const;
 
 // ─── Filtres de contexte (v2) ───────────────────────────────────────────
 // Sur une fiche ou un bloc : les nombres de joueurs et les modes de jeu
@@ -67,8 +69,11 @@ const contextFilters = {
 };
 
 // ─── Blocs de contenu ────────────────────────────────────────────────────
-// Le texte des blocs accepte deux syntaxes en ligne seulement :
-// **gras** et [[id-de-fiche|libellé optionnel]]. Jamais de HTML.
+// Le texte des blocs accepte trois syntaxes en ligne seulement : **gras**,
+// ==surligné== (v3) et [[id-de-fiche|libellé optionnel]]. Jamais de HTML.
+
+/** Les tons d'un encadré (v3). */
+export const ENCADRE_TONS = ["regle", "astuce", "info", "exception"] as const;
 
 const blockSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("p"), x: textSchema, ...contextFilters }),
@@ -100,6 +105,45 @@ const blockSchema = z.discriminatedUnion("t", [
     items: z
       .array(z.object({ symbole: textSchema, nom: textSchema, effet: textSchema }))
       .min(1),
+    ...contextFilters,
+  }),
+  // v3 — Un intertitre dans une fiche, avec une icône facultative.
+  z.object({
+    t: z.literal("titre"),
+    x: textSchema,
+    icone: z.lazy(() => guideIconSchema).optional(),
+    ...contextFilters,
+  }),
+  // v3 — Un encadré coloré selon son ton : règle clé, astuce, à savoir,
+  // exception. « Attention » reste le bloc warn, « Exemple » le bloc ex.
+  z.object({
+    t: z.literal("encadre"),
+    ton: z.enum(ENCADRE_TONS),
+    titre: z.string().min(1).max(60).optional(),
+    x: z.union([textSchema, z.array(textSchema).min(1)]),
+    ...contextFilters,
+  }),
+  // v3 — Une suite ordonnée (ordre de résolution, enchaînement) : des
+  // pastilles numérotées reliées par des flèches. Éléments courts.
+  z.object({
+    t: z.literal("suite"),
+    titre: textSchema.optional(),
+    x: z.array(textSchema).min(2),
+    ...contextFilters,
+  }),
+  // v3 — Des chiffres clés en grand : « 30 » « points pour gagner ».
+  z.object({
+    t: z.literal("chiffres"),
+    x: z
+      .array(z.object({ valeur: z.string().min(1).max(12), label: textSchema }))
+      .min(1)
+      .max(6),
+    ...contextFilters,
+  }),
+  // v3 — Une liste dont chaque point a son icône.
+  z.object({
+    t: z.literal("points"),
+    x: z.array(z.object({ icone: z.lazy(() => guideIconSchema), x: textSchema })).min(1),
     ...contextFilters,
   }),
   // v2 — Un arbre de décision : une situation (racine), puis « Si … alors … ».
@@ -171,7 +215,11 @@ function normalizePointsAVerifier(value: unknown): unknown {
   });
 }
 
-/** Icônes possibles d'une catégorie (sommaire en tuiles). */
+/**
+ * Icônes possibles : d'une catégorie (sommaire en tuiles) et, en v3, d'un
+ * intertitre ou d'un point. Une liste fermée, pour que tous les guides
+ * parlent la même langue.
+ */
 export const GUIDE_ICONS = [
   "but",
   "tour",
@@ -187,6 +235,19 @@ export const GUIDE_ICONS = [
   "faction",
   "variante",
   "regles",
+  // v3
+  "joueurs",
+  "temps",
+  "deplacement",
+  "construire",
+  "echange",
+  "vision",
+  "interdit",
+  "cle",
+  "eclair",
+  "soin",
+  "attention",
+  "valide",
 ] as const;
 export const guideIconSchema = z.enum(GUIDE_ICONS);
 export type GuideIcon = z.infer<typeof guideIconSchema>;

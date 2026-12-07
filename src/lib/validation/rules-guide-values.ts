@@ -19,6 +19,9 @@ export const GUIDE_GROUPS = [
 ] as const;
 export type GuideGroup = (typeof GUIDE_GROUPS)[number];
 
+/** Les blocs ajoutés par le format 3 (mise en forme). */
+export const V3_BLOCK_TYPES = ["titre", "encadre", "suite", "chiffres", "points"] as const;
+
 /** Regex des liens en ligne [[id]] ou [[id|libellé]]. */
 export const INLINE_LINK_RE = /\[\[([a-z0-9-]+)(?:\|([^\]]+))?\]\]/g;
 
@@ -27,7 +30,16 @@ export function blockTexts(block: GuideBlock): string[] {
   switch (block.t) {
     case "p":
     case "warn":
+    case "titre":
       return [block.x];
+    case "encadre":
+      return [...(block.titre ? [block.titre] : []), ...(Array.isArray(block.x) ? block.x : [block.x])];
+    case "suite":
+      return [...(block.titre ? [block.titre] : []), ...block.x];
+    case "chiffres":
+      return block.x.flatMap((c) => [c.valeur, c.label]);
+    case "points":
+      return block.x.map((p) => p.x);
     case "ul":
     case "ol":
       return block.x;

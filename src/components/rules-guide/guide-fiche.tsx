@@ -22,6 +22,8 @@ import { ArrowLeft, ArrowRight, BookMarked } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { discoveryPosition, moduleOfFiche } from "@/lib/rules-guide/navigation";
+import { categoryTile } from "@/lib/rules-guide/themes";
+import { GuideIcon } from "./guide-icon";
 import { fichePoints } from "@/lib/rules-guide/profils";
 import type { GuideFiche, RulesGuide } from "@/lib/validation/rules-guide";
 import { ficheMismatch, NO_CONTEXT, type GuideContext } from "@/lib/rules-guide/context";
@@ -61,6 +63,8 @@ export function GuideFicheView({
 }: Props) {
   const offContext = ficheMismatch(guide, fiche, context);
   const category = guide.categories.find((c) => c.id === fiche.cat);
+  // La couleur et l'icône de la catégorie, celles de sa tuile au sommaire.
+  const tile = categoryTile(guide, fiche.cat);
   const mod = moduleOfFiche(guide, fiche);
   const position = inParcours ? discoveryPosition(guide, fiche.id) : null;
   const sourceOf = (id: string) => guide.sources.find((s) => s.id === id);
@@ -107,10 +111,28 @@ export function GuideFicheView({
       </div>
 
       <header>
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-          <h1 className="font-heading text-3xl leading-none font-extrabold tracking-tight">
-            {fiche.titre}
-          </h1>
+        {/* Le bandeau aux couleurs de la catégorie : on sait d'un coup d'œil
+            dans quel thème du guide on se trouve. */}
+        <div
+          className={cn(
+            "flex items-center gap-3 rounded-2xl px-4 py-3",
+            !tile && "bg-card shadow-paper",
+          )}
+          style={tile ? { backgroundColor: tile.color.bg, color: tile.color.fg } : undefined}
+        >
+          {tile ? (
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-black/10 dark:bg-black/15">
+              <GuideIcon name={tile.icon} className="size-6" />
+            </span>
+          ) : null}
+          <div className="min-w-0">
+            <h1 className="font-heading text-3xl leading-none font-extrabold tracking-tight">
+              {fiche.titre}
+            </h1>
+            {category ? <p className="mt-1 text-sm opacity-85">{category.titre}</p> : null}
+          </div>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
           <OriginPill origine={fiche.origine} className="text-xs" />
           {fiche.spoiler ? (
             <span className="rounded-full bg-prune-100 px-2 py-0.5 text-xs font-semibold text-prune-900 dark:bg-prune-900/50 dark:text-prune-100">
@@ -166,10 +188,10 @@ export function GuideFicheView({
       <section aria-label={TAB_LABEL[current]}>
         {fiche.spoiler && current !== "essentiel" ? (
           <GuideSpoiler>
-            <GuideBlocks blocks={blocks} links={links} context={context} />
+            <GuideBlocks blocks={blocks} links={links} context={context} accent={tile?.color} />
           </GuideSpoiler>
         ) : (
-          <GuideBlocks blocks={blocks} links={links} context={context} />
+          <GuideBlocks blocks={blocks} links={links} context={context} accent={tile?.color} />
         )}
       </section>
 

@@ -68,8 +68,8 @@ describe("format v2", () => {
 
   it("une version inconnue est refusée à l'import, mais pas en base", () => {
     const g = clone(v2);
-    g.formatVersion = "3";
-    expect(issues(g).join()).toMatch(/Version de format inconnue « 3 »/);
+    g.formatVersion = "4";
+    expect(issues(g).join()).toMatch(/Version de format inconnue « 4 »/);
     expect(rulesGuideSchema.safeParse(g).success).toBe(true);
   });
 

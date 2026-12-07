@@ -70,6 +70,14 @@ export function splitLead(text: string): { lead: string; rest: string | null } {
   return { lead: match[1], rest: match[2] };
 }
 
+/** Le libellé d'un encadré sans titre (même texte que la fiche). */
+const ENCADRE_LABEL: Record<Extract<GuideBlock, { t: "encadre" }>["ton"], string> = {
+  regle: "Règle clé",
+  astuce: "Astuce",
+  info: "À savoir",
+  exception: "Exception",
+};
+
 /** Les cartes d'une liste de blocs (l'essentiel d'une fiche). */
 export function blocksToCards(blocks: GuideBlock[], fiche: CardFiche): PathCard[] {
   const cards: PathCard[] = [];
@@ -138,6 +146,36 @@ export function blocksToCards(blocks: GuideBlock[], fiche: CardFiche): PathCard[
           head: [b.racine, "Alors"],
           rows: b.branches.map((br) => [`Si ${br.condition}`, br.resultat]),
         });
+        break;
+      // v3 : l'intertitre n'est pas une carte à lui seul ; un encadré se lit
+      // comme un texte (ou une liste), son titre en gras devant ; une suite,
+      // comme des étapes ; chiffres et points, comme une liste.
+      case "titre":
+        break;
+      case "encadre": {
+        const label = b.titre ?? ENCADRE_LABEL[b.ton];
+        if (Array.isArray(b.x)) cards.push({ kind: "liste", fiche, items: [`**${label}**`, ...b.x] });
+        else cards.push({ kind: "texte", fiche, lead: `**${label}** : ${b.x}`, rest: null });
+        break;
+      }
+      case "suite":
+        b.x.forEach((text, i) =>
+          cards.push({
+            kind: "etape",
+            fiche,
+            index: i + 1,
+            total: b.x.length,
+            label: i === 0 ? (b.titre ?? null) : null,
+            text,
+            previous: i > 0 ? b.x[i - 1] : null,
+          }),
+        );
+        break;
+      case "chiffres":
+        cards.push({ kind: "liste", fiche, items: b.x.map((c) => `**${c.valeur}** ${c.label}`) });
+        break;
+      case "points":
+        cards.push({ kind: "liste", fiche, items: b.x.map((p) => p.x) });
         break;
     }
   }

@@ -1,0 +1,455 @@
+{
+  "formatVersion": "3",
+  "version": "1.0",
+  "statut": "brouillon",
+  "jeu": {
+    "nom": "Jeu d'essai v3",
+    "id": "jeu-essai-v2",
+    "langue": "fr",
+    "editionConnue": "Édition fictive pour les tests",
+    "perimetre": "Jeu de base et extension Haute Mer (fictifs)",
+    "joueurs": "1 à 4",
+    "duree": "30 à 60 min",
+    "principe": [
+      "Chaque joueur bâtit un port et y attire des **navires**."
+    ],
+    "objectif": "Avoir le plus de points de prestige à la fin.",
+    "commentGagner": "Les navires amarrés et les contrats remplis rapportent du prestige.",
+    "aNePasConfondre": [
+      {
+        "notionA": "Amarrer",
+        "notionB": "Mouiller",
+        "explication": "Amarrer place un navire **dans le port** ([[amarrer]]) ; mouiller le laisse au large, sans gain."
+      }
+    ],
+    "mecaniqueSignature": "amarrer",
+    "modesDisponibles": [
+      "competitif",
+      "solo"
+    ],
+    "bienDemarrer": {
+      "sourcesPV": [
+        "Les navires amarrés",
+        "Les contrats remplis"
+      ],
+      "premiersTours": [
+        "Amarre un premier navire dès le tour 1.",
+        "Garde une pièce pour le péage."
+      ],
+      "piegeDebutant": "Accumuler des pièces sans jamais amarrer.",
+      "lireAdversaires": [
+        "Un adversaire qui garde 3 pièces prépare un gros contrat."
+      ]
+    },
+    "decompte": [
+      {
+        "id": "navires",
+        "nom": "Navires amarrés",
+        "aide": "3 PV par navire au port"
+      },
+      {
+        "id": "contrats",
+        "nom": "Contrats remplis"
+      },
+      {
+        "id": "pieces",
+        "nom": "Pièces",
+        "aide": "1 PV par pièce"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "id": "base",
+      "titre": "Jeu de base"
+    },
+    {
+      "id": "haute-mer",
+      "titre": "Haute Mer",
+      "avert": "Nécessite l'extension Haute Mer."
+    }
+  ],
+  "boucle": [
+    {
+      "texte": "**Marée** : piocher un navire et le placer au large.",
+      "fiches": [
+        "maree"
+      ]
+    },
+    {
+      "texte": "**Escale** : amarrer un navire ou remplir un contrat.",
+      "fiches": [
+        "amarrer"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "livret",
+      "titre": "Livret de règles (fictif)",
+      "pages": 8
+    }
+  ],
+  "categories": [
+    {
+      "id": "bases",
+      "module": "base",
+      "titre": "Bases",
+      "groupe": "bases",
+      "icone": "tour"
+    },
+    {
+      "id": "actions",
+      "module": "base",
+      "titre": "Actions",
+      "groupe": "mecaniques",
+      "icone": "actions"
+    },
+    {
+      "id": "camp-corail",
+      "module": "base",
+      "titre": "Corail",
+      "faction": true,
+      "couleur": "#c2410c",
+      "icone": "faction"
+    },
+    {
+      "id": "camp-ecume",
+      "module": "base",
+      "titre": "Écume",
+      "faction": true,
+      "couleur": "#0e7490",
+      "icone": "faction"
+    },
+    {
+      "id": "capitaines",
+      "module": "base",
+      "titre": "Capitaines",
+      "groupe": "roles",
+      "icone": "faction",
+      "profils": true
+    },
+    {
+      "id": "haute-mer",
+      "module": "haute-mer",
+      "titre": "Haute Mer",
+      "groupe": "extensions",
+      "icone": "variante"
+    }
+  ],
+  "parcoursDecouverte": [
+    {
+      "titre": "Comprendre le tour",
+      "fiches": [
+        "maree",
+        "amarrer"
+      ]
+    }
+  ],
+  "fiches": [
+    {
+      "id": "maree",
+      "titre": "La marée",
+      "cat": "bases",
+      "accroche": "Le début de chaque tour.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Pioche **1 navire** et place-le ==au large==."
+        },
+        {
+          "t": "p",
+          "x": "En solo, l'automate pioche **2 navires**.",
+          "modes": [
+            "solo"
+          ]
+        },
+        {
+          "t": "chiffres",
+          "x": [
+            {
+              "valeur": "1",
+              "label": "navire par marée"
+            },
+            {
+              "valeur": "2",
+              "label": "en solo"
+            }
+          ]
+        },
+        {
+          "t": "titre",
+          "x": "Ordre de la marée",
+          "icone": "tour"
+        },
+        {
+          "t": "suite",
+          "x": [
+            "Piocher",
+            "Placer au large",
+            "[[amarrer|Amarrer]]"
+          ]
+        },
+        {
+          "t": "encadre",
+          "ton": "regle",
+          "x": "La marée a lieu ==à chaque tour==, même si personne n'amarre."
+        },
+        {
+          "t": "points",
+          "x": [
+            {
+              "icone": "cartes",
+              "x": "La pioche se reconstitue avec la défausse."
+            },
+            {
+              "icone": "interdit",
+              "x": "On ne pioche jamais plus de **2 navires**."
+            }
+          ]
+        }
+      ],
+      "detail": [
+        {
+          "t": "p",
+          "x": "Si la pioche est vide, mélange la défausse."
+        },
+        {
+          "t": "encadre",
+          "ton": "astuce",
+          "titre": "Pour aller vite",
+          "x": [
+            "Garde la défausse face cachée.",
+            "Mélange pendant le tour adverse."
+          ]
+        },
+        {
+          "t": "encadre",
+          "ton": "info",
+          "x": "La marée ne coûte aucune action."
+        },
+        {
+          "t": "encadre",
+          "ton": "exception",
+          "x": "Le [[kraken]] arrête la marée pour un tour."
+        }
+      ],
+      "refs": [
+        {
+          "doc": "livret",
+          "section": "La marée",
+          "pages": [
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "id": "amarrer",
+      "titre": "Amarrer un navire",
+      "cat": "actions",
+      "accroche": "Faire entrer un navire au port.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Paie **1 pièce** de péage pour amarrer un navire du large."
+        },
+        {
+          "t": "warn",
+          "x": "À 4 joueurs, le port n'a que **3 quais**.",
+          "joueurs": [
+            4
+          ]
+        }
+      ],
+      "detail": [
+        {
+          "t": "arbre",
+          "racine": "Le quai visé est occupé",
+          "branches": [
+            {
+              "condition": "Le navire occupant est le tien",
+              "resultat": "Tu peux l'échanger contre le nouveau."
+            },
+            {
+              "condition": "Le navire est à un adversaire",
+              "resultat": "Tu dois choisir un autre quai."
+            }
+          ]
+        },
+        {
+          "t": "ex",
+          "x": "Exemple pédagogique — Léa paie 1 pièce et amarre la Frégate."
+        }
+      ],
+      "liens": [
+        "maree"
+      ],
+      "refs": [
+        {
+          "doc": "livret",
+          "section": "Escale",
+          "pages": [
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "id": "symboles",
+      "titre": "Les symboles des navires",
+      "cat": "actions",
+      "accroche": "Lire une carte navire.",
+      "essentiel": [
+        {
+          "t": "iconographie",
+          "items": [
+            {
+              "symbole": "⚓",
+              "nom": "Ancre",
+              "effet": "Le navire reste au port jusqu'à la fin."
+            },
+            {
+              "symbole": "🪙",
+              "nom": "Pièce",
+              "effet": "Gagne **1 pièce** en l'amarrant."
+            }
+          ]
+        }
+      ],
+      "refs": [
+        {
+          "doc": "livret",
+          "section": "Cartes",
+          "pages": [
+            5
+          ]
+        }
+      ]
+    },
+    {
+      "id": "duel-solo",
+      "titre": "Duel contre l'automate",
+      "cat": "actions",
+      "accroche": "Les règles propres au solo.",
+      "joueurs": [
+        1
+      ],
+      "modes": [
+        "solo"
+      ],
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "L'automate joue **après chacun** de tes tours."
+        }
+      ]
+    },
+    {
+      "id": "corail-presentation",
+      "titre": "Corail — Présentation",
+      "cat": "camp-corail",
+      "accroche": "Le camp des récifs.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Corail gagne **2 prestige** par quai en récif."
+        }
+      ]
+    },
+    {
+      "id": "ecume-presentation",
+      "titre": "Écume — Présentation",
+      "cat": "camp-ecume",
+      "accroche": "Le camp des courants.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Écume déplace **un navire adverse** par tour."
+        }
+      ]
+    },
+    {
+      "id": "capitaines-synthese",
+      "titre": "Capitaines — Synthèse",
+      "cat": "capitaines",
+      "accroche": "Choisir son capitaine.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Chaque joueur choisit **1 capitaine** au début."
+        }
+      ]
+    },
+    {
+      "id": "capitaine-ardent",
+      "titre": "Capitaine Ardent",
+      "cat": "capitaines",
+      "origine": "Jeu de base",
+      "accroche": "Rapide au péage.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Son péage coûte **0 pièce** une fois par tour."
+        }
+      ]
+    },
+    {
+      "id": "capitaine-brume",
+      "titre": "Capitaine Brume",
+      "cat": "capitaines",
+      "origine": "Jeu de base",
+      "accroche": "Maître des contrats.",
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Remplit un contrat avec **1 navire de moins**."
+        }
+      ]
+    },
+    {
+      "id": "kraken",
+      "titre": "Le réveil du Kraken",
+      "cat": "haute-mer",
+      "accroche": "L'événement final de la campagne.",
+      "spoiler": true,
+      "essentiel": [
+        {
+          "t": "p",
+          "x": "Le Kraken entre en jeu **au chapitre 3**."
+        }
+      ],
+      "detail": [
+        {
+          "t": "p",
+          "x": "Secret de campagne : le Kraken coule le navire le plus riche."
+        }
+      ]
+    }
+  ],
+  "lexique": [
+    {
+      "terme": "Péage",
+      "def": "Le coût pour amarrer un navire.",
+      "fiches": [
+        "amarrer"
+      ]
+    }
+  ],
+  "questionsComprehension": [
+    {
+      "question": "Le quai est occupé par ton navire : que peux-tu faire ?",
+      "reponse": "L'échanger contre le nouveau navire.",
+      "fiches": [
+        "amarrer"
+      ]
+    }
+  ],
+  "pointsAVerifier": [],
+  "couverture": [
+    {
+      "sujet": "Tour de jeu",
+      "etat": "couvert"
+    }
+  ]
+}

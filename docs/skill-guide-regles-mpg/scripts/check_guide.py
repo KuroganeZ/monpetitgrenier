@@ -14,11 +14,14 @@ Sortie :
 
 Le script reprend, règle par règle, le validateur de l'app
 (src/lib/validation/rules-guide.ts) : un guide sans ERREUR ici passe
-l'import. Il accepte formatVersion "1" et "2" ; tout guide v1 reste valide.
+l'import. Il accepte formatVersion "1", "2" et "3" ; tout guide v1 reste valide.
 Les champs v2 (facultatifs) :
     jeu.aNePasConfondre, jeu.mecaniqueSignature, jeu.modesDisponibles,
     jeu.bienDemarrer, jeu.decompte ; fiche.spoiler, fiche.joueurs, fiche.modes ;
     bloc.joueurs, bloc.modes ; blocs "iconographie" et "arbre".
+Les ajouts v3 (facultatifs, mise en forme) :
+    blocs "titre", "encadre", "suite", "chiffres", "points" ;
+    surligné ==texte== dans les textes ; 12 icônes de plus.
 
 Code de sortie : 0 sans erreur, 1 avec au moins une erreur, 2 si le fichier
 est illisible.
@@ -35,7 +38,7 @@ import sys
 import unicodedata
 from collections import Counter
 
-FORMAT_VERSIONS = ("1", "2")
+FORMAT_VERSIONS = ("1", "2", "3")
 ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 LINK_RE = re.compile(r"\[\[([a-z0-9-]+)(?:\|([^\]]+))?\]\]")
 COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -43,12 +46,18 @@ ORIGINE_MAX = 40
 ICONS = (
     "but", "tour", "mise-en-place", "actions", "combat", "cartes", "plateau",
     "ressources", "des", "score", "fin", "faction", "variante", "regles",
+    # v3
+    "joueurs", "temps", "deplacement", "construire", "echange", "vision",
+    "interdit", "cle", "eclair", "soin", "attention", "valide",
 )
 GROUPS = ("bases", "mecaniques", "roles", "opposition", "extensions", "fin-aides")
 STATUTS = ("brouillon", "valide")
 ETATS = ("couvert", "partiel", "absent")
 V1_BLOCKS = ("p", "warn", "ul", "ol", "steps", "ex", "table")
 V2_BLOCKS = ("iconographie", "arbre")
+V3_BLOCKS = ("titre", "encadre", "suite", "chiffres", "points")
+ENCADRE_TONS = ("regle", "astuce", "info", "exception")
+MARK_RE = re.compile(r"==(.+?)==")
 MAX_PLAYERS = 20
 
 
@@ -143,10 +152,18 @@ def block_texts(b: dict) -> list[str]:
     t = b.get("t")
     x = b.get("x")
     out: list = []
-    if t in ("p", "warn"):
+    if t in ("p", "warn", "titre"):
         out = [x]
     elif t in ("ul", "ol"):
         out = x if isinstance(x, list) else []
+    elif t in ("encadre", "suite"):
+        out = ([b.get("titre")] if b.get("titre") else []) + (x if isinstance(x, list) else [x])
+    elif t == "chiffres":
+        for c in x if isinstance(x, list) else []:
+            if isinstance(c, dict):
+                out += [c.get("valeur"), c.get("label")]
+    elif t == "points":
+        out = [p.get("x") for p in x if isinstance(p, dict)] if isinstance(x, list) else []
     elif t == "steps":
         out = [s.get("x") for s in x if isinstance(s, dict)] if isinstance(x, list) else []
     elif t == "ex":
@@ -188,12 +205,14 @@ def check_block(r: Report, where: str, b, used: dict) -> None:
         r.error(where, f"bloc attendu (objet), trouvé {type(b).__name__}")
         return
     t = b.get("t")
-    if t not in V1_BLOCKS + V2_BLOCKS:
+    if t not in V1_BLOCKS + V2_BLOCKS + V3_BLOCKS:
         hint = ' (écris "ex", jamais "example")' if t == "example" else ""
-        r.error(where, f"type de bloc « {t} » inconnu{hint} ; attendu : {', '.join(V1_BLOCKS + V2_BLOCKS)}")
+        r.error(where, f"type de bloc « {t} » inconnu{hint} ; attendu : {', '.join(V1_BLOCKS + V2_BLOCKS + V3_BLOCKS)}")
         return
     if t in V2_BLOCKS:
         used["v2"] = True
+    if t in V3_BLOCKS:
+        used["v3"] = True
     x = b.get("x")
     if t in ("p", "warn"):
         check_text(r, f"{where} ({t}) x", x)
@@ -233,6 +252,44 @@ def check_block(r: Report, where: str, b, used: dict) -> None:
             if it is not None:
                 for f in ("symbole", "nom", "effet"):
                     check_text(r, f"{where} (iconographie) items[{k}].{f}", it.get(f))
+    elif t == "titre":
+        check_text(r, f"{where} (titre) x", x)
+        if "icone" in b and b["icone"] not in ICONS:
+            r.error(f"{where} (titre) icone", f"icône « {b['icone']} » inconnue ; attendu : {', '.join(ICONS)}")
+    elif t == "encadre":
+        if b.get("ton") not in ENCADRE_TONS:
+            r.error(f"{where} (encadre) ton", f"ton « {b.get('ton')} » inconnu ; attendu : {', '.join(ENCADRE_TONS)}")
+        if "titre" in b and check_text(r, f"{where} (encadre) titre", b["titre"]) and len(b["titre"]) > 60:
+            r.error(f"{where} (encadre) titre", "60 caractères au plus")
+        if isinstance(x, list):
+            if len(x) < 1:
+                r.error(f"{where} (encadre) x", "au moins 1 élément attendu")
+            for k, item in enumerate(x):
+                check_text(r, f"{where} (encadre) x[{k}]", item)
+        else:
+            check_text(r, f"{where} (encadre) x", x)
+    elif t == "suite":
+        if "titre" in b:
+            check_text(r, f"{where} (suite) titre", b["titre"])
+        for k, item in enumerate(check_list(r, f"{where} (suite) x", x, min_len=2, required=True)):
+            check_text(r, f"{where} (suite) x[{k}]", item)
+    elif t == "chiffres":
+        items = check_list(r, f"{where} (chiffres) x", x, min_len=1, required=True)
+        if len(items) > 6:
+            r.error(f"{where} (chiffres) x", "6 chiffres au plus")
+        for k, c in enumerate(items):
+            c = check_obj(r, f"{where} (chiffres) x[{k}]", c)
+            if c is not None:
+                if check_text(r, f"{where} (chiffres) x[{k}].valeur", c.get("valeur")) and len(c["valeur"]) > 12:
+                    r.error(f"{where} (chiffres) x[{k}].valeur", "12 caractères au plus (« 30 », « 2-4 », « ×2 »)")
+                check_text(r, f"{where} (chiffres) x[{k}].label", c.get("label"))
+    elif t == "points":
+        for k, p in enumerate(check_list(r, f"{where} (points) x", x, min_len=1, required=True)):
+            p = check_obj(r, f"{where} (points) x[{k}]", p)
+            if p is not None:
+                if p.get("icone") not in ICONS:
+                    r.error(f"{where} (points) x[{k}].icone", f"icône « {p.get('icone')} » inconnue ; attendu : {', '.join(ICONS)}")
+                check_text(r, f"{where} (points) x[{k}].x", p.get("x"))
     elif t == "arbre":
         check_text(r, f"{where} (arbre) racine", b.get("racine"))
         for k, br in enumerate(check_list(r, f"{where} (arbre) branches", b.get("branches"), min_len=1, required=True)):
@@ -266,14 +323,14 @@ def check_refs(r: Report, where: str, refs) -> list[str]:
 
 def check_guide(g, r: Report) -> dict:
     """Retourne un petit résumé utile aux conseils et à l'échantillon."""
-    used = {"v2": False, "modes": []}
+    used = {"v2": False, "v3": False, "modes": []}
     if not isinstance(g, dict):
         r.error("", "le fichier doit contenir un objet JSON")
         return used
 
     version = g.get("formatVersion")
     if version is not None and version not in FORMAT_VERSIONS:
-        r.error("formatVersion", f"version « {version} » inconnue : attendu \"1\" ou \"2\"")
+        r.error("formatVersion", f"version « {version} » inconnue : attendu \"1\", \"2\" ou \"3\"")
     if version is None:
         r.conseil("formatVersion", 'absent : écris "formatVersion": "1" (ou "2" si tu utilises des champs v2)')
     if "version" in g and not isinstance(g["version"], str):
@@ -558,6 +615,8 @@ def check_guide(g, r: Report) -> dict:
         if isinstance(text, str):
             for m in LINK_RE.finditer(text):
                 need(fset, m.group(1), where, "fiche liée")
+            if "==" in MARK_RE.sub("", text):
+                r.conseil(where, "surligné ==…== mal fermé : l'app affichera les « == » tels quels")
 
     for c in categories:
         if isinstance(c, dict) and "module" in c:
@@ -660,6 +719,8 @@ def check_guide(g, r: Report) -> dict:
         r.conseil("jeu.mecaniqueSignature", "la mécanique signature est une fiche « spoiler » : choisis une règle du jeu de base")
     if used["v2"] and version == "1":
         r.conseil("formatVersion", 'des champs v2 sont utilisés : passe à "formatVersion": "2"')
+    if used["v3"] and version in ("1", "2"):
+        r.conseil("formatVersion", 'des blocs v3 sont utilisés : passe à "formatVersion": "3"')
     used["fiches"] = fiche_by_id
     used["by_cat"] = by_cat
     return used

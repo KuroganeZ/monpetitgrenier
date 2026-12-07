@@ -154,6 +154,15 @@ export function guideTiles(guide: RulesGuide): { themes: GuideTile[]; factions: 
   return { themes, factions };
 }
 
+/**
+ * La tuile d'une catégorie (couleur et icône), pour habiller ses fiches
+ * aux couleurs du sommaire. null si la catégorie n'existe pas.
+ */
+export function categoryTile(guide: RulesGuide, catId: string): GuideTile | null {
+  const { themes, factions } = guideTiles(guide);
+  return [...themes, ...factions].find((t) => t.id === catId) ?? null;
+}
+
 export type ThemeSection = {
   /** null : les catégories sans groupe d'un guide qui en utilise. */
   groupe: GuideGroup | null;

@@ -67,7 +67,7 @@ génération pour rien. Ne le propose pas non plus à la fin.
 
    - `ERREUR` = l'app refusera le fichier : corrige et relance jusqu'à
      « 0 erreur(s) bloquante(s) ». Le script applique exactement les règles
-     de l'import de l'app, pour `"formatVersion": "1"` comme pour `"2"`.
+     de l'import de l'app, pour `"formatVersion": "1"`, `"2"` ou `"3"`.
    - `CONSEIL` = indication à examiner, pas une obligation de modifier
      le classement. Par exemple, des « Factions » peuvent être des profils
      à tour commun : ne les transforme pas en camps pour effacer un conseil.
@@ -822,9 +822,11 @@ Un seul renvoi cassé fait refuser le fichier.
   "couverture": [ ... ]
 }
 
-- "formatVersion" vaut exactement "1" ou "2" (voir « Format 2 » ci-dessous).
-  Écris "2" seulement si tu utilises au moins un champ ou un bloc v2 ;
-  sinon "1". Toute autre valeur fait refuser le fichier.
+- "formatVersion" vaut exactement "1", "2" ou "3" (voir « Format 2 » et
+  « Format 3 » ci-dessous). Écris "3" dès que tu utilises un bloc de mise
+  en forme v3 ou le surligné ==…== ; sinon "2" si tu utilises au moins un
+  champ ou un bloc v2 ; sinon "1". Toute autre valeur fait refuser le
+  fichier.
 - "statut" vaut exactement "brouillon" (seule l’app le passe à "valide").
 - "categories" et "fiches" contiennent au moins un élément.
 - Les autres listes peuvent être vides ([]) si le jeu ne s’y prête pas.
@@ -862,6 +864,39 @@ deux factions (`"faction": true`, leur PREMIÈRE fiche) ou de deux profils
 d'une même famille (`"profils": true`, sans la synthèse), et « Mes fiches de
 table » (fiches épinglées par le joueur). Soigne donc la première fiche de
 chaque camp : c'est elle qu'on compare.
+
+### FORMAT 3 — la mise en forme
+
+Le format 3 est la v2, PLUS de quoi mettre en forme une fiche. Il n'ajoute
+aucun champ au guide : seulement cinq blocs (10 à 14 dans « Blocs de
+contenu »), le surligné ==texte== et douze icônes. Tout guide v1 ou v2
+reste valide tel quel.
+
+Pourquoi : une fiche faite uniquement de paragraphes "p" se lit comme un
+mur de texte, où seul le gras distingue quelque chose. L'app affiche
+désormais :
+- **"titre"** : un intertitre avec son icône, pour découper une fiche
+  longue en deux ou trois temps ;
+- **"encadre"** : un encadré coloré, selon son ton — "regle" (vermillon,
+  « Règle clé »), "astuce" (vert), "info" (bleu ardoise, « À savoir »),
+  "exception" (prune) ;
+- **"suite"** : une séquence numérotée en pastilles reliées par des
+  flèches, pour un ordre de résolution court ;
+- **"chiffres"** : les nombres clés en grand (« 3 actions », « 10 PV ») ;
+- **"points"** : une liste où chaque élément a son icône.
+
+Dose : la mise en forme sert la lecture, pas la décoration. Dans une
+fiche, vise au plus UN intertitre par temps fort, un ou deux encadrés,
+une "suite" ou un "chiffres". Le reste reste en "p", "ul", "warn"… Une
+fiche courte (deux ou trois blocs) n'en a souvent pas besoin.
+
+Sans rien changer au JSON, l'app met aussi en forme deux habitudes :
+- des paragraphes qui commencent par un terme en gras suivi d'un point ou
+  de deux-points (`**Croissance.** Chaque tour…`, `**Dogme** : …`)
+  forment une liste de définitions, le terme en pastille colorée ;
+- un paragraphe qui commence par `**Conseil** :` ou `**Astuce** :`
+  devient un encadré vert. En v3, préfère un bloc "encadre" avec
+  "ton": "astuce".
 
 ### MÉTADONNÉES DU JEU — "jeu"
 
@@ -1013,7 +1048,10 @@ Pour chaque catégorie :
 - "icone" : à fournir pour CHAQUE catégorie, une valeur EXACTEMENT
   parmi : "but", "tour", "mise-en-place", "actions", "combat",
   "cartes", "plateau", "ressources", "des", "score", "fin",
-  "faction", "variante", "regles". Choisis la plus proche du sujet,
+  "faction", "variante", "regles" ; et en format 3 : "joueurs",
+  "temps", "deplacement", "construire", "echange", "vision",
+  "interdit", "cle", "eclair", "soin", "attention", "valide".
+  Choisis la plus proche du sujet,
   même imparfaite : sans icône, l’app ne devine qu’à partir de mots
   courants (« combat », « fin »…) et met un livre générique partout
   ailleurs. Repères : une extension, une campagne ou un mode solo →
@@ -1167,7 +1205,7 @@ Dans le chemin de Griotte, CHAQUE BLOC de l’essentiel devient une carte
 
 Chaque bloc est un objet avec un champ "t". En format 1, seules les
 7 premières valeurs de "t" sont acceptées ; le format 2 ajoute les
-blocs 8 et 9. Écris-les exactement ainsi :
+blocs 8 et 9, le format 3 les blocs 10 à 14. Écris-les exactement ainsi :
 
 1. Paragraphe
    { "t": "p", "x": "Texte." }
@@ -1224,7 +1262,50 @@ blocs 8 et 9. Écris-les exactement ainsi :
    - les branches couvrent tous les cas du livret, sans en inventer ;
      sinon, ajoute un point à vérifier.
 
-Filtres de bloc (v2, sur n'importe lequel des 9 blocs) :
+10. Intertitre (v3) — découpe une fiche longue
+   { "t": "titre", "x": "Pendant la marée", "icone": "temps" }
+   - "x" : texte court non vide ; "icone" facultative, prise dans la
+     liste des icônes (voir « Catégories ») ;
+   - jamais en premier bloc d'une fiche courte : le titre de la fiche
+     suffit.
+
+11. Encadré (v3) — une règle clé, une astuce, une info, une exception
+   { "t": "encadre", "ton": "regle", "x": "On ne pioche **jamais** plus de 2 cartes." }
+   { "t": "encadre", "ton": "exception", "titre": "Le phare",
+     "x": ["Il ignore la marée.", "Il compte double au décompte."] }
+   - "ton" : EXACTEMENT "regle", "astuce", "info" ou "exception" ;
+   - "titre" : facultatif, 60 caractères au plus ; sans titre, l'app écrit
+     « Règle clé », « Astuce », « À savoir » ou « Exception » ;
+   - "x" : un texte, ou une liste d'au moins un texte ;
+   - "astuce" ne contient qu'un conseil, jamais une règle ; un piège reste
+     un "warn".
+
+12. Suite (v3) — un ordre court, à suivre dans l'ordre
+   { "t": "suite", "titre": "Résoudre la marée",
+     "x": ["Piocher", "Déplacer", "Défausser"] }
+   - "x" : au moins 2 textes, chacun de quelques mots (2 à 6 étapes) ;
+   - "titre" facultatif ;
+   - pour des étapes qui demandent une phrase d'explication, garde
+     "ol" ou "steps".
+
+13. Chiffres clés (v3) — les nombres à retenir
+   { "t": "chiffres", "x": [
+       { "valeur": "3", "label": "actions par tour" },
+       { "valeur": "10", "label": "PV pour gagner" }
+   ] }
+   - 1 à 6 éléments ; "valeur" : 12 caractères au plus (« 3 », « 2-4 »,
+     « ×2 ») ; "label" : texte court non vide ;
+   - seulement des nombres du livret, jamais une estimation.
+
+14. Points à icône (v3) — une liste où chaque élément a son pictogramme
+   { "t": "points", "x": [
+       { "icone": "deplacement", "x": "Avance d'une case." },
+       { "icone": "interdit", "x": "Jamais à travers un récif." }
+   ] }
+   - au moins un élément ; "icone" EXACTEMENT dans la liste des icônes ;
+   - l'icône doit dire quelque chose de l'élément, sinon garde "ul".
+
+Filtres de bloc (v2, sur n'importe lequel des 14 blocs) :
 "joueurs" et "modes", mêmes règles que sur une fiche. Exemple : une
 précision qui ne vaut qu'à 2 joueurs, dans une fiche commune :
    { "t": "warn", "x": "À 2 joueurs, retire **3 cartes** du marché.",
@@ -1234,6 +1315,8 @@ jamais le seul endroit d'une condition qui vaut pour tous.
 
 Syntaxe autorisée dans les textes, et uniquement celle-ci :
 - **terme important** pour le gras ;
+- ==passage== pour le surligné (v3) : réservé à LA phrase décisive d'une
+  fiche, une fois par fiche au plus ; il peut contenir du gras et des liens ;
 - [[id-de-fiche]] ou [[id-de-fiche|libellé]] pour un lien vers
   une fiche existante.
 Pas de HTML, pas d’autre Markdown (ni titres, ni italique, ni liens web).
@@ -1325,8 +1408,12 @@ sa source avec les champs v1 existants. N’ajoute pas un champ à l’import.
 ### CONTRÔLE AVANT LIVRAISON DU JSON
 
 Avant de livrer, relis le JSON et vérifie point par point :
-- "formatVersion" vaut "1" ou "2" ; aucun bloc avec un "t" autre que p,
-  warn, ul, ol, steps, ex, table (plus iconographie et arbre en v2) ;
+- "formatVersion" vaut "1", "2" ou "3" ; aucun bloc avec un "t" autre que
+  p, warn, ul, ol, steps, ex, table (plus iconographie et arbre en v2,
+  titre, encadre, suite, chiffres et points en v3) ;
+- en v3 : chaque "ton" d'encadré et chaque "icone" est dans sa liste ;
+  chaque "suite" a au moins 2 éléments ; chaque "chiffres" 1 à 6, valeurs
+  de 12 caractères au plus ; les ==…== vont par paires ;
 - en v2 : "mecaniqueSignature" est l'id d'une fiche existante ; chaque mode
   cité ("modes" d'une fiche ou d'un bloc) figure dans "jeu.modesDisponibles" ;
   "joueurs" ne contient que des entiers de 1 à 20 ; les [[id]] de
@@ -1445,9 +1532,14 @@ Aucune dépendance externe indispensable :
 - pas de ressources disponibles uniquement dans l’environnement du LLM.
 
 Le rendu JavaScript du HTML doit savoir afficher tous les types de blocs
-de la partie B ("p", "warn", "ul", "ol", "steps", "ex", "table", et en
-format 2 "iconographie" et "arbre") et la syntaxe en ligne **gras** et
-[[id-de-fiche|libellé]] :
+de la partie B ("p", "warn", "ul", "ol", "steps", "ex", "table", en
+format 2 "iconographie" et "arbre", en format 3 "titre", "encadre",
+"suite", "chiffres" et "points") et la syntaxe en ligne **gras**,
+==surligné== et [[id-de-fiche|libellé]] :
+- "encadre" : un encadré bordé à gauche, couleur selon le ton ;
+  "suite" : des pastilles numérotées reliées par des flèches ;
+  "chiffres" : une grille de grands nombres ; "points" : une liste à
+  pictogrammes ;
 - "iconographie" : une grille de tuiles (le symbole en grand, son nom en
   gras, son effet), une colonne au téléphone, deux sur ordinateur ;
 - "arbre" : la racine en titre, puis une ligne par branche, une étiquette

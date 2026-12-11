@@ -16,7 +16,7 @@ type Props = { params: Promise<{ code: string }> };
 export default async function GuestGuideHomePage({ params }: Props) {
   const { code } = await params;
   const loaded = await loadGuestGuide(code);
-  if ("limited" in loaded) return loaded.limited;
+  if ("fallback" in loaded) return loaded.fallback;
   const { frame, scope, etapes, home } = loaded;
   return (
     <GuestPremierePartie

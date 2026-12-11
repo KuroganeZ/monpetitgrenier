@@ -15,6 +15,6 @@ type Props = {
 export default async function GuestShareGuideFichePage({ params, searchParams }: Props) {
   const { code, ficheId } = await params;
   const loaded = await loadGuestGuide(code);
-  if ("limited" in loaded) return loaded.limited;
+  if ("fallback" in loaded) return loaded.fallback;
   return <GuideRoute frame={loaded.frame} view={ficheView(ficheId, await searchParams)} />;
 }

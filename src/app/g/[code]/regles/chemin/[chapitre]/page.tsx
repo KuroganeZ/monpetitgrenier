@@ -12,6 +12,6 @@ type Props = { params: Promise<{ code: string; chapitre: string }> };
 export default async function GuestShareGuideChapitrePage({ params }: Props) {
   const { code, chapitre } = await params;
   const loaded = await loadGuestGuide(code);
-  if ("limited" in loaded) return loaded.limited;
+  if ("fallback" in loaded) return loaded.fallback;
   return <GuideRoute frame={loaded.frame} view={{ kind: "chapitre", chapterId: chapitre }} />;
 }

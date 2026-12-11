@@ -3,9 +3,9 @@
 // progression reste dans le navigateur.
 
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { GuideChapter } from "@/components/rules-guide/guide-chapter";
 import { cheminKey, makeGuideLinks } from "@/components/rules-guide/guide-links";
+import { GuestGuideUnavailable } from "@/components/rules-guide/guest-guide-unavailable";
 import { premierePartieChapters } from "@/lib/rules-guide/premiere-partie";
 import { loadGuestGuide } from "../../regles/load-guide";
 
@@ -17,12 +17,12 @@ type Props = { params: Promise<{ code: string; etapeId: string }> };
 export default async function GuestGuideEtapePage({ params }: Props) {
   const { code, etapeId } = await params;
   const loaded = await loadGuestGuide(code);
-  if ("limited" in loaded) return loaded.limited;
+  if ("fallback" in loaded) return loaded.fallback;
   const { frame, etapes, home } = loaded;
 
   const chapters = premierePartieChapters(frame.guide, etapes);
   const i = chapters.findIndex((c) => c.id === etapeId);
-  if (i < 0) notFound();
+  if (i < 0) return <GuestGuideUnavailable />;
   const chapter = chapters[i];
   const following = chapters[i + 1] ?? null;
 

@@ -57,6 +57,7 @@ V1_BLOCKS = ("p", "warn", "ul", "ol", "steps", "ex", "table")
 V2_BLOCKS = ("iconographie", "arbre")
 V3_BLOCKS = ("titre", "encadre", "suite", "chiffres", "points")
 ENCADRE_TONS = ("regle", "astuce", "info", "exception")
+PREMIERE_PARTIE_TYPES = ("apprendre", "table")
 MARK_RE = re.compile(r"==(.+?)==")
 MAX_PLAYERS = 20
 
@@ -681,6 +682,45 @@ def check_guide(g, r: Report) -> dict:
                 r.error(where, f"mode « {m} » absent de jeu.modesDisponibles")
     elif used["modes"]:
         r.conseil("jeu.modesDisponibles", "des fiches ou blocs citent des modes : liste-les dans jeu.modesDisponibles")
+
+    # premierePartie (facultatif) : la première partie que recommandent les documents
+    if "premierePartie" in g:
+        pp = check_obj(r, "premierePartie", g["premierePartie"])
+        if pp is not None:
+            where = "Première partie"
+            check_text(r, "premierePartie.titre", pp.get("titre"))
+            if "intro" in pp and check_string(r, "premierePartie.intro", pp["intro"]):
+                check_links(pp["intro"], where)
+            for k, t in enumerate(check_list(r, "premierePartie.horsPerimetre", pp.get("horsPerimetre"))):
+                if check_text(r, f"premierePartie.horsPerimetre[{k}]", t):
+                    check_links(t, where)
+            check_list(r, "premierePartie.refs", pp.get("refs"), min_len=1, required=True)
+            for d in check_refs(r, "premierePartie", pp.get("refs")):
+                need(sset, d, where, "source")
+            etape_ids = []
+            for k, e in enumerate(check_list(r, "premierePartie.etapes", pp.get("etapes"), min_len=1, required=True)):
+                e = check_obj(r, f"premierePartie.etapes[{k}]", e)
+                if e is None:
+                    continue
+                at = f"{where}, étape « {e.get('id')} »"
+                if check_id(r, f"premierePartie.etapes[{k}].id", e.get("id")):
+                    etape_ids.append(e["id"])
+                if e.get("type") not in PREMIERE_PARTIE_TYPES:
+                    r.error(f"premierePartie.etapes[{k}].type", f"« {e.get('type')} » inconnu ; attendu : {', '.join(PREMIERE_PARTIE_TYPES)}")
+                check_text(r, f"premierePartie.etapes[{k}].titre", e.get("titre"))
+                if "consigne" in e and check_string(r, f"premierePartie.etapes[{k}].consigne", e["consigne"]):
+                    check_links(e["consigne"], at)
+                ids = check_id_list(r, f"premierePartie.etapes[{k}].fiches", e.get("fiches"))
+                for i in ids:
+                    need(fset, i, at, "fiche")
+                if e.get("type") == "apprendre" and not ids:
+                    r.error(at, "une étape « apprendre » a besoin d'au moins une fiche")
+                if "refs" in e:
+                    for d in check_refs(r, f"premierePartie.etapes[{k}]", e["refs"]):
+                        need(sset, d, at, "source")
+                else:
+                    r.conseil(at, "cite les pages d'où vient l'étape (« refs »)")
+            unique("Étape de première partie", etape_ids)
 
     # ─── Conseils de rangement (SKILL.md) ───
     if modules and "base" not in mset:

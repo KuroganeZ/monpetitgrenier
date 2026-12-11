@@ -15,7 +15,10 @@ App web personnelle : gestion d'une collection de jeux de société + organisati
   invités via lien partagé `/n/[shareCode]` (cookie + prénom)
 - Règles par jeu : guide des règles (`RulesGuide`, Json validé Zod, importé),
   livrets PDF, vidéos YouTube. L'ancienne aide de jeu (`PlayerAid`) a été
-  retirée le 2026-12-06
+  retirée le 2026-12-06. Lien invité d'un guide `/g/[code]`
+  (`src/server/guide-share.ts`) : la première partie du livret
+  (`premierePartie`) ou, à défaut, des chapitres du parcours de découverte,
+  choisis par l'hôte ; sans soirée, sans prénom
 - Mascotte : Griotte, un pion rouge à foulard moutarde (`src/lib/mascot.ts`,
   composant `Mascot`, images dans `public/mascotte/`). Une humeur par
   situation ; c'est aussi le visage et la voix du bot de règles

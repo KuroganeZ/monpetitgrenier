@@ -325,6 +325,11 @@ model RulesGuide {
   gameId    String   @unique
   content   Json
   updatedAt DateTime @updatedAt
+  /// Lien invité de la première partie (/g/[code]), indépendant de toute
+  /// soirée. null = pas de lien. Survit à un réimport du guide.
+  guestShareCode String?  @unique
+  /// Les étapes de `premierePartie` que l'hôte a gardées (ids).
+  guestEtapes    String[] @default([])
 
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
 }

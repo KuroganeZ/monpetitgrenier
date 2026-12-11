@@ -17,7 +17,7 @@ import {
 
 export type StoredRulesGuide = { guide: RulesGuide; updatedAt: Date };
 
-function parseStored(
+export function parseStoredGuide(
   gameId: string,
   row: { content: Prisma.JsonValue; updatedAt: Date },
 ): StoredRulesGuide | null {
@@ -38,7 +38,7 @@ export async function getRulesGuide(gameId: string): Promise<StoredRulesGuide | 
     where: { gameId },
     select: { content: true, updatedAt: true },
   });
-  return row ? parseStored(gameId, row) : null;
+  return row ? parseStoredGuide(gameId, row) : null;
 }
 
 /**
@@ -59,7 +59,7 @@ export async function getRulesGuideForGuest(
     select: { content: true, updatedAt: true, game: { select: { name: true } } },
   });
   if (!row) return null;
-  const stored = parseStored(gameId, row);
+  const stored = parseStoredGuide(gameId, row);
   return stored ? { ...stored, gameName: row.game.name } : null;
 }
 
@@ -82,7 +82,7 @@ export async function getRulesGuideForLibraryShare(
     select: { content: true, updatedAt: true, game: { select: { name: true } } },
   });
   if (!row) return null;
-  const stored = parseStored(gameId, row);
+  const stored = parseStoredGuide(gameId, row);
   return stored ? { ...stored, gameName: row.game.name } : null;
 }
 

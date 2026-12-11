@@ -1,0 +1,312 @@
+{
+  "titre": "Le scénario tutorial",
+  "intro": "Pour une première partie, le livret recommande vivement le scénario tutorial, quel que soit le mode que vous comptez jouer ensuite : vous y découvrez les concepts de base un par un, avec des choix limités lors des premiers tours, qui s'ouvrent à mesure que vous progressez. Le Compendium conseille de l'apprendre en 5 étapes, après la mise en place ; ici, les lectures du Cycle 1 sont découpées selon les chapitres du livret.",
+  "horsPerimetre": [
+    "Les règles coopératives et solo (sections bleues) : le tutorial se joue en mode compétitif. Voir [[tutoriel-presentation]].",
+    "Les dix Maisons avancées : pour le tutorial, choisissez entre Cortozaar, Dunlork, Belitan et Valnis, avec l'Origine A.",
+    "Les secteurs spéciaux : le tutorial n'utilise que les Secteurs-Mères et les secteurs standard."
+  ],
+  "refs": [
+    {
+      "doc": "livret",
+      "section": "Première partie et scénario tutorial",
+      "pages": [
+        6
+      ]
+    },
+    {
+      "doc": "compendium",
+      "section": "Tutorial",
+      "pages": [
+        22,
+        23
+      ]
+    }
+  ],
+  "etapes": [
+    {
+      "id": "mise-en-place",
+      "type": "table",
+      "titre": "Mettre en place le tutorial",
+      "consigne": "Ouvrez le Compendium à la Mise en place (p.10) et appliquez-la en ignorant les sections bleues Co-Op/Solo. Suivez les instructions de tutorial en italique sur fond blanc. Chaque joueur choisit sa Maison entre Cortozaar, Dunlork, Belitan et Valnis, et prend l'Origine A. Une fois la mise en place terminée, passez au chapitre Tutorial (p.22 du Compendium).",
+      "fiches": [
+        "mise-en-place-complete",
+        "mise-en-place-maison",
+        "carte-origine"
+      ],
+      "refs": [
+        {
+          "doc": "livret",
+          "section": "Première partie et scénario tutorial",
+          "pages": [
+            6
+          ]
+        },
+        {
+          "doc": "compendium",
+          "section": "Mise en place de Maison",
+          "pages": [
+            18,
+            21
+          ]
+        }
+      ]
+    },
+    {
+      "id": "regles-cycle-1",
+      "type": "apprendre",
+      "titre": "Cycle 1 : le cycle de jeu et la phase Préparation",
+      "consigne": "Pour jouer le Cycle 1, le Compendium demande de lire le chapitre Cycle de jeu (p.7 à 16), la première moitié des Règles du jeu (p.17 à 23), les pages 27 à 30 et, si la Maison Dunlork est en jeu, les Technologies (p.10 et 31). Le livret marque d'une icône les paragraphes à ignorer pour le tutorial et ceux à ignorer jusqu'au Cycle 2 : ces fiches reprennent les règles en entier, sans ces icônes. On commence par le chapitre Cycle de jeu et sa phase Préparation (p.7 et 8).",
+      "fiches": [
+        "cycle-de-jeu",
+        "phase-preparation",
+        "lire-evenement-galactique"
+      ],
+      "refs": [
+        {
+          "doc": "compendium",
+          "section": "Tutorial",
+          "pages": [
+            22
+          ]
+        },
+        {
+          "doc": "livret",
+          "section": "A - Phase Préparation",
+          "pages": [
+            7,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "id": "regles-cycle-1-focus",
+      "type": "apprendre",
+      "titre": "Cycle 1 : la phase Focus",
+      "consigne": "Suite du chapitre Cycle de jeu : la phase Focus (p.9 à 14).",
+      "fiches": [
+        "phase-focus",
+        "etape-selection",
+        "etape-actions",
+        "etape-nettoyage"
+      ],
+      "refs": [
+        {
+          "doc": "compendium",
+          "section": "Tutorial",
+          "pages": [
+            22
+          ]
+        },
+        {
+          "doc": "livret",
+          "section": "B - Phase Focus",
+          "pages": [
+            9,
+            14
+          ]
+        }
+      ]
+    },
+    {
+      "id": "regles-cycle-1-evaluation",
+      "type": "apprendre",
+      "titre": "Cycle 1 : la phase Évaluation et la fin de la partie",
+      "consigne": "Fin du chapitre Cycle de jeu : la phase Évaluation et la fin de la partie (p.15 et 16).",
+      "fiches": [
+        "phase-evaluation",
+        "entretien",
+        "objectifs-galactiques-programme",
+        "fin-de-partie"
+      ],
+      "refs": [
+        {
+          "doc": "compendium",
+          "section": "Tutorial",
+          "pages": [
+            22
+          ]
+        },
+        {
+          "doc": "livret",
+          "section": "C - Phase Évaluation",
+          "pages": [
+            15,
+            16
+          ]
+        }
+      ]
+    },
+    {
+      "id": "regles-cycle-1-ressources-secteurs",
+      "type": "apprendre",
+      "titre": "Cycle 1 : ressources et secteurs",
+      "consigne": "Première moitié des Règles du jeu (p.17 à 23), début : cibles valides, gagner et dépenser, secteurs et production (p.17 à 20).",
+      "fiches": [
+        "cibles-valides",
+        "gagner-et-depenser",
+        "secteurs-vue-ensemble",
+        "population-guildes-installations",
+        "production-ressources"
+      ],
+      "refs": [
+        {
+          "doc": "compendium",
+          "section": "Tutorial",
+          "pages": [
+            22
+          ]
+        },
+        {
+          "doc": "livret",
+          "section": "Règles du jeu",
+          "pages": [
+            17,
+            20
+          ]
+        }
+      ]
+    },
+    {
+      "id": "regles-cycle-1-flottes",
+      "type": "apprendre",
+      "titre": "Cycle 1 : flottes et déplacements",
+      "consigne": "Première moitié des Règles du jeu, suite : flottes, Puissance Navale et déplacement des flottes (p.21 à 23).",
+      "fiches": [
+        "flottes-puissance-navale",
+        "deplacement-flottes"
+      ],
+      "refs": [
+        {
+          "doc": "compendium",
+          "section": "Tutorial",
+          "pages": [
+            22
+          ]
+        },
+        {
+          "doc": "livret",
+          "section": "Règles du jeu",
+          "pages": [
+            21,
+            23
+          ]
+        }
+      ]
+    },
+    {
+      "id": "regles-cycle-1-pages-27-30",
+      "type": "apprendre",
+      "titre": "Cycle 1 : jetons, Civilisation, Corruption et Commerce",
+      "consigne": "Les pages 27 à 30 : jetons Prime, Libération et Gloire, pistes de Civilisation, Corruption et jetons Commerce.",
+      "fiches": [
+        "jetons-prime-liberation-gloire",
+        "pistes-civilisation",
+        "corruption",
+        "jetons-commerce"
+      ],
+      "refs": [
+        {
+          "doc": "compendium",
+          "section": "Tutorial",
+          "pages": [
+            22
+          ]
+        },
+        {
+          "doc": "livret",
+          "section": "Règles du jeu",
+          "pages": [
+            27,
+            30
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jouer-cycle-1",
+      "type": "table",
+      "titre": "Jouer le Cycle 1",
+      "consigne": "Lors de ce Cycle, vous construisez votre économie et renforcez votre puissance militaire. Vous ne combattez pas et n'étendez pas votre empire. Inutile de vous occuper de vos Technologies ou Programmes à ce stade.",
+      "fiches": [
+        "cycle-de-jeu",
+        "etape-actions",
+        "gagner-et-depenser"
+      ],
+      "refs": [
+        {
+          "doc": "compendium",
+          "section": "Tutorial",
+          "pages": [
+            22
+          ]
+        }
+      ]
+    },
+    {
+      "id": "regles-cycles-2-3",
+      "type": "apprendre",
+      "titre": "Apprendre les règles des Cycles 2 et 3",
+      "consigne": "Relisez les règles ignorées jusqu'ici : phase Préparation, étapes 1, 2, 3 et 5b (p.8) ; Sélection d'un Programme (p.9) ; jouer un Programme et compétences de Technologie (p.10) ; Nettoyage 3b et 3c (p.12) ; Le Néant contre-attaque (p.15) ; puis Envahir (p.23), Secteurs abandonnés (p.24), Combat (p.24), Séquence de Combat (p.25), Conséquences de l'invasion (p.26-27), Jetons Gloire (p.27), Technologies (p.31), Programmes (p.32) et Escarmouche (p.33).",
+      "fiches": [
+        "secteurs-abandonnes",
+        "combat-bases",
+        "consequences-invasion",
+        "technologies-vue-ensemble",
+        "programmes",
+        "escarmouche"
+      ],
+      "refs": [
+        {
+          "doc": "compendium",
+          "section": "Tutorial",
+          "pages": [
+            22
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jouer-cycle-2",
+      "type": "table",
+      "titre": "Jouer le Cycle 2",
+      "consigne": "Lors de ce Cycle, vous étendez votre empire : vous gagnez des Technologies, acquérez des Programmes et envahissez de nouveaux secteurs. Le Compendium recommande de vous concentrer sur deux aspects parmi : envahir des secteurs avec des Technologies de Combat, envahir des secteurs avec des actions de Programme, ou gagner et utiliser des Technologies et Programmes pacifiques.",
+      "fiches": [
+        "technologies-vue-ensemble",
+        "programmes",
+        "deplacement-flottes",
+        "combat-bases"
+      ],
+      "refs": [
+        {
+          "doc": "compendium",
+          "section": "Tutorial",
+          "pages": [
+            22
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jouer-cycle-3",
+      "type": "table",
+      "titre": "Jouer le Cycle 3",
+      "consigne": "Lors de ce Cycle, vous disposez de plus de liberté : gagnez davantage de Technologies et de Programmes, étendez votre empire de façon agressive ou améliorez paisiblement votre civilisation. En compétitif, si vous combattez d'autres joueurs, lisez la Séquence de Combat - Détails (p.35 à 37) pour comprendre comment vos Technologies et types de Flotte améliorés interagissent.",
+      "fiches": [
+        "combat-details-approche-salve",
+        "types-de-flotte",
+        "fin-de-partie"
+      ],
+      "refs": [
+        {
+          "doc": "compendium",
+          "section": "Tutorial",
+          "pages": [
+            23
+          ]
+        }
+      ]
+    }
+  ]
+}

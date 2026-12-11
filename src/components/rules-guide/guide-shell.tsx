@@ -32,6 +32,8 @@ type Props = {
   backLabel: string;
   /** Lien « Remplacer le guide » (propriétaire seulement). */
   manageHref?: string;
+  /** Lien invité de la première partie (propriétaire seulement). */
+  guestShareHref?: string;
   /** Validation / retour en brouillon (propriétaire seulement). */
   statutAction?: (formData: FormData) => Promise<void>;
   section: GuideSection;
@@ -58,6 +60,7 @@ export function GuideShell({
   backHref,
   backLabel,
   manageHref,
+  guestShareHref,
   statutAction,
   section,
   query = "",
@@ -89,13 +92,25 @@ export function GuideShell({
           <ArrowLeft className="size-4" aria-hidden />
           {backLabel}
         </Link>
-        {manageHref ? (
-          <Link
-            href={manageHref}
-            className="text-sm text-muted-foreground underline-offset-2 transition hover:text-foreground hover:underline"
-          >
-            Remplacer le guide
-          </Link>
+        {manageHref || guestShareHref ? (
+          <span className="flex flex-wrap justify-end gap-x-4">
+            {guestShareHref ? (
+              <Link
+                href={guestShareHref}
+                className="text-sm text-muted-foreground underline-offset-2 transition hover:text-foreground hover:underline"
+              >
+                Lien invité
+              </Link>
+            ) : null}
+            {manageHref ? (
+              <Link
+                href={manageHref}
+                className="text-sm text-muted-foreground underline-offset-2 transition hover:text-foreground hover:underline"
+              >
+                Remplacer le guide
+              </Link>
+            ) : null}
+          </span>
         ) : null}
       </div>
 

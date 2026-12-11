@@ -52,6 +52,8 @@ export type GuideFrame = {
   backHref: string;
   backLabel: string;
   manageHref?: string;
+  /** Lien invité de la première partie (propriétaire, guide qui en a une). */
+  guestShareHref?: string;
   /** Validation / retour en brouillon (propriétaire seulement). */
   statutAction?: (formData: FormData) => Promise<void>;
   /** La barre de navigation de l'app est en bas de l'écran (mobile). */
@@ -229,6 +231,7 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
       backHref={frame.backHref}
       backLabel={frame.backLabel}
       manageHref={frame.manageHref}
+      guestShareHref={frame.guestShareHref}
       statutAction={frame.statutAction}
       section={section}
       query={view.kind === "home" ? view.query : ""}

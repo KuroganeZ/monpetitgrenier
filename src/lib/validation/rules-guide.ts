@@ -23,7 +23,9 @@
 //     (spoiler, joueurs, modes), sur chaque bloc (joueurs, modes), et deux
 //     blocs (iconographie, arbre) ;
 //   - "3" : la v2, plus la mise en forme — cinq blocs (titre, encadre,
-//     suite, chiffres, points) et le surligné ==texte== dans les textes.
+//     suite, chiffres, points) et le surligné ==texte== dans les textes ;
+//     et, facultatif, `premierePartie` (le parcours de première partie du
+//     livret, pour le lien invité /g/[code]).
 // Tout guide v1 reste valide tel quel. Les champs v2 sont lus quelle que
 // soit la version déclarée : un guide v1 qui en porte n'est pas refusé
 // (le script du skill le signale en conseil). Seule une version INCONNUE
@@ -162,6 +164,39 @@ const referenceSchema = z.object({
   section: z.string(),
   pages: z.array(z.number().int().positive()).optional(),
 });
+
+// ─── Première partie (facultatif, format 3) ─────────────────────────────
+// Le parcours de première partie que le LIVRET recommande (scénario
+// tutoriel, partie d'initiation…), découpé en étapes. Griotte le propose
+// tel quel à l'hôte, qui garde les étapes voulues avant de partager le
+// lien invité (/g/[code]). Rien n'y est inventé : chaque étape cite ses
+// pages, et ses fiches sont celles du guide.
+//   - « apprendre » : un chapitre de cartes et de questions, comme le
+//     chemin de Griotte, fait de l'essentiel de ses fiches (au moins une) ;
+//   - « table » : une consigne à suivre à la table, ses fiches en renvoi.
+export const PREMIERE_PARTIE_ETAPE_TYPES = ["apprendre", "table"] as const;
+
+export const premierePartieSchema = z.object({
+  titre: textSchema,
+  intro: z.string().optional(),
+  /** Ce que la première partie laisse de côté (modes, factions…). */
+  horsPerimetre: z.array(textSchema).default([]),
+  refs: z.array(referenceSchema).min(1, "Au moins une référence au livret"),
+  etapes: z
+    .array(
+      z.object({
+        id: idSchema,
+        type: z.enum(PREMIERE_PARTIE_ETAPE_TYPES),
+        titre: textSchema,
+        consigne: z.string().optional(),
+        fiches: z.array(idSchema).default([]),
+        refs: z.array(referenceSchema).default([]),
+      }),
+    )
+    .min(1, "Au moins une étape"),
+});
+export type PremierePartie = z.infer<typeof premierePartieSchema>;
+export type PremierePartieEtape = PremierePartie["etapes"][number];
 
 /** Longueur maximale de l'origine d'une fiche (« Prophecy of Kings »). */
 export const ORIGINE_MAX = 40;
@@ -422,6 +457,7 @@ const guideShapeSchema = z
         }),
       )
       .default([]),
+    premierePartie: premierePartieSchema.optional(),
   })
   .loose();
 
@@ -575,6 +611,23 @@ export function findBrokenReferences(
     const where = `Point à vérifier « ${p.titre} »`;
     for (const id of p.fiches) need(fiches, id, where, "fiche");
     for (const id of p.sources) need(sources, id, where, "source");
+  }
+  const pp = guide.premierePartie;
+  if (pp) {
+    const where = "Première partie";
+    unique("Étape de première partie", pp.etapes.map((e) => e.id));
+    if (pp.intro) checkText(pp.intro, where);
+    for (const t of pp.horsPerimetre) checkText(t, where);
+    for (const r of pp.refs) need(sources, r.doc, where, "source");
+    for (const e of pp.etapes) {
+      const at = `${where}, étape « ${e.id} »`;
+      if (e.consigne) checkText(e.consigne, at);
+      for (const id of e.fiches) need(fiches, id, at, "fiche");
+      for (const r of e.refs) need(sources, r.doc, at, "source");
+      if (e.type === "apprendre" && e.fiches.length === 0) {
+        issues.push(`${at} : une étape « apprendre » a besoin d'au moins une fiche`);
+      }
+    }
   }
   return issues;
 }

@@ -195,8 +195,15 @@ export function guideQuestions(guide: RulesGuide): GuideQuestion[] {
   });
 }
 
-/** Le chemin complet : les chapitres dans l'ordre du parcours. */
-export function learningPath(guide: RulesGuide): PathChapter[] {
+/** Une section à apprendre : un titre et des fiches, dans l'ordre. */
+export type PathSection = { id: string; titre: string; module?: string; fiches: string[] };
+
+/**
+ * Les chapitres de sections données : l'essentiel de leurs fiches en
+ * cartes, et chaque question au premier chapitre qui cite une de ses
+ * fiches. Le chemin de Griotte et la première partie (invité) en sortent.
+ */
+export function buildChapters(guide: RulesGuide, sections: PathSection[]): PathChapter[] {
   const fiches = new Map(guide.fiches.map((f) => [f.id, f]));
   // Le module du premier chapitre est le jeu de base de fait, même s'il ne
   // s'appelle pas « base » (cf. themes.ts).
@@ -205,7 +212,7 @@ export function learningPath(guide: RulesGuide): PathChapter[] {
   const questions = guideQuestions(guide);
   const placed = new Set<number>();
 
-  return guide.parcoursDecouverte.map((section, i) => {
+  return sections.map((section, i) => {
     const ids = section.fiches.filter((id) => fiches.has(id));
     const cards: PathCard[] = [];
     const chapterFiches = ids.map((id, position) => {
@@ -226,7 +233,7 @@ export function learningPath(guide: RulesGuide): PathChapter[] {
     });
     const moduleId = section.module ?? DEFAULT_MODULE;
     return {
-      id: `c${i + 1}`,
+      id: section.id,
       number: i + 1,
       titre: chapterTitle(section.titre),
       module: moduleId === mainModule ? null : moduleTitle(moduleId),
@@ -238,4 +245,17 @@ export function learningPath(guide: RulesGuide): PathChapter[] {
       minutes: Math.max(1, Math.round((cards.length * 25 + chapterQuestions.length * 30) / 60)),
     };
   });
+}
+
+/** Le chemin complet : les chapitres dans l'ordre du parcours. */
+export function learningPath(guide: RulesGuide): PathChapter[] {
+  return buildChapters(
+    guide,
+    guide.parcoursDecouverte.map((s, i) => ({
+      id: `c${i + 1}`,
+      titre: s.titre,
+      module: s.module,
+      fiches: s.fiches,
+    })),
+  );
 }

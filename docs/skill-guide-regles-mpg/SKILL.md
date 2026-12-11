@@ -871,7 +871,8 @@ Un seul renvoi cassé fait refuser le fichier.
   "lexique": [ ... ],
   "questionsComprehension": [ ... ],
   "pointsAVerifier": [ ... ],
-  "couverture": [ ... ]
+  "couverture": [ ... ],
+  "premierePartie": { ... }
 }
 
 - "formatVersion" vaut exactement "1", "2" ou "3" (voir « Format 2 » et
@@ -882,6 +883,8 @@ Un seul renvoi cassé fait refuser le fichier.
 - "statut" vaut exactement "brouillon" (seule l’app le passe à "valide").
 - "categories" et "fiches" contiennent au moins un élément.
 - Les autres listes peuvent être vides ([]) si le jeu ne s’y prête pas.
+- "premierePartie" est FACULTATIF (voir « Première partie ») : omets-le
+  si le livret ne décrit pas de première partie.
 N’ajoute pas de champ vide ou inutile.
 N’omets pas une information importante sous prétexte de respecter
 un modèle fixe.
@@ -920,9 +923,10 @@ chaque camp : c'est elle qu'on compare.
 ### FORMAT 3 — la mise en forme
 
 Le format 3 est la v2, PLUS de quoi mettre en forme une fiche. Il n'ajoute
-aucun champ au guide : seulement cinq blocs (10 à 14 dans « Blocs de
-contenu »), le surligné ==texte== et douze icônes. Tout guide v1 ou v2
-reste valide tel quel.
+qu'un champ facultatif au guide ("premierePartie", voir plus bas) et cinq
+blocs (10 à 14 dans « Blocs de contenu »), le surligné ==texte== et douze
+icônes. Tout guide v1 ou v2 reste valide tel quel, et "premierePartie" est
+lu quelle que soit la version déclarée.
 
 Pourquoi : une fiche faite uniquement de paragraphes "p" se lit comme un
 mur de texte, où seul le gras distingue quelque chose. L'app affiche
@@ -1165,6 +1169,70 @@ L’app propose aussi une lecture fiche par fiche, par module, avec
   aux catégories des factions plutôt que d’inclure toutes leurs fiches.
 La mise en place peut apparaître après la compréhension du but
 et du déroulement.
+
+### PREMIÈRE PARTIE — "premierePartie" (facultatif)
+
+Le parcours de PREMIÈRE PARTIE que les documents recommandent eux-mêmes :
+scénario tutoriel, partie d’initiation, « apprendre en N étapes »… L’app
+s’en sert pour le **lien invité** d’un guide (/g/[code]) : Griotte
+recommande à l’hôte TOUTES ces étapes, l’hôte décoche celles qu’il veut
+gérer lui-même, valide, puis envoie le lien. L’invité, sans compte, suit
+les étapes gardées et garde tout le guide (recherche, fiches, lexique,
+sources) pour la table.
+
+**Quand l’écrire.** Seulement si un document décrit une première partie
+ou un tutoriel. Sinon, OMETS le champ : l’app propose alors à l’hôte les
+chapitres de "parcoursDecouverte", sans rien recommander, et il compose
+lui-même. N’invente jamais un tutoriel que le livret ne donne pas. Ce
+champ n’enlève rien aux autres exigences : les fiches restent
+exhaustives, et la première partie ne fait que RENVOYER vers elles.
+
+Forme :
+```
+"premierePartie": {
+  "titre": "Le scénario tutorial",
+  "intro": "Pourquoi le livret le recommande, en 1 ou 2 phrases.",
+  "horsPerimetre": ["Ce que cette première partie laisse de côté."],
+  "refs": [{ "doc": "livret", "section": "Première partie", "pages": [6] }],
+  "etapes": [
+    { "id": "mise-en-place", "type": "table", "titre": "…",
+      "consigne": "…", "fiches": ["…"], "refs": [ … ] },
+    { "id": "regles-cycle-1", "type": "apprendre", "titre": "…",
+      "consigne": "…", "fiches": ["…", "…"], "refs": [ … ] }
+  ]
+}
+```
+- "titre" : obligatoire, le nom que lui donnent les documents ;
+- "intro" : facultatif, ce que disent les documents de cette première
+  partie (texte en ligne : **gras**, [[id]]) ;
+- "horsPerimetre" : facultatif, ce que les documents mettent de côté pour
+  elle (un mode, des factions avancées, du matériel…), une phrase chacun ;
+- "refs" : obligatoire, AU MOINS UNE référence aux pages qui la décrivent ;
+- "etapes" : obligatoire, au moins une, DANS L’ORDRE des documents :
+  - "id" : kebab-case, unique parmi les étapes (c’est ce que l’app
+    enregistre : garde-le stable d’une version du guide à l’autre) ;
+  - "type" : exactement "apprendre" ou "table". "apprendre" devient un
+    chapitre du chemin de Griotte (l’essentiel de ses fiches en cartes,
+    puis les questions de compréhension qui citent ces fiches) : il lui
+    faut AU MOINS UNE fiche. "table" est une consigne à suivre en jouant
+    (mise en place, « jouez le Cycle 1 »…), ses fiches servent de renvois ;
+  - "titre" : obligatoire, court, sans numéro ;
+  - une étape "apprendre" suit la même mesure qu’un chapitre du parcours
+    (12 cartes environ) : si les documents demandent de lire beaucoup
+    d’un coup, découpe-la selon LEURS chapitres (« Cycle 1 : la phase
+    Focus », p.9 à 14), sans rien résumer ni réordonner ;
+  - "consigne" : ce que les documents disent de faire à cette étape, avec
+    leurs limites (« sans combat », « ignorez les sections bleues »),
+    les pages à lire comprises. Reformule fidèlement, n’ajoute aucune
+    règle ni conseil ;
+  - "fiches" : identifiants de fiches existantes, dans l’ordre de lecture.
+    Une fiche peut revenir dans plusieurs étapes "table", mais évite de la
+    mettre dans deux étapes "apprendre" (ses cartes seraient lues deux
+    fois) ;
+  - "refs" : les pages d’où vient l’étape (recommandé pour chaque étape).
+- Si le livret dit d’ignorer certains paragraphes à une étape et que tes
+  fiches les reprennent quand même, dis-le dans la consigne plutôt que de
+  tronquer les fiches.
 
 ### FICHES — "fiches"
 
@@ -1524,6 +1592,10 @@ Avant de livrer, relis le JSON et vérifie point par point :
   « etc. ») : chaque procédure est écrite en entier dans "detail" ;
 - les mécaniques centrales ont un exemple (du livret ou pédagogique) ;
 - chaque question cite au moins une fiche de la section qu’elle vérifie ;
+- si "premierePartie" existe : elle vient d’un passage des documents
+  (cité dans "refs"), ses étapes suivent leur ordre, chaque "id" d’étape
+  est unique, chaque étape "apprendre" a au moins une fiche, chaque fiche
+  et chaque "doc" existent, et aucune consigne n’ajoute de règle ;
 - chaque étape de la boucle tient en une phrase, nom de l’étape en gras.
 Le script vérifie la structure ; relis le reste avec les documents.
 Sans exécution possible, fais la checklist à la main et dis-le.

@@ -66,6 +66,7 @@ export async function loadOwnerGuide(
       backHref: ficheHref,
       backLabel: "Retour à la fiche",
       manageHref: `/library/${id}/guide/importer`,
+      guestShareHref: `/library/${id}/guide/partager`,
       statutAction: setRulesGuideStatutAction.bind(null, id),
       hasBottomNav: true,
       partyHint: night ? nightHint(night.title, night.yes) : null,

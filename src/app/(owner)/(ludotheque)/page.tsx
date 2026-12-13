@@ -55,6 +55,7 @@ import {
 import { LibrarySelection } from "@/components/library/library-selection";
 import { RatingTierLabel } from "@/components/library/rating-tier-label";
 import { NextNightTicket } from "@/components/library/next-night-ticket";
+import { GameTable } from "@/components/library/game-table";
 import { SpotlightCard } from "@/components/library/spotlight-card";
 import { TonightResults } from "@/components/library/tonight-results";
 import { TonightSheet } from "@/components/library/tonight-sheet";
@@ -208,7 +209,8 @@ export default async function LudothequePage({ searchParams }: Props) {
   // Le jeu mis en avant : un des mieux notés parmi ceux qui ne sont pas
   // sortis récemment. Server Component : rendu par requête, lire l'heure
   // ici est correct.
-  const spotlight = discovery
+  const useTable = discovery && onShelf.length > 0 && sp.accueil !== "classique";
+  const spotlight = discovery && !useTable
     ? pickSpotlight(
         onShelf
           .filter((g) => !playContext.recentlyPlayedGameIds.has(g.id))
@@ -312,7 +314,7 @@ export default async function LudothequePage({ searchParams }: Props) {
           {/* La question d'abord, tant qu'on ne cherche rien : c'est elle
               qu'on se pose en ouvrant l'app. */}
           <h1 className="text-title">
-            {discovery && spotlight ? (
+            {discovery && (useTable || spotlight) ? (
               <>
                 Ce soir, on sort <span className="text-primary">quoi ?</span>
               </>
@@ -364,12 +366,39 @@ export default async function LudothequePage({ searchParams }: Props) {
             <RecapPrompt nightId={awaitingRecap[0].id} title={awaitingRecap[0].title} />
           ) : null}
 
-          {/* En décembre et janvier : la rétrospective de l'année. */}
-          {discovery ? <RetroBanner /> : null}
+          {allGames.length > 0 ? (
+            <LibraryFilters
+              initial={filters}
+              availableTypes={allTypes}
+              facets={filterFacets}
+            />
+          ) : null}
+
+          {useTable && (
+            <GameTable
+              key={soonNight?.id ?? "libre"}
+              typicalPlayers={typicalPlayers}
+              night={soonNight}
+              games={onShelf.map(g => ({
+                id: g.id,
+                name: g.name,
+                imageUrl: g.imageUrl ?? g.thumbnailUrl,
+                minPlayers: g.minPlayers,
+                maxPlayers: g.maxPlayers,
+                durationMin: g.durationMin,
+                durationMax: g.durationMax,
+                setupMinutes: g.setupMinutes,
+                explainMinutes: g.explainMinutes,
+                recent: playContext.recentlyPlayedGameIds.has(g.id),
+                unplayed: neverPlayed(g.id),
+                rating: g.personalNote?.rating ?? null,
+              }))}
+            />
+          )}
 
           {/* Le jeu mis en avant, puis le billet de la prochaine soirée.
               Empilés au téléphone, côte à côte à l'ordinateur. */}
-          {discovery && (spotlight || soonNight) ? (
+          {!useTable && discovery && (spotlight || soonNight) ? (
             <div className="grid gap-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
               {spotlight ? (
                 <SpotlightCard
@@ -384,6 +413,16 @@ export default async function LudothequePage({ searchParams }: Props) {
               {soonNight ? <NextNightTicket night={soonNight} /> : null}
             </div>
           ) : null}
+
+          {/* En décembre et janvier : la rétrospective de l'année. */}
+          {discovery ? <RetroBanner /> : null}
+
+          {discovery && onShelf.length > 0 && (
+            <Link href={useTable ? "/?accueil=classique" : "/"}
+              className="self-end text-sm text-muted-foreground underline underline-offset-4">
+              {useTable ? "Accueil classique" : "Découvrir la table"}
+            </Link>
+          )}
 
           {/* Les envies : un toucher en pose une, un second la retire, et
               elles se cumulent. En tête, « Choisis pour moi » : les envies
@@ -500,14 +539,6 @@ export default async function LudothequePage({ searchParams }: Props) {
                 </p>
               </div>
             </div>
-          ) : null}
-
-          {allGames.length > 0 ? (
-            <LibraryFilters
-              initial={filters}
-              availableTypes={allTypes}
-              facets={filterFacets}
-            />
           ) : null}
 
           {/* « À ressortir » et non « À tester » : le rayon montre les jeux

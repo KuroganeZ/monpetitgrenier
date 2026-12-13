@@ -1,0 +1,97 @@
+.table {
+  --pine: #123d35;
+  --milk: #fffdf6;
+  --honey: #ffcd83;
+  color: #173c34;
+  background: #f7f5eb;
+  border: 1px solid #163b3424;
+  border-radius: 24px;
+  padding: clamp(12px, 2vw, 22px);
+  display: grid;
+  gap: 14px;
+  font-size: .9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.table [role=status]:empty { display: none; }
+.controls, .controls label, .ticket, .actions, .warning {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.controls { gap: 12px 20px; font-weight: 600; }
+.controls select, .controls button, .actions > *, .warning button {
+  padding: 9px 13px;
+  border-radius: 12px;
+  background: var(--milk);
+  color: #173c34;
+  min-height: 44px;
+  border: 1px solid #173c3433;
+  color-scheme: light;
+}
+.controls input { accent-color: var(--pine); width: 18px; height: 18px; }
+.table :is(button,select,label,input) { cursor: pointer; }
+.table :focus-visible { outline: 3px solid #c46730; outline-offset: 3px; }
+.hero :focus-visible { outline-color: var(--honey); }
+.ticket, .warning { justify-content: space-between; padding: 12px 16px; border-radius: 13px; }
+.ticket { background: #302b44; color: #fff6e2; }
+.ticket span { color: #ffcea0; }
+.warning { background: #ffe4c5; color: #743416; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 16px; }
+.hero, .side { border-radius: 18px; padding: clamp(16px, 2.2vw, 32px); }
+.hero {
+  background: repeating-radial-gradient(circle at 85% 43%, transparent 0 42px, #ffffff10 43px 44px), var(--pine);
+  color: #fff9ec;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 36%;
+  gap: 22px;
+}
+.copy small { color: var(--honey); font-weight: 700; font-size: .78rem; letter-spacing: .07em; }
+.copy h2, .side h3 { font: bold clamp(1.7rem, 3.2vw, 3.2rem)/1.07 Georgia, serif; letter-spacing: -.035em; }
+.copy h2 { margin: 14px 0; text-wrap: balance; }
+.copy p + p { font-size: .84rem; margin-top: 8px; color: #ddeee6; }
+.box, .thumb { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 7px; background: #fff8e9; }
+.box { transform: rotate(5deg); box-shadow: -5px 6px #0e2824, 0 16px 27px #051e1a66; }
+.actions { grid-column: 1/-1; font-weight: 700; }
+.actions > * { background: transparent; color: inherit; border-color: #ffffff52; }
+.actions > :first-child { color: #173c34; background: var(--honey); }
+.side { background: var(--milk); border: 1px solid #193c351c; }
+.side h3 { font-size: 1.45rem; margin-bottom: 8px; }
+.side button { display: flex; width: 100%; gap: 12px; align-items: center; padding: 12px 0; text-align: left; font-weight: 650; border-bottom: 1px solid #173c3426; }
+.side small, .side p { display: block; font-size: .81rem; font-weight: 400; color: #50635c; }
+.side p { margin-top: 12px; }
+.thumb { width: 50px; flex: none; }
+@media (max-width: 850px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .box { width: min(100%, 190px); justify-self: center; }
+}
+@media (max-width: 520px) {
+  .controls { gap: 8px; }
+  .controls label { font-size: .83rem; gap: 6px; }
+  .controls select { padding: 7px; }
+  .hero { gap: 12px; grid-template-columns: minmax(0, 1fr) 30%; }
+  .box { align-self: start; margin-top: 14px; }
+  .actions { gap: 6px; }
+  .actions > * { padding: 10px; font-size: .83rem; }
+}
+@media (prefers-color-scheme: dark) {
+  :global(.system) .table { background: #1c2927; color: #fff9ec; }
+  :global(.system) .side { background: #243932; }
+  :global(.system) .side :is(small,p) { color: #d3dfd8; }
+}
+:global(.dark) .table { background: #1c2927; color: #fff9ec; }
+:global(.dark) .side { background: #243932; }
+:global(.dark) .side :is(small,p) { color: #d3dfd8; }
+@media (prefers-reduced-motion: no-preference) {
+  .layout { animation: enter 310ms cubic-bezier(.22,.75,.22,1) both; }
+  .box { animation: deal 420ms cubic-bezier(.18,.76,.22,1) both; }
+  .warning { animation: enter 200ms ease-out both; }
+  .side button, .actions > *, .ticket { transition: transform 180ms ease, box-shadow 180ms ease; }
+  .side button:hover { transform: translateX(3px); }
+  .actions > :hover, .ticket:hover { transform: translateY(-2px); box-shadow: 0 5px 12px #071a1726; }
+  .actions > :active { transform: translateY(1px); }
+}
+@keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+@keyframes deal { from { opacity: 0; transform: translate(14px, 8px) rotate(-3deg) scale(.96); } }

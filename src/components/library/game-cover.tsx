@@ -4,7 +4,7 @@
 // Avant, la boîte était seule, avec « 2–4 · 120′ » dessous : il fallait
 // déchiffrer. La carte est claire dans les deux thèmes (couleurs `paper`
 // de globals.css), comme une vraie carte posée sur la table. Son cadre
-// reste léger : un liseré et une ombre nette, très diluée.
+// reste léger : un liseré et une ombre légère.
 //
 // Un toucher ouvre directement la fiche du jeu. Au toucher, la carte
 // s'enfonce (l'ombre disparaît sous elle) ; au survol, elle se soulève.
@@ -161,9 +161,9 @@ export function GameCover({
       <div
         data-select-box
         className={cn(
-          "flex h-full flex-col gap-2 rounded-xl border border-paper-edge bg-paper p-1.5 pb-2.5 text-paper-foreground",
-          "shadow-[0_3px_0_var(--paper-shadow)] transition-[translate,box-shadow] duration-150 ease-glide",
-          "md:motion-safe:group-hover:-translate-y-0.5 md:group-hover:shadow-[0_5px_0_var(--paper-shadow)]",
+          "flex h-full flex-col gap-2.5 rounded-2xl border border-paper-edge bg-paper p-2.5 pb-3 text-paper-foreground",
+          "shadow-[0_4px_14px_var(--paper-shadow)] transition-[translate,box-shadow] duration-200 ease-glide",
+          "md:motion-safe:group-hover:-translate-y-1 md:group-hover:shadow-[0_9px_20px_var(--paper-shadow)]",
           "motion-safe:group-active:translate-y-[3px] group-active:shadow-none",
         )}
       >

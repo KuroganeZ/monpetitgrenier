@@ -156,7 +156,7 @@ describe("computeRecommendation — compatibilité (fit/stretch/off)", () => {
     expect(r.evaluations[0].compatibilityReason).toMatch(/pas assez/i);
   });
 
-  it("total YES+MAYBE > max (avec yesCount ≤ max) → off 'trop si tout le monde vient'", () => {
+  it("reste compatible si les confirmés suffisent et que le total dépasse le maximum", () => {
     const game = makeGame({ minPlayers: 2, maxPlayers: 4 });
     // 2 YES + 5 MAYBE = 7 > 4 max, mais yesCount ≤ max
     const r = computeRecommendation({
@@ -167,16 +167,13 @@ describe("computeRecommendation — compatibilité (fit/stretch/off)", () => {
     expect(r.kind).toBe("fit");
   });
 
-  it("yesCount < min et total > max → off 'trop si tout le monde vient'", () => {
-    // yesCount = 1 < 4 min, total = 1+8 = 9 > 6 max → off
-    const game = makeGame({ minPlayers: 4, maxPlayers: 6 });
-    const r = computeRecommendation({
-      games: [game],
-      participants: participants(1, 8),
-    });
-    expect(r.kind).toBe("none");
-    expect(r.evaluations[0].compatibility).toBe("off");
-    expect(r.evaluations[0].compatibilityReason).toMatch(/trop si tout/i);
+  it("garde une boîte à quatre avec trois oui et deux indécis", () => {
+    const game = makeGame({ minPlayers: 4, maxPlayers: 4 });
+    const r = computeRecommendation({ games: [game], participants: participants(3, 2) });
+    expect(r.kind).toBe("stretch");
+    expect(r.evaluations[0].compatibilityReason).toContain("maximum 4");
+    expect(playerCountWarning(game, 3, 2)).toBeNull();
+    expect(playerCountWarning(game, 5, 0)).toMatch(/trop de monde/i);
   });
 });
 

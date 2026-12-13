@@ -7,6 +7,7 @@
 // La recommandation n'est affichée que sur une soirée à venir (après coup,
 // c'est du bruit).
 
+import { getGameById } from "@/server/games";
 import { RecapPrompt } from "@/components/night/recap-prompt";
 import { needsRecap } from "@/lib/night-recap";
 import { SouvenirButton } from "@/components/night/souvenir-button";
@@ -39,6 +40,7 @@ import {
   formatRelativeTime,
   nightDateLabel,
   nightTicketParts,
+  formatTicketDate,
 } from "@/lib/format-date";
 import { hasNightStarted, isNightOver } from "@/lib/night-window";
 import { computeRecommendation, voteLeaderWarning } from "@/lib/recommendation";
@@ -312,6 +314,17 @@ export default async function OwnerNightDetailPage({ params }: Props) {
     </section>
   );
 
+  // L'horaire est indicatif et réservé à l'hôte. On ne transmet ni
+  // données de prêt ni informations de rangement aux invités.
+  const scheduled = !hasStarted && !night.datePending && recommendation.kind === "fit"
+    ? await getGameById(recommendation.chosen.gameId)
+    : null;
+  const at = (minutes: number) =>
+    formatTicketDate(new Date(night.date.getTime() + minutes * 60_000)).time;
+  const prep = scheduled?.setupMinutes != null && scheduled.explainMinutes != null
+    ? scheduled.setupMinutes + scheduled.explainMinutes
+    : null;
+
   const prepareSection = (
     <section key="prepare" className="space-y-3">
       {!hasStarted ? (
@@ -335,6 +348,26 @@ export default async function OwnerNightDetailPage({ params }: Props) {
                 }
               />
             </RecommendationReveal>
+          )}
+          {scheduled && (
+            <div className="rounded-2xl bg-[#302b44] p-5 text-[#fff9ed]">
+              <h3 className="text-lg font-bold">Programme proposé · {scheduled.name}</h3>
+              {scheduled.loans.length || scheduled.partedAt ? (
+                <p>Cette boîte est indisponible. Vérifie qui peut l’apporter.</p>
+              ) : (
+                <ol className="mt-3 space-y-2 border-l-2 border-[#ffcd83] pl-4">
+                  <li>{at(0)} · Installation et explication</li>
+                  {prep != null && <li>{at(prep)} · Début de partie</li>}
+                  <li>{prep != null && scheduled.durationMax != null
+                    ? at(prep + scheduled.durationMax) + " · Fin estimée"
+                    : "Durée à vérifier avant de prévoir la suite"}</li>
+                </ol>
+              )}
+              <Link href={`/library/${scheduled.id}?onglet=regles`}
+                className="mt-4 inline-block font-semibold text-[#ffcd83] underline underline-offset-4">
+                Préparer les règles →
+              </Link>
+            </div>
           )}
           {/* Le jeu le plus voté ne se joue pas à ce nombre : à savoir
               avant la soirée, pas à table. */}

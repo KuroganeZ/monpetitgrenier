@@ -8,9 +8,9 @@
 //      le bot lui est réservé).
 
 import Link from "next/link";
-import { ChevronRight, MessageCircleQuestion, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ChevronRight, MessageCircleQuestion } from "lucide-react";
+import { GuideLookup } from "./guide-lookup";
+import type { Shortcut } from "@/lib/rules-guide/lookup";
 import { plainText } from "@/lib/rules-guide/inline";
 import { guideTiles, keyFiches } from "@/lib/rules-guide/themes";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
@@ -20,10 +20,12 @@ import { GuidePins } from "./guide-pins";
 import { ficheHref, type GuideLinks } from "./guide-links";
 
 export function GuidePlay({
+  shortcuts,
   guide,
   links,
   botHref,
 }: {
+  shortcuts: Shortcut[];
   guide: RulesGuide;
   links: GuideLinks;
   /** Où poser une question à Griotte ; absent pour un invité. */
@@ -43,29 +45,7 @@ export function GuidePlay({
 
   return (
     <div className="flex flex-col gap-7">
-      <form action={links.base} method="get" role="search" className="flex flex-col gap-2">
-        <label htmlFor="chercher" className="font-heading text-lg font-bold text-muted-foreground">
-          Que cherches-tu ?
-        </label>
-        <div className="flex gap-2">
-          <div className="relative flex-1">
-            <Search
-              className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              id="chercher"
-              type="search"
-              name="q"
-              placeholder="Combat, pioche, fin de partie…"
-              className="h-14 rounded-2xl pl-12 text-lg"
-            />
-          </div>
-          <Button type="submit" className="h-14 rounded-2xl px-5">
-            Chercher
-          </Button>
-        </div>
-      </form>
+      <GuideLookup base={links.base} items={shortcuts} query="" />
 
       <GuidePins
         base={links.base}

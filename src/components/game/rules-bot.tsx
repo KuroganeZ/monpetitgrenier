@@ -86,11 +86,13 @@ export function RulesBot({
   const useVideo = hasVideo && (withVideo || (!hasRulebook && !hasGuide));
   // La question en cours regarde-t-elle la vidéo ? (la case est déjà décochée)
   const [watching, setWatching] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
   const endRef = useRef<HTMLDivElement>(null);
 
   // La dernière réponse reste sous les yeux.
   useEffect(() => {
-    if (turns.length > 0) endRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (turns.length > 0) endRef.current?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }, [turns, pending]);
 
   /**
@@ -100,7 +102,9 @@ export function RulesBot({
    */
   async function ask(text: string, opts: { history?: BotTurn[]; withRulebook?: boolean } = {}) {
     const q = text.trim();
-    if (!q || pending) return;
+    if (q.length < 2 || pending || request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
     const history = opts.history ?? turns;
     setTurns([...history, { role: "user", text: q }]);
     setQuestion("");
@@ -120,6 +124,7 @@ export function RulesBot({
     try {
       const response = await fetch(`/library/${gameId}/bot`, {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question: q,
@@ -151,8 +156,11 @@ export function RulesBot({
       }
       if (!answer.trim()) giveUp("Le bot n'a pas su répondre. Reformule ta question.");
     } catch {
-      giveUp("La connexion a été coupée. Réessaie.");
+      giveUp(controller.signal.aborted
+        ? "Lecture interrompue. Tu peux modifier ta question."
+        : "La connexion a été coupée. Réessaie.");
     } finally {
+      request.current = null;
       setPending(false);
       // Le compteur du jour (et un éventuel « quota atteint ») se met à jour.
       router.refresh();
@@ -200,12 +208,12 @@ export function RulesBot({
           </Link>
         </div>
       ) : (
-        <div className="space-y-3 rounded-2xl bg-card p-3 shadow-paper">
+        <div className="space-y-3 rounded-3xl border border-paper-edge bg-card p-4 shadow-paper sm:p-5">
           {turns.length === 0 ? (
             <div className="space-y-2">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 rounded-2xl bg-[#123d35] p-3 text-[#fff9ed] motion-safe:animate-in motion-safe:fade-in">
                 <TapMascot moods={["dandy", "cool", "joie", "magicienne", "zen", "surprise"]} size={64} />
-                <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+                <p className="min-w-0 flex-1 text-sm leading-relaxed">
                   {hasRulebook && hasGuide
                     ? `${MASCOT_NAME} répond d'après le guide des règles de ${gameName}, pour ta partie, en citant la fiche. Si ce n'est pas dans le guide, elle peut chercher dans le livret.`
                     : hasRulebook
@@ -336,10 +344,11 @@ export function RulesBot({
             <label className="min-w-0 flex-1">
               <span className="sr-only">Ta question sur les règles de {gameName}</span>
               <textarea
+                readOnly={pending}
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
                     void ask(question);
                   }
@@ -350,9 +359,15 @@ export function RulesBot({
                 className="block max-h-32 min-h-11 w-full resize-none rounded-lg border border-field bg-background px-3 py-2.5 text-base outline-none [field-sizing:content] focus-visible:ring-2 focus-visible:ring-ring"
               />
             </label>
-            <Button type="submit" size="icon" className="size-11 shrink-0" disabled={pending || question.trim().length < 2} aria-label="Envoyer la question">
-              {pending ? <Loader2 className="animate-spin" /> : <Send />}
-            </Button>
+            {pending ? (
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => request.current?.abort()}>
+                Arrêter
+              </Button>
+            ) : (
+              <Button type="submit" size="icon" className="size-11 shrink-0" disabled={question.trim().length < 2} aria-label="Envoyer la question">
+                <Send />
+              </Button>
+            )}
           </form>
 
           {usageLine ? (

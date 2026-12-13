@@ -8,6 +8,7 @@ import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
 import {
+  ficheRequirement,
   CONTEXT_COOKIE,
   PARTY_COOKIE,
   pickContextCookie,
@@ -31,7 +32,7 @@ import { learningPath } from "@/lib/rules-guide/path";
 import { GuidePlay } from "./guide-play";
 import { GuideFicheView } from "./guide-fiche";
 import { GuideLexicon, GuideSearchResults, GuideSources } from "./guide-pages";
-import { cheminKey, makeGuideLinks, type FicheTab } from "./guide-links";
+import { ficheHref, lexiconAnchor, cheminKey, makeGuideLinks, type FicheTab } from "./guide-links";
 
 export type GuideView =
   | { kind: "home"; query: string; regler: boolean }
@@ -154,6 +155,20 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
     );
   }
 
+  const shortcuts = view.kind === "home" || view.kind === "partie" ? [
+    ...guide.fiches.map(f => ({
+      title: f.titre,
+      href: ficheHref(links, f.id),
+      label: "Fiche",
+      outside: ficheRequirement(guide, f, context) !== null,
+    })),
+    ...guide.lexique.map((term, i) => ({
+      title: term.terme,
+      href: `${links.base}/lexique#${lexiconAnchor(i)}`,
+      label: "Lexique",
+    })),
+  ] : [];
+
   let section: GuideSection = "accueil";
   let content: React.ReactNode;
   switch (view.kind) {
@@ -183,7 +198,7 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
     }
     case "partie":
       section = "partie";
-      content = <GuidePlay guide={guide} links={links} botHref={frame.botHref} />;
+      content = <GuidePlay shortcuts={shortcuts} guide={guide} links={links} botHref={frame.botHref} />;
       break;
     case "decouvrir":
       section = "decouvrir";
@@ -225,6 +240,7 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
 
   return (
     <GuideShell
+      shortcuts={shortcuts}
       guide={guide}
       gameName={frame.gameName}
       base={frame.base}

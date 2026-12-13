@@ -166,9 +166,10 @@ export async function getMostPresentGuests(
 export async function getMostWinningGuests(
   period: Period,
   take = 10,
-): Promise<WinnerLeaderboardEntry[]> {
+  gameId?: string,
+): Promise<(WinnerLeaderboardEntry & { playerId: string })[]> {
   const dateFilter = nightDateFilter(period);
-  const where = dateFilter ? { play: { playedAt: dateFilter } } : undefined;
+  const where = { play: { playedAt: dateFilter, gameId } };
 
   const [totals, wins] = await Promise.all([
     db.playScore.groupBy({ by: ["playerId"], where, _count: { _all: true } }),
@@ -187,6 +188,7 @@ export async function getMostWinningGuests(
   const winsById = new Map(wins.map((w) => [w.playerId, w._count._all]));
   const totalById = new Map(totals.map((t) => [t.playerId, t._count._all]));
 
+  const ids = new Map(players.map(p => [p.name, p.id]));
   return rankPlayerWinners(
     players.map((p) => ({
       name: p.name,
@@ -194,5 +196,14 @@ export async function getMostWinningGuests(
       totalPlays: totalById.get(p.id) ?? 0,
     })),
     take,
-  );
+  ).map(entry => ({ ...entry, playerId: ids.get(entry.name)! }));
+}
+
+export async function rankingGames() {
+  const games = await db.game.findMany({
+    where: { plays: { some: { scores: { some: {} } } } },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, journalKey: true },
+  });
+  return games.map(g => ({ id: g.id, name: g.name, outside: !!g.journalKey }));
 }

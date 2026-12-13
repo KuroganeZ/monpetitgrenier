@@ -5,6 +5,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import type { PlayContext, ScoreDirection } from "@prisma/client";
 import { db } from "@/lib/db";
+import type { SharedPlay } from "@/lib/tablemates";
 import { randomUUID } from "node:crypto";
 import { journalKey } from "@/lib/play-journal";
 import { normalizePlayerName } from "@/lib/player-name";
@@ -304,6 +305,7 @@ export async function mergePlayers(
 }
 
 export type PlayerDetail = {
+  tables: SharedPlay[];
   id: string;
   name: string;
   playCount: number;
@@ -352,10 +354,12 @@ export async function getPlayerDetail(
             select: {
               id: true,
               playedAt: true,
+              scores: { select: { playerId: true, won: true, score: true } },
               game: {
                 select: {
                   id: true,
                   name: true,
+                  journalKey: true,
                   imageUrl: true,
                   thumbnailUrl: true,
                 },
@@ -393,6 +397,10 @@ export async function getPlayerDetail(
     games: friendGames(
       player.scores.map((s) => ({ won: s.won, game: s.play.game })),
     ),
+    tables: player.scores.map(({ play }) => ({
+      id: play.id, playedAt: play.playedAt, gameId: play.game.id,
+      name: play.game.name, outside: play.game.journalKey !== null, scores: play.scores,
+    })),
     recentPlays: player.scores.slice(0, RECENT_PLAYS).map((s) => ({
       playId: s.play.id,
       playedAt: s.play.playedAt,

@@ -13,6 +13,7 @@ import { Crown, Gamepad2, Sword, Trophy, Users } from "lucide-react";
 import { PlayerAvatar } from "@/components/player/player-avatar";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
+  rankingGames,
   getMostPlayedGames,
   getMostPresentGuests,
   getMostWinningGuests,
@@ -136,11 +137,12 @@ function WinnerRow({
   entry,
   rank,
 }: {
-  entry: WinnerLeaderboardEntry;
+  entry: WinnerLeaderboardEntry & { playerId: string };
   rank: number;
 }) {
   return (
-    <li className="flex items-center gap-3 px-4 py-3">
+    <li>
+      <Link href={`/amis/${entry.playerId}`} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/50">
       <RankBadge rank={rank} />
       <PlayerAvatar name={entry.name} size={40} />
       <div className="min-w-0 flex-1">
@@ -156,6 +158,7 @@ function WinnerRow({
           ) : null}
         </p>
       </div>
+      </Link>
     </li>
   );
 }
@@ -164,41 +167,45 @@ export default async function LeaderboardPage({ searchParams }: Props) {
   const sp = await searchParams;
   const period = readPeriod(sp.period);
 
-  // Parallélisé : les trois requêtes sont indépendantes.
-  const [topGames, topGuests, topWinners] = await Promise.all([
+  const gameId = typeof sp.jeu === "string" ? sp.jeu : "";
+  const [topGames, topGuests, topWinners, games] = await Promise.all([
     getMostPlayedGames(period),
     getMostPresentGuests(period),
-    getMostWinningGuests(period),
+    getMostWinningGuests(period, 10, gameId || undefined),
+    rankingGames(),
   ]);
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-[#123d35] p-5 text-[#fff9ed]">
         <div>
-          <h1 className="flex items-center gap-2 text-title">
-            <Trophy className="size-7 text-mustard-600" />
+          <h1 className="flex items-center gap-2 font-serif text-3xl">
+            <Trophy className="size-7 text-[#ffcd83]" />
             Classements
           </h1>
-          <p className="mt-1 text-muted-foreground">
+          <p className="mt-1 text-white/85">
             Tes jeux phares et les piliers de tes soirées.
           </p>
         </div>
+        <Link href="/amis" className="font-semibold text-[#ffcd83]">Mes amis →</Link>
       </div>
 
       {/* Toggle période */}
       <div className="flex flex-wrap items-center gap-1 rounded-lg border bg-muted/30 p-1">
         {(["all", "year", "3months"] as const).map((p) => {
           const isActive = period === p;
-          // Préserver le param period en regénérant l'URL — pas d'autre
-          // params dans cette page pour l'instant.
-          const href = p === "all" ? "/leaderboard" : `/leaderboard?period=${p}`;
+          const params = new URLSearchParams();
+          if (p !== "all") params.set("period", p);
+          if (gameId) params.set("jeu", gameId);
+          const href = params.size ? "/leaderboard?" + params : "/leaderboard";
           return (
             <Link
               key={p}
+              aria-current={isActive ? "page" : undefined}
               href={href}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+              className={`rounded-xl px-3 py-3 text-sm font-medium transition ${
                 isActive
-                  ? "bg-background text-foreground shadow-sm"
+                  ? "bg-[#ffcd83] text-[#123d35] shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -207,6 +214,41 @@ export default async function LeaderboardPage({ searchParams }: Props) {
           );
         })}
       </div>
+
+      {/* Plus grands gagnants — section pleine largeur pour ne pas
+          créer une 3e colonne trop serrée sur lg+. */}
+      <section key={period + gameId} className="space-y-3 motion-safe:animate-in motion-safe:fade-in">
+        <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
+          <Sword className="size-4" />
+          Plus grands gagnants
+        </h2>
+        <form action="/leaderboard" method="get" className="flex gap-2">
+          <input type="hidden" name="period" value={period} />
+          <select aria-label="Jeu du classement" name="jeu" defaultValue={gameId} className="h-11 min-w-0 flex-1 rounded-xl border bg-card px-2">
+            <option value="">Tous les jeux</option>
+            {games.map(g => <option key={g.id} value={g.id}>{g.name}{g.outside && " · Hors collection"}</option>)}
+          </select>
+          <button className="rounded-xl bg-[#123d35] px-4 font-medium text-[#fff9ed]">Filtrer</button>
+        </form>
+        <p className="text-sm text-muted-foreground">Par nombre de victoires, puis par taux de réussite. Une victoire partagée compte pour chaque gagnant.</p>
+        {topWinners.length === 0 ? (
+          <EmptyState
+            icon={Crown}
+            title="Pas encore de gagnant enregistré"
+            description={
+              gameId ? "Aucune victoire pour ce jeu sur cette période." : period === "all"
+                ? "Quand tu noteras les gagnants de tes parties (bouton « Noter la partie »), ils apparaîtront ici."
+                : "Aucune victoire enregistrée sur cette période."
+            }
+          />
+        ) : (
+          <ul className="divide-y rounded-xl bg-card shadow-xs">
+            {topWinners.map((entry) => (
+              <WinnerRow key={entry.playerId} entry={entry} rank={topWinners.findIndex(w => w.winCount === entry.winCount && w.winRate === entry.winRate) + 1} />
+            ))}
+          </ul>
+        )}
+      </section>
 
       {/* 3 sections — 2 cols sur lg+, pile sur mobile. La 3e (gagnants)
           passe en pleine largeur sur lg pour ne pas avoir une 3e colonne
@@ -263,31 +305,6 @@ export default async function LeaderboardPage({ searchParams }: Props) {
         </section>
       </div>
 
-      {/* Plus grands gagnants — section pleine largeur pour ne pas
-          créer une 3e colonne trop serrée sur lg+. */}
-      <section className="space-y-3">
-        <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-          <Sword className="size-4" />
-          Plus grands gagnants
-        </h2>
-        {topWinners.length === 0 ? (
-          <EmptyState
-            icon={Crown}
-            title="Pas encore de gagnant enregistré"
-            description={
-              period === "all"
-                ? "Quand tu noteras les gagnants de tes parties (bouton « Noter la partie »), ils apparaîtront ici."
-                : "Aucune victoire enregistrée sur cette période."
-            }
-          />
-        ) : (
-          <ul className="divide-y rounded-xl bg-card shadow-xs">
-            {topWinners.map((entry, i) => (
-              <WinnerRow key={entry.name} entry={entry} rank={i + 1} />
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
   );
 }

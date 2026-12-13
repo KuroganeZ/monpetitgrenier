@@ -13,10 +13,10 @@ export const metadata = { title: pageTitle("Historique") };
 const contexts = { SOLO: "Solo", MAISON: "À la maison", SOIREE: "Soirée", EXTERIEUR: "Ailleurs" };
 const filters = [["", "Toutes"], ["hors", "Hors collection"], ["soirees", "Soirées"], ["notes", "Avec souvenir"]];
 
-type Props = { searchParams: Promise<{ filtre?: string; jeu?: string; page?: string }> };
+type Props = { searchParams: Promise<{ filtre?: string; jeu?: string; partie?: string; page?: string }> };
 
 export default async function HistoryPage({ searchParams }: Props) {
-  const { filtre, jeu, page } = await searchParams;
+  const { filtre, jeu, partie, page } = await searchParams;
   const all = await journalTimeline();
   const scope = filters.find(([id]) => id === filtre)?.[0] ?? "";
   const plays = all.filter(p => jeu ? p.gameId === jeu :
@@ -31,7 +31,8 @@ export default async function HistoryPage({ searchParams }: Props) {
   }
   const top = [...counts].sort((a, b) => b[1].count - a[1].count).slice(0, 10);
   const pages = Math.ceil(plays.length / 30);
-  const current = Math.max(1, Math.min(pages, Math.floor(Number(page)) || 1));
+  const target = partie ? plays.findIndex(p => p.id === partie) : -1;
+  const current = target >= 0 ? Math.floor(target / 30) + 1 : Math.max(1, Math.min(pages, Math.floor(Number(page)) || 1));
   const months = groupPlaysByMonth(plays.slice((current - 1) * 30, current * 30));
   const url = (n: number) => "/history?" + new URLSearchParams({
     ...(jeu ? { jeu } : { filtre: scope }), page: String(n),
@@ -73,7 +74,7 @@ export default async function HistoryPage({ searchParams }: Props) {
         {months.map(month => <section key={month.key}>
           <h2 className="mb-3 font-serif text-2xl">{month.label}</h2>
           <ul className="grid gap-3 lg:grid-cols-2">{month.plays.map(p =>
-            <li key={p.id} className="rounded-2xl border bg-card p-4">
+            <li key={p.id} id={`partie-${p.id}`} className="scroll-mt-24 rounded-2xl border bg-card p-4 target:ring-2 target:ring-[#d68c35]">
               <div className="flex items-center gap-3">
                 <span className="relative size-14 shrink-0 overflow-hidden rounded-xl">
                   {p.imageUrl || p.thumbnailUrl ? <GameImage imageUrl={p.imageUrl} thumbnailUrl={p.thumbnailUrl} sizes="56px" /> : <GamePlaceholder name={p.gameName} size="sm" className="size-full" />}

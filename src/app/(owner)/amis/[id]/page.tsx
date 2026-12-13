@@ -1,5 +1,6 @@
 // La fiche d'un ami : ce qu'il a joué, et de quoi corriger sa fiche.
 
+import { SharedPlays } from "@/components/player/shared-plays";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Dices, Trophy } from "lucide-react";
@@ -12,7 +13,7 @@ import { listGames } from "@/server/games";
 import { neverTriedGames, playerCountsLine, winRate } from "@/lib/player-stats";
 
 /** Ses jeux les plus joués, et les idées de jeux à lui faire découvrir. */
-const TOP_GAMES = 4;
+
 const IDEAS = 6;
 import { formatPlayDate } from "@/lib/format-date";
 import {
@@ -38,10 +39,12 @@ export async function generateMetadata({
 }
 
 type Props = {
+  searchParams: Promise<{ avec?: string; jeu?: string }>;
   params: Promise<{ id: string }>;
 };
 
-export default async function FriendPage({ params }: Props) {
+export default async function FriendPage({ params, searchParams }: Props) {
+  const { avec, jeu } = await searchParams;
   const { id } = await params;
   const [player, everyone, collection, looks] = await Promise.all([
     getPlayerDetail(id),
@@ -54,7 +57,7 @@ export default async function FriendPage({ params }: Props) {
   const allLooks = Object.values(looks);
   const mine = allLooks.find((l) => l.id === player.id);
 
-  const topGames = player.games.slice(0, TOP_GAMES);
+  const topGames = player.games;
   // Des idées pour la prochaine fois : seulement s'il a déjà joué avec toi,
   // sinon c'est toute la ludothèque.
   const ideas =
@@ -90,13 +93,13 @@ export default async function FriendPage({ params }: Props) {
         Mes amis
       </Link>
 
-      <header className="flex items-center gap-4">
+      <header className="flex items-center gap-4 rounded-3xl bg-[#123d35] p-5 text-[#fff9ed]">
         <PlayerAvatar name={player.name} size={88} decorative={false} />
         <div className="min-w-0 space-y-1">
-          <h1 className="truncate text-title">
+          <h1 className="wrap-anywhere font-serif text-3xl">
             {player.name}
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-white/85">
             {playerCountsLine(player)}
             {rate != null ? ` · ${rate} % de victoires` : ""}
             {player.nightCount > 0
@@ -104,11 +107,11 @@ export default async function FriendPage({ params }: Props) {
               : ""}
           </p>
           {player.favoriteGame ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-white/85">
               Sort souvent{" "}
               <Link
                 href={`/library/${player.favoriteGame.id}`}
-                className="font-medium text-foreground underline-offset-4 hover:underline"
+                className="font-medium text-[#ffcd83] underline-offset-4 hover:underline"
               >
                 {player.favoriteGame.name}
               </Link>{" "}
@@ -117,6 +120,8 @@ export default async function FriendPage({ params }: Props) {
           ) : null}
         </div>
       </header>
+
+      <SharedPlays player={player} everyone={everyone} selected={avec} gameId={jeu} />
 
       <PlayerLookPicker
         playerId={player.id}
@@ -129,7 +134,7 @@ export default async function FriendPage({ params }: Props) {
         action={setPlayerLookAction}
       />
 
-      {topGames.length > 1 ? (
+      {topGames.length > 0 ? (
         <section className="space-y-3">
           <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
             Ses jeux
@@ -147,6 +152,7 @@ export default async function FriendPage({ params }: Props) {
                   </span>
                   <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
                     {playerCountsLine({ playCount: g.plays, winCount: g.wins })}
+                    {g.plays >= 3 && <span className="block text-right font-bold">{winRate({ playCount: g.plays, winCount: g.wins })} %</span>}
                   </span>
                 </Link>
               </li>

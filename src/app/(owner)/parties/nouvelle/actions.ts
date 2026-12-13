@@ -43,8 +43,10 @@ export async function logFinishedPlayAction(
     };
   }
 
-  const game = await getGameById(gameId);
-  if (!game) return { ok: false, error: "Jeu introuvable." };
+  const outsideTitle = parsed.data.outsideTitle;
+  if (outsideTitle && gameId) return { ok: false, error: "Choisis un seul jeu." };
+  const game = outsideTitle ? null : await getGameById(gameId);
+  if (!outsideTitle && !game) return { ok: false, error: "Jeu introuvable." };
 
   const lines = parsed.data.lines.map(normalizeScoreLine);
 
@@ -63,7 +65,7 @@ export async function logFinishedPlayAction(
   try {
     // Le sens de victoire arrive avec la partie mais s'enregistre sur le
     // JEU : on ne le redemandera plus la prochaine fois.
-    if (parsed.data.scoreDirection !== game.scoreDirection) {
+    if (game && parsed.data.scoreDirection !== game.scoreDirection) {
       await setGameScoreDirection(gameId, parsed.data.scoreDirection);
     }
 
@@ -78,6 +80,8 @@ export async function logFinishedPlayAction(
 
     const play = await createPlayWithScores({
       gameId,
+      outsideTitle,
+      memory: parsed.data.memory,
       playedAt: new Date(parsed.data.playedAt),
       context: parsed.data.context,
       direction: parsed.data.scoreDirection,
@@ -86,8 +90,8 @@ export async function logFinishedPlayAction(
     });
 
     revalidatePath("/");
-    revalidatePath("/");
-    revalidatePath(`/library/${gameId}`);
+    revalidatePath("/parties/nouvelle");
+    if (gameId) revalidatePath(`/library/${gameId}`);
     revalidatePath("/history");
     revalidatePath("/bilan");
     revalidatePath("/defis");

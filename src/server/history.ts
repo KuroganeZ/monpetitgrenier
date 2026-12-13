@@ -87,3 +87,30 @@ export async function getRecentPlaySessions(
     nightTitle: r.night?.title ?? null,
   }));
 }
+
+export function journalTitles() {
+  return db.game.findMany({
+    where: { journalKey: { not: null }, plays: { some: {} } },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, journalKey: true },
+  });
+}
+
+export async function journalTimeline() {
+  const rows = await db.play.findMany({
+    orderBy: [{ playedAt: "desc" }, { createdAt: "desc" }],
+    select: {
+      id: true, gameId: true, playedAt: true, context: true, memory: true, playersCount: true,
+      game: { select: { name: true, journalKey: true, imageUrl: true, thumbnailUrl: true } },
+      night: { select: { id: true, title: true } },
+      scores: {
+        orderBy: { won: "desc" },
+        select: { score: true, won: true, player: { select: { name: true } } },
+      },
+    },
+  });
+  return rows.map(({ game, ...row }) => ({
+    ...row, gameName: game.name, outside: game.journalKey !== null,
+    imageUrl: game.imageUrl, thumbnailUrl: game.thumbnailUrl,
+  }));
+}

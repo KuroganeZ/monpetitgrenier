@@ -48,3 +48,20 @@ export function groupPlaysByMonth<P extends { playedAt: Date }>(
   }
   return [...months.values()];
 }
+
+/** Préserve les chiffres et les signes qui distinguent deux éditions. */
+export function journalKey(title: string) {
+  return title.trim().replace(/\s+/gu, " ").normalize("NFC").toLocaleLowerCase("fr").replace(/’/g, "'");
+}
+
+export function journalStats(plays: { gameId: string; outside: boolean; playedAt: Date }[]) {
+  const games = new Set<string>();
+  const days = new Set<string>();
+  let outside = 0;
+  for (const play of plays) {
+    games.add(play.gameId);
+    days.add(monthKey(play.playedAt) + "-" + dayOfMonth(play.playedAt));
+    if (play.outside) outside++;
+  }
+  return { games: games.size, days: days.size, outside, total: plays.length };
+}

@@ -130,7 +130,10 @@ model Game {
   // Date à laquelle le jeu a quitté la collection (vendu, donné). Null =
   // toujours là. Il sort des listes de jeux disponibles, mais sa fiche, ses
   // parties et ses classements restent. Cf. server/parted.ts.
+  // Pour une référence du journal uniquement, la date indique le début
+  // de l'indisponibilité. journalKey la distingue d'une boîte vendue.
   partedAt DateTime?
+  journalKey String? @unique
 
   /// Comment on gagne à ce jeu. Réglé une fois sur le jeu, servi à chaque
   /// partie — c'est une règle du jeu, pas une décision du soir.
@@ -208,6 +211,7 @@ model Play {
   // logger « j'y ai joué hier ».
   playedAt     DateTime
   playersCount Int?
+  memory       String?
   context      PlayContext @default(MAISON)
   // Renseigné si la partie provient d'une soirée. SetNull : supprimer une
   // soirée n'efface pas l'historique de jeu (la partie a bien eu lieu).

@@ -23,6 +23,8 @@
 // Quatre lectures groupées pour toute la page, aucune par jeu.
 
 import Link from "next/link";
+import { journalTitles } from "@/server/history";
+import { journalKey } from "@/lib/play-journal";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Check, ClipboardCheck, Dices, Plus, Timer } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -56,7 +58,49 @@ function first(v: string | string[] | undefined): string | undefined {
 
 export default async function NewPlayPage({ searchParams }: Props) {
   const sp = await searchParams;
-  const gameId = first(sp.jeu);
+  const outside = first(sp.hors) === "1";
+  const title = outside ? first(sp.titre)?.trim().replace(/\s+/gu, " ") : undefined;
+  const titles = outside ? await journalTitles() : [];
+  const previous = title && titles.find(t => t.journalKey === journalKey(title));
+  const gameId = previous ? previous.id : first(sp.jeu);
+  if (outside && !gameId) {
+    if (title && title.length <= 150) {
+      return (
+        <div className="space-y-5 py-5">
+          <Link href="/parties/nouvelle?hors=1" className="inline-flex min-h-11 items-center gap-2"><ArrowLeft />Changer de jeu</Link>
+          <header>
+            <p className="text-sm font-semibold text-muted-foreground">Hors collection</p>
+            <h1 className="text-title wrap-anywhere">{title}</h1>
+          </header>
+          <FinishedPlayForm key={title} gameId="" gameName={title} outside
+            initialDirection="HIGHEST" suggestedNames={[]} picks={await getPlayerPicks("")}
+            record={null} action={logFinishedPlayAction} />
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-5 py-4">
+        <Link href="/parties/nouvelle" className="inline-flex min-h-11 items-center gap-2"><ArrowLeft />Nouvelle partie</Link>
+        <form action="/parties/nouvelle" method="get" className="space-y-4 rounded-3xl bg-[#123d35] p-5 text-[#fff9ed] motion-safe:animate-in motion-safe:fade-in">
+          <input type="hidden" name="hors" value="1" />
+          <h1 className="font-serif text-3xl">Jeu hors collection</h1>
+          <p>Chez des amis, au club ou en festival, garde la partie dans ton journal sans ajouter la boîte à ta ludothèque.</p>
+          <label className="block">Nom du jeu
+            <input name="titre" required pattern=".*\S.*" maxLength={150} list="journal-titres" placeholder="Ex. Eclipse"
+              className="mt-2 block h-12 w-full rounded-xl bg-[#fff9ed] px-3 text-[#123d35]" />
+          </label>
+          <datalist id="journal-titres">{titles.map(t => <option key={t.id} value={t.name} />)}</datalist>
+          <button type="submit" className="min-h-11 rounded-xl bg-[#ffcd83] px-5 font-semibold text-[#123d35]">Continuer</button>
+        </form>
+        {titles.length > 0 && <section>
+          <h2 className="mb-3 font-heading text-xl font-bold">Déjà joués hors collection</h2>
+          <div className="flex flex-wrap gap-2">{titles.map(t =>
+            <Link key={t.id} href={`/parties/nouvelle?jeu=${t.id}`} className="rounded-full border bg-card px-4 py-3 hover:bg-accent">{t.name}</Link>
+          )}</div>
+        </section>}
+      </div>
+    );
+  }
   const query = (first(sp.q) ?? "").trim();
 
   // ─── Étape 2 : la feuille de score ────────────────────────────────────
@@ -84,16 +128,18 @@ export default async function NewPlayPage({ searchParams }: Props) {
         <header className="space-y-1">
           <h1 className="text-title">{game.name}</h1>
           <p className="text-sm text-muted-foreground">
-            C&apos;est déjà fini — dis-moi juste qui a joué et combien.
+            {game.journalKey ? "Hors collection · Cette partie restera dans le journal." : "C’est déjà fini — dis-moi juste qui a joué et combien."}
           </p>
         </header>
 
         <FinishedPlayForm
+          key={game.id}
+          outside={!!game.journalKey}
           gameId={game.id}
           gameName={game.name}
           initialDirection={game.scoreDirection}
           suggestedNames={suggested.map((p) => p.name)}
-        picks={picks}
+          picks={picks}
           record={
             record ? { playerName: record.playerName, score: record.score } : null
           }
@@ -113,14 +159,22 @@ export default async function NewPlayPage({ searchParams }: Props) {
     getBestScores(),
   ]);
 
+  const outsideLink = (
+    <Link href="/parties/nouvelle?hors=1" className="flex items-center gap-3 rounded-2xl bg-[#123d35] p-4 text-[#fff9ed] motion-safe:transition-transform motion-safe:active:scale-[.99]">
+      <Dices className="size-6 shrink-0 text-[#ffcd83]" aria-hidden />
+      <span><strong>Jeu hors collection</strong><span className="block text-sm">Note une partie chez des amis sans ajouter le jeu.</span></span>
+    </Link>
+  );
+
   if (owned.length === 0) {
     return (
       <div className="flex flex-col gap-6 py-2">
         <h1 className="text-title">Une partie</h1>
+        {outsideLink}
         <EmptyState
           icon={Dices}
           title="Ta collection est vide"
-          description="Ajoute un jeu à ta collection pour pouvoir enregistrer une partie."
+          description="Tu peux déjà noter une partie hors collection."
           action={
             <Link href="/library/new" className={buttonVariants()}>
               <Plus />
@@ -180,6 +234,7 @@ export default async function NewPlayPage({ searchParams }: Props) {
           iconClassName="bg-sapin-700 text-white"
         />
       </nav>
+      {outsideLink}
 
       {recent.length > 0 ? (
         <section aria-labelledby="recents" className="space-y-3">

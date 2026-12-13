@@ -1,6 +1,6 @@
 // Fiche détaillée d'un jeu de la collection.
 
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { GameDetailView } from "@/components/game/game-detail-view";
 import { getRulesGuide } from "@/server/rules-guide";
 import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
@@ -87,6 +87,7 @@ export default async function LibraryGameDetailPage({
   const pathname = `/library/${id}`;
   const game = await getGameById(id);
   if (!game) notFound();
+  if (game.journalKey) redirect(`/history?jeu=${id}`);
 
   // La liste des jeux candidats pour la liaison d'extension dépend du
   // statut du jeu courant (extension ou jeu de base potentiel).

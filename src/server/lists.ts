@@ -47,7 +47,7 @@ export async function listExtensionGroups(): Promise<ExtensionGroup[]> {
 /** Les jeux vendus ou donnés, les derniers partis d'abord. */
 export async function listPartedGames() {
   const games = await db.game.findMany({
-    where: { partedAt: { not: null } },
+    where: { journalKey: null, partedAt: { not: null } },
     orderBy: { partedAt: "desc" },
     select: {
       ...COVER_SELECT,

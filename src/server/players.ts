@@ -5,6 +5,8 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import type { PlayContext, ScoreDirection } from "@prisma/client";
 import { db } from "@/lib/db";
+import { randomUUID } from "node:crypto";
+import { journalKey } from "@/lib/play-journal";
 import { normalizePlayerName } from "@/lib/player-name";
 import {
   currentStreak,
@@ -562,6 +564,8 @@ export type ScoreLine = { playerId: string; score: number | null };
  * n'ont aucun sens — surtout pour une base qui sert de journal.
  */
 export async function createPlayWithScores(input: {
+  outsideTitle?: string;
+  memory?: string;
   gameId: string;
   playedAt: Date;
   context: PlayContext;
@@ -575,9 +579,24 @@ export async function createPlayWithScores(input: {
   );
 
   return db.$transaction(async (tx) => {
+    // Une annulation ou un échec ne laisse jamais de boîte fictive dans
+    // la collection. La clé unique rattache les prochaines parties au jeu.
+    const title = input.outsideTitle;
+    const game = title ? await tx.game.upsert({
+      where: { journalKey: journalKey(title) },
+      create: {
+        name: title, journalKey: journalKey(title), slug: "journal-" + randomUUID(),
+        partedAt: new Date(), scoreDirection: input.direction,
+        // Valeurs techniques obligatoires, jamais affichées comme règle du jeu.
+        minPlayers: input.lines.length, maxPlayers: input.lines.length,
+      },
+      update: { scoreDirection: input.direction },
+      select: { id: true },
+    }) : null;
     const play = await tx.play.create({
       data: {
-        gameId: input.gameId,
+        gameId: game?.id ?? input.gameId,
+        memory: input.memory || null,
         playedAt: input.playedAt,
         context: input.context,
         nightId: input.nightId ?? null,

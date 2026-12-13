@@ -1,204 +1,109 @@
-// Page Historique — top jeux les plus joués + le journal des parties, en
-// mur de couvertures, mois par mois.
-// Source : le journal Play (soirées + parties du quotidien).
-
 import Link from "next/link";
-import { Calendar, History, Plus, Trophy } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { ArrowRight, Plus, Trophy } from "lucide-react";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
-import { EmptyState } from "@/components/shared/empty-state";
-import { formatNightDate, formatPlayDate } from "@/lib/format-date";
-import { dayOfMonth, groupPlaysByMonth } from "@/lib/play-journal";
-import { cn } from "@/lib/utils";
-import { getRecentPlaySessions, getTopPlayedGames } from "@/server/history";
-import type { Metadata } from "next";
+import { DeletePlayButton } from "@/components/game/game-play-controls";
+import { deletePlayAction } from "../library/[id]/actions";
+import { dayOfMonth, groupPlaysByMonth, journalStats } from "@/lib/play-journal";
+import { journalTimeline } from "@/server/history";
 import { pageTitle } from "@/lib/page-title";
 
-export const metadata: Metadata = { title: pageTitle("Historique") };
+export const metadata = { title: pageTitle("Historique") };
 
-/** Les dernières parties du journal : quelques mois de soirées. */
-const JOURNAL_PLAYS = 120;
+const contexts = { SOLO: "Solo", MAISON: "À la maison", SOIREE: "Soirée", EXTERIEUR: "Ailleurs" };
+const filters = [["", "Toutes"], ["hors", "Hors collection"], ["soirees", "Soirées"], ["notes", "Avec souvenir"]];
 
-const CONTEXT_LABELS: Record<string, string> = {
-  SOLO: "Solo",
-  MAISON: "À la maison",
-  SOIREE: "Soirée",
-  EXTERIEUR: "Ailleurs",
-};
+type Props = { searchParams: Promise<{ filtre?: string; jeu?: string; page?: string }> };
 
-export default async function HistoryPage() {
-  const [topGames, recentPlays] = await Promise.all([
-    getTopPlayedGames(10),
-    getRecentPlaySessions(JOURNAL_PLAYS),
-  ]);
-  const months = groupPlaysByMonth(recentPlays);
-
-  const isEmpty = topGames.length === 0 && recentPlays.length === 0;
+export default async function HistoryPage({ searchParams }: Props) {
+  const { filtre, jeu, page } = await searchParams;
+  const all = await journalTimeline();
+  const scope = filters.find(([id]) => id === filtre)?.[0] ?? "";
+  const plays = all.filter(p => jeu ? p.gameId === jeu :
+    scope === "hors" ? p.outside : scope === "soirees" ? !!p.night :
+    scope === "notes" ? !!p.memory : true);
+  const stats = journalStats(plays);
+  const counts = new Map<string, { name: string; count: number }>();
+  for (const p of plays) {
+    const row = counts.get(p.gameId) ?? { name: p.gameName, count: 0 };
+    row.count++;
+    counts.set(p.gameId, row);
+  }
+  const top = [...counts].sort((a, b) => b[1].count - a[1].count).slice(0, 10);
+  const pages = Math.ceil(plays.length / 30);
+  const current = Math.max(1, Math.min(pages, Math.floor(Number(page)) || 1));
+  const months = groupPlaysByMonth(plays.slice((current - 1) * 30, current * 30));
+  const url = (n: number) => "/history?" + new URLSearchParams({
+    ...(jeu ? { jeu } : { filtre: scope }), page: String(n),
+  });
 
   return (
-    <div className="flex flex-col gap-8 py-4 lg:py-6">
-      <header className="space-y-1">
-        <h1 className="flex items-center gap-2 text-title">
-          <History className="size-7 text-muted-foreground" />
-          Historique
-        </h1>
-        <p className="text-muted-foreground">
-          Les jeux les plus sortis, et ton journal de parties, mois par mois.
-        </p>
+    <div className="space-y-5 py-5">
+      <header className="space-y-5 rounded-3xl bg-[#123d35] p-5 text-[#fff9ed] sm:p-7">
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <span className="font-bold tracking-wider text-[#ffcd83] uppercase">Historique</span>
+          <Link href="/bilan" className="inline-flex items-center gap-1">Mon bilan <ArrowRight className="size-4" /></Link>
+        </div>
+        <h1 className="font-serif text-4xl wrap-anywhere">{jeu && plays.length ? plays[0].gameName : "Le journal"}</h1>
+        <dl className="grid grid-cols-3 gap-3">
+          {[[stats.total, stats.total === 1 ? "partie" : "parties"], [stats.games, stats.games === 1 ? "jeu" : "jeux"], [stats.outside, "hors collection"]].map(([value,label]) =>
+            <div key={label} className="flex flex-col-reverse border-t border-white/25 pt-2">
+              <dt className="text-sm">{label}</dt><dd className="font-serif text-3xl text-[#ffcd83]">{value}</dd>
+            </div>)}
+        </dl>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/parties/nouvelle" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#ffcd83] px-4 font-semibold text-[#123d35]"><Plus className="size-4" />Enregistrer une partie</Link>
+          <Link href="/parties/nouvelle?hors=1" className="inline-flex min-h-11 items-center rounded-xl border border-white/40 px-4">Jeu hors collection</Link>
+        </div>
       </header>
-
-      {isEmpty ? (
-        <EmptyState
-          icon={History}
-          mascot="dodo"
-          title="Aucune partie enregistrée"
-          // L'historique lit tout le journal (soirées ET parties du
-          // quotidien) : l'ancien texte ne parlait que des soirées.
-          description="Chaque partie enregistrée — en soirée ou un mardi soir — apparaîtra ici."
-          action={
-            <Link href="/parties/nouvelle" className={buttonVariants()}>
-              <Plus />
-              Enregistrer une partie
-            </Link>
-          }
-        />
-      ) : (
-        <>
-          {topGames.length > 0 ? (
-            <section className="space-y-3">
-              <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-                <Trophy className="size-4" />
-                Top jeux joués
-              </h2>
-              <ol className="divide-y rounded-lg bg-card shadow-xs">
-                {topGames.map((g, i) => (
-                  <li
-                    key={g.gameId}
-                    className="flex items-center gap-3 px-4 py-3"
-                  >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-muted-foreground">
-                      {i + 1}
-                    </span>
-                    {/* Même boîte que dans le journal : l'image, sinon la
-                        lettre du jeu (un carré vide ne disait rien). */}
-                    <span className="relative size-10 shrink-0 overflow-hidden rounded-md bg-muted ring-1 ring-foreground/10">
-                      {(g.imageUrl ?? g.thumbnailUrl) ? (
-                        <GameImage
-                          imageUrl={g.imageUrl}
-                          thumbnailUrl={g.thumbnailUrl}
-                          sizes="40px"
-                        />
-                      ) : (
-                        <GamePlaceholder
-                          name={g.gameName}
-                          size="sm"
-                          className="size-full"
-                        />
-                      )}
-                    </span>
-                    <Link
-                      href={`/library/${g.gameId}`}
-                      className="flex-1 truncate font-medium hover:underline"
-                    >
-                      {g.gameName}
-                    </Link>
-                    <Badge variant="secondary" className="font-normal">
-                      {g.playCount} fois
-                    </Badge>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          ) : null}
-
-          {months.length > 0 ? (
-            <section className="space-y-5">
-              <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-                <Calendar className="size-4" />
-                Le journal
-              </h2>
-              {months.map((month) => (
-                <div key={month.key} className="space-y-2.5">
-                  <h3 className="flex items-baseline gap-2 font-heading text-lg font-bold">
-                    {month.label}
-                    <span className="font-sans text-xs font-normal text-muted-foreground tabular-nums">
-                      {month.plays.length} partie
-                      {month.plays.length > 1 ? "s" : ""}
-                    </span>
-                  </h3>
-                  <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
-                    {month.plays.map((p) => {
-                      const when = p.nightTitle
-                        ? `${formatNightDate(p.playedAt)}, ${p.nightTitle}`
-                        : `${formatPlayDate(p.playedAt)}, ${CONTEXT_LABELS[p.context]}`;
-                      return (
-                        <li key={p.playId}>
-                          <Link
-                            href={
-                              p.nightId
-                                ? `/nights/${p.nightId}`
-                                : // Hors soirée : la partie (joueurs, scores) est dans l'onglet
-                                  // « Nos parties » de la fiche.
-                                  `/library/${p.gameId}?onglet=parties`
-                            }
-                            title={`${p.gameName} · ${when}`}
-                            className="relative block aspect-square overflow-hidden rounded-md bg-muted shadow-box ring-1 ring-foreground/10 transition motion-safe:active:scale-95 md:hover:ring-2 md:hover:ring-mustard-500"
-                          >
-                            {/* Le nom lu : en texte (pas en aria-label), la
-                                vignette et le jour n'étant que décoratifs. */}
-                            <span className="sr-only">{`${p.gameName}, ${when}`}</span>
-                            {(p.imageUrl ?? p.thumbnailUrl) ? (
-                              <GameImage
-                                imageUrl={p.imageUrl}
-                                thumbnailUrl={p.thumbnailUrl}
-                                sizes="(min-width: 1024px) 120px, 25vw"
-                              />
-                            ) : (
-                              <GamePlaceholder
-                                name={p.gameName}
-                                size="sm"
-                                className="size-full"
-                              />
-                            )}
-                            {/* Le jour du mois, comme sur un calendrier ;
-                                le jeton moutarde dit « en soirée ». */}
-                            <span
-                              aria-hidden
-                              className={cn(
-                                "absolute bottom-1 left-1 min-w-5 rounded px-1 text-center text-[11px] font-semibold tabular-nums",
-                                p.nightId
-                                  ? "bg-mustard-300 text-ink"
-                                  : "bg-background/90 text-foreground",
-                              )}
-                            >
-                              {dayOfMonth(p.playedAt)}
-                            </span>
-                          </Link>
-                          {/* Le nom sous la boîte : pas de survol au
-                              téléphone, et une couverture ne se reconnaît
-                              pas toujours en miniature. */}
-                          <p
-                            aria-hidden
-                            className="mt-1 truncate text-[11px] leading-tight text-muted-foreground"
-                          >
-                            {p.gameName}
-                          </p>
-                        </li>
-                      );
-                    })}
-                  </ul>
+      <nav aria-label="Filtrer les parties" className="flex flex-wrap gap-2">
+        {filters.map(([id,label]) => <Link key={id} href={id ? "/history?filtre=" + id : "/history"}
+          aria-current={!jeu && scope === id ? "page" : undefined}
+          className="rounded-full border bg-card px-3 py-3 text-sm transition-colors aria-[current=page]:bg-[#ffcd83] aria-[current=page]:text-[#123d35]">{label}</Link>)}
+      </nav>
+      {!jeu && top.length > 0 && <details className="rounded-2xl border bg-card p-4">
+        <summary className="cursor-pointer font-semibold">Top jeux joués · {top[0][1].name} en tête</summary>
+        <ol className="mt-3 space-y-3">{top.map(([id,g]) =>
+          <li key={id}><Link href={`/history?jeu=${id}`} className="flex justify-between gap-2 py-1"><span className="truncate">{g.name}</span><b>×{g.count}</b></Link>
+            <div className="h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-[#d68c35]" style={{ width: g.count / top[0][1].count * 100 + "%" }} /></div>
+          </li>)}</ol>
+      </details>}
+      {!plays.length && <p className="rounded-2xl bg-card p-6">{all.length ? "Aucune partie pour cette sélection." : "Aucune partie enregistrée"}</p>}
+      <div key={url(current)} className="space-y-6 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1">
+        {months.map(month => <section key={month.key}>
+          <h2 className="mb-3 font-serif text-2xl">{month.label}</h2>
+          <ul className="grid gap-3 lg:grid-cols-2">{month.plays.map(p =>
+            <li key={p.id} className="rounded-2xl border bg-card p-4">
+              <div className="flex items-center gap-3">
+                <span className="relative size-14 shrink-0 overflow-hidden rounded-xl">
+                  {p.imageUrl || p.thumbnailUrl ? <GameImage imageUrl={p.imageUrl} thumbnailUrl={p.thumbnailUrl} sizes="56px" /> : <GamePlaceholder name={p.gameName} size="sm" className="size-full" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs text-muted-foreground">{dayOfMonth(p.playedAt)} · {p.night?.title ?? contexts[p.context]}{p.outside && " · Hors collection"}</p>
+                  <Link href={p.night ? `/nights/${p.night.id}` : p.outside ? `/history?jeu=${p.gameId}` : `/library/${p.gameId}?onglet=parties`} className="font-semibold wrap-anywhere hover:underline">{p.gameName}</Link>
                 </div>
-              ))}
-              <p className="text-xs text-muted-foreground">
-                <span className="mr-1 inline-block size-2.5 rounded-sm bg-mustard-300 align-middle" />
-                Jour sur fond moutarde : partie jouée en soirée.
-              </p>
-            </section>
-          ) : null}
-        </>
-      )}
+                
+              </div>
+              {p.scores.length ? <ul className="mt-3 flex flex-wrap gap-2">{p.scores.map(s =>
+                <li key={s.player.name} className={s.won ? "inline-flex items-center gap-1 rounded-lg bg-[#ffcd83] px-2 py-1 text-sm text-[#123d35]" : "rounded-lg bg-muted px-2 py-1 text-sm"}>
+                  {s.won && <Trophy aria-label="Victoire" className="size-4" />}{s.player.name}{s.score !== null && ` · ${s.score}`}
+                </li>)}</ul> : p.playersCount ? <p className="mt-2 text-sm">{p.playersCount} à table</p> : null}
+              {p.memory && <blockquote className="mt-3 border-l-2 border-[#d68c35] pl-3 font-serif text-lg whitespace-pre-wrap wrap-anywhere">{p.memory}</blockquote>}
+              {p.outside && <details className="mt-2 text-sm">
+                <summary className="cursor-pointer py-2 text-muted-foreground">Retirer du journal</summary>
+                <div className="flex items-center justify-between gap-2">Supprimer cette partie et ses scores ?
+                  <DeletePlayButton playId={p.id} gameId={p.gameId} action={deletePlayAction} />
+                </div>
+              </details>}
+              {p.outside && <Link href={`/parties/nouvelle?jeu=${p.gameId}`} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-medium"><Plus className="size-4" />Rejouer</Link>}
+            </li>)}</ul>
+        </section>)}
+      </div>
+      {pages > 1 && <nav aria-label="Pages du journal" className="flex justify-between gap-3">
+        {current > 1 && <Link href={url(current-1)}>Plus récentes</Link>}
+        <span>{current} / {pages}</span>
+        {current < pages && <Link href={url(current+1)}>Plus anciennes</Link>}
+      </nav>}
     </div>
   );
 }

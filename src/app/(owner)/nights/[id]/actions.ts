@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import {
+  saveNightChoice,
   addGameToNight,
   addGamesToNight,
   cloneNight,
@@ -16,6 +17,7 @@ import {
   setNightRecap,
 } from "@/server/nights";
 import {
+  nightChoiceSchema,
   fixNightDateSchema,
   nightGameScoreSchema,
   normalizeNightGameScoreForDb,
@@ -406,4 +408,24 @@ export async function closeNightRecapAction(
     logger.error("closeNightRecapAction", { err });
     return { ok: false, error: "Le bilan n'a pas pu être enregistré." };
   }
+}
+
+export async function chooseProposalAction(input: {
+  nightId: string;
+  expected: string | null;
+  proposalId: string | null;
+}): Promise<ActionResult> {
+  const parsed = nightChoiceSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Sélection invalide." };
+  const session = await auth();
+  if (!session?.user?.id) return { ok: false, error: "Connexion requise." };
+  const { nightId, expected, proposalId } = parsed.data;
+  const saved = await saveNightChoice(session.user.id, nightId, expected, proposalId);
+  revalidatePath(`/nights/${nightId}`);
+  revalidatePath("/");
+  if (!saved) {
+    return { ok: false, error: "La soirée a changé. Vérifie le choix avant de réessayer." };
+  }
+  revalidatePath("/nights");
+  return { ok: true };
 }

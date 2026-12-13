@@ -33,8 +33,10 @@ export function GameTable({ games, typicalPlayers, night }: Props) {
   const players = confirmed || size;
   const possible = confirmed + (event?.maybeCount ?? 0);
   const picks = tablePicks(games, players, budget, known, event?.votesByGame);
-  const pinned = games.find(g => g.id === selected);
-  const valid = picks.find(g => g.id === selected);
+  const announced = event?.announced;
+  const pin = selected ?? announced?.id;
+  const pinned = games.find(g => g.id === pin);
+  const valid = picks.find(g => g.id === pin);
   const pick = valid ?? picks[0];
   const backup = pick && confirmed && possible > pick.maxPlayers
     ? tablePicks(games, possible, budget, known, event?.votesByGame)[0]
@@ -73,18 +75,21 @@ export function GameTable({ games, typicalPlayers, night }: Props) {
       </div>
       {event && start && (
         <Link href={`/nights/${event.id}`} className={styles.ticket}>
-          <strong>{event.title} →</strong>
+          <strong>{event.title}{announced && ` · Jeu retenu : ${announced.name}`} →</strong>
           <span>{start.day} · {start.time}{end && ` → fin estimée à ${end.time}`}</span>
         </Link>
       )}
       <div role="status">
+        {announced && !games.some(g => g.id === announced.id) && (
+          <p className={styles.warning}>Le jeu annoncé est indisponible. Vérifie la soirée avant de le remplacer.</p>
+        )}
         {pinned && !valid && (
           <div className={styles.warning}>
             <span>{pinned.name} reste ton choix, mais {players > pinned.maxPlayers
               ? `la boîte est limitée à ${pinned.maxPlayers} joueurs`
               : players < pinned.minPlayers ? `il faut au moins ${pinned.minPlayers} joueurs`
               : "le créneau est trop court"}.</span>
-            <button type="button" onClick={() => setSelected(null)}>Retirer</button>
+            {selected ? <button type="button" onClick={() => setSelected(null)}>Retirer</button> : <Link href={`/nights/${event?.id}#prepare`}>Modifier la soirée</Link>}
           </div>
         )}
       </div>
@@ -92,7 +97,7 @@ export function GameTable({ games, typicalPlayers, night }: Props) {
         <div className={styles.layout}>
           <div className={styles.hero}>
             <div className={styles.copy} aria-live="polite">
-              <small>{valid ? "Ton choix" : pinned ? "Plan B" : "Suggestion"}
+              <small>{valid ? selected ? "Ton essai" : "Jeu annoncé" : pinned ? "Plan B" : "Suggestion"}
                 {pick.votes != null ? ` · ${pick.votes} vote${pick.votes > 1 ? "s" : ""}` :
                   event ? " · Hors vote" : pick.unplayed ? " · À découvrir" : ""}
               </small>
@@ -111,11 +116,11 @@ export function GameTable({ games, typicalPlayers, night }: Props) {
                 <Link href={`/library/${pick.id}?onglet=regles`}>Ouvrir les règles</Link>
               ) : (
                 <button type="button" onClick={() => setSelected(pick.id)}>
-                  {pinned ? "Accepter le plan B" : "Retenir ce jeu"}
+                  {event ? "Essayer ce jeu" : pinned ? "Accepter le plan B" : "Retenir ce jeu"}
                 </button>
               )}
               <Link href={`/library/${pick.id}`}>Voir la fiche →</Link>
-              {valid && <button type="button" onClick={() => setSelected(null)}>Libérer le choix</button>}
+              {valid && selected && <button type="button" onClick={() => setSelected(null)}>Libérer le choix</button>}
             </div>
           </div>
           <div className={styles.side}>
@@ -128,7 +133,8 @@ export function GameTable({ games, typicalPlayers, night }: Props) {
               </button>
             ))}
             {!others.length && <p>Une seule boîte correspond à ces critères.</p>}
-            <p>Choix temporaire sur cet écran. Les votes restent inchangés.</p>
+            {event ? <Link className="mt-4 block font-semibold underline" href={`/nights/${event.id}#prepare`}>Confirmer un jeu dans la soirée →</Link>
+              : <p>Choix temporaire sur cet écran. Les votes restent inchangés.</p>}
           </div>
         </div>
       ) : (

@@ -41,9 +41,9 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
     <Link
       href={`/nights/${night.id}`}
       className={cn(
-        "group flex overflow-hidden rounded-xl transition-transform [-webkit-touch-callout:none]",
+        "group flex min-w-0 overflow-hidden rounded-2xl motion-safe:transition motion-safe:duration-200 motion-safe:hover:-translate-y-0.5 [-webkit-touch-callout:none]",
         isNext
-          ? "border-2 border-ink bg-mustard-300 text-ink shadow-[3px_3px_0_var(--color-ink)] motion-safe:active:translate-x-0.5 motion-safe:active:translate-y-0.5 motion-safe:active:shadow-[1px_1px_0_var(--color-ink)] dark:border-mustard-500 dark:shadow-[3px_3px_0_black]"
+          ? "bg-[#302b44] text-[#fff7e6] shadow-md md:col-span-2"
           : "border bg-card shadow-paper hover:shadow-lift motion-safe:active:scale-[0.99]",
         isPast && "bg-card/70 text-muted-foreground shadow-none",
       )}
@@ -52,7 +52,7 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
       <span
         className={cn(
           "flex w-20 shrink-0 flex-col items-center justify-center border-r-2 border-dashed px-2 py-3 text-center leading-none",
-          isNext ? "border-ink/40" : "border-border",
+          isNext ? "border-white/30 text-[#ffcd83]" : "border-border",
         )}
       >
         <span className="text-xs font-semibold uppercase tracking-wide">
@@ -69,17 +69,21 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
         <span className="min-w-0">
           <span
             className={cn(
-              "block truncate font-heading text-lg font-semibold leading-tight",
+              "block font-serif text-xl font-bold leading-tight [overflow-wrap:anywhere]",
               !isPast && !isNext && "text-foreground",
             )}
           >
             {night.title}
           </span>
+          {isNext && <span className="mt-1 block text-sm text-[#ffcd83]">
+            {night.datePending ? "Consulter le sondage" : night.chosenProposalId ? "Jeu retenu" :
+              gamesCount ? "Préparer la table" : "Proposer un premier jeu"} →
+          </span>}
           {night.location ? (
             <span
               className={cn(
                 "mt-0.5 flex items-center gap-1 truncate text-sm",
-                isNext ? "text-ink/80" : "text-muted-foreground",
+                isNext ? "text-[#f6e8d4]" : "text-muted-foreground",
               )}
             >
               <MapPin className="size-3.5 shrink-0" aria-hidden />
@@ -91,7 +95,7 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
         <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {/* Qui vient : les personnages, puis le compte en toutes lettres
               (la pile seule ne dit rien à un lecteur d'écran). */}
-          <span className="flex items-center gap-2 text-sm">
+          <span className="flex flex-wrap items-center gap-2 text-sm">
             {yesNames.length > 0 && !night.datePending ? (
               <PlayerAvatarStack names={yesNames} size={26} max={4} />
             ) : null}
@@ -105,7 +109,7 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
           {/* À quoi on joue : les boîtes proposées en miniature. */}
           {gamesCount > 0 ? (
             <span
-              className="flex items-center gap-1"
+              className="flex flex-wrap items-center gap-1"
               aria-label={`${gamesCount} jeu${gamesCount > 1 ? "x" : ""} proposé${gamesCount > 1 ? "s" : ""}`}
             >
               {night.nightGames.map((ng) => (
@@ -139,7 +143,7 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
             <span
               className={cn(
                 "text-sm",
-                isNext ? "text-ink/80" : "text-muted-foreground",
+                isNext ? "text-[#f6e8d4]" : "text-muted-foreground",
               )}
             >
               Aucun jeu proposé

@@ -11,7 +11,7 @@
 "use client";
 
 import { useEffect, useTransition } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { CalendarPlus, Loader2, X } from "lucide-react";
@@ -74,6 +74,12 @@ export function NightForm({
     name: "dates",
   });
 
+  const [title, location, dates] = useWatch({
+    control: form.control, name: ["title", "location", "dates"],
+  });
+  const first = dates?.[0]?.value;
+  const date = first ? new Date(first) : null;
+
   // Conversion ISO → local-input UNIQUEMENT côté client (évite hydratation
   // mismatch). Clé stable : l'objet defaultValues change à chaque rendu.
   const initialDates = defaultValues?.dates?.map((d) => d.value).join(",");
@@ -120,6 +126,15 @@ export function NightForm({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+        <aside aria-label="Aperçu de l’invitation" className="animate-fade-up space-y-2 rounded-3xl bg-[#302b44] p-5 text-[#fff7e6] [overflow-wrap:anywhere]">
+          <p className="text-xs font-bold tracking-widest text-[#ffcd83] uppercase">Aperçu de l’invitation</p>
+          <p className="font-serif text-2xl leading-tight font-bold">{title?.trim() || "Ta prochaine soirée"}</p>
+          <p>{fields.length > 1 ? `Sondage · ${fields.length} dates proposées`
+            : date && Number.isFinite(date.getTime()) ? date.toLocaleString("fr-FR", {
+              weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit",
+            }) : "Date à préciser"}</p>
+          {location && <p className="text-sm">{location}</p>}
+        </aside>
         <FormField
           control={form.control}
           name="title"

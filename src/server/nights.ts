@@ -8,7 +8,7 @@ import { randomBytes } from "crypto";
 import type { Prisma } from "@prisma/client";
 import { PlayContext } from "@prisma/client";
 import { db } from "@/lib/db";
-import { isNightOver } from "@/lib/night-window";
+import { isNightOver, NIGHT_DURATION_MS } from "@/lib/night-window";
 import {
   normalizeNightForDb,
   type NightFormValues,
@@ -940,4 +940,29 @@ export async function getGuestKnownState(
   });
   if (!nightGame || isNightOver(nightGame.night.date, new Date())) return null;
   return { nightGameId: nightGame.id, known: nightGame.knownBy.length > 0 };
+}
+
+// Compare le choix affiché à celui en base pour éviter qu'un deuxième
+// onglet écrase une décision plus récente. La proposition doit appartenir
+// à cette soirée, y compris si elle est retirée pendant la confirmation.
+export async function saveNightChoice(
+  ownerId: string,
+  nightId: string,
+  expected: string | null,
+  proposalId: string | null,
+) {
+  const result = await db.night.updateMany({
+    where: {
+      id: nightId,
+      ownerId,
+      chosenProposalId: expected,
+      datePending: false,
+      date: { gt: new Date(Date.now() - NIGHT_DURATION_MS) },
+      ...(proposalId ? {
+        nightGames: { some: { id: proposalId, game: { partedAt: null, parentGameId: null } } },
+      } : {}),
+    },
+    data: { chosenProposalId: proposalId },
+  });
+  return result.count === 1;
 }

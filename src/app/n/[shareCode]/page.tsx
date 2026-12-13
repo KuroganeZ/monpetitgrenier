@@ -235,6 +235,12 @@ export default async function GuestNightPage({ params }: Props) {
       : [];
 
   const showRest = isOver || hasAnswered;
+  const selected = !night.datePending && !isOver && showRest
+    ? night.nightGames.find(ng => ng.id === night.chosenProposalId)
+    : null;
+  const myVotes = night.nightGames.filter(ng =>
+    ng.votes.some(v => v.participantId === me.id),
+  ).length;
   const myContrib = Boolean(me.foodContribution || me.drinkContribution);
 
   return (
@@ -247,13 +253,13 @@ export default async function GuestNightPage({ params }: Props) {
       {/* Header soirée : le même billet que l'invitation (JoinForm). Le
           talon moutarde dit quoi, quand, où ; le dessous papier garde le
           mot de l'organisateur et l'ajout au calendrier. */}
-      <header className="overflow-hidden rounded-xl border-2 border-ink bg-card shadow-[4px_4px_0_var(--color-ink)] dark:border-mustard-500 dark:shadow-[4px_4px_0_black]">
-        <div className="space-y-1.5 border-b-2 border-dashed border-ink/40 bg-mustard-300 px-5 py-5 text-ink">
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em]">
+      <header className="animate-fade-up overflow-hidden rounded-3xl border bg-card shadow-sm">
+        <div className="space-y-2 bg-[#302b44] p-5 text-[#fff7e6] [overflow-wrap:anywhere]">
+          <p className="text-xs font-bold text-[#ffcd83] uppercase tracking-[0.18em]">
             {night.owner.name} t&apos;invite
           </p>
-          <h1 className="text-3xl font-black leading-tight">{night.title}</h1>
-          <div className="space-y-1 text-sm text-ink/80">
+          <h1 className="font-serif text-3xl font-bold leading-tight">{night.title}</h1>
+          <div className="space-y-1 text-sm text-[#f6e8d4]">
             <div className="flex items-center gap-2">
               <Calendar className="size-4 shrink-0" />
               <span>{nightDateLabel(night)}</span>
@@ -289,8 +295,19 @@ export default async function GuestNightPage({ params }: Props) {
         ) : null}
       </header>
 
+      {selected && (
+        <section key={selected.id} aria-label="Jeu retenu" className="animate-fade-up space-y-2 rounded-2xl bg-[#123d35] p-5 text-white">
+          <p className="text-xs font-bold tracking-widest text-[#ffcd83] uppercase">Jeu retenu par l’hôte</p>
+          <h2 className="font-serif text-3xl font-bold [overflow-wrap:anywhere]">{selected.game.name}</h2>
+          <Link className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+            href={`/n/${shareCode}/jeux/${selected.game.id}${hasMaterial(material.get(selected.game.id) ?? NO_MATERIAL) ? "?onglet=regles" : ""}`}>
+            {hasMaterial(material.get(selected.game.id) ?? NO_MATERIAL) ? "Consulter les règles" : "Découvrir le jeu"} →
+          </Link>
+        </section>
+      )}
+
       {/* 1. Ta présence — toujours en premier, c'est la porte d'entrée. */}
-      <section className="space-y-3">
+      <section id="presence" className="scroll-mt-4 space-y-3">
         <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
           Ta présence
         </h2>
@@ -380,52 +397,16 @@ export default async function GuestNightPage({ params }: Props) {
 
       {showRest ? (
         <>
-          {/* 2. Qui vient */}
-          <section className="space-y-3">
-            <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-              <Users className="size-4" />
-              Invités ({night.participants.length})
-            </h2>
-            <ul className="divide-y rounded-lg bg-card shadow-xs">
-              {night.participants.map((p) => {
-                const isMe = p.id === me.id;
-                const hasContrib = p.foodContribution || p.drinkContribution;
-                return (
-                  <li key={p.id} className="space-y-1 px-4 py-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-2 font-medium">
-                        {p.name}
-                        {isMe ? (
-                          <span className="rounded-full bg-mustard-100 px-2 py-0.5 text-xs font-medium text-mustard-800 dark:bg-mustard-300/15 dark:text-mustard-200">
-                            toi
-                          </span>
-                        ) : null}
-                      </span>
-                      {/* Pendant le sondage, un « oui » ne dirait pas à
-                          quelle date : on attend qu'elle soit fixée. */}
-                      {night.datePending ? null : <RsvpBadge rsvp={p.rsvp} />}
-                    </div>
-                    {hasContrib ? (
-                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        {p.foodContribution ? (
-                          <span className="inline-flex items-center gap-1">
-                            <UtensilsCrossed className="size-3" />
-                            {p.foodContribution}
-                          </span>
-                        ) : null}
-                        {p.drinkContribution ? (
-                          <span className="inline-flex items-center gap-1">
-                            <GlassWater className="size-3" />
-                            {p.drinkContribution}
-                          </span>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+          {!isOver && (
+            <nav aria-label="Ma soirée" className="flex flex-wrap gap-2 text-sm font-semibold">
+              <a href="#presence" className="rounded-xl border bg-card px-3 py-3">Ma réponse</a>
+              <a href="#jeux" className="rounded-xl bg-[#123d35] px-3 py-3 text-white">
+                Jeux · {myVotes} vote{myVotes > 1 ? "s" : ""}
+              </a>
+              <a href="#invites" className="rounded-xl border bg-card px-3 py-3">Qui vient ?</a>
+              <a href="#apports" className="rounded-xl border bg-card px-3 py-3">À apporter</a>
+            </nav>
+          )}
 
           {/* Avant la soirée : apprendre les jeux qu'on ne connaît pas encore. */}
           {toLearn.length > 0 ? (
@@ -455,8 +436,8 @@ export default async function GuestNightPage({ params }: Props) {
             </section>
           ) : null}
 
-          {/* 3. Jeux proposés */}
-          <section className="space-y-3">
+          {/* Jeux proposés */}
+          <section id="jeux" className="scroll-mt-4 space-y-3">
             <h2 className="flex flex-wrap items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
               <Gamepad2 className="size-4" />
               Jeux proposés ({night.nightGames.length})
@@ -598,10 +579,57 @@ export default async function GuestNightPage({ params }: Props) {
             )}
           </section>
 
+          {/* 2. Qui vient */}
+          <section id="invites" className="scroll-mt-4 space-y-3">
+            <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
+              <Users className="size-4" />
+              Invités ({night.participants.length})
+            </h2>
+            <ul className="divide-y rounded-lg bg-card shadow-xs">
+              {night.participants.map((p) => {
+                const isMe = p.id === me.id;
+                const hasContrib = p.foodContribution || p.drinkContribution;
+                return (
+                  <li key={p.id} className="space-y-1 px-4 py-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 font-medium">
+                        {p.name}
+                        {isMe ? (
+                          <span className="rounded-full bg-mustard-100 px-2 py-0.5 text-xs font-medium text-mustard-800 dark:bg-mustard-300/15 dark:text-mustard-200">
+                            toi
+                          </span>
+                        ) : null}
+                      </span>
+                      {/* Pendant le sondage, un « oui » ne dirait pas à
+                          quelle date : on attend qu'elle soit fixée. */}
+                      {night.datePending ? null : <RsvpBadge rsvp={p.rsvp} />}
+                    </div>
+                    {hasContrib ? (
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        {p.foodContribution ? (
+                          <span className="inline-flex items-center gap-1">
+                            <UtensilsCrossed className="size-3" />
+                            {p.foodContribution}
+                          </span>
+                        ) : null}
+                        {p.drinkContribution ? (
+                          <span className="inline-flex items-center gap-1">
+                            <GlassWater className="size-3" />
+                            {p.drinkContribution}
+                          </span>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
           {/* 4. Ce que tu apportes — facultatif, replié par défaut (ouvert
               si déjà renseigné). Dépliant natif : zéro JS. */}
           {!isOver ? (
-            <section>
+            <section id="apports" className="scroll-mt-4">
               <details
                 open={myContrib}
                 className="group rounded-lg bg-card shadow-xs"

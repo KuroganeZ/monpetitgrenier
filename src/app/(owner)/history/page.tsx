@@ -74,7 +74,7 @@ export default async function HistoryPage({ searchParams }: Props) {
         {months.map(month => <section key={month.key}>
           <h2 className="mb-3 font-serif text-2xl">{month.label}</h2>
           <ul className="grid gap-3 lg:grid-cols-2">{month.plays.map(p =>
-            <li key={p.id} id={`partie-${p.id}`} className="scroll-mt-24 rounded-2xl border bg-card p-4 target:ring-2 target:ring-[#d68c35]">
+            <li key={p.id} id={`partie-${p.id}`} aria-current={p.id === partie ? "location" : undefined} className="scroll-mt-24 rounded-2xl border bg-card p-4 aria-[current=location]:ring-2 aria-[current=location]:ring-[#d68c35]">
               <div className="flex items-center gap-3">
                 <span className="relative size-14 shrink-0 overflow-hidden rounded-xl">
                   {p.imageUrl || p.thumbnailUrl ? <GameImage imageUrl={p.imageUrl} thumbnailUrl={p.thumbnailUrl} sizes="56px" /> : <GamePlaceholder name={p.gameName} size="sm" className="size-full" />}

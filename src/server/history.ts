@@ -100,7 +100,7 @@ export async function journalTimeline() {
   const rows = await db.play.findMany({
     orderBy: [{ playedAt: "desc" }, { createdAt: "desc" }],
     select: {
-      id: true, gameId: true, playedAt: true, context: true, memory: true, playersCount: true,
+      id: true, originalGameId: true, gameId: true, playedAt: true, context: true, memory: true, playersCount: true,
       game: { select: { name: true, journalKey: true, imageUrl: true, thumbnailUrl: true } },
       night: { select: { id: true, title: true } },
       scores: {
@@ -110,7 +110,7 @@ export async function journalTimeline() {
     },
   });
   return rows.map(({ game, ...row }) => ({
-    ...row, gameName: game.name, outside: game.journalKey !== null,
+    ...row, attached: !!row.originalGameId, gameName: game.name, outside: game.journalKey !== null,
     imageUrl: game.imageUrl, thumbnailUrl: game.thumbnailUrl,
   }));
 }

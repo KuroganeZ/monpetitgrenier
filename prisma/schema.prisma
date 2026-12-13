@@ -73,6 +73,7 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  wishes Wish[]
   nights    Night[]
   gameNotes PersonalGameNote[]
 }
@@ -159,7 +160,8 @@ model Game {
   personalNote PersonalGameNote?
   nightGames   NightGame[]
   rulesGuide   RulesGuide?
-  plays        Play[]
+  plays        Play[] @relation("PlayedGame")
+  originalPlays Play[] @relation("OriginalGame")
   loans        Loan[]
   rulebooks    GameRulebook[]
   videos       GameVideo[]
@@ -218,7 +220,9 @@ model Play {
   nightId      String?
   createdAt    DateTime    @default(now())
 
-  game   Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  originalGameId String?
+  originalGame Game? @relation("OriginalGame", fields: [originalGameId], references: [id], onDelete: SetNull)
+  game   Game        @relation("PlayedGame", fields: [gameId], references: [id], onDelete: Cascade)
   night  Night?      @relation(fields: [nightId], references: [id], onDelete: SetNull)
   scores PlayScore[]
 
@@ -628,4 +632,15 @@ model SectionVisit {
   count   Int      @default(0)
 
   @@id([day, section])
+}
+
+model Wish {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title String
+  key String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, key])
 }

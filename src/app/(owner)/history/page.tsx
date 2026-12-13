@@ -90,6 +90,8 @@ export default async function HistoryPage({ searchParams }: Props) {
                   {s.won && <Trophy aria-label="Victoire" className="size-4" />}{s.player.name}{s.score !== null && ` · ${s.score}`}
                 </li>)}</ul> : p.playersCount ? <p className="mt-2 text-sm">{p.playersCount} à table</p> : null}
               {p.memory && <blockquote className="mt-3 border-l-2 border-[#d68c35] pl-3 font-serif text-lg whitespace-pre-wrap wrap-anywhere">{p.memory}</blockquote>}
+              {p.outside && <Link className="mt-3 block text-sm underline" href={"/listes?liste=achats&q=" + encodeURIComponent(p.gameName)}>J’ai acheté ce jeu</Link>}
+              {p.attached && <Link className="mt-3 block text-sm underline" href="/listes?liste=achats">Partie rattachée · Gérer</Link>}
               {p.outside && <details className="mt-2 text-sm">
                 <summary className="cursor-pointer py-2 text-muted-foreground">Retirer du journal</summary>
                 <div className="flex items-center justify-between gap-2">Supprimer cette partie et ses scores ?

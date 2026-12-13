@@ -28,11 +28,11 @@ export function PartedList({ games, bringBackAction }: Props) {
   }
 
   return (
-    <ul className="divide-y overflow-hidden rounded-xl bg-card shadow-xs">
+    <ul className="grid gap-3 lg:grid-cols-2">
       {games.map((game) => {
         const plays = game._count.plays;
         return (
-          <li key={game.id} className="flex items-center gap-2 pr-3">
+          <li key={game.id} className="flex min-w-0 items-center gap-2 rounded-2xl border bg-card pr-3 shadow-xs">
             <Link
               href={gameHref(game)}
               className="flex min-h-20 min-w-0 flex-1 items-center gap-3 py-3 pl-3 transition active:bg-muted/50 md:hover:bg-muted/40"

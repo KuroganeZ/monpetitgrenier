@@ -1,7 +1,7 @@
 // Le tour de jeu d'une partie en cours : joueur suivant, manches, durée.
 
 import { describe, expect, it } from "vitest";
-import { clampTurn, elapsedLabel, nextTurn, startTurn } from "./live-turn";
+import { previousTurn, toggleClock, resumeClock, elapsedMs, timeLabel, clampTurn, elapsedLabel, nextTurn, startTurn } from "./live-turn";
 
 describe("tour de jeu", () => {
   it("passe au joueur suivant, et change de manche au retour du premier", () => {
@@ -27,5 +27,26 @@ describe("tour de jeu", () => {
     expect(elapsedLabel(start, at(42))).toBe("il y a 42 min");
     expect(elapsedLabel(start, at(65))).toBe("il y a 1 h 05");
     expect(elapsedLabel("pas une date", at(5))).toBeNull();
+  });
+});
+
+describe("chronomètre et corrections", () => {
+  it("ignore les pauses même après rechargement", () => {
+    const paused = toggleClock({ accumulated: 0, since: 500 }, 1800);
+    const restored = resumeClock(JSON.parse(JSON.stringify(paused)), undefined, 9000);
+    expect(elapsedMs(restored, 9000)).toBe(1300);
+    expect(elapsedMs(toggleClock(restored, 9000), 9800)).toBe(2100);
+  });
+  it("reprend un ancien brouillon et protège des horloges décalées", () => {
+    const old = resumeClock(undefined, new Date(5000).toISOString(), 9000);
+    expect(elapsedMs(old, 9000)).toBe(4000);
+    expect(elapsedMs(old, 1000)).toBe(0);
+    expect(timeLabel(3661)).toBe("01:01:01");
+  });
+  it("revient à la manche précédente sans dépasser le premier tour", () => {
+    const first = startTurn(2);
+    expect(previousTurn(first, 3)).toEqual(first);
+    const last = { ...first, index: 1 };
+    expect(previousTurn(nextTurn(last, 3), 3)).toEqual(last);
   });
 });

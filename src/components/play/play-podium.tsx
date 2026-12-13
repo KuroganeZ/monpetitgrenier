@@ -58,6 +58,7 @@ export function PlayPodium({
   players,
   sentence,
   newRecord = false,
+  recap,
   onDone,
   onRematch,
 }: {
@@ -68,6 +69,7 @@ export function PlayPodium({
   sentence: string;
   /** La meilleure marque bat le record du jeu. */
   newRecord?: boolean;
+  recap?: string;
   onDone: () => void;
   /** « Revanche » : mêmes joueurs, scores à zéro (partie en direct). */
   onRematch?: () => void;
@@ -85,7 +87,7 @@ export function PlayPodium({
       role="dialog"
       aria-modal="true"
       aria-label={`Résultat de la partie de ${gameName}`}
-      className="fixed inset-0 z-[70] flex flex-col overflow-y-auto bg-[#264865] pt-[env(safe-area-inset-top)] text-[#FBF6EC]"
+      className="fixed inset-0 z-[70] flex flex-col overflow-y-auto bg-[#123d35] pt-[env(safe-area-inset-top)] text-[#FBF6EC]"
     >
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col">
         <div className="px-5 pt-6 text-center">
@@ -99,6 +101,7 @@ export function PlayPodium({
           >
             {sentence}
           </p>
+          {recap && <p className="mt-4 text-lg font-semibold text-[#ffcd83] tabular-nums motion-safe:animate-in motion-safe:fade-in">{recap}</p>}
           {newRecord ? (
             <p
               className="animate-pop mx-auto mt-3 w-fit rounded-full bg-mustard-300 px-3 py-1 font-heading text-sm font-extrabold text-ink uppercase"

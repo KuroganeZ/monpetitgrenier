@@ -69,6 +69,8 @@ export const scoreLineSchema = z.object({
 });
 
 export const finishedPlaySchema = z.object({
+  durationSeconds: z.number().int().min(0).max(2147483647).optional(),
+  roundCount: z.number().int().positive().max(2147483647).optional(),
   outsideTitle: z.string().trim().min(1, "Indique le nom du jeu.").max(150).optional(),
   memory: z.string().trim().max(400).optional(),
   playedAt: z

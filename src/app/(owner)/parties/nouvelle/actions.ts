@@ -82,6 +82,8 @@ export async function logFinishedPlayAction(
       gameId,
       outsideTitle,
       memory: parsed.data.memory,
+      durationSeconds: parsed.data.durationSeconds,
+      roundCount: parsed.data.roundCount,
       playedAt: new Date(parsed.data.playedAt),
       context: parsed.data.context,
       direction: parsed.data.scoreDirection,

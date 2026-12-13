@@ -574,6 +574,8 @@ export type ScoreLine = { playerId: string; score: number | null };
 export async function createPlayWithScores(input: {
   outsideTitle?: string;
   memory?: string;
+  durationSeconds?: number;
+  roundCount?: number;
   gameId: string;
   playedAt: Date;
   context: PlayContext;
@@ -605,6 +607,8 @@ export async function createPlayWithScores(input: {
       data: {
         gameId: game?.id ?? input.gameId,
         memory: input.memory || null,
+        durationSeconds: input.durationSeconds,
+        roundCount: input.roundCount,
         playedAt: input.playedAt,
         context: input.context,
         nightId: input.nightId ?? null,

@@ -52,7 +52,7 @@ import { cn } from "@/lib/utils";
 import { ChoiceGroup } from "@/components/shared/choice-group";
 import { liveDraftKey } from "@/lib/rules-guide/party-hint";
 import type { SheetValues } from "@/lib/score-sheet";
-import { clampTurn, elapsedLabel, nextTurn, startTurn, type Turn } from "@/lib/live-turn";
+import { clampTurn, elapsedMs, previousTurn, resumeClock, timeLabel, toggleClock, type Clock, nextTurn, startTurn, type Turn } from "@/lib/live-turn";
 import type { GuideDecompte } from "@/lib/validation/rules-guide";
 import { ScoreSheetButton, ScoreSheetPanel, sheetApply } from "./score-sheet";
 import { LiveTable } from "./live-table";
@@ -95,6 +95,9 @@ type Draft = {
   turn?: Turn | null;
   /** Le début de la partie (ISO), pour « commencée il y a 42 min ». */
   startedAt?: string;
+  clock?: Clock;
+  coopWon?: boolean;
+  memory?: string;
   /** Le journal des coups (live-score.ts). */
   events?: ScoreEvent[];
   /** Compteur, par manche, ou feuille du guide. */
@@ -195,6 +198,22 @@ function subscribeToStorage(onChange: () => void): () => void {
   return () => window.removeEventListener("storage", onChange);
 }
 
+function recapLabel(seconds: number, turn: Turn | null) {
+  return timeLabel(seconds) + (turn ? " · " + turn.round + (turn.round > 1 ? " manches" : " manche") : "");
+}
+
+function LiveTime({ clock }: { clock: Clock }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (clock.since === null) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [clock.since]);
+  return <span role="timer" aria-label="Temps de jeu" className="font-semibold tabular-nums">
+    {timeLabel(Math.floor(elapsedMs(clock, now) / 1000))}
+  </span>;
+}
+
 export function LivePlayForm({
   gameId,
   gameName,
@@ -213,7 +232,8 @@ export function LivePlayForm({
   const [turn, setTurn] = useState<Turn | null>(null);
   const [startedAt, setStartedAt] = useState<string | null>(null);
   const [keepAwake, setKeepAwake] = useState(true);
-  const [now, setNow] = useState(() => Date.now());
+  const [clock, setClock] = useState<Clock>({ accumulated: 0, since: null });
+  const [memory, setMemory] = useState("");
   const [direction, setDirection] = useState<ScoreDirection>(initialDirection);
   const [coopWon, setCoopWon] = useState(false);
   const [step, setStep] = useState<Step>(1);
@@ -245,9 +265,18 @@ export function LivePlayForm({
   const [draftDismissed, setDraftDismissed] = useState(false);
   const showResume = draft != null && !started && !draftDismissed;
 
+  // Le podium affiché après l'enregistrement (PlayPodium), figé au moment
+  // de l'envoi.
+  const [podium, setPodium] = useState<{
+    players: PodiumPlayer[];
+    sentence: string;
+    newRecord: boolean;
+    recap: string;
+  } | null>(null);
+
   // Sauvegarde à chaque changement, une fois la partie lancée.
   useEffect(() => {
-    if (!started) return;
+    if (!started || podium) return;
     try {
       window.localStorage.setItem(
         draftKey(gameId),
@@ -257,25 +286,18 @@ export function LivePlayForm({
           sheet,
           turn,
           startedAt: startedAt ?? undefined,
+          clock, coopWon, memory,
           events,
           mode,
         } satisfies Draft),
       );
     } catch {
-      // Navigation privée ou stockage plein : on continue sans filet.
-      // Perdre la reprise est ennuyeux, bloquer la partie serait pire.
+      toast.error("Sauvegarde locale impossible. Garde cet écran ouvert.", { id: "live-storage" });
     }
-  }, [started, gameId, direction, lines, sheet, turn, startedAt, events, mode]);
-
-  // « Commencée il y a 42 min » : l'heure se rafraîchit chaque minute.
-  useEffect(() => {
-    if (!started) return;
-    const id = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => window.clearInterval(id);
-  }, [started]);
+  }, [started, gameId, direction, lines, sheet, turn, startedAt, events, mode, clock, coopWon, memory, podium]);
 
   // L'écran reste allumé pendant la partie (jusqu'au podium).
-  const { supported: canKeepAwake } = useWakeLock(started && keepAwake);
+  const { supported: canKeepAwake } = useWakeLock(started && !podium && keepAwake && clock.since !== null);
 
   const clearDraft = useCallback(() => {
     try {
@@ -286,7 +308,7 @@ export function LivePlayForm({
   }, [gameId]);
 
   const entries = useMemo(
-    () => lines.map((l) => ({ playerId: l.key, score: l.score, name: l.name })),
+    () => lines.filter(l => l.name.trim()).map((l) => ({ playerId: l.key, score: l.score, name: l.name })),
     [lines],
   );
 
@@ -314,14 +336,6 @@ export function LivePlayForm({
     return resultSentence([...winners], names, top, direction);
   }, [entries, ranked, winners, direction]);
 
-  // Le podium affiché après l'enregistrement (PlayPodium), figé au moment
-  // de l'envoi.
-  const [podium, setPodium] = useState<{
-    players: PodiumPlayer[];
-    sentence: string;
-    newRecord: boolean;
-  } | null>(null);
-
   /** Le classement pour le podium, ou null : coopératif ou moins de deux scores. */
   function podiumPlayers(): PodiumPlayer[] | null {
     if (direction === "COOP") return null;
@@ -339,7 +353,7 @@ export function LivePlayForm({
   const playerNames = lines.map((l) => l.name.trim()).filter(Boolean);
   // Les joueurs nommés, dans l'ordre : celui du tour de jeu.
   const named = lines.filter((l) => l.name.trim());
-  const elapsed = elapsedLabel(startedAt, now);
+
   const sheetPlayers = named.map((l) => ({ key: l.key, name: l.name.trim() }));
   const leader = soleLeader(
     named.map((l) => ({ key: l.key, score: l.score })),
@@ -382,7 +396,8 @@ export function LivePlayForm({
     setCoopWon(false);
     setTurn(startTurn(0));
     setStartedAt(new Date().toISOString());
-    setNow(Date.now());
+    setClock({ accumulated: 0, since: Date.now() });
+    setMemory("");
   }
 
   function finish() {
@@ -391,9 +406,13 @@ export function LivePlayForm({
       toast.error("Ajoute au moins un joueur.");
       return;
     }
+    const seconds = Math.floor(elapsedMs(clock, Date.now()) / 1000);
     startTransition(async () => {
       const result = await action(gameId, {
-        playedAt: new Date().toISOString(),
+        playedAt: startedAt ?? new Date().toISOString(),
+        durationSeconds: seconds,
+        roundCount: turn?.round,
+        memory,
         context: "MAISON",
         scoreDirection: direction,
         coopWon,
@@ -410,12 +429,13 @@ export function LivePlayForm({
       // Une partie à scores : le podium d'abord, le carnet ensuite.
       const players = podiumPlayers();
       if (players) {
+        setClock({ accumulated: seconds * 1000, since: null });
         const best = players.find((p) => p.winner)?.score ?? null;
         const record_ = beatsRecord(best, record?.score ?? null, direction === "LOWEST");
-        setPodium({ players, sentence, newRecord: record_ });
+        setPodium({ players, sentence, newRecord: record_, recap: recapLabel(seconds, turn) });
         return;
       }
-      toast.success(sentence);
+      toast.success(sentence + " · " + recapLabel(seconds, turn));
       goToHistory();
     });
   }
@@ -427,6 +447,7 @@ export function LivePlayForm({
         {showResume && draft ? (
           <div className="space-y-3 rounded-xl border border-mustard-300 bg-mustard-50 p-4 dark:bg-mustard-300/10">
             <p className="font-medium">Une partie est en cours</p>
+            <p className="text-sm">Manche {draft.turn?.round ?? 1}{draft.clock?.since === null && " · Chrono en pause"}</p>
             <p className="text-sm text-muted-foreground">
               {draft.lines
                 .filter((l) => l.name.trim())
@@ -453,13 +474,15 @@ export function LivePlayForm({
                   setDirection(draft.direction);
                   setSheet(draft.sheet ?? {});
                   setTurn(
-                    clampTurn(draft.turn, draft.lines.filter((l) => l.name.trim()).length),
+                    clampTurn(draft.turn, draft.lines.filter((l) => l.name.trim()).length) ?? startTurn(0),
                   );
                   setStartedAt(draft.startedAt ?? new Date().toISOString());
                   setEvents(Array.isArray(draft.events) ? draft.events : []);
                   if (draft.mode) setMode(draft.mode);
                   setStep(readStep(gameId));
-                  setNow(Date.now());
+                  setClock(resumeClock(draft.clock, draft.startedAt, Date.now()));
+                  setMemory(draft.memory ?? "");
+                  setCoopWon(draft.coopWon ?? false);
                   setStarted(true);
                 }}
               >
@@ -553,7 +576,7 @@ export function LivePlayForm({
           disabled={lines.every((l) => l.name.trim() === "")}
           onClick={() => {
             setStartedAt(new Date().toISOString());
-            setNow(Date.now());
+            setClock({ accumulated: 0, since: Date.now() });
             setTurn(startTurn(0));
             setEvents([]);
             setStep(readStep(gameId));
@@ -575,6 +598,7 @@ export function LivePlayForm({
           players={podium.players}
           sentence={podium.sentence}
           newRecord={podium.newRecord}
+          recap={podium.recap}
           onDone={goToHistory}
           onRematch={rematch}
         />
@@ -595,14 +619,14 @@ export function LivePlayForm({
             }
           }}
           style={{ touchAction: "pan-y" }}
-          className="flex flex-col gap-3 overflow-hidden rounded-xl bg-ink p-3 text-ink-foreground shadow-box"
+          className="flex flex-col gap-3 overflow-hidden rounded-3xl bg-[#123d35] p-4 text-[#fff9ed] shadow-box"
         >
           <div className="flex items-center gap-3">
             <PlayerAvatar name={named[turn.index].name} size={44} />
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold tracking-wide uppercase opacity-80">
                 Manche {turn.round}
-                {elapsed ? ` · commencée ${elapsed}` : null}
+                · Tour {((turn.index - turn.first + named.length) % named.length) + 1} / {named.length}
               </p>
               {/* Le prénom suivant arrive par la droite (nouvelle clé à chaque tour). */}
               <div aria-live="polite" className="overflow-hidden">
@@ -627,6 +651,16 @@ export function LivePlayForm({
                 <ChevronRight />
               </Button>
             ) : null}
+          </div>
+          <div className="flex items-center justify-between gap-1 border-t border-white/20 pt-2" onPointerDown={e => e.stopPropagation()}>
+            <button type="button" className="min-h-11 px-2 text-sm disabled:opacity-40"
+              disabled={turn.round === 1 && turn.index === turn.first}
+              onClick={() => setTurn(previousTurn(turn, named.length))}>Précédent</button>
+            <LiveTime clock={clock} />
+            <button type="button" className="min-h-11 rounded-xl bg-[#ffcd83] px-3 text-sm font-bold text-[#123d35]"
+              onClick={() => setClock(toggleClock(clock, Date.now()))}>
+              {clock.since === null ? "Relancer" : "Pause"}
+            </button>
           </div>
           {turn.round === 1 && turn.index === turn.first && named.length > 1 ? (
             <div role="group" aria-label="Premier joueur" className="flex flex-wrap items-center gap-1.5 text-sm">
@@ -772,6 +806,10 @@ export function LivePlayForm({
       {confirming ? (
         <div className="space-y-2 rounded-xl border border-mustard-300 bg-mustard-50 p-4 dark:bg-mustard-300/10">
           <p className="text-center font-medium">{sentence}</p>
+          <label className="block text-sm">Souvenir de la partie
+            <textarea maxLength={400} value={memory} onChange={e => setMemory(e.target.value)}
+              placeholder="Une action mémorable…" className="mt-1 block w-full rounded-xl border bg-card p-3 text-base" />
+          </label>
           <p className="text-center text-sm text-muted-foreground">
             On enregistre la partie&nbsp;?
           </p>

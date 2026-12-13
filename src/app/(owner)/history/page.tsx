@@ -1,3 +1,4 @@
+import { timeLabel } from "@/lib/live-turn";
 import Link from "next/link";
 import { ArrowRight, Plus, Trophy } from "lucide-react";
 import { GameImage } from "@/components/game/game-image";
@@ -89,6 +90,10 @@ export default async function HistoryPage({ searchParams }: Props) {
                 <li key={s.player.name} className={s.won ? "inline-flex items-center gap-1 rounded-lg bg-[#ffcd83] px-2 py-1 text-sm text-[#123d35]" : "rounded-lg bg-muted px-2 py-1 text-sm"}>
                   {s.won && <Trophy aria-label="Victoire" className="size-4" />}{s.player.name}{s.score !== null && ` · ${s.score}`}
                 </li>)}</ul> : p.playersCount ? <p className="mt-2 text-sm">{p.playersCount} à table</p> : null}
+              {p.durationSeconds !== null && <p className="mt-3 text-sm text-muted-foreground tabular-nums">
+                Temps de jeu · {timeLabel(p.durationSeconds)}
+                {p.roundCount && ` · ${p.roundCount} manche${p.roundCount > 1 ? "s" : ""}`}
+              </p>}
               {p.memory && <blockquote className="mt-3 border-l-2 border-[#d68c35] pl-3 font-serif text-lg whitespace-pre-wrap wrap-anywhere">{p.memory}</blockquote>}
               {p.outside && <Link className="mt-3 block text-sm underline" href={"/listes?liste=achats&q=" + encodeURIComponent(p.gameName)}>J’ai acheté ce jeu</Link>}
               {p.attached && <Link className="mt-3 block text-sm underline" href="/listes?liste=achats">Partie rattachée · Gérer</Link>}

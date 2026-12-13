@@ -214,6 +214,8 @@ model Play {
   playedAt     DateTime
   playersCount Int?
   memory       String?
+  durationSeconds Int?
+  roundCount Int?
   context      PlayContext @default(MAISON)
   // Renseigné si la partie provient d'une soirée. SetNull : supprimer une
   // soirée n'efface pas l'historique de jeu (la partie a bien eu lieu).

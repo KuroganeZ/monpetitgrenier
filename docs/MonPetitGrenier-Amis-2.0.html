@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mes amis · Mon Petit Grenier</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f3eb;color:#123d35;font:16px/1.5 system-ui}main{max-width:740px;margin:auto;padding:20px 16px 48px}
+header,nav,.row,.pair,footer{display:flex;align-items:center;gap:12px}header,.row,footer{justify-content:space-between}header b{font: bold 21px Georgia;letter-spacing:-.7px}small{display:block;color:#567069;font-size:13px}section{background:#123d35;color:#fff9ed;border-radius:26px;padding:24px}section small{color:#ffcd83;text-transform:uppercase;letter-spacing:2px;font:bold 11px system-ui}h1,h2{font:normal 40px/1.1 Georgia;margin:9px 0 16px}h2{font-size:26px}nav{margin:18px 0;gap:4px}button,input,select{background:none;color:inherit;border:0;border-radius:13px;padding:12px;font:600 14px system-ui;cursor:pointer;min-height:44px;min-width:0}button:hover{background:#e2ecdf;color:#123d35}.on{background:#ffcd83;color:#123d35}input,select{flex:1;background:#fffdf6;color:#123d35;font:16px system-ui;cursor:text;width:100%}select{cursor:pointer;border:1px solid #dce1db}article,.row{margin-top:12px;width:100%;background:#fffdf8;padding:18px;border:1px solid #e6e1d6;text-align:left;border-radius:18px}article .row{padding:10px 0;border-radius:0;border-width:1px 0 0}.row span{flex:1}.row b{font-size:17px}.row small{font-weight:400;margin-top:3px}.row i{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:#d7e9dd;font:24px Georgia}.row:nth-of-type(even) i{background:#ffe9c2}.pair>div{flex:1;background:#123d35;color:white;border-radius:18px;padding:15px;margin:12px 0}.pair strong{color:#ffcd83;font:42px Georgia;display:block}.pair div small{color:#fff9ed}summary{cursor:pointer;padding:12px 0;font-weight:600}footer{margin-top:20px}label{font-size:14px}label select{margin-top:6px}output{display:block} @media(max-width:520px){header small{font-size:11px}nav button{font-size:13px;padding:9px}.pair{gap:6px}.row{padding:12px}h1{font-size:34px}.fields{display:grid;grid-template-columns:1fr}section{padding:17px}}@media(prefers-reduced-motion:no-preference){article,section,.row{animation:enter .24s ease-out}button{transition:background .2s,transform .2s}button:active{transform:scale(.97)}@keyframes enter{from{opacity:0;transform:translateY(6px)}}}
+</style>
+<main><header><b>Mon Petit Grenier</b><small>2.0　/　Démo</small></header>
+<nav id="tabs"></nav><div id="view"></div><footer><small>Données fictives · Décembre 2026</small><button onclick="resetDemo()">Réinitialiser</button></footer></main>
+<script>
+const names=['Thibault','Éloïse','Lou','Camille'],games=['Aurore · Hors collection','Caldera','Canopée']
+const plays=[
+ ['12 déc.',0,[14,9,10,null],[0]],['08 déc.',1,[null,null,null,null],[0,1,2],[0,1,2]],
+ ['25 nov.',0,[18,21,null,11],[1]],['11 nov.',2,[8,8,7,9],[3]],['19 oct.',0,[20,20,null,null],[0,1]],
+ ['03 sept.',2,[13,null,18,14],[2]],['05 mars',1,[null,null,null,null],[],[0,2,3]],
+ ['16 janv.',2,[null,12,15,9],[2]],['18 déc. 2025',0,[19,17,null,10],[0]]
+].map(([date,g,s,w,people],i)=>({date,g,s,w,people:people||s.map((v,k)=>v==null?-1:k).filter(k=>k>=0),i}))
+let mode=0,a=0,b=1,g=-1,period=0
+const view=document.getElementById('view'),tabs=document.getElementById('tabs')
+const has=(p,x)=>p.people.includes(x),matches=p=>g<0||p.g===g
+function resetDemo(){a=0;b=1;period=0;go(0)}
+function go(n){mode=n;g=-1;render()}
+function profile(n){a=n;b=n===0?1:0;go(1)}
+function choices(list,current){return list.map(([k,label])=>'<option value="'+k+'" '+(k===current?'selected':'')+'>'+label+'</option>').join('')}
+function picker(rows){return '<label>Jeu<select onchange="g=+this.value;render()">'+choices([[-1,'Tous les jeux'],...games.map((t,i)=>[i,t]).filter(([k])=>rows.some(p=>p.g===k))],g)+'</select></label>'}
+function stats(i,rows){const own=rows.filter(p=>has(p,i)),wins=own.filter(p=>p.w.includes(i)).length;return {i,n:own.length,w:wins,rate:Math.round(100*wins/(own.length||1)),last:own[0]?.i??99}}
+function card(r,rank){return '<button class="row" onclick="profile('+r.i+')"><i>'+(rank||names[r.i][0])+'</i><span><b>'+names[r.i]+'</b><small>'+r.n+' partie'+(r.n>1?'s':'')+' · '+r.w+' victoire'+(r.w>1?'s':'')+(r.n>=3?' · '+r.rate+' %':'')+'</small></span>→</button>'}
+function normalize(s){return s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'')}
+function friends(){
+ const q=normalize(document.getElementById('q').value.trim()),sort=document.getElementById('sort').value
+ const list=names.map((n,i)=>stats(i,plays)).filter(r=>normalize(names[r.i]).includes(q)).sort((x,y)=>sort==='nom'?names[x.i].localeCompare(names[y.i],'fr'):sort==='date'?x.last-y.last:y.n-x.n)
+ document.getElementById('list').innerHTML=list.map(r=>card(r)).join('')||'<p>Aucun prénom trouvé.</p>'
+}
+function render(){
+ tabs.innerHTML=['Mes amis','Profils','Classements'].map((t,i)=>'<button class="'+(mode===i?'on':'')+'" onclick="go('+i+')">'+t+'</button>').join('')
+ if(!mode){
+ view.innerHTML='<section><small>Le carnet</small><h1>Mes amis</h1><div class="pair fields"><input id="q" type="search" aria-label="Prénom" placeholder="Rechercher un prénom" oninput="friends()"><select id="sort" aria-label="Trier" onchange="friends()"><option>Plus de parties</option><option value="date">Dernière partie</option><option value="nom">Prénom</option></select></div></section><div id="list"></div>'
+ friends();return}
+ if(mode===2){
+ const rows=plays.filter(p=>matches(p)&&(!period||p.i<(period===1?8:5)))
+ const ranks=names.map((n,i)=>stats(i,rows)).filter(r=>r.w).sort((x,y)=>y.w-x.w||y.rate-x.rate)
+ view.innerHTML='<section><small>Classements</small><h1>Plus grands gagnants</h1><select aria-label="Période" onchange="period=+this.value;render()">'+choices([[0,'Tout temps'],[1,'Cette année'],[2,'3 derniers mois']],period)+'</select></section><article>'+picker(plays)+'<p>Une victoire commune compte pour chaque gagnant.</p>'+ranks.map(r=>card(r,ranks.findIndex(t=>t.w===r.w&&t.rate===r.rate)+1)).join('')+'</article>';return}
+ const all=plays.filter(p=>has(p,a)&&has(p,b)),rows=all.filter(matches),wins=x=>rows.filter(p=>p.w.includes(x)&&!p.w.includes(x===a?b:a)).length
+ const common=rows.filter(p=>p.w.includes(a)&&p.w.includes(b)).length,other=rows.filter(p=>p.w.length&&!p.w.includes(a)&&!p.w.includes(b)).length,unknown=rows.filter(p=>!p.w.length).length
+ const result=p=>p.w.includes(a)&&p.w.includes(b)?'Victoire commune':p.w.map(i=>names[i]).join(', ')||'Aucune victoire enregistrée'
+ const me=stats(a,plays)
+ view.innerHTML='<section><small>Profil joueur</small><h1>'+names[a]+'</h1>'+me.n+' parties · '+me.w+' victoire'+(me.w>1?'s':'')+'</section><article><h2>À la même table</h2><label>Comparer avec<select onchange="b=+this.value;g=-1;render()">'+choices(names.map((n,i)=>[i,n]).filter(([i])=>i!==a),b)+'</select></label>'+picker(all)+'<p>'+rows.length+' partie'+(rows.length>1?'s':'')+' en commun</p><div class="pair">'+[a,b].map(i=>'<div>'+names[i]+'<strong>'+wins(i)+'</strong><small>Victoires sans l’autre</small></div>').join('')+'</div>Victoires communes · '+common+'<br>Autre vainqueur · '+other+'<br>Aucune victoire enregistrée · '+unknown+'<details open><summary>Historique commun</summary>'+rows.map(p=>'<div class="row"><span>'+games[p.g]+'<small>'+p.date+' · '+result(p)+'</small></span>'+(p.s[a]??'–')+' / '+(p.s[b]??'–')+'</div>').join('')+'</details></article>'
+}
+render()
+</script></html>

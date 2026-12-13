@@ -3,6 +3,7 @@
 
 "use client";
 
+import Link from "next/link";
 import { useEffect } from "react";
 import { Mascot } from "@/components/shared/mascot";
 import { Button } from "@/components/ui/button";
@@ -20,10 +21,10 @@ export default function OwnerError({
   }, [error]);
 
   return (
-    <div className="flex flex-col items-center justify-center gap-4 py-20 text-center">
+    <div className="mx-auto my-6 flex max-w-lg flex-col items-center justify-center gap-4 rounded-3xl border bg-card px-5 py-10 text-center shadow-xs">
       <Mascot mood="panique" size={104} plate />
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">
+      <div role="alert">
+        <h1 className="font-serif text-3xl">
           Une erreur est survenue
         </h1>
         <p className="mt-2 text-muted-foreground">
@@ -33,6 +34,7 @@ export default function OwnerError({
       <Button type="button" onClick={reset}>
         Réessayer
       </Button>
+      <Link href="/" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">Retour à la ludothèque</Link>
     </div>
   );
 }

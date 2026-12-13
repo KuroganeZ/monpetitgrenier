@@ -67,13 +67,13 @@ export function ChoiceGroup<T extends string>({
           value={option.value}
           variant="outline"
           className={cn(
-            "relative isolate w-full bg-card",
+            "relative isolate min-h-11 w-full rounded-xl bg-card",
             // L'ambre de la marque sur l'option retenue : la couleur seule
             // ne suffit pas, aria-pressed (posé par ToggleGroup) porte
             // l'information pour les lecteurs d'écran. Le fond ambré est un
             // repère qui glisse d'une option à l'autre (ActivePill) : le
             // bouton choisi devient transparent pour le laisser voir.
-            "aria-pressed:border-transparent aria-pressed:bg-transparent aria-pressed:font-medium aria-pressed:text-mustard-900",
+            "aria-pressed:border-transparent aria-pressed:bg-transparent aria-pressed:font-semibold aria-pressed:text-mustard-900",
             "dark:aria-pressed:bg-transparent dark:aria-pressed:text-mustard-100",
             itemClassName,
           )}

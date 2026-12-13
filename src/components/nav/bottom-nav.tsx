@@ -1,130 +1,56 @@
-// Barre de navigation basse — mobile uniquement (masquée dès md).
-//
-// 5 entrées pouce-first : Jeux (la ludothèque), Soirées, « Partie » (action
-// centrale mise en avant), Amis, Plus. Client component : l'état actif
-// dépend de l'URL (usePathname).
-//
-// La ludothèque est l'accueil : l'ancien onglet « Accueil » (un tableau
-// de bord) et l'onglet « Jeux » ne font plus qu'un. La place libérée va
-// aux amis, deuxième pilier de l'app avec les jeux, jusque-là cachés au
-// fond du menu « Plus ».
-//
-// Le centre porte une ÉCRITURE, pas une lecture : enregistrer une partie,
-// le geste le plus fréquent à table.
-
 "use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Library, Menu, PartyPopper, Plus, Users } from "lucide-react";
+import { History, Library, ListChecks, Menu, PartyPopper, Plus, Settings, Trophy, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { currentSection, sections } from "@/lib/owner-nav";
 
-type Item = {
-  href: string;
-  label: string;
-  icon: typeof Library;
-  /** Préfixes d'URL considérés actifs (en plus du href). */
-  match?: string[];
-  /** Entrée centrale accentuée. */
-  accent?: boolean;
+const icons = {
+  "/": Library, "/nights": PartyPopper, "/parties/nouvelle": Plus, "/amis": Users,
+  "/more": Menu, "/history": History, "/listes": ListChecks, "/leaderboard": Trophy, "/settings": Settings,
 };
 
-const ITEMS: Item[] = [
-  {
-    href: "/",
-    // « Ludothèque », en capitales, débordait de sa colonne au téléphone.
-    label: "Jeux",
-    icon: Library,
-    // Les fiches de jeu font partie de la ludothèque : l'onglet reste
-    // allumé quand on y descend.
-    match: ["/library"],
-  },
-  { href: "/nights", label: "Soirées", icon: PartyPopper },
-  {
-    href: "/parties/nouvelle",
-    label: "Partie",
-    icon: Plus,
-    match: ["/parties"],
-    accent: true,
-  },
-  { href: "/amis", label: "Amis", icon: Users },
-  {
-    href: "/more",
-    label: "Plus",
-    icon: Menu,
-    match: ["/leaderboard", "/history", "/settings", "/bilan", "/defis"],
-  },
-];
-
-function isActive(pathname: string, item: Item): boolean {
-  // « / » ne s'allume que sur lui-même : sinon toutes les pages
-  // commenceraient par lui. Ses sous-pages passent par `match`.
-  const prefixes = [...(item.href === "/" ? [] : [item.href]), ...(item.match ?? [])];
-  if (item.href === "/" && pathname === "/") return true;
-  return prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+export function DesktopNav() {
+  const active = currentSection(usePathname(), false);
+  return (
+    <nav aria-label="Navigation principale" className="hidden items-center gap-1 md:flex">
+      {sections.map(item => {
+        const Icon = icons[item.href];
+        const selected = active === item.href;
+        return (
+          <Link key={item.href} href={item.href} aria-label={item.desktop} title={item.desktop}
+            aria-current={selected ? "page" : undefined}
+            className={cn("inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition-colors",
+              selected ? "bg-[#123d35] text-[#fff9ed] dark:bg-[#ffcd83] dark:text-[#123d35]" :
+              item.href === "/parties/nouvelle" ? "bg-[#ffcd83] text-[#123d35] hover:bg-[#ffdcaa]" : "hover:bg-muted")}>
+            <Icon className="size-5" aria-hidden />
+            {"mobile" in item && <span className="hidden lg:inline">{item.desktop}</span>}
+          </Link>
+        );
+      })}
+    </nav>
+  );
 }
 
 export function BottomNav() {
-  const pathname = usePathname();
-
+  const active = currentSection(usePathname(), true);
   return (
-    <nav
-      aria-label="Navigation principale"
-      // Même fond que la page, fermée par un trait d'encre : l'ancienne
-      // barre d'encre pleine pesait sur l'écran. Libellés en capitales
-      // étroites, comme les titres ; l'onglet actif prend la couleur
-      // d'action (vermillon le jour, moutarde la nuit), le « + » aussi.
-      className="fixed inset-x-0 bottom-0 z-50 border-t-2 border-ink bg-background pb-[env(safe-area-inset-bottom)] md:hidden"
-    >
-      <div className="grid grid-cols-5">
-        {ITEMS.map((item) => {
-          const active = isActive(pathname, item);
-          const Icon = item.icon;
-
-          if (item.accent) {
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className="group/nav-accent flex flex-col items-center gap-1 pt-1 pb-1.5 font-heading text-xs leading-none font-bold tracking-wider"
-              >
-                {/* Le geste le plus fréquent de l'app : un jeton carré aux
-                    coins ronds, cerné d'encre, qui dépasse de la barre. Il
-                    s'enfonce sous le pouce (son ombre disparaît) et
-                    remonte en le relâchant. */}
-                <span
-                  className={cn(
-                    "-mt-4 flex size-12 items-center justify-center rounded-xl border-2 border-ink bg-primary text-primary-foreground",
-                    "shadow-[0_3px_0_var(--color-ink)] transition-[translate,box-shadow] duration-150 ease-glide",
-                    "motion-safe:group-active/nav-accent:translate-y-[3px] group-active/nav-accent:shadow-none",
-                  )}
-                >
-                  <Icon className="size-6" strokeWidth={2.75} />
-                </span>
-                <span
-                  className={active ? "text-primary" : "text-muted-foreground"}
-                >
-                  {item.label}
-                </span>
-              </Link>
-            );
-          }
-
+    <nav aria-label="Navigation principale"
+      className="fixed inset-x-0 bottom-0 z-50 border-t bg-card px-1 pt-1 pb-[calc(.25rem+env(safe-area-inset-bottom))] shadow-[0_-5px_24px_#123d3510] md:hidden">
+      <div className="grid grid-cols-5 gap-1">
+        {sections.map(item => {
+          if (!("mobile" in item)) return null;
+          const Icon = icons[item.href];
+          const selected = active === item.href;
+          const add = item.href === "/parties/nouvelle";
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "flex min-h-12 flex-col items-center justify-center gap-1 font-heading text-xs leading-none font-bold tracking-wider transition",
-                active
-                  ? "text-primary"
-                  : "text-muted-foreground active:text-foreground",
-              )}
-            >
-              <Icon className="size-5" />
-              {item.label}
+            <Link key={item.href} href={item.href} aria-current={selected ? "page" : undefined}
+              className={cn("flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-xs font-semibold motion-safe:transition-colors motion-safe:active:scale-95",
+                selected ? "bg-[#123d35] text-[#fff9ed] dark:bg-[#ffcd83] dark:text-[#123d35]" :
+                add ? "bg-[#ffcd83] text-[#123d35]" : "text-muted-foreground hover:bg-muted")}>
+              <Icon aria-hidden className="size-5" strokeWidth={selected || add ? 2.5 : 2} />
+              {item.mobile}
             </Link>
           );
         })}

@@ -1,45 +1,15 @@
-// Layout des pages propriétaires. Vérifie la session côté serveur et redirige
-// vers /login si l'utilisateur n'est pas connecté.
-//
-// Navigation :
-//   - Mobile (< md) : header réduit au logo, navigation par la BottomNav
-//     pouce-first (Accueil / Jeux / Une partie / Soirées / Plus).
-//   - Desktop (md+) : header complet (sections + outils + déconnexion).
-//
-// Le header débordait de 768 à 1439 px : logo (167) + sections (546) +
-// outils avec libellés (455) = 1 209 px dans un conteneur de 1 024, d'où
-// une barre de défilement horizontale sur toute la page et « Se
-// déconnecter » coupé à 1280. Deux replis le font tenir :
-//   - les outils restent en icônes à toutes les tailles (leur libellé
-//     passe en `title`, visible au survol, et reste l'aria-label) ;
-//   - entre md et lg, le logo perd son texte.
-
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import {
-  History,
-  ListChecks,
-  Library,
-  LogOut,
-  PartyPopper,
-  Settings,
-  Trophy,
-  Users,
-} from "lucide-react";
+import { History, LogOut } from "lucide-react";
 import { auth, signOut } from "@/auth";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { BottomNav } from "@/components/nav/bottom-nav";
+import { Button } from "@/components/ui/button";
+import { BottomNav, DesktopNav } from "@/components/nav/bottom-nav";
 import { OfflineSupport } from "@/components/offline/offline-support";
 import { VisitTracker } from "@/components/nav/visit-tracker";
-import { cn } from "@/lib/utils";
 import { Mascot } from "@/components/shared/mascot";
 import { PlayerLooksProvider } from "@/components/player/player-looks";
 import { getPlayerLooks } from "@/server/players";
-
-/** Liens de la navigation de l'ordinateur : capitales étroites, comme
-    les titres et la barre du téléphone. */
-const NAV_LINK = "font-heading text-[15px] font-bold tracking-wide";
 
 export default async function OwnerLayout({
   children,
@@ -60,7 +30,7 @@ export default async function OwnerLayout({
   }
 
   return (
-    <div className="min-h-dvh bg-ground">
+    <div className="mpg-owner min-h-dvh bg-ground text-foreground">
       {/* Lien d'évitement : premier arrêt de la touche Tab, invisible tant
           qu'il n'a pas le focus. Il saute l'en-tête et ses liens. */}
       <a
@@ -69,16 +39,12 @@ export default async function OwnerLayout({
       >
         Aller au contenu
       </a>
-      {/* Au téléphone, l'en-tête se fond dans la page : juste l'enseigne,
-          en capitales étroites à la couleur d'action, sans bandeau ni
-          trait. À l'ordinateur, il porte la navigation et garde son
-          bandeau. */}
-      <header className="md:border-b md:bg-background">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 pt-3 md:py-3 lg:px-8">
+      <header className="border-b bg-card">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-2 md:py-3 lg:px-8">
           <Link
             href="/"
             aria-label="Mon Petit Grenier — accueil"
-            className="inline-flex shrink-0 items-center gap-2 font-heading text-xl leading-none font-extrabold tracking-wide text-primary [font-stretch:62.5%]"
+            className="inline-flex shrink-0 items-center gap-2 font-serif text-xl leading-none font-bold tracking-tight text-primary"
           >
             {/* Griotte tient l'enseigne. */}
             <Mascot mood="joie" size={34} className="-my-2" />
@@ -86,81 +52,11 @@ export default async function OwnerLayout({
             <span className="md:max-lg:sr-only">Mon Petit Grenier</span>
           </Link>
 
-          {/* Nav principale (sections) — desktop uniquement, la BottomNav
-              prend le relais sur mobile. */}
-          <nav className="hidden items-center gap-1 text-sm md:flex">
-            <Link
-              href="/"
-              className={cn(buttonVariants({ variant: "ghost", size: "sm" }), NAV_LINK)}
-            >
-              <Library />
-              Ludothèque
-            </Link>
-            <Link
-              href="/nights"
-              className={cn(buttonVariants({ variant: "ghost", size: "sm" }), NAV_LINK)}
-            >
-              <PartyPopper />
-              Soirées
-            </Link>
-            <Link
-              href="/amis"
-              className={cn(buttonVariants({ variant: "ghost", size: "sm" }), NAV_LINK)}
-            >
-              <Users />
-              Amis
-            </Link>
-            <Link
-              href="/leaderboard"
-              className={cn(
-                buttonVariants({ variant: "ghost", size: "sm" }),
-                NAV_LINK,
-                "md:max-lg:hidden",
-              )}
-            >
-              <Trophy />
-              Classements
-            </Link>
-          </nav>
-
-          {/* Outils + compte — desktop uniquement (mobile : page /more).
-              Icônes seules : `title` donne le libellé au survol. */}
-          <div className="hidden items-center gap-1 text-sm md:flex">
-            <Link
-              href="/leaderboard"
-              className={cn(
-                buttonVariants({ variant: "ghost", size: "icon-sm" }),
-                "lg:hidden",
-              )}
-              aria-label="Classements"
-              title="Classements"
-            >
-              <Trophy />
-            </Link>
-            <Link
-              href="/listes"
-              className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-              aria-label="Mes listes"
-              title="Mes listes"
-            >
-              <ListChecks />
-            </Link>
-            <Link
-              href="/history"
-              className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-              aria-label="Historique"
-              title="Historique"
-            >
-              <History />
-            </Link>
-            <Link
-              href="/settings"
-              className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-              aria-label="Paramètres"
-              title="Paramètres"
-            >
-              <Settings />
-            </Link>
+          <DesktopNav />
+          <Link href="/history" aria-label="Journal · Historique" className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-semibold hover:bg-muted md:hidden">
+            <History className="size-5" aria-hidden />Journal
+          </Link>
+          <div className="hidden md:block">
             <form action={logoutAction}>
               <Button
                 type="submit"

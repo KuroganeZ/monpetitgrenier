@@ -1,0 +1,36 @@
+import { expect, it } from "vitest";
+import { libraryShelves } from "./library-shelves";
+import { applyLibraryFilters, libraryHref, parseLibraryFilters } from "./library-filters";
+
+it("sépare découverte, retour et parties récentes sans suggérer un prêt", () => {
+  const games = ["neuf", "ancien", "récent", "prêt", "extension"].map(id => ({
+    id, parentGameId: id === "extension" ? "ancien" : null,
+    loans: id === "prêt" ? [{}] : [],
+  }));
+  const r = libraryShelves(games, new Set(["ancien","récent"]), new Set(["récent"]));
+  expect(r.collection).toHaveLength(5);
+  expect(r.disponibles).toEqual(games.slice(0,3));
+  expect(r.decouverte).toEqual([games[0]]);
+  expect(r.ressortir).toEqual([games[1]]);
+  expect(r.prets).toEqual([games[3]]);
+  expect(r.extensions).toEqual([games[4]]);
+});
+
+it("conserve le rayon, le tri et la recherche dans le lien de retour", () => {
+  const f = parseLibraryFilters({ rayon:"prets", q:"île", sort:"nom", view:"table" });
+  const params = new URLSearchParams(libraryHref(f).slice(2));
+  expect(params.get("rayon")).toBe("prets");
+  expect(parseLibraryFilters(Object.fromEntries(params))).toEqual(f);
+});
+
+it.each(["constructor", "__proto__", "inconnu"])("ignore un rayon invalide %s", rayon => {
+  expect(libraryHref(parseLibraryFilters({ rayon }))).toBe("/");
+});
+
+it("retrouve les titres sans accents avec apostrophe droite et ligature", () => {
+  const games = [{
+    name: "L’île au cœur", minPlayers: 1, maxPlayers: 3, durationMin: 15,
+    durationMax: 30, complexity: 1, parentGame: null, personalNote: null, types: [],
+  }];
+  expect(applyLibraryFilters(games, parseLibraryFilters({ q: "L'ILE au coeur" }))).toEqual(games);
+});

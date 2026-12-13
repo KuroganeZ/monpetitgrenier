@@ -1,15 +1,4 @@
-// La fiche étiquetée d'un jeu : chaque fait sur sa ligne, son nom à
-// gauche, sa valeur en toutes lettres à droite (« 2 à 4 · idéal à 4 »,
-// « 1 h à 1 h 30 », « Expert · 3,8 sur 5 »).
-//
-// Avant, quatre cases de chiffres (« 2–4 », « 60–90 min », des points
-// pour la complexité) qu'il fallait déchiffrer. La fiche se lit comme une
-// notice. Sur papier clair dans les deux thèmes, comme les cartes de jeu.
-//
-// Reste hors onglets : « on est 5, ça rentre ? » se pose PENDANT qu'on lit
-// les règles. Enfermer ces lignes dans un onglet forcerait un
-// aller-retour permanent.
-
+// Repères de la fiche. Le rangement reste réservé au propriétaire.
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { bggGameUrl } from "@/lib/bgg-url";
@@ -53,9 +42,9 @@ export function GameStatsBand({ game, showStorage = true }: Props) {
   return (
     <section
       aria-label="En bref"
-      className="animate-fade-up rounded-2xl border border-paper-edge bg-paper px-4 py-1 text-paper-foreground shadow-[0_4px_0_var(--paper-shadow)] [animation-delay:120ms]"
+      className="rounded-2xl border border-paper-edge bg-paper p-4 text-paper-foreground"
     >
-      <dl className="grid sm:grid-cols-2 sm:gap-x-10">
+      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
         <Row label="Joueurs">
           {formatPlayers(game.minPlayers, game.maxPlayers).replace("–", " à ")}
           {idealAt ? (
@@ -87,7 +76,7 @@ export function GameStatsBand({ game, showStorage = true }: Props) {
               rel="noopener noreferrer"
               // Du texte en ligne, pas une boîte flex : « 8,1 sur 10 · Voir
               // la fiche » doit se lire d'un bloc, pas en quatre morceaux.
-              className="whitespace-nowrap text-paper-accent underline decoration-paper-accent/40 underline-offset-4 hover:decoration-paper-accent"
+              className="text-paper-accent underline decoration-paper-accent/40 underline-offset-4 hover:decoration-paper-accent"
             >
               {game.bggRating != null
                 ? `${formatBggRating(game.bggRating)} sur 10 · `
@@ -103,10 +92,10 @@ export function GameStatsBand({ game, showStorage = true }: Props) {
             <Aside> sur 10</Aside>
           </Row>
         ) : null}
-        {game.setupMinutes != null ? (
+        {!showStorage && game.setupMinutes != null ? (
           <Row label="Installation">Environ {game.setupMinutes} min</Row>
         ) : null}
-        {game.explainMinutes != null ? (
+        {!showStorage && game.explainMinutes != null ? (
           <Row label="Explication">Environ {game.explainMinutes} min</Row>
         ) : null}
         {showStorage && game.storageLocation ? (
@@ -136,11 +125,11 @@ function Row({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 border-b border-paper-tint py-3 last:border-b-0">
+    <div className="min-w-0 border-l-2 border-paper-edge pl-3 [overflow-wrap:anywhere]">
       <dt className="text-[11px] font-bold tracking-wider text-paper-muted uppercase">
         {label}
       </dt>
-      <dd className="text-right text-[15px] leading-snug font-semibold tabular-nums">
+      <dd className="mt-1 text-[15px] leading-snug font-semibold tabular-nums">
         {children}
       </dd>
     </div>

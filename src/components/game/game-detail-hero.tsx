@@ -1,16 +1,5 @@
-// Hero de la fiche jeu : la boîte en grand dans son cadre de papier, le
-// nom en capitales géantes, puis statuts, ligne mémoire, actions
-// principales et badges de rebond. Tout est aligné à gauche, comme une
-// affiche ; l'ancien fond flouté et le texte centré ont disparu.
-//
-// Reste TOUJOURS visible, quel que soit l'onglet actif : c'est la réponse
-// à « je suis sur quel jeu ? ». Changer d'onglet sans repère d'identité
-// désoriente, surtout sur mobile.
-//
-// `actionsSlot` reçoit le menu « ⋯ » plutôt que les Server Actions elles-
-// mêmes : ce composant sera réutilisé par la fiche invité, qui n'a aucune
-// action. Un slot vide vaut mieux qu'un drapeau readOnly à propager.
-
+// Une identité commune aux trois onglets. Les actions de gestion et les
+// liens vers le reste de la collection restent réservés au propriétaire.
 import Link from "next/link";
 import {
   Clock,
@@ -82,14 +71,14 @@ export function GameDetailHero({
     // Arrivée sur la fiche : la boîte se pose (animate-cover-in), puis
     // l'identité monte juste après. Le reste de la fiche suit en cascade
     // (cf. GameDetailView).
-    <section className="relative">
+    <section className="relative rounded-3xl border bg-card p-4 shadow-sm sm:p-7">
       {actionsSlot}
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:gap-8">
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-8">
         {/* La boîte entière, carrée, sans rogner une boîte en largeur,
             dans le même cadre de papier que les cartes de la ludothèque.
             Elle laisse à sa droite la place du menu « ⋯ ». */}
-        <CoverArrival gameId={game.id} className="relative w-64 max-w-[calc(100%-3.5rem)] shrink-0 sm:w-72">
-          <div className="rounded-2xl border border-paper-edge bg-paper p-2 shadow-[0_4px_0_var(--paper-shadow)]">
+        <CoverArrival gameId={game.id} className="relative w-44 max-w-[calc(100%-3.5rem)] shrink-0 self-center sm:w-[34%] sm:max-w-72">
+          <div className="rounded-2xl bg-[#123d35] bg-[radial-gradient(ellipse_at_top_right,#367560,transparent_72%)] p-3 shadow-lg sm:p-5">
             <div className="relative aspect-square overflow-hidden rounded-xl bg-paper-tint">
               <PlayedStamp gameId={game.id} gameName={game.name} totalPlayed={totalPlayed} />
               {/* Arrivée en vol depuis la ludothèque (CoverFlight). */}
@@ -118,9 +107,9 @@ export function GameDetailHero({
           ) : null}
         </CoverArrival>
         {/* Identité */}
-        <div className="animate-arrive min-w-0 flex-1 space-y-3 [animation-delay:180ms]">
+        <div className="animate-arrive min-w-0 flex-1 space-y-3 [animation-delay:100ms] sm:pr-9">
           <div className="space-y-1.5">
-            <h1 className="text-display">{game.name}</h1>
+            <h1 className="font-serif text-3xl leading-[1.07] font-bold tracking-tight text-balance [overflow-wrap:anywhere] sm:text-4xl lg:text-5xl">{game.name}</h1>
             {game.publisher || game.designer ? (
               <p className="text-sm text-muted-foreground">
                 {game.designer ? <>de {game.designer}</> : null}
@@ -219,7 +208,11 @@ export function GameDetailHero({
               disent « Autres jeux… » : sans ça, elles semblaient répéter
               la bande de chiffres juste en dessous. La fiche devient
               un point de départ, pas un cul-de-sac. */}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+          <details className="text-sm" open={!showLibraryLinks}>
+            <summary className="w-fit cursor-pointer py-2 font-semibold underline-offset-4 hover:underline">
+              Thèmes et mécaniques{game.types.length ? ` · ${game.types.length}` : ""}
+            </summary>
+            <div className="animate-fade-up flex flex-wrap items-center gap-2 pt-1">
             {game.types.map((t) =>
               showLibraryLinks ? (
                 <Link
@@ -269,7 +262,8 @@ export function GameDetailHero({
                 Saisie manuelle
               </Badge>
             ) : null}
-          </div>
+            </div>
+          </details>
         </div>
       </div>
     </section>

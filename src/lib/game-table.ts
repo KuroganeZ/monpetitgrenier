@@ -13,7 +13,10 @@ export type TableGame = {
   unplayed: boolean;
 };
 
-export function tableTime(g: TableGame, known: boolean) {
+export function tableTime(
+  g: Pick<TableGame, "durationMin" | "durationMax" | "setupMinutes" | "explainMinutes">,
+  known: boolean,
+) {
   const explain = known ? 0 : g.explainMinutes;
   const minutes = (g.durationMax ?? g.durationMin ?? 0) +
     (g.setupMinutes ?? 0) + (explain ?? 0);

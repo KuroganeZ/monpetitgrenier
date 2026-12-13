@@ -161,9 +161,9 @@ export function GameCover({
       <div
         data-select-box
         className={cn(
-          "flex h-full flex-col gap-2.5 rounded-2xl border border-paper-edge bg-paper p-2.5 pb-3 text-paper-foreground",
-          "shadow-[0_4px_14px_var(--paper-shadow)] transition-[translate,box-shadow] duration-200 ease-glide",
-          "md:motion-safe:group-hover:-translate-y-1 md:group-hover:shadow-[0_9px_20px_var(--paper-shadow)]",
+          "flex h-full flex-col gap-2.5 rounded-2xl border border-paper-edge bg-paper p-2 pb-3 sm:p-3.5 text-paper-foreground",
+          "shadow-[0_5px_16px_#1d23400b] transition-[translate,box-shadow] duration-200 ease-glide",
+          "md:motion-safe:group-hover:-translate-y-1 md:group-hover:shadow-[0_10px_24px_#1d234020]",
           "motion-safe:group-active:translate-y-[3px] group-active:shadow-none",
         )}
       >
@@ -251,7 +251,7 @@ export function GameCover({
             lettres. Le niveau et le nombre de parties ferment la carte,
             alignés d'une carte à l'autre (mt-auto). */}
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 px-1">
-          <p className="line-clamp-2 font-heading text-[17px] leading-[1.1] font-extrabold normal-case text-balance">
+          <p className="line-clamp-2 text-base leading-tight font-bold tracking-tight text-balance [overflow-wrap:anywhere] sm:text-lg">
             {game.name}
           </p>
           <ul className="space-y-0.5 text-xs leading-4 font-medium">
@@ -276,7 +276,7 @@ export function GameCover({
           {level || playCount > 0 ? (
             <p className="mt-auto flex items-center justify-between gap-1 pt-0.5 text-[11px] leading-4 font-bold">
               {level ? (
-                <span className="rounded-md bg-paper-tint px-1.5 py-0.5">
+                <span className="rounded-full bg-[#edeafa] px-2 py-1 text-[#403470]">
                   {level}
                 </span>
               ) : (
@@ -286,7 +286,7 @@ export function GameCover({
                 <span
                   // En moutarde : ce jeu est déjà sorti. Cerné d'encre
                   // comme les autres autocollants.
-                  className="shrink-0 rounded-sm border border-ink bg-mustard-300 px-1 text-ink tabular-nums"
+                  className="shrink-0 rounded-full bg-[#123d35] px-2 py-1 text-white tabular-nums"
                   aria-label={`${playCount} partie${playCount > 1 ? "s" : ""}`}
                 >
                   ×{playCount}

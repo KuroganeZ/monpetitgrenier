@@ -35,6 +35,7 @@ import { RuleVideosManager } from "@/components/game/rule-videos";
 import { getOpenReturnNote } from "@/server/loans";
 import { ReturnNote } from "@/components/game/return-note";
 import { formatFullDate } from "@/lib/format-date";
+import { libraryHref, parseLibraryFilters } from "@/lib/library-filters";
 import { parseGameTab } from "@/lib/game-detail-tabs";
 import { RulesBot } from "@/components/game/rules-bot";
 import { getBotUsage, isRulesBotConfigured } from "@/server/rules-bot";
@@ -78,6 +79,10 @@ export default async function LibraryGameDetailPage({
 }: Props) {
   const { id } = await params;
   const sp = await searchParams;
+  // Reconstruire uniquement les paramètres de collection reconnus.
+  const backHref = typeof sp.retour === "string"
+    ? libraryHref(parseLibraryFilters(Object.fromEntries(new URLSearchParams(sp.retour))))
+    : "/";
   const activeTab = parseGameTab(sp.onglet);
   const pathname = `/library/${id}`;
   const game = await getGameById(id);
@@ -155,7 +160,7 @@ export default async function LibraryGameDetailPage({
         plays={plays}
         logPlayAction={logPlayAction}
         deletePlayAction={deletePlayAction}
-        backHref="/"
+        backHref={backHref}
         backLabel="Retour à la ludothèque"
         deleteAction={deleteGameAction}
         redirectAfterDelete="/"

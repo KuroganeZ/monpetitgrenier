@@ -1226,7 +1226,6 @@ html [data-sonner-toaster][data-sonner-theme="dark"] {
     --accent-foreground: #fff9ed;
     --muted: #244b42;
     --border: #386257;
-    --paper-accent: #ffcd83;
   }
 }
 .mpg-owner h1:is(.font-serif, .text-title) {

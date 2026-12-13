@@ -37,7 +37,7 @@ export function BottomNav() {
   const active = currentSection(usePathname(), true);
   return (
     <nav aria-label="Navigation principale"
-      className="fixed inset-x-0 bottom-0 z-50 border-t bg-card px-1 pt-1 pb-[calc(.25rem+env(safe-area-inset-bottom))] shadow-[0_-5px_24px_#123d3510] md:hidden">
+      className="mpg-dock fixed inset-x-0 bottom-0 z-50 border-t bg-card px-1 pt-1 pb-[calc(.25rem+env(safe-area-inset-bottom))] shadow-[0_-5px_24px_#123d3510] md:hidden">
       <div className="grid grid-cols-5 gap-1">
         {sections.map(item => {
           if (!("mobile" in item)) return null;
@@ -46,7 +46,7 @@ export function BottomNav() {
           const add = item.href === "/parties/nouvelle";
           return (
             <Link key={item.href} href={item.href} aria-current={selected ? "page" : undefined}
-              className={cn("flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-xs font-semibold motion-safe:transition-colors motion-safe:active:scale-95",
+              className={cn("flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-xs font-semibold touch-manipulation motion-safe:transition-[color,background-color,scale] motion-safe:active:scale-95",
                 selected ? "bg-[#123d35] text-[#fff9ed] dark:bg-[#ffcd83] dark:text-[#123d35]" :
                 add ? "bg-[#ffcd83] text-[#123d35]" : "text-muted-foreground hover:bg-muted")}>
               <Icon aria-hidden className="size-5" strokeWidth={selected || add ? 2.5 : 2} />

@@ -1,3 +1,4 @@
+import { MobileActions } from "@/components/nav/mobile-actions";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -44,18 +45,21 @@ export default async function OwnerLayout({
           <Link
             href="/"
             aria-label="Mon Petit Grenier — accueil"
-            className="inline-flex shrink-0 items-center gap-2 font-serif text-xl leading-none font-bold tracking-tight text-primary"
+            className="inline-flex min-w-0 items-center gap-2 font-serif text-lg min-[390px]:text-xl leading-none font-bold tracking-tight text-primary"
           >
             {/* Griotte tient l'enseigne. */}
             <Mascot mood="joie" size={34} className="-my-2" />
             {/* Texte masqué seulement entre md et lg (voir en-tête). */}
-            <span className="md:max-lg:sr-only">Mon Petit Grenier</span>
+            <span className="max-[350px]:sr-only md:max-lg:sr-only">Mon Petit Grenier</span>
           </Link>
 
           <DesktopNav />
-          <Link href="/history" aria-label="Journal · Historique" className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-semibold hover:bg-muted md:hidden">
-            <History className="size-5" aria-hidden />Journal
-          </Link>
+          <div className="flex shrink-0 items-center gap-1 md:hidden">
+            <Link href="/history" aria-label="Journal · Historique" className="inline-flex size-11 items-center justify-center gap-1 rounded-xl text-sm font-semibold hover:bg-muted min-[410px]:w-auto min-[410px]:px-2">
+              <History className="size-5" aria-hidden /><span className="max-[410px]:sr-only">Journal</span>
+            </Link>
+            <MobileActions />
+          </div>
           <div className="hidden md:block">
             <form action={logoutAction}>
               <Button

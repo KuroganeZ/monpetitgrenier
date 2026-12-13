@@ -1249,3 +1249,37 @@ html [data-sonner-toaster][data-sonner-theme="dark"] {
     animation: mpg-page-enter 170ms ease-out;
   }
 }
+
+html:has(.mpg-actions[open]) {
+  overflow: hidden;
+}
+
+@media (width < 48rem) {
+  .mpg-owner #contenu :is(input, textarea, select, button, a) {
+    scroll-margin-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes mpg-sheet-in {
+    from { opacity: 0; transform: translateY(24px); }
+  }
+  @keyframes mpg-nod {
+    0% { transform: rotate(-9deg) scale(.93); }
+    60% { transform: rotate(4deg); }
+    100% { transform: none; }
+  }
+  .mpg-actions[open] {
+    animation: mpg-sheet-in 210ms cubic-bezier(.2,.8,.2,1);
+  }
+  .mpg-actions[open]::backdrop {
+    animation: mpg-page-enter 170ms ease-out;
+  }
+  .mpg-actions[open] .mpg-greeting {
+    animation: mpg-nod 320ms 90ms ease-out backwards;
+    transform-origin: bottom center;
+  }
+  .mpg-dock [aria-current="page"] svg {
+    animation: mpg-nod 230ms ease-out;
+  }
+}

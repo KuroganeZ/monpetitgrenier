@@ -126,8 +126,8 @@ export function NightForm({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-        <aside aria-label="Aperçu de l’invitation" className="animate-fade-up space-y-2 rounded-3xl bg-[#302b44] p-5 text-[#fff7e6] [overflow-wrap:anywhere]">
-          <p className="text-xs font-bold tracking-widest text-[#ffcd83] uppercase">Aperçu de l’invitation</p>
+        <aside aria-label="Aperçu de l’invitation" className="animate-fade-up space-y-2 rounded-3xl bg-[#672219] p-5 text-[#fff7e6] [overflow-wrap:anywhere]">
+          <p className="text-xs font-bold tracking-widest text-cream uppercase">Aperçu de l’invitation</p>
           <p className="font-serif text-2xl leading-tight font-bold">{title?.trim() || "Ta prochaine soirée"}</p>
           <p>{fields.length > 1 ? `Sondage · ${fields.length} dates proposées`
             : date && Number.isFinite(date.getTime()) ? date.toLocaleString("fr-FR", {

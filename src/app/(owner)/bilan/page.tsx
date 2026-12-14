@@ -103,19 +103,19 @@ export default async function BilanPage() {
       </header>
 
       {months.length > 0 && (
-        <section className="rounded-3xl bg-[#123d35] p-5 text-[#fff9ed]">
+        <section className="rounded-3xl bg-cherry p-5 text-[#fff9ed]">
           <h2 className="font-serif text-3xl">Le rythme des parties</h2>
           <p className="mt-1 text-sm">Jusqu’à six derniers mois joués, jeux hors collection inclus.</p>
           <ol className="my-5 space-y-3">
             {months.map(m => <li key={m.key} className="flex items-center gap-3 text-sm">
               <span className="w-32 shrink-0">{m.label}</span>
               <div className="h-2 flex-1 rounded-full bg-white/15">
-                <div className="h-full rounded-full bg-[#ffcd83] motion-safe:animate-in motion-safe:fade-in" style={{ width: m.plays.length / peak * 100 + "%" }} />
+                <div className="h-full rounded-full bg-griotte motion-safe:animate-in motion-safe:fade-in" style={{ width: m.plays.length / peak * 100 + "%" }} />
               </div>
               <b>{m.plays.length}</b>
             </li>)}
           </ol>
-          <Link className="inline-flex items-center gap-2 font-semibold text-[#ffcd83]" href="/history">Voir le journal <ArrowRight className="size-4" /></Link>
+          <Link className="inline-flex items-center gap-2 font-semibold text-cream" href="/history">Voir le journal <ArrowRight className="size-4" /></Link>
         </section>
       )}
 

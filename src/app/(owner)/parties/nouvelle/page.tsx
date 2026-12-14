@@ -81,16 +81,16 @@ export default async function NewPlayPage({ searchParams }: Props) {
     return (
       <div className="space-y-5 py-4">
         <Link href="/parties/nouvelle" className="inline-flex min-h-11 items-center gap-2"><ArrowLeft />Nouvelle partie</Link>
-        <form action="/parties/nouvelle" method="get" className="space-y-4 rounded-3xl bg-[#123d35] p-5 text-[#fff9ed] motion-safe:animate-in motion-safe:fade-in">
+        <form action="/parties/nouvelle" method="get" className="space-y-4 rounded-3xl bg-cherry p-5 text-[#fff9ed] motion-safe:animate-in motion-safe:fade-in">
           <input type="hidden" name="hors" value="1" />
           <h1 className="font-serif text-3xl">Jeu hors collection</h1>
           <p>Chez des amis, au club ou en festival, garde la partie dans ton journal sans ajouter la boîte à ta ludothèque.</p>
           <label className="block">Nom du jeu
             <input name="titre" required pattern=".*\S.*" maxLength={150} list="journal-titres" placeholder="Ex. Eclipse"
-              className="mt-2 block h-12 w-full rounded-xl bg-[#fff9ed] px-3 text-[#123d35]" />
+              className="mt-2 block h-12 w-full rounded-xl bg-[#fff9ed] px-3 text-ink" />
           </label>
           <datalist id="journal-titres">{titles.map(t => <option key={t.id} value={t.name} />)}</datalist>
-          <button type="submit" className="min-h-11 rounded-xl bg-[#ffcd83] px-5 font-semibold text-[#123d35]">Continuer</button>
+          <button type="submit" className="min-h-11 rounded-xl bg-griotte px-5 font-semibold text-ink">Continuer</button>
         </form>
         {titles.length > 0 && <section>
           <h2 className="mb-3 font-heading text-xl font-bold">Déjà joués hors collection</h2>
@@ -160,8 +160,8 @@ export default async function NewPlayPage({ searchParams }: Props) {
   ]);
 
   const outsideLink = (
-    <Link href="/parties/nouvelle?hors=1" className="flex items-center gap-3 rounded-2xl bg-[#123d35] p-4 text-[#fff9ed] motion-safe:transition-transform motion-safe:active:scale-[.99]">
-      <Dices className="size-6 shrink-0 text-[#ffcd83]" aria-hidden />
+    <Link href="/parties/nouvelle?hors=1" className="flex items-center gap-3 rounded-2xl bg-cherry p-4 text-[#fff9ed] motion-safe:transition-transform motion-safe:active:scale-[.99]">
+      <Dices className="size-6 shrink-0 text-cream" aria-hidden />
       <span><strong>Jeu hors collection</strong><span className="block text-sm">Note une partie chez des amis sans ajouter le jeu.</span></span>
     </Link>
   );

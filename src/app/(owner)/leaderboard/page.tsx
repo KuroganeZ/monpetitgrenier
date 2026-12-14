@@ -177,17 +177,17 @@ export default async function LeaderboardPage({ searchParams }: Props) {
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-[#123d35] p-5 text-[#fff9ed]">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-cherry p-5 text-[#fff9ed]">
         <div>
           <h1 className="flex items-center gap-2 font-serif text-3xl">
-            <Trophy className="size-7 text-[#ffcd83]" />
+            <Trophy className="size-7 text-cream" />
             Classements
           </h1>
           <p className="mt-1 text-white/85">
             Tes jeux phares et les piliers de tes soirées.
           </p>
         </div>
-        <Link href="/amis" className="font-semibold text-[#ffcd83]">Mes amis →</Link>
+        <Link href="/amis" className="font-semibold text-cream">Mes amis →</Link>
       </div>
 
       {/* Toggle période */}
@@ -205,7 +205,7 @@ export default async function LeaderboardPage({ searchParams }: Props) {
               href={href}
               className={`rounded-xl px-3 py-3 text-sm font-medium transition ${
                 isActive
-                  ? "bg-[#ffcd83] text-[#123d35] shadow-sm"
+                  ? "bg-griotte text-ink shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -228,7 +228,7 @@ export default async function LeaderboardPage({ searchParams }: Props) {
             <option value="">Tous les jeux</option>
             {games.map(g => <option key={g.id} value={g.id}>{g.name}{g.outside && " · Hors collection"}</option>)}
           </select>
-          <button className="rounded-xl bg-[#123d35] px-4 font-medium text-[#fff9ed]">Filtrer</button>
+          <button className="rounded-xl bg-cherry px-4 font-medium text-[#fff9ed]">Filtrer</button>
         </form>
         <p className="text-sm text-muted-foreground">Par nombre de victoires, puis par taux de réussite. Une victoire partagée compte pour chaque gagnant.</p>
         {topWinners.length === 0 ? (

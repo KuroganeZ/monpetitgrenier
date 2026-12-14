@@ -16,9 +16,9 @@ export function GameSessionTime({ timing }: { timing: Timing }) {
 
   return (
     <section aria-label="Temps à prévoir"
-      className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-[#123d35] px-5 py-4 text-[#fff9ed] sm:px-7">
+      className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-cherry px-5 py-4 text-[#fff9ed] sm:px-7">
       <div aria-live="polite">
-        <p className="text-xs font-bold tracking-widest text-[#ffcd83] uppercase">Temps à prévoir</p>
+        <p className="text-xs font-bold tracking-widest text-cream uppercase">Temps à prévoir</p>
         <p key={String(known)} className="animate-fade-up mt-1 font-serif text-2xl font-bold tabular-nums">
           {complete ? `${minutes} min au total` : "Durée à vérifier"}
         </p>
@@ -31,7 +31,7 @@ export function GameSessionTime({ timing }: { timing: Timing }) {
         </p>
       </div>
       <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-white/40 px-3 text-sm font-semibold">
-        <input type="checkbox" className="size-4 accent-[#ffcd83]" checked={known}
+        <input type="checkbox" className="size-4 accent-[#ff937a]" checked={known}
           onChange={event => setKnown(event.target.checked)} />
         Règles connues
       </label>

@@ -41,27 +41,27 @@ export default async function HistoryPage({ searchParams }: Props) {
 
   return (
     <div className="space-y-5 py-5">
-      <header className="space-y-5 rounded-3xl bg-[#123d35] p-5 text-[#fff9ed] sm:p-7">
+      <header className="space-y-5 rounded-3xl bg-cherry p-5 text-[#fff9ed] sm:p-7">
         <div className="flex items-center justify-between gap-2 text-sm">
-          <span className="font-bold tracking-wider text-[#ffcd83] uppercase">Historique</span>
+          <span className="font-bold tracking-wider text-cream uppercase">Historique</span>
           <Link href="/bilan" className="inline-flex items-center gap-1">Mon bilan <ArrowRight className="size-4" /></Link>
         </div>
         <h1 className="font-serif text-4xl wrap-anywhere">{jeu && plays.length ? plays[0].gameName : "Le journal"}</h1>
         <dl className="grid grid-cols-3 gap-3">
           {[[stats.total, stats.total === 1 ? "partie" : "parties"], [stats.games, stats.games === 1 ? "jeu" : "jeux"], [stats.outside, "hors collection"]].map(([value,label]) =>
             <div key={label} className="flex flex-col-reverse border-t border-white/25 pt-2">
-              <dt className="text-sm">{label}</dt><dd className="font-serif text-3xl text-[#ffcd83]">{value}</dd>
+              <dt className="text-sm">{label}</dt><dd className="font-serif text-3xl text-cream">{value}</dd>
             </div>)}
         </dl>
         <div className="flex flex-wrap gap-2">
-          <Link href="/parties/nouvelle" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#ffcd83] px-4 font-semibold text-[#123d35]"><Plus className="size-4" />Enregistrer une partie</Link>
+          <Link href="/parties/nouvelle" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-griotte px-4 font-semibold text-ink"><Plus className="size-4" />Enregistrer une partie</Link>
           <Link href="/parties/nouvelle?hors=1" className="inline-flex min-h-11 items-center rounded-xl border border-white/40 px-4">Jeu hors collection</Link>
         </div>
       </header>
       <nav aria-label="Filtrer les parties" className="flex flex-wrap gap-2">
         {filters.map(([id,label]) => <Link key={id} href={id ? "/history?filtre=" + id : "/history"}
           aria-current={!jeu && scope === id ? "page" : undefined}
-          className="rounded-full border bg-card px-3 py-3 text-sm transition-colors aria-[current=page]:bg-[#ffcd83] aria-[current=page]:text-[#123d35]">{label}</Link>)}
+          className="rounded-full border bg-card px-3 py-3 text-sm transition-colors aria-[current=page]:bg-griotte aria-[current=page]:text-ink">{label}</Link>)}
       </nav>
       {!jeu && top.length > 0 && <details className="rounded-2xl border bg-card p-4">
         <summary className="cursor-pointer font-semibold">Top jeux joués · {top[0][1].name} en tête</summary>
@@ -87,7 +87,7 @@ export default async function HistoryPage({ searchParams }: Props) {
                 
               </div>
               {p.scores.length ? <ul className="mt-3 flex flex-wrap gap-2">{p.scores.map(s =>
-                <li key={s.player.name} className={s.won ? "inline-flex items-center gap-1 rounded-lg bg-[#ffcd83] px-2 py-1 text-sm text-[#123d35]" : "rounded-lg bg-muted px-2 py-1 text-sm"}>
+                <li key={s.player.name} className={s.won ? "inline-flex items-center gap-1 rounded-lg bg-griotte px-2 py-1 text-sm text-ink" : "rounded-lg bg-muted px-2 py-1 text-sm"}>
                   {s.won && <Trophy aria-label="Victoire" className="size-4" />}{s.player.name}{s.score !== null && ` · ${s.score}`}
                 </li>)}</ul> : p.playersCount ? <p className="mt-2 text-sm">{p.playersCount} à table</p> : null}
               {p.durationSeconds !== null && <p className="mt-3 text-sm text-muted-foreground tabular-nums">

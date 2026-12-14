@@ -78,7 +78,7 @@ export function GameDetailHero({
             dans le même cadre de papier que les cartes de la ludothèque.
             Elle laisse à sa droite la place du menu « ⋯ ». */}
         <CoverArrival gameId={game.id} className="relative w-44 max-w-[calc(100%-3.5rem)] shrink-0 self-center sm:w-[34%] sm:max-w-72">
-          <div className="rounded-2xl bg-[#123d35] bg-[radial-gradient(ellipse_at_top_right,#367560,transparent_72%)] p-3 shadow-lg sm:p-5">
+          <div className="rounded-2xl bg-cherry bg-[radial-gradient(ellipse_at_top_right,#752217,transparent_72%)] p-3 shadow-lg sm:p-5">
             <div className="relative aspect-square overflow-hidden rounded-xl bg-paper-tint">
               <PlayedStamp gameId={game.id} gameName={game.name} totalPlayed={totalPlayed} />
               {/* Arrivée en vol depuis la ludothèque (CoverFlight). */}

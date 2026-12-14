@@ -82,7 +82,7 @@ type Props = {
   badge?: string | null;
   /**
    * Cache le jeton de note : dans le tri par note, chaque section
-   * (« Les reliques sacrées »…) porte déjà la note de ses jeux.
+   * (« Mes coups de cœur »…) porte déjà la note de ses jeux.
    */
   hideRating?: boolean;
   /** Adresse de la fiche : par défaut celle du propriétaire. */
@@ -286,7 +286,7 @@ export function GameCover({
                 <span
                   // En moutarde : ce jeu est déjà sorti. Cerné d'encre
                   // comme les autres autocollants.
-                  className="shrink-0 rounded-full bg-[#123d35] px-2 py-1 text-white tabular-nums"
+                  className="shrink-0 rounded-full bg-cherry px-2 py-1 text-white tabular-nums"
                   aria-label={`${playCount} partie${playCount > 1 ? "s" : ""}`}
                 >
                   ×{playCount}

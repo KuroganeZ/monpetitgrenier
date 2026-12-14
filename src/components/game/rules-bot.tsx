@@ -211,7 +211,7 @@ export function RulesBot({
         <div className="space-y-3 rounded-3xl border border-paper-edge bg-card p-4 shadow-paper sm:p-5">
           {turns.length === 0 ? (
             <div className="space-y-2">
-              <div className="flex items-center gap-3 rounded-2xl bg-[#123d35] p-3 text-[#fff9ed] motion-safe:animate-in motion-safe:fade-in">
+              <div className="flex items-center gap-3 rounded-2xl bg-cherry p-3 text-[#fff9ed] motion-safe:animate-in motion-safe:fade-in">
                 <TapMascot moods={["dandy", "cool", "joie", "magicienne", "zen", "surprise"]} size={64} />
                 <p className="min-w-0 flex-1 text-sm leading-relaxed">
                   {hasRulebook && hasGuide

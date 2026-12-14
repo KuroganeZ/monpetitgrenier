@@ -93,7 +93,7 @@ export default async function FriendPage({ params, searchParams }: Props) {
         Mes amis
       </Link>
 
-      <header className="flex items-center gap-4 rounded-3xl bg-[#123d35] p-5 text-[#fff9ed]">
+      <header className="flex items-center gap-4 rounded-3xl bg-cherry p-5 text-[#fff9ed]">
         <PlayerAvatar name={player.name} size={88} decorative={false} />
         <div className="min-w-0 space-y-1">
           <h1 className="wrap-anywhere font-serif text-3xl">
@@ -111,7 +111,7 @@ export default async function FriendPage({ params, searchParams }: Props) {
               Sort souvent{" "}
               <Link
                 href={`/library/${player.favoriteGame.id}`}
-                className="font-medium text-[#ffcd83] underline-offset-4 hover:underline"
+                className="font-medium text-cream underline-offset-4 hover:underline"
               >
                 {player.favoriteGame.name}
               </Link>{" "}

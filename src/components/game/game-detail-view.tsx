@@ -176,7 +176,7 @@ export function GameDetailView({
           <>
           {activeTab !== "regles" && (
             <Link href={href("regles") + "#contenu-fiche"}
-              className="inline-flex min-h-11 items-center rounded-xl bg-[#123d35] px-4 text-sm font-semibold text-white motion-safe:transition-transform motion-safe:hover:-translate-y-0.5">
+              className="inline-flex min-h-11 items-center rounded-xl bg-cherry px-4 text-sm font-semibold text-white motion-safe:transition-transform motion-safe:hover:-translate-y-0.5">
               Préparer la partie
             </Link>
           )}

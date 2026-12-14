@@ -406,12 +406,12 @@ export default async function LudothequePage({ searchParams }: Props) {
                     })}
                     className={cn(
                       "flex min-h-12 items-center justify-between gap-1 rounded-xl border px-3 py-2 text-sm font-semibold motion-safe:transition motion-safe:hover:-translate-y-0.5",
-                      active ? "border-transparent bg-[#123d35] text-white" : "bg-card hover:border-foreground/40",
+                      active ? "border-transparent bg-cherry text-white" : "bg-card hover:border-foreground/40",
                     )}
                   >
                     <span>{SHELVES[key]}</span>
                     <span className={cn("rounded-md px-1.5 py-0.5 text-xs tabular-nums",
-                      active ? "bg-[#ffcd83] text-[#173c34]" : "bg-muted text-foreground")}>{count}</span>
+                      active ? "bg-griotte text-ink" : "bg-muted text-foreground")}>{count}</span>
                   </Link>
                 );
               })}
@@ -774,23 +774,18 @@ export default async function LudothequePage({ searchParams }: Props) {
                           {/* Intertitre collé en haut de l'écran pendant qu'on
                               parcourt sa section (sous l'encoche en mode app).
                               Le toucher replie ou déplie la section. */}
-                          {/* Les groupes notés portent un bandeau moutarde
-                              clair : la moutarde, c'est la note (les
-                              étoiles). « En attente du verdict » reste sur
-                              le fond de la page. */}
                           <h3
+                            data-tier={group.tier}
                             className={cn(
-                              "sticky top-[calc(env(safe-area-inset-top)+4rem)] z-10 -mx-4 font-heading text-lg font-extrabold",
-                              group.tier != null
-                                ? "bg-mustard-100 dark:bg-mustard-300/15"
-                                : "bg-ground/95",
+                              "sticky top-[calc(env(safe-area-inset-top)+4rem)] z-10 font-heading text-lg font-extrabold",
+                              filters.sort === "note" ? "rating-band rounded-2xl" : "-mx-4 bg-ground/95",
                             )}
                           >
                             <FoldToggle
                               groupKey={group.key}
                               className="flex min-h-10 w-full items-baseline gap-2 px-4 py-1.5"
                             >
-                              {group.tier != null ? (
+                              {filters.sort === "note" ? (
                                 <RatingTierLabel
                                   tier={group.tier}
                                   label={group.label}
@@ -823,7 +818,6 @@ export default async function LudothequePage({ searchParams }: Props) {
                                   // plus rien. Il reste au rayon « À
                                   // ressortir ».
                                   quietNeverPlayed
-                                  hideRating={group.tier != null}
                                 />
                               ))}
                             </AnimatedList>

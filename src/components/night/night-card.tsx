@@ -43,7 +43,7 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
       className={cn(
         "group flex min-w-0 overflow-hidden rounded-2xl motion-safe:transition motion-safe:duration-200 motion-safe:hover:-translate-y-0.5 [-webkit-touch-callout:none]",
         isNext
-          ? "bg-[#302b44] text-[#fff7e6] shadow-md md:col-span-2"
+          ? "bg-[#672219] text-[#fff7e6] shadow-md md:col-span-2"
           : "border bg-card shadow-paper hover:shadow-lift motion-safe:active:scale-[0.99]",
         isPast && "bg-card/70 text-muted-foreground shadow-none",
       )}
@@ -52,7 +52,7 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
       <span
         className={cn(
           "flex w-20 shrink-0 flex-col items-center justify-center border-r-2 border-dashed px-2 py-3 text-center leading-none",
-          isNext ? "border-white/30 text-[#ffcd83]" : "border-border",
+          isNext ? "border-white/30 text-cream" : "border-border",
         )}
       >
         <span className="text-xs font-semibold uppercase tracking-wide">
@@ -75,7 +75,7 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
           >
             {night.title}
           </span>
-          {isNext && <span className="mt-1 block text-sm text-[#ffcd83]">
+          {isNext && <span className="mt-1 block text-sm text-cream">
             {night.datePending ? "Consulter le sondage" : night.chosenProposalId ? "Jeu retenu" :
               gamesCount ? "Préparer la table" : "Proposer un premier jeu"} →
           </span>}

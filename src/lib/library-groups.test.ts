@@ -97,9 +97,9 @@ describe("groupLibraryGames", () => {
       NOW,
     );
     expect(labels(out)).toEqual([
-      "Les reliques sacrées:a,b",
-      "Pourquoi pas:d",
-      "En attente du verdict:c",
+      "Mes coups de cœur:a,b",
+      "De bons moments:d",
+      "À noter:c",
     ]);
     // Le palier accompagne le nom, pour la pastille colorée ; pas de
     // palier pour les non notés.

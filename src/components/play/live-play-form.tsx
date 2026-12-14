@@ -619,7 +619,7 @@ export function LivePlayForm({
             }
           }}
           style={{ touchAction: "pan-y" }}
-          className="flex flex-col gap-3 overflow-hidden rounded-3xl bg-[#123d35] p-4 text-[#fff9ed] shadow-box"
+          className="flex flex-col gap-3 overflow-hidden rounded-3xl bg-cherry p-4 text-[#fff9ed] shadow-box"
         >
           <div className="flex items-center gap-3">
             <PlayerAvatar name={named[turn.index].name} size={44} />
@@ -657,7 +657,7 @@ export function LivePlayForm({
               disabled={turn.round === 1 && turn.index === turn.first}
               onClick={() => setTurn(previousTurn(turn, named.length))}>Précédent</button>
             <LiveTime clock={clock} />
-            <button type="button" className="min-h-11 rounded-xl bg-[#ffcd83] px-3 text-sm font-bold text-[#123d35]"
+            <button type="button" className="min-h-11 rounded-xl bg-griotte px-3 text-sm font-bold text-ink"
               onClick={() => setClock(toggleClock(clock, Date.now()))}>
               {clock.since === null ? "Relancer" : "Pause"}
             </button>

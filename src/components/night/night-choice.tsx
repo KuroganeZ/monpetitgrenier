@@ -44,7 +44,7 @@ export function NightChoice({ nightId, current, suggested, options, action }: Pr
       </label>
       <p className="text-sm text-muted-foreground">Le choix apparaît dans l’invitation. Les votes restent ouverts.</p>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="min-h-11 cursor-pointer rounded-xl bg-[#123d35] px-4 text-sm font-semibold text-white disabled:opacity-65 motion-safe:transition motion-safe:active:scale-95"
+        <button type="button" className="min-h-11 cursor-pointer rounded-xl bg-cherry px-4 text-sm font-semibold text-white disabled:opacity-65 motion-safe:transition motion-safe:active:scale-95"
           disabled={pending || !available || current === draft} onClick={() => confirm(draft)}>
           {pending ? "Enregistrement…" : current ? "Remplacer le choix" : "Confirmer le jeu"}
         </button>

@@ -31,20 +31,20 @@ export default async function FriendsPage({ searchParams }: {
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
-      <header className="space-y-4 rounded-3xl bg-[#123d35] p-5 text-[#fff9ed]">
+      <header className="space-y-4 rounded-3xl bg-cherry p-5 text-[#fff9ed]">
         <div className="flex items-center justify-between gap-2">
           <h1 className="font-serif text-3xl">Mes amis</h1>
-          <Link className="text-sm font-bold text-[#ffcd83]" href="/leaderboard">Classements →</Link>
+          <Link className="text-sm font-bold text-cream" href="/leaderboard">Classements →</Link>
         </div>
         <p className="text-sm">Retrouve tes partenaires de jeu et compare vos parties en commun.</p>
         <form action="/amis" method="get" className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-          <input type="search" name="q" defaultValue={query} key={query} aria-label="Rechercher un ami" placeholder="Rechercher un prénom" className="col-span-2 min-w-0 h-11 rounded-xl bg-[#fff9ed] px-3 text-[#123d35]" />
-          <select name="tri" aria-label="Trier les amis" defaultValue={tri} className="h-11 min-w-0 rounded-xl bg-[#fff9ed] px-2 text-[#123d35]">
+          <input type="search" name="q" defaultValue={query} key={query} aria-label="Rechercher un ami" placeholder="Rechercher un prénom" className="col-span-2 min-w-0 h-11 rounded-xl bg-[#fff9ed] px-3 text-ink" />
+          <select name="tri" aria-label="Trier les amis" defaultValue={tri} className="h-11 min-w-0 rounded-xl bg-[#fff9ed] px-2 text-ink">
             <option value="parties">Plus de parties</option>
             <option value="recent">Dernière partie</option>
             <option value="nom">Prénom</option>
           </select>
-          <button className="rounded-xl bg-[#ffcd83] px-4 font-semibold text-[#123d35]">Afficher</button>
+          <button className="rounded-xl bg-griotte px-4 font-semibold text-ink">Afficher</button>
         </form>
       </header>
       {query && <Link href="/amis" className="text-sm underline">Effacer la recherche</Link>}

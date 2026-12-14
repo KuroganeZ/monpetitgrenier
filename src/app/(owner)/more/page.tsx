@@ -56,10 +56,10 @@ export default function MorePage() {
 
   return (
     <div className="flex flex-col gap-6 py-4 lg:py-6">
-      <header className="flex items-center justify-between gap-4 rounded-3xl bg-[#123d35] px-5 py-4 text-[#fff9ed]">
+      <header className="flex items-center justify-between gap-4 rounded-3xl bg-cherry px-5 py-4 text-[#fff9ed]">
         <div>
           <h1 className="font-serif text-4xl">Plus</h1>
-          <Link className="inline-flex min-h-11 items-center gap-1 font-semibold text-[#ffcd83]" href="/parties/nouvelle?hors=1">
+          <Link className="inline-flex min-h-11 items-center gap-1 font-semibold text-cream" href="/parties/nouvelle?hors=1">
             Partie hors collection <ChevronRight className="size-4" aria-hidden />
           </Link>
         </div>

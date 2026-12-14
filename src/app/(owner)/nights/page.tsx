@@ -65,15 +65,15 @@ export default async function NightsPage({ searchParams }: {
             <input key={query} type="search" name="recherche" defaultValue={query} maxLength={100}
               aria-label="Rechercher une soirée" placeholder="Titre, lieu ou prénom…"
               className="min-h-11 min-w-0 flex-1 basis-44 rounded-xl border bg-background px-3" />
-            <button type="submit" className="min-h-11 cursor-pointer rounded-xl bg-[#123d35] px-4 font-semibold text-white">Rechercher</button>
+            <button type="submit" className="min-h-11 cursor-pointer rounded-xl bg-cherry px-4 font-semibold text-white">Rechercher</button>
             {query && <Link href="/nights" className="p-2 text-sm underline">Tout afficher</Link>}
           </form>
           {matches.length === 0 ? <p>Aucune soirée ne correspond à cette recherche.</p>
             : !upcoming.length && !query ? (
-              <Link href="/nights/new" className="animate-fade-up space-y-3 rounded-3xl bg-[#302b44] p-6 text-white">
+              <Link href="/nights/new" className="animate-fade-up space-y-3 rounded-3xl bg-[#672219] p-6 text-white">
                 <h2 className="font-serif text-3xl font-bold">Quand est-ce qu’on rejoue ?</h2>
                 <p>Propose plusieurs dates et laisse tes invités indiquer leurs disponibilités.</p>
-                <span className="inline-block font-semibold text-[#ffcd83]">Organiser une soirée →</span>
+                <span className="inline-block font-semibold text-cream">Organiser une soirée →</span>
               </Link>
             ) : null}
           {upcoming.length > 0 ? (

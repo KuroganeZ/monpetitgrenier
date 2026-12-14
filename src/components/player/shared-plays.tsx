@@ -36,7 +36,7 @@ export function SharedPlays({ player, everyone, selected, gameId }: Props) {
             {partners.map(p => <option key={p.id} value={p.id}>{p.name} ({counts.get(p.id)})</option>)}
           </select>
         </label>
-        <button className="min-h-11 rounded-xl bg-[#ffcd83] px-4 font-semibold text-[#123d35]">Comparer</button>
+        <button className="min-h-11 rounded-xl bg-griotte px-4 font-semibold text-ink">Comparer</button>
       </form>
       <form method="get" action={base + "#ensemble"} className="flex items-center gap-2">
         <input type="hidden" name="avec" value={partner.id} />
@@ -50,9 +50,9 @@ export function SharedPlays({ player, everyone, selected, gameId }: Props) {
         <p className="text-sm text-muted-foreground">{shared.length} partie{shared.length > 1 ? "s" : ""} en commun</p>
         <div className="grid grid-cols-2 gap-3">
           {[player, partner].map((p,i) => (
-            <Link key={p.id} href={`/amis/${p.id}?avec=${i ? player.id : partner.id}#ensemble`} className="rounded-2xl bg-[#123d35] p-3 text-[#fff9ed]">
+            <Link key={p.id} href={`/amis/${p.id}?avec=${i ? player.id : partner.id}#ensemble`} className="rounded-2xl bg-cherry p-3 text-[#fff9ed]">
               <span className="block truncate">{p.name}</span>
-              <strong className="block font-serif text-4xl text-[#ffcd83]">{i ? totals.right : totals.left}</strong>
+              <strong className="block font-serif text-4xl text-cream">{i ? totals.right : totals.left}</strong>
               <span className="text-xs">Victoires sans l’autre</span>
             </Link>
           ))}

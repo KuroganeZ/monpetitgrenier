@@ -371,12 +371,12 @@ export default async function OwnerNightDetailPage({ params }: Props) {
             </RecommendationReveal>
           )}
           {scheduled && (
-            <div className="rounded-2xl bg-[#302b44] p-5 text-[#fff9ed]">
+            <div className="rounded-2xl bg-[#672219] p-5 text-[#fff9ed]">
               <h3 className="text-lg font-bold">{selected ? "Au programme" : "Programme proposé"} · {scheduled.name}</h3>
               {scheduled.loans.length || scheduled.partedAt ? (
                 <p>Cette boîte est indisponible. Vérifie qui peut l’apporter.</p>
               ) : (
-                <ol className="mt-3 space-y-2 border-l-2 border-[#ffcd83] pl-4">
+                <ol className="mt-3 space-y-2 border-l-2 border-[#ff937a] pl-4">
                   <li>{at(0)} · Installation et explication</li>
                   {prep != null && <li>{at(prep)} · Début de partie</li>}
                   <li>{prep != null && scheduled.durationMax != null
@@ -385,7 +385,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
                 </ol>
               )}
               <Link href={`/library/${scheduled.id}?onglet=regles`}
-                className="mt-4 inline-block font-semibold text-[#ffcd83] underline underline-offset-4">
+                className="mt-4 inline-block font-semibold text-cream underline underline-offset-4">
                 Préparer les règles →
               </Link>
             </div>
@@ -507,13 +507,13 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           "relative flex rounded-3xl",
           hasStarted
             ? "border bg-card shadow-paper"
-            : "bg-[#302b44] text-[#fff7e6] shadow-md",
+            : "bg-[#672219] text-[#fff7e6] shadow-md",
         )}
       >
         <div
           className={cn(
             "flex w-20 shrink-0 flex-col items-center justify-center border-r-2 border-dashed px-2 py-4 text-center leading-none sm:w-24",
-            hasStarted ? "border-border" : "border-white/30 text-[#ffcd83]",
+            hasStarted ? "border-border" : "border-white/30 text-cream",
           )}
         >
           <span className="text-xs font-semibold uppercase tracking-wide">
@@ -571,13 +571,13 @@ export default async function OwnerNightDetailPage({ params }: Props) {
         <a href="#prepare" className="flex min-h-12 items-center justify-center rounded-xl border bg-card px-2 text-sm font-semibold">
           {night.nightGames.length} jeu{night.nightGames.length > 1 ? "x" : ""}
         </a>
-        {pollSection ? <a href="#poll" className="flex min-h-12 items-center justify-center rounded-xl bg-[#123d35] px-2 text-sm font-semibold text-white">Voir les dates</a>
-          : hasStarted ? <a href="#recap" className="flex min-h-12 items-center justify-center rounded-xl bg-[#123d35] px-2 text-sm font-semibold text-white">Bilan</a>
-          : <a href="#prepare" className="flex min-h-12 items-center justify-center rounded-xl bg-[#123d35] px-2 text-sm font-semibold text-white">Choisir le jeu</a>}
+        {pollSection ? <a href="#poll" className="flex min-h-12 items-center justify-center rounded-xl bg-cherry px-2 text-sm font-semibold text-white">Voir les dates</a>
+          : hasStarted ? <a href="#recap" className="flex min-h-12 items-center justify-center rounded-xl bg-cherry px-2 text-sm font-semibold text-white">Bilan</a>
+          : <a href="#prepare" className="flex min-h-12 items-center justify-center rounded-xl bg-cherry px-2 text-sm font-semibold text-white">Choisir le jeu</a>}
       </nav>
       {selected && !isOver && (
-        <section key={selected.id} aria-label="Jeu retenu" className="animate-fade-up space-y-2 rounded-2xl bg-[#123d35] p-5 text-white">
-          <p className="text-xs font-bold tracking-widest text-[#ffcd83] uppercase">Jeu retenu · visible par les invités</p>
+        <section key={selected.id} aria-label="Jeu retenu" className="animate-fade-up space-y-2 rounded-2xl bg-cherry p-5 text-white">
+          <p className="text-xs font-bold tracking-widest text-cream uppercase">Jeu retenu · visible par les invités</p>
           <h2 className="font-serif text-3xl font-bold [overflow-wrap:anywhere]">{selected.game.name}</h2>
           {assessment && <p role="status">{assessment.message} {assessment.alternative && `Plan B possible · ${assessment.alternative}`}</p>}
           <div className="flex flex-wrap gap-4 text-sm font-semibold underline underline-offset-4">

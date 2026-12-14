@@ -18,6 +18,10 @@
 }
 
 @theme inline {
+  --color-griotte: var(--griotte, #ee4836);
+  --color-cherry: #87281e;
+  --color-cream: #fff1d8;
+  --color-ink: #170b06;
   --color-background: var(--background);
   --color-ground: var(--ground);
   /* Palette « Affiche » : les aplats des personnages de joueurs, passés à
@@ -1195,46 +1199,68 @@ html [data-sonner-toaster][data-sonner-theme="dark"] {
   --info-text: #c9ddf1;
 }
 
-/* Espace propriétaire. Les écrans d'invitation gardent leur thème. */
+/* Griotte crème */
 .mpg-owner {
-  --primary: #123d35;
-  --primary-foreground: #fff9ed;
-  --ground: #f6f3eb;
-  --foreground: #123d35;
-  --card-foreground: #123d35;
-  --ring: #226354;
-  --field: #798981;
-  --muted-foreground: #4a655e;
-  --accent: #e2eee8;
-  --accent-foreground: #123d35;
-  --muted: #e9eee8;
-  --border: #dce1d9;
-  --paper-accent: #1b594b;
+  --background: #fff8ea;
+  --ground: var(--background);
+  --foreground: #271d19;
+  --card: #fffdf8;
+  --card-foreground: var(--foreground);
+  --primary: #ac3022;
+  --primary-foreground: #fff;
+  --griotte: #ee4836;
+  --ring: var(--primary);
+  --field: #987866;
+  --muted-foreground: #6d5549;
+  --accent: #f6e3b9;
+  --accent-foreground: var(--foreground);
+  --muted: #f5ebdb;
+  --border: #e2d2bd;
+  --paper-accent: #98271b;
+  font-family: var(--font-sans), sans-serif;
 
   @variant dark {
-    --ground: #102925;
-    --card: #16352f;
-    --card-foreground: #fff9ed;
-    --background: #102925;
-    --foreground: #fff9ed;
-    --primary: #ffcd83;
-    --primary-foreground: #123d35;
-    --ring: #ffcd83;
-    --field: #8baea3;
-    --muted-foreground: #c1d6cf;
-    --accent: #244b42;
-    --accent-foreground: #fff9ed;
-    --muted: #244b42;
-    --border: #386257;
+    --background: #231b18;
+    --foreground: #fff1d8;
+    --card: #322521;
+    --primary: #ff937a;
+    --primary-foreground: #231b18;
+    --griotte: #ff937a;
+    --field: #b59587;
+    --muted-foreground: #ddc5b7;
+    --accent: #51332a;
+    --muted: #412e28;
+    --border: #65483d;
   }
 }
-.mpg-owner h1:is(.font-serif, .text-title) {
-  font-family: var(--font-serif, Georgia, serif);
+.mpg-owner :is(h1, .font-heading, .font-serif, .text-title) {
+  font-family: var(--font-archivo), sans-serif;
   font-stretch: normal;
-  font-weight: 500;
-  line-height: 1.1;
+  font-weight: 900;
+  letter-spacing: -.025em;
   text-transform: none;
   overflow-wrap: anywhere;
+}
+.mpg-owner h1 { line-height: 1.1; }
+.rating-band {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.rating-band[data-tier="5"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.rating-band button {
+  align-items: center;
+  min-height: 48px;
+  font-size: clamp(.9375rem, 2vw, 1.125rem);
+}
+.rating-band button > :is(svg, .text-muted-foreground) {
+  color: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rating-band button img { transition: transform 180ms ease-out; }
+  .rating-band button:is(:hover, :focus-visible) img { transform: rotate(-7deg); }
 }
 .mpg-owner :where(a, button, input, select, textarea, summary):focus-visible {
   outline: 2px solid currentColor;

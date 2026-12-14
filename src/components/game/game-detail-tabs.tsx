@@ -101,7 +101,7 @@ export function GameDetailTabs({
                   <ViewTransition name="game-tab-pill" share="tab-pill" default="none">
                     <span
                       aria-hidden
-                      className="absolute inset-0 -z-10 rounded-xl bg-[#123d35]"
+                      className="absolute inset-0 -z-10 rounded-xl bg-cherry"
                     />
                   </ViewTransition>
                 ) : null}

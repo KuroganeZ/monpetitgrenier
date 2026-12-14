@@ -56,3 +56,6 @@ next-env.d.ts
 # Livrets de règles (dev local, et dossier du NAS)
 .rulebooks/
 rulebooks/
+
+# Livrets de recette stockés sur le NAS
+rulebooks-preprod/

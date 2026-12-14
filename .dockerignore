@@ -56,3 +56,6 @@ playwright-report
 # Livrets de règles : jamais dans l'image.
 .rulebooks
 rulebooks
+
+# Livrets de recette stockés sur le NAS
+rulebooks-preprod/

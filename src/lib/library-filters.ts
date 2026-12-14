@@ -8,6 +8,7 @@
 // Les filtres sont appliqués côté serveur en JS post-fetch — volume <
 // 200 jeux donc inutile de passer par Prisma where qui complique vite.
 
+import { isShelf, SHELVES, type ShelfKey } from "./library-shelves";
 import type { GameWithNote } from "@/server/games";
 
 /**
@@ -52,6 +53,7 @@ export type PlayStatsByGame = Map<
 
 /** Valeurs des filtres + état d'affichage de la bibliothèque. */
 export type LibraryFilterValues = {
+  shelf?: ShelfKey;
   /** Recherche texte (nom, description, éditeur, designer, rangement). */
   q: string;
   /** Nombre de joueurs cible — match si minPlayers ≤ N ≤ maxPlayers. */
@@ -140,6 +142,7 @@ export function parseLibraryFilters(
   sp: Record<string, string | string[] | undefined>,
 ): LibraryFilterValues {
   return {
+    ...(isShelf(sp.rayon) ? { shelf: sp.rayon } : {}),
     q: readStringParam(sp.q),
     players: readNumberParam(sp.players),
     maxDuration: readNumberParam(sp.maxDuration),
@@ -196,12 +199,11 @@ export function applyLibraryFilters<G extends FilterableGame>(
   games: G[],
   f: LibraryFilterValues,
 ): G[] {
+  const normalize = (text: string) => text.toLowerCase().normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").replaceAll("œ", "oe").replaceAll("’", "'");
+  const needle = normalize(f.q.trim());
   return games.filter((g) => {
-    // Recherche texte sur les champs textuels concaténés. Sensible aux
-    // accents (toLowerCase suffit, on ne normalise pas — coût marginal
-    // pour gain marginal sur une biblio FR de jeux étiquetés "à la main").
-    if (f.q) {
-      const needle = f.q.toLowerCase();
+    if (needle) {
       const haystack = [
         g.name,
         g.description,
@@ -210,9 +212,8 @@ export function applyLibraryFilters<G extends FilterableGame>(
         g.storageLocation,
       ]
         .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      if (!haystack.includes(needle)) return false;
+        .join(" ");
+      if (!normalize(haystack).includes(needle)) return false;
     }
     if (f.players != null) {
       if (g.minPlayers > f.players || g.maxPlayers < f.players) return false;
@@ -394,6 +395,7 @@ export function foldExtensionsUnderParents(
 /** True si au moins un filtre est actif (pour afficher "X sur Y" + reset). */
 export function hasActiveFilters(f: LibraryFilterValues): boolean {
   return (
+    f.shelf != null ||
     f.q !== "" ||
     f.players != null ||
     f.maxDuration != null ||
@@ -458,6 +460,7 @@ export function toFilterFacets(games: FilterableGame[]): FilterFacet[] {
  */
 export function libraryHref(f: LibraryFilterValues): string {
   const sp = new URLSearchParams();
+  if (f.shelf) sp.set("rayon", f.shelf);
   if (f.q) sp.set("q", f.q);
   if (f.players != null) sp.set("players", String(f.players));
   if (f.maxDuration != null) sp.set("maxDuration", String(f.maxDuration));
@@ -495,6 +498,9 @@ export function describeActiveFilters(
   tags: { id: string; name: string; emoji: string | null }[],
 ): ActiveFilter[] {
   const out: ActiveFilter[] = [];
+  if (f.shelf) {
+    out.push({ key: "rayon", label: SHELVES[f.shelf], without: { ...f, shelf: undefined } });
+  }
   if (f.q)
     out.push({ key: "q", label: `« ${f.q} »`, without: { ...f, q: "" } });
   if (f.players != null) {

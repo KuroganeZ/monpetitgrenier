@@ -20,6 +20,8 @@ export type NextNightSummary = {
   gameCount: number;
   /** Jeux déjà proposés : on ne les repropose pas depuis la ludothèque. */
   gameIds: string[];
+  announced: { id: string; name: string } | null;
+  votesByGame: Record<string, number>;
   /** Jeu en tête des votes (null si aucun vote). */
   topGame: { name: string; voteCount: number } | null;
 };
@@ -34,9 +36,11 @@ export async function getNextNightSummary(): Promise<NextNightSummary | null> {
       title: true,
       date: true,
       datePending: true,
+      chosenProposalId: true,
       participants: { select: { rsvp: true } },
       nightGames: {
         select: {
+          id: true,
           gameId: true,
           game: { select: { name: true } },
           _count: { select: { votes: true } },
@@ -46,18 +50,23 @@ export async function getNextNightSummary(): Promise<NextNightSummary | null> {
   });
   if (!next) return null;
 
+  const chosen = next.nightGames.find(g => g.id === next.chosenProposalId);
   const top = [...next.nightGames].sort(
     (a, b) => b._count.votes - a._count.votes,
   )[0];
 
   return {
     id: next.id,
+    announced: chosen && !next.datePending ? { id: chosen.gameId, name: chosen.game.name } : null,
     title: next.title,
     date: next.date,
     datePending: next.datePending,
     yesCount: next.participants.filter((p) => p.rsvp === "YES").length,
     maybeCount: next.participants.filter((p) => p.rsvp === "MAYBE").length,
     gameCount: next.nightGames.length,
+    votesByGame: Object.fromEntries(
+      next.nightGames.map((ng) => [ng.gameId, ng._count.votes]),
+    ),
     gameIds: next.nightGames.map((ng) => ng.gameId),
     topGame:
       top && top._count.votes > 0

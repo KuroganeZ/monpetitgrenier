@@ -73,6 +73,7 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  wishes Wish[]
   nights    Night[]
   gameNotes PersonalGameNote[]
 }
@@ -130,7 +131,10 @@ model Game {
   // Date à laquelle le jeu a quitté la collection (vendu, donné). Null =
   // toujours là. Il sort des listes de jeux disponibles, mais sa fiche, ses
   // parties et ses classements restent. Cf. server/parted.ts.
+  // Pour une référence du journal uniquement, la date indique le début
+  // de l'indisponibilité. journalKey la distingue d'une boîte vendue.
   partedAt DateTime?
+  journalKey String? @unique
 
   /// Comment on gagne à ce jeu. Réglé une fois sur le jeu, servi à chaque
   /// partie — c'est une règle du jeu, pas une décision du soir.
@@ -156,7 +160,8 @@ model Game {
   personalNote PersonalGameNote?
   nightGames   NightGame[]
   rulesGuide   RulesGuide?
-  plays        Play[]
+  plays        Play[] @relation("PlayedGame")
+  originalPlays Play[] @relation("OriginalGame")
   loans        Loan[]
   rulebooks    GameRulebook[]
   videos       GameVideo[]
@@ -208,13 +213,18 @@ model Play {
   // logger « j'y ai joué hier ».
   playedAt     DateTime
   playersCount Int?
+  memory       String?
+  durationSeconds Int?
+  roundCount Int?
   context      PlayContext @default(MAISON)
   // Renseigné si la partie provient d'une soirée. SetNull : supprimer une
   // soirée n'efface pas l'historique de jeu (la partie a bien eu lieu).
   nightId      String?
   createdAt    DateTime    @default(now())
 
-  game   Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  originalGameId String?
+  originalGame Game? @relation("OriginalGame", fields: [originalGameId], references: [id], onDelete: SetNull)
+  game   Game        @relation("PlayedGame", fields: [gameId], references: [id], onDelete: Cascade)
   night  Night?      @relation(fields: [nightId], references: [id], onDelete: SetNull)
   scores PlayScore[]
 
@@ -380,6 +390,9 @@ model PersonalGameNote {
 
 /// Soirée jeu organisée par un User.
 model Night {
+  chosenProposalId String?
+  chosenProposal   NightGame? @relation("HostChoice", fields: [chosenProposalId], references: [id], onDelete: SetNull)
+
   id              String   @id @default(cuid())
   ownerId         String
   shareCode       String   @unique
@@ -412,6 +425,8 @@ model Night {
   nightGames   NightGame[]
   plays        Play[]
   dateOptions  NightDateOption[]
+
+  @@index([chosenProposalId])
 }
 
 /// Une date proposée au sondage d'une soirée. Supprimées une fois la date
@@ -500,6 +515,7 @@ model Participant {
 
 /// Jeu proposé pour une soirée (table de liaison Night ↔ Game).
 model NightGame {
+  chosenFor Night[] @relation("HostChoice")
   id                      String  @id @default(cuid())
   nightId                 String
   gameId                  String
@@ -618,4 +634,15 @@ model SectionVisit {
   count   Int      @default(0)
 
   @@id([day, section])
+}
+
+model Wish {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title String
+  key String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, key])
 }

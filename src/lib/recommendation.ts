@@ -7,7 +7,7 @@
 //
 //   Compatibilité d'un jeu vs participants :
 //     - "fit"     : minPlayers ≤ nbOui ≤ maxPlayers
-//     - "stretch" : pas "fit", mais minPlayers ≤ nbOui + nbPeutEtre ≤ maxPlayers
+//     - "stretch" : nbOui < minPlayers ≤ nbOui + nbPeutEtre
 //                   (cas typique : il manque des "oui", les "peut-être" couvrent)
 //     - "off"     : sinon (trop peu ou trop de monde)
 //
@@ -77,19 +77,16 @@ function evaluateCompatibility(
   if (yesCount >= minPlayers && yesCount <= maxPlayers) {
     return {
       compatibility: "fit",
-      reason: `Idéal avec ${yesCount} confirmé${yesCount > 1 ? "s" : ""}`,
+      reason: `Compatible avec ${yesCount} confirmé${yesCount > 1 ? "s" : ""}`,
     };
   }
 
-  if (
-    yesCount < minPlayers &&
-    total >= minPlayers &&
-    total <= maxPlayers
-  ) {
+  if (yesCount < minPlayers && total >= minPlayers) {
     const need = minPlayers - yesCount;
+    const cap = total > maxPlayers ? ` · maximum ${maxPlayers} joueurs` : "";
     return {
       compatibility: "stretch",
-      reason: `Manque ${need} "oui" (couvert si ${need} "peut-être" vienne${need > 1 ? "nt" : ""})`,
+      reason: `Manque ${need} « oui »${cap}`,
     };
   }
 
@@ -99,15 +96,9 @@ function evaluateCompatibility(
       reason: `Trop de monde (${yesCount} confirmés, max ${maxPlayers})`,
     };
   }
-  if (total < minPlayers) {
-    return {
-      compatibility: "off",
-      reason: `Pas assez (${total} dispos au total, min ${minPlayers})`,
-    };
-  }
   return {
     compatibility: "off",
-    reason: `Trop si tout le monde vient (${total} dispos, max ${maxPlayers})`,
+    reason: `Pas assez (${total} dispos au total, min ${minPlayers})`,
   };
 }
 

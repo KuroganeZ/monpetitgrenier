@@ -45,6 +45,7 @@ type ActionResult =
 type Line = { key: string; name: string; score: string };
 
 type Props = {
+  outside?: boolean;
   gameId: string;
   gameName: string;
   initialDirection: ScoreDirection;
@@ -81,6 +82,7 @@ const CONTEXT_OPTIONS = PLAY_CONTEXTS.map((c) => ({
 }));
 
 export function FinishedPlayForm({
+  outside = false,
   gameId,
   gameName,
   initialDirection,
@@ -95,10 +97,11 @@ export function FinishedPlayForm({
   const [sheet, setSheet] = useState<SheetValues>({});
   const [pending, startTransition] = useTransition();
 
+  const [memory, setMemory] = useState("");
   const [direction, setDirection] = useState<ScoreDirection>(initialDirection);
   const [coopWon, setCoopWon] = useState(false);
   const [context, setContext] =
-    useState<(typeof PLAY_CONTEXTS)[number]>("MAISON");
+    useState<(typeof PLAY_CONTEXTS)[number]>(outside ? "EXTERIEUR" : "MAISON");
   const [playedAt, setPlayedAt] = useState(() => {
     const d = new Date();
     // Format aaaa-mm-jj en heure locale — toISOString() décalerait d'un
@@ -187,7 +190,7 @@ export function FinishedPlayForm({
   }
 
   function goToHistory() {
-    router.push(`/library/${gameId}?onglet=parties`);
+    router.push(outside ? "/history?filtre=hors" : `/library/${gameId}?onglet=parties`);
     router.refresh();
   }
 
@@ -203,6 +206,7 @@ export function FinishedPlayForm({
   const hasResult = winners.size > 0;
 
   function submit() {
+    if (!playedAt) return toast.error("Choisis une date.");
     const filled = lines.filter((l) => l.name.trim() !== "");
     if (filled.length === 0) {
       toast.error("Ajoute au moins un joueur.");
@@ -211,6 +215,8 @@ export function FinishedPlayForm({
 
     startTransition(async () => {
       const result = await action(gameId, {
+        outsideTitle: outside && !gameId ? gameName : undefined,
+        memory,
         playedAt: new Date(playedAt).toISOString(),
         context,
         scoreDirection: direction,
@@ -421,7 +427,7 @@ export function FinishedPlayForm({
           maison, et ouvrir un dépliant coûte moins qu'un champ de plus. */}
       <details className="rounded-lg bg-card shadow-xs">
         <summary className="min-h-11 cursor-pointer list-none px-4 py-3 text-sm text-muted-foreground">
-          Quand et où — aujourd&apos;hui, {CONTEXT_LABELS[context].toLowerCase()}
+          Quand et où — {playedAt.split("-").reverse().join("/")}, {CONTEXT_LABELS[context].toLowerCase()}
         </summary>
         <div className="space-y-3 border-t px-4 py-3">
           <div className="space-y-1.5">
@@ -445,6 +451,13 @@ export function FinishedPlayForm({
           </div>
         </div>
       </details>
+
+      <label className="space-y-2 text-sm font-medium">
+        Un souvenir de la partie (facultatif)
+        <textarea value={memory} onChange={e => setMemory(e.target.value)} maxLength={400}
+          placeholder="La dernière manche, une alliance inattendue…"
+          className="mt-2 block min-h-20 w-full rounded-xl border bg-card p-3 text-base" />
+      </label>
 
       {/* L'annonce, avant d'enregistrer. C'est ce qu'on dirait à voix
           haute à la table — le « moment de bascule » d'une soirée. */}

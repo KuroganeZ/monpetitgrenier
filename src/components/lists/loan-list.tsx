@@ -38,11 +38,11 @@ export function LoanList({ loans, returnAction }: Props) {
   const now = new Date();
 
   return (
-    <ul className="divide-y overflow-hidden rounded-xl bg-card shadow-xs">
+    <ul className="grid gap-3 lg:grid-cols-2">
       {loans.map((loan) => {
         const { days, overdue } = loanAge(loan.lentAt, now);
         return (
-          <li key={loan.id} className="flex items-center gap-2 pr-3">
+          <li key={loan.id} className="flex min-w-0 items-center gap-2 rounded-2xl border bg-card pr-3 shadow-xs">
             {/* Le lien couvre le jeu ; « Rendu » reste à côté, hors du lien
                 (un bouton dans un lien égare les lecteurs d'écran). */}
             <Link

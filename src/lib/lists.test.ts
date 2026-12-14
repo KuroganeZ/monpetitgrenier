@@ -10,8 +10,7 @@ describe("parseListParam", () => {
 
   it("ouvre les prêts par défaut", () => {
     expect(parseListParam(undefined)).toBe("prets");
-    // L'ancien onglet « Envies » (retiré) : un vieux lien ne casse rien.
-    expect(parseListParam("envies")).toBe("prets");
+    expect(parseListParam("inconnu")).toBe("prets");
     expect(parseListParam(["extensions", "envies"])).toBe("prets");
   });
 });
@@ -28,4 +27,11 @@ describe("gameHref", () => {
   it("mène à la fiche du jeu", () => {
     expect(gameHref({ id: "b" })).toBe("/library/b");
   });
+});
+
+it("conserve l’onglet des envies et des acquisitions dans le lien", () => {
+  for (const key of ["envies", "achats"] as const) {
+    expect(parseListParam(key)).toBe(key);
+    expect(listHref(key)).toBe("/listes?liste=" + key);
+  }
 });

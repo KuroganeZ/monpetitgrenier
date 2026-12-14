@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: pageTitle("Nouvelle soirée") };
 
 export default function NewNightPage() {
   return (
-    <div className="flex flex-col gap-6 py-4 lg:py-6">
+    <div className="mx-auto flex max-w-3xl flex-col gap-6 py-4 lg:py-6">
       <Link
         href="/nights"
         className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
@@ -21,12 +21,11 @@ export default function NewNightPage() {
       </Link>
 
       <div>
-        <h1 className="text-title">
+        <h1 className="font-serif text-4xl font-bold tracking-tight">
           Nouvelle soirée
         </h1>
         <p className="mt-1 text-muted-foreground">
-          Crée une soirée, puis tu pourras y proposer des jeux et inviter tes
-          amis.
+          Fixe une date ou lance un sondage. Tu pourras ensuite partager le lien et proposer des jeux.
         </p>
       </div>
 

@@ -22,10 +22,10 @@ export function GameTabOverview({ game, showPersonalNote = true }: Props) {
       <div
         className={showPersonalNote ? "space-y-3 lg:col-span-2" : "space-y-3 lg:col-span-3"}
       >
-        <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+        <h2 className="font-serif text-2xl font-bold tracking-tight">
           À propos
         </h2>
-        <div className="rounded-xl bg-card shadow-xs p-5 text-sm leading-relaxed">
+        <div className="rounded-2xl border bg-card p-5 text-base leading-7 sm:p-7">
           {game.description ? (
             <ExpandableText text={game.description} className="text-foreground" />
           ) : (
@@ -39,15 +39,15 @@ export function GameTabOverview({ game, showPersonalNote = true }: Props) {
       {/* Mes notes (1/3 sur desktop) */}
       {showPersonalNote ? (
         <div className="space-y-3">
-          <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
+          <h2 className="font-serif text-2xl font-bold tracking-tight">
             Mes notes
           </h2>
-          <div className="space-y-3 rounded-xl bg-card shadow-xs p-5">
+          <div className="space-y-4 rounded-2xl border bg-card p-5">
             {/* Notée d'un toucher, sans ouvrir le formulaire d'édition. */}
             <GameRatingInput gameId={game.id} rating={note?.rating ?? null} />
 
             {note?.comment ? (
-              <p className="border-t pt-3 text-sm leading-relaxed">
+              <p className="border-t pt-3 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
                 {note.comment}
               </p>
             ) : null}

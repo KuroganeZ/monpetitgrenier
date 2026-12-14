@@ -8,7 +8,8 @@
 
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, CheckCircle2, Search } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { GuideLookup } from "./guide-lookup";
+import type { Shortcut } from "@/lib/rules-guide/lookup";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
@@ -25,6 +26,7 @@ export type GuideSection =
   | "demarrer";
 
 type Props = {
+  shortcuts: Shortcut[];
   guide: RulesGuide;
   gameName: string;
   base: string;
@@ -54,6 +56,7 @@ const NAV: { key: GuideSection; label: string; path: string }[] = [
 ];
 
 export function GuideShell({
+  shortcuts,
   guide,
   gameName,
   base,
@@ -124,39 +127,18 @@ export function GuideShell({
           </Title>
         </header>
       ) : (
-        <>
-          <header className="flex flex-col gap-1">
-            <p className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
-              Guide des règles
-            </p>
-            <Title className="font-heading text-2xl font-semibold tracking-tight">{gameName}</Title>
-            <p className="text-xs text-muted-foreground">
-              {draft ? "Brouillon" : "Validé"}
-              {guide.version ? ` · version ${guide.version}` : null}
-              {` · ${guide.fiches.length} fiches`}
-            </p>
-          </header>
-
-          <form action={base} method="get" role="search" className="flex gap-2">
-            <div className="relative flex-1">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden
-              />
-              <Input
-                type="search"
-                name="q"
-                defaultValue={query}
-                placeholder="Une action, un terme, une règle…"
-                aria-label="Rechercher dans le guide"
-                className="h-11 pl-9"
-              />
-            </div>
-            <Button type="submit" className="h-11">
-              Chercher
-            </Button>
-          </form>
-        </>
+        <GuideLookup
+          key={query}
+          base={base}
+          items={shortcuts}
+          query={query}
+          gameName={gameName}
+          status={[
+            draft ? "Brouillon" : "Validé",
+            guide.version && `Version ${guide.version}`,
+            `${guide.fiches.length} fiche${guide.fiches.length > 1 ? "s" : ""}`,
+          ].filter(Boolean).join(" · ")}
+        />
       )}
 
       <nav aria-label="Sections du guide" className="-mx-1 flex gap-1 overflow-x-auto px-1">

@@ -205,20 +205,19 @@ export function LibraryTable({
                 <th
                   scope="colgroup"
                   colSpan={shown.length + 1}
-                  // Les groupes notés : bandeau moutarde clair (la
-                  // moutarde, c'est la note).
                   className={cn(
                     "px-0 py-1.5 text-left",
-                    group.tier != null
-                      ? "bg-mustard-100 dark:bg-mustard-300/15"
+                    sort === "note"
+                      ? "rating-band"
                       : "bg-[color-mix(in_oklab,var(--muted)_25%,var(--card))]",
                   )}
+                  data-tier={group.tier}
                 >
                   <FoldToggle
                     groupKey={group.key}
                     className="sticky left-0 inline-flex min-h-8 items-baseline gap-2 px-3 font-heading text-sm font-bold"
                   >
-                    {group.tier != null ? (
+                    {sort === "note" ? (
                       <RatingTierLabel tier={group.tier} label={group.label} />
                     ) : (
                       group.label

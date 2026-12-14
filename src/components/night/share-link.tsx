@@ -123,8 +123,8 @@ export function ShareLink({ shareCode, title, dateLabel, location }: Props) {
 
   return (
     <>
-      <div className="flex items-center gap-2 rounded-lg bg-card shadow-xs px-3 py-2 text-sm">
-        <span className="truncate font-mono text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border bg-card p-3 text-sm">
+        <span className="min-w-0 flex-1 basis-36 truncate font-mono text-xs text-muted-foreground">
           /n/{shareCode}
         </span>
         <Button
@@ -149,6 +149,14 @@ export function ShareLink({ shareCode, title, dateLabel, location }: Props) {
         </Button>
       </div>
 
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <button type="button" onClick={copyLink} className="min-h-11 cursor-pointer rounded-xl border px-3 font-semibold">
+          {copied ? "Lien copié" : "Copier le lien"}
+        </button>
+        <a href={`/n/${shareCode}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+          Voir côté invité <span className="sr-only">(nouvel onglet)</span>↗
+        </a>
+      </div>
       <Dialog open={qrOpen} onOpenChange={setQrOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>

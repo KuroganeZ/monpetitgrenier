@@ -1,0 +1,55 @@
+name: mpg-preprod
+
+services:
+  preprod-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mpg_preprod
+      POSTGRES_DB: mpg_preprod
+      POSTGRES_PASSWORD: ${MPG_STAGE_DB_PASSWORD:?Mot de passe PostgreSQL de recette requis}
+    volumes:
+      - preprod-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "mpg_preprod", "-d", "mpg_preprod"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  preprod-app:
+    build: .
+    image: monpetitgrenier:preprod
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://mpg_preprod:${MPG_STAGE_DB_PASSWORD}@preprod-db:5432/mpg_preprod
+      AUTH_SECRET: ${MPG_STAGE_AUTH_SECRET:?Clef Auth.js de recette requise}
+      AUTH_URL: ${MPG_STAGE_URL:?URL HTTPS de recette requise}
+      AUTH_TRUST_HOST: "true"
+      OWNER_EMAIL: ${MPG_STAGE_OWNER_EMAIL:?Email de recette requis}
+      OWNER_PASSWORD: ${MPG_STAGE_OWNER_PASSWORD:?Mot de passe de recette requis}
+      OWNER_NAME: Recette
+      RULEBOOKS_DIR: /data/rulebooks
+    volumes:
+      - ./rulebooks-preprod:/data/rulebooks
+    depends_on:
+      preprod-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 60s
+    networks:
+      default:
+      caddy:
+        aliases:
+          - monpetitgrenier-preprod
+
+volumes:
+  preprod-postgres:
+
+networks:
+  caddy:
+    name: budgetduo-network
+    external: true

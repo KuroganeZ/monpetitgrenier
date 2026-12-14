@@ -64,9 +64,9 @@ export async function partGame(id: string): Promise<Result> {
 export async function bringGameBack(id: string): Promise<Result> {
   const game = await db.game.findUnique({
     where: { id },
-    select: { partedAt: true },
+    select: { partedAt: true, journalKey: true },
   });
-  if (!game) return { ok: false, error: "Jeu introuvable." };
+  if (!game || game.journalKey) return { ok: false, error: "Jeu introuvable." };
   if (!game.partedAt) return { ok: true };
 
   await db.game.updateMany({

@@ -44,7 +44,7 @@ const MASCOT_MOTION: Partial<Record<MascotMood, string>> = {
 
 export function EmptyState({ icon: Icon, mascot, title, description, action }: Props) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl bg-card px-6 py-10 text-center shadow-xs">
+    <div className="flex flex-col items-center justify-center rounded-2xl border bg-card px-5 py-8 text-center shadow-xs">
       {mascot ? (
         <span className="relative mb-4 inline-flex">
           <Mascot
@@ -66,13 +66,13 @@ export function EmptyState({ icon: Icon, mascot, title, description, action }: P
           <Icon className="size-7" aria-hidden />
         </div>
       )}
-      <p className="font-heading text-lg font-semibold text-balance">{title}</p>
+      <p className="font-serif text-2xl leading-tight text-balance">{title}</p>
       {description ? (
         <p className="mt-1.5 max-w-sm text-sm text-pretty text-muted-foreground">
           {description}
         </p>
       ) : null}
-      {action ? <div className="mt-5">{action}</div> : null}
+      {action ? <div className="mt-5 max-w-full">{action}</div> : null}
     </div>
   );
 }

@@ -63,7 +63,7 @@ export function GameDetailTabs({
       // onglets depuis le bas ne doit pas demander de tout remonter.
       // z-30 pour passer sous la bottom-nav (z-50).
       className={cn(
-        "sticky top-0 z-30 -mx-4 border-b bg-background/85 px-4 py-1 backdrop-blur sm:mx-0 sm:rounded-xl sm:border sm:px-1.5",
+        "sticky top-0 z-30 rounded-2xl border bg-card/95 p-1 shadow-sm backdrop-blur",
         className,
       )}
     >
@@ -76,7 +76,7 @@ export function GameDetailTabs({
           const direction = index > tabs.indexOf(active) ? "tab-next" : "tab-prev";
           const Icon = ICONS[key];
           return (
-            <li key={key} className="min-w-0 flex-1 sm:flex-none">
+            <li key={key} className="min-w-0 flex-1">
               <Link
                 href={buildTabHref(pathname, searchParams, key)}
                 // Conserve la position de défilement : sans ça, changer
@@ -91,7 +91,7 @@ export function GameDetailTabs({
                   "relative isolate flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg px-2 py-2.5 text-sm font-medium transition sm:px-4",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                   isActive
-                    ? "text-mustard-900 dark:text-mustard-100"
+                    ? "text-white"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground active:bg-muted",
                 )}
               >
@@ -101,7 +101,7 @@ export function GameDetailTabs({
                   <ViewTransition name="game-tab-pill" share="tab-pill" default="none">
                     <span
                       aria-hidden
-                      className="absolute inset-0 -z-10 rounded-lg bg-mustard-100 dark:bg-mustard-300/15"
+                      className="absolute inset-0 -z-10 rounded-xl bg-cherry"
                     />
                   </ViewTransition>
                 ) : null}

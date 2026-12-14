@@ -87,16 +87,16 @@ export function JoinForm({
       {/* Un billet d'invitation, comme celui de la prochaine soirée sur
           l'accueil de l'organisateur : la première chose que voit un
           invité doit dire « tu es attendu », pas « remplis ce champ ». */}
-      <Card className="w-full max-w-sm gap-0 overflow-hidden border-2 border-ink py-0 shadow-[4px_4px_0_var(--color-ink)] dark:border-mustard-500 dark:shadow-[4px_4px_0_black]">
-        <CardHeader className="gap-1.5 border-b-2 border-dashed border-ink/40 bg-mustard-300 px-6 py-5 text-ink">
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em]">
+      <Card className="animate-fade-up w-full max-w-md gap-0 overflow-hidden rounded-3xl border py-0 shadow-lg">
+        <CardHeader className="gap-2 bg-[#302b44] px-6 py-6 text-[#fff7e6]">
+          <p className="text-xs font-bold text-[#ffcd83] uppercase tracking-[0.18em]">
             {hostName} t&apos;invite
           </p>
-          <CardTitle className="font-heading text-2xl font-black leading-tight">
+          <CardTitle className="font-serif text-3xl font-bold leading-tight [overflow-wrap:anywhere]">
             {/* Le titre de la page : c'est la soirée qu'on rejoint. */}
             <h1>{nightTitle}</h1>
           </CardTitle>
-          <CardDescription className="space-y-1 text-sm text-ink/80">
+          <CardDescription className="space-y-1 text-sm text-[#f6e8d4]">
             <span className="flex items-center gap-2">
               <Calendar className="size-3.5 shrink-0" />
               <span>{nightDateLabel}</span>
@@ -104,7 +104,7 @@ export function JoinForm({
             {nightLocation ? (
               <span className="flex items-center gap-2">
                 <MapPin className="size-3.5 shrink-0" />
-                <span className="line-clamp-1">{nightLocation}</span>
+                <span className="[overflow-wrap:anywhere]">{nightLocation}</span>
               </span>
             ) : null}
           </CardDescription>
@@ -116,7 +116,7 @@ export function JoinForm({
               {description}
             </p>
           ) : null}
-          {preview}
+          <p className="text-sm text-muted-foreground">Ton prénom suffit pour répondre, sans créer de compte.</p>
           <Form {...form}>
             <form
               onSubmit={form.handleSubmit(onSubmit)}
@@ -151,6 +151,7 @@ export function JoinForm({
               </Button>
             </form>
           </Form>
+          {preview}
         </CardContent>
       </Card>
     </div>

@@ -25,6 +25,7 @@ import { GameDetailActionsMenu } from "@/components/game/game-detail-actions-men
 import { GameDetailHero } from "@/components/game/game-detail-hero";
 import { GamePlayHistory } from "@/components/game/game-play-history";
 import { GameReadyToPlayCard } from "@/components/game/game-ready-to-play-card";
+import { GameSessionTime } from "@/components/game/game-session-time";
 import { GameStatsBand, StatItem } from "@/components/game/game-stats-band";
 import { GameTabOverview } from "@/components/game/game-tab-overview";
 import { GameDetailTabs } from "@/components/game/game-detail-tabs";
@@ -156,7 +157,7 @@ export function GameDetailView({
   const href = (tab: GameTabKey) => buildTabHref(pathname, searchParams, tab);
 
   return (
-    <div className="flex flex-col gap-6 py-4 lg:py-6">
+    <div className="flex flex-col gap-4 py-4 lg:gap-5 lg:py-6">
       <Link
         href={backHref}
         className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
@@ -172,13 +173,21 @@ export function GameDetailView({
         lastWinner={lastWinner}
         historyHref={href("parties")}
         primaryActions={
+          <>
+          {activeTab !== "regles" && (
+            <Link href={href("regles") + "#contenu-fiche"}
+              className="inline-flex min-h-11 items-center rounded-xl bg-cherry px-4 text-sm font-semibold text-white motion-safe:transition-transform motion-safe:hover:-translate-y-0.5">
+              Préparer la partie
+            </Link>
+          )}
           <Link
             href={`/parties/nouvelle?jeu=${game.id}`}
-            className={buttonVariants()}
+            className={buttonVariants({ variant: "outline" })}
           >
             <Dices />
             Noter une partie
           </Link>
+          </>
         }
         actionsSlot={
           <GameDetailActionsMenu
@@ -206,14 +215,22 @@ export function GameDetailView({
 
       {/* La fiche d'abord : « on est 5, ça rentre ? » est la première
           question qu'on vient poser ici. */}
-      <div className="animate-arrive [animation-delay:320ms]">
+      <div className="animate-arrive [animation-delay:150ms]">
         <GameStatsBand game={game} />
       </div>
 
+      {activeTab === "jeu" && (
+        <GameSessionTime key={game.id} timing={{
+          durationMin: game.durationMin, durationMax: game.durationMax,
+          setupMinutes: game.setupMinutes, explainMinutes: game.explainMinutes,
+        }} />
+      )}
+
+      <div id="contenu-fiche" className="scroll-mt-5">
       {/* Avec un guide, c'est lui qu'on vient chercher ici ; sinon, le
           raccourci vers la mise en place (ou la vidéo). */}
       {guideCard ? (
-        <div className="animate-arrive [animation-delay:440ms]">{guideCard}</div>
+        <div className="animate-arrive [animation-delay:200ms]">{guideCard}</div>
       ) : readyToPlay ? (
         <GameReadyToPlayCard
           explainMinutes={game.explainMinutes}
@@ -223,11 +240,13 @@ export function GameDetailView({
         />
       ) : null}
 
+      </div>
+
       {/* Fin de la cascade d'arrivée (classe posée sur la barre elle-même :
           un div autour casserait son « sticky »). Pas de délai sur le
           panneau dessous : il se rejoue à chaque changement d'onglet. */}
       <GameDetailTabs
-        className="animate-arrive [animation-delay:560ms]"
+        className="animate-arrive [animation-delay:240ms]"
         tabs={GAME_TAB_KEYS}
         active={activeTab}
         pathname={pathname}

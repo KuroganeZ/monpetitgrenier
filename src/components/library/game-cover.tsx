@@ -4,7 +4,7 @@
 // Avant, la boîte était seule, avec « 2–4 · 120′ » dessous : il fallait
 // déchiffrer. La carte est claire dans les deux thèmes (couleurs `paper`
 // de globals.css), comme une vraie carte posée sur la table. Son cadre
-// reste léger : un liseré et une ombre nette, très diluée.
+// reste léger : un liseré et une ombre légère.
 //
 // Un toucher ouvre directement la fiche du jeu. Au toucher, la carte
 // s'enfonce (l'ombre disparaît sous elle) ; au survol, elle se soulève.
@@ -82,7 +82,7 @@ type Props = {
   badge?: string | null;
   /**
    * Cache le jeton de note : dans le tri par note, chaque section
-   * (« Les reliques sacrées »…) porte déjà la note de ses jeux.
+   * (« Mes coups de cœur »…) porte déjà la note de ses jeux.
    */
   hideRating?: boolean;
   /** Adresse de la fiche : par défaut celle du propriétaire. */
@@ -161,9 +161,9 @@ export function GameCover({
       <div
         data-select-box
         className={cn(
-          "flex h-full flex-col gap-2 rounded-xl border border-paper-edge bg-paper p-1.5 pb-2.5 text-paper-foreground",
-          "shadow-[0_3px_0_var(--paper-shadow)] transition-[translate,box-shadow] duration-150 ease-glide",
-          "md:motion-safe:group-hover:-translate-y-0.5 md:group-hover:shadow-[0_5px_0_var(--paper-shadow)]",
+          "flex h-full flex-col gap-2.5 rounded-2xl border border-paper-edge bg-paper p-2 pb-3 sm:p-3.5 text-paper-foreground",
+          "shadow-[0_5px_16px_#1d23400b] transition-[translate,box-shadow] duration-200 ease-glide",
+          "md:motion-safe:group-hover:-translate-y-1 md:group-hover:shadow-[0_10px_24px_#1d234020]",
           "motion-safe:group-active:translate-y-[3px] group-active:shadow-none",
         )}
       >
@@ -251,7 +251,7 @@ export function GameCover({
             lettres. Le niveau et le nombre de parties ferment la carte,
             alignés d'une carte à l'autre (mt-auto). */}
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 px-1">
-          <p className="line-clamp-2 font-heading text-[17px] leading-[1.1] font-extrabold normal-case text-balance">
+          <p className="line-clamp-2 text-base leading-tight font-bold tracking-tight text-balance [overflow-wrap:anywhere] sm:text-lg">
             {game.name}
           </p>
           <ul className="space-y-0.5 text-xs leading-4 font-medium">
@@ -276,7 +276,7 @@ export function GameCover({
           {level || playCount > 0 ? (
             <p className="mt-auto flex items-center justify-between gap-1 pt-0.5 text-[11px] leading-4 font-bold">
               {level ? (
-                <span className="rounded-md bg-paper-tint px-1.5 py-0.5">
+                <span className="rounded-full bg-[#edeafa] px-2 py-1 text-[#403470]">
                   {level}
                 </span>
               ) : (
@@ -286,7 +286,7 @@ export function GameCover({
                 <span
                   // En moutarde : ce jeu est déjà sorti. Cerné d'encre
                   // comme les autres autocollants.
-                  className="shrink-0 rounded-sm border border-ink bg-mustard-300 px-1 text-ink tabular-nums"
+                  className="shrink-0 rounded-full bg-cherry px-2 py-1 text-white tabular-nums"
                   aria-label={`${playCount} partie${playCount > 1 ? "s" : ""}`}
                 >
                   ×{playCount}

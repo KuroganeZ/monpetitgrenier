@@ -18,6 +18,10 @@
 }
 
 @theme inline {
+  --color-griotte: var(--griotte, #ee4836);
+  --color-cherry: #87281e;
+  --color-cream: #fff1d8;
+  --color-griotte-foreground: #170b06;
   --color-background: var(--background);
   --color-ground: var(--ground);
   /* Palette « Affiche » : les aplats des personnages de joueurs, passés à
@@ -1193,4 +1197,115 @@ html [data-sonner-toaster][data-sonner-theme="dark"] {
   --info-bg: #1c3a56;
   --info-border: #3c6489;
   --info-text: #c9ddf1;
+}
+
+/* Griotte crème */
+.mpg-owner {
+  --background: #fff8ea;
+  --ground: var(--background);
+  --foreground: #271d19;
+  --card: #fffdf8;
+  --card-foreground: var(--foreground);
+  --primary: #ac3022;
+  --primary-foreground: #fff;
+  --griotte: #ee4836;
+  --ring: var(--primary);
+  --field: #987866;
+  --muted-foreground: #6d5549;
+  --accent: #f6e3b9;
+  --accent-foreground: var(--foreground);
+  --muted: #f5ebdb;
+  --border: #e2d2bd;
+  --paper-accent: #98271b;
+  font-family: var(--font-sans), sans-serif;
+
+  @variant dark {
+    --background: #231b18;
+    --foreground: #fff1d8;
+    --card: #322521;
+    --primary: #ff937a;
+    --primary-foreground: #231b18;
+    --griotte: #ff937a;
+    --field: #b59587;
+    --muted-foreground: #ddc5b7;
+    --accent: #51332a;
+    --muted: #412e28;
+    --border: #65483d;
+  }
+}
+.mpg-owner :is(h1, .font-heading, .font-serif, .text-title) {
+  font-family: var(--font-archivo), sans-serif;
+  font-stretch: normal;
+  font-weight: 900;
+  letter-spacing: -.025em;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.mpg-owner h1 { line-height: 1.1; }
+.rating-band {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.rating-band[data-tier="5"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.rating-band button {
+  align-items: center;
+  min-height: 48px;
+  font-size: clamp(.9375rem, 2vw, 1.125rem);
+}
+.rating-band button > :is(svg, .text-muted-foreground) {
+  color: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rating-band button img { transition: transform 180ms ease-out; }
+  .rating-band button:is(:hover, :focus-visible) img { transform: rotate(-7deg); }
+}
+.mpg-owner :where(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes mpg-page-enter {
+    from { opacity: 0.4; }
+    to { opacity: 1; }
+  }
+  :where(.mpg-owner #contenu > :first-child:not([aria-busy="true"])) {
+    animation: mpg-page-enter 170ms ease-out;
+  }
+}
+
+html:has(.mpg-actions[open]) {
+  overflow: hidden;
+}
+
+@media (width < 48rem) {
+  .mpg-owner #contenu :is(input, textarea, select, button, a) {
+    scroll-margin-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes mpg-sheet-in {
+    from { opacity: 0; transform: translateY(24px); }
+  }
+  @keyframes mpg-nod {
+    0% { transform: rotate(-9deg) scale(.93); }
+    60% { transform: rotate(4deg); }
+    100% { transform: none; }
+  }
+  .mpg-actions[open] {
+    animation: mpg-sheet-in 210ms cubic-bezier(.2,.8,.2,1);
+  }
+  .mpg-actions[open]::backdrop {
+    animation: mpg-page-enter 170ms ease-out;
+  }
+  .mpg-actions[open] .mpg-greeting {
+    animation: mpg-nod 320ms 90ms ease-out backwards;
+    transform-origin: bottom center;
+  }
+  .mpg-dock [aria-current="page"] svg {
+    animation: mpg-nod 230ms ease-out;
+  }
 }

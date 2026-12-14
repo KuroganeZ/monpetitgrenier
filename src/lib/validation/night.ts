@@ -141,3 +141,9 @@ export function normalizeNightGameScoreForDb(input: NightGameScoreInput) {
     playerScores,
   };
 }
+
+export const nightChoiceSchema = z.object({
+  nightId: z.string().min(1).max(128),
+  expected: z.string().min(1).max(128).nullable(),
+  proposalId: z.string().min(1).max(128).nullable(),
+}).strict();

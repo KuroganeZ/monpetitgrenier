@@ -1,6 +1,6 @@
 // Fiche détaillée d'un jeu de la collection.
 
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { GameDetailView } from "@/components/game/game-detail-view";
 import { getRulesGuide } from "@/server/rules-guide";
 import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
@@ -35,6 +35,7 @@ import { RuleVideosManager } from "@/components/game/rule-videos";
 import { getOpenReturnNote } from "@/server/loans";
 import { ReturnNote } from "@/components/game/return-note";
 import { formatFullDate } from "@/lib/format-date";
+import { libraryHref, parseLibraryFilters } from "@/lib/library-filters";
 import { parseGameTab } from "@/lib/game-detail-tabs";
 import { RulesBot } from "@/components/game/rules-bot";
 import { getBotUsage, isRulesBotConfigured } from "@/server/rules-bot";
@@ -78,10 +79,15 @@ export default async function LibraryGameDetailPage({
 }: Props) {
   const { id } = await params;
   const sp = await searchParams;
+  // Reconstruire uniquement les paramètres de collection reconnus.
+  const backHref = typeof sp.retour === "string"
+    ? libraryHref(parseLibraryFilters(Object.fromEntries(new URLSearchParams(sp.retour))))
+    : "/";
   const activeTab = parseGameTab(sp.onglet);
   const pathname = `/library/${id}`;
   const game = await getGameById(id);
   if (!game) notFound();
+  if (game.journalKey) redirect(`/history?jeu=${id}`);
 
   // La liste des jeux candidats pour la liaison d'extension dépend du
   // statut du jeu courant (extension ou jeu de base potentiel).
@@ -155,7 +161,7 @@ export default async function LibraryGameDetailPage({
         plays={plays}
         logPlayAction={logPlayAction}
         deletePlayAction={deletePlayAction}
-        backHref="/"
+        backHref={backHref}
         backLabel="Retour à la ludothèque"
         deleteAction={deleteGameAction}
         redirectAfterDelete="/"

@@ -72,8 +72,7 @@ export default async function LivePlayPage({ searchParams }: Props) {
       <header className="space-y-1">
         <h1 className="text-title">{game.name}</h1>
         <p className="text-sm text-muted-foreground">
-          Les points s&apos;additionnent au fil de la partie. Rien n&apos;est
-          enregistré tant que tu n&apos;as pas terminé.
+          Le brouillon reste sur cet appareil. Mets le chrono en pause pour exclure les interruptions du temps de jeu.
         </p>
       </header>
 

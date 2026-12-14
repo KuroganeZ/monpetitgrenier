@@ -67,6 +67,7 @@ export default async function NewGamePage({ searchParams }: Props) {
       ) : null}
 
       <BggSearch
+        initialQuery={typeof sp.titre === "string" ? sp.titre.slice(0, 150) : ""}
         extensionOf={parent?.id ?? null}
         // Venu pour importer sa collection : pas de focus (ni de clavier
         // sur téléphone) sur la recherche, tout en haut.

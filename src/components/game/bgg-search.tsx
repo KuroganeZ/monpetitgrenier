@@ -38,6 +38,7 @@ import { formatDuration, formatPlayers } from "@/lib/format-game";
 const BGG_REGISTER_URL = "https://boardgamegeek.com/using_the_xml_api";
 
 type Props = {
+  initialQuery?: string;
   /** Focus sur le champ à l'arrivée. Par défaut : oui. */
   autoFocus?: boolean;
   /** Id du jeu de base : le jeu choisi deviendra son extension. */
@@ -45,10 +46,11 @@ type Props = {
 };
 
 export function BggSearch({
+  initialQuery = "",
   autoFocus = true,
   extensionOf = null,
 }: Props) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<BggSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);

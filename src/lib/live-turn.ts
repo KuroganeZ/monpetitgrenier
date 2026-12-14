@@ -46,3 +46,31 @@ export function elapsedLabel(startedAtIso: string | null | undefined, nowMs: num
   const h = Math.floor(minutes / 60);
   return `il y a ${h} h ${String(minutes % 60).padStart(2, "0")}`;
 }
+
+export type Clock = { accumulated: number; since: number | null };
+
+export function resumeClock(saved: Clock | undefined, startedAt: string | undefined, now: number): Clock {
+  if (saved && Number.isSafeInteger(saved.accumulated) && saved.accumulated >= 0 &&
+    (saved.since === null || (Number.isSafeInteger(saved.since) && saved.since > 0))) return saved;
+  const start = Date.parse(startedAt ?? "");
+  return { accumulated: 0, since: Number.isFinite(start) ? start : now };
+}
+
+export function elapsedMs(clock: Clock, now: number) {
+  return clock.accumulated + (clock.since === null ? 0 : Math.max(0, now - clock.since));
+}
+
+export function toggleClock(clock: Clock, now: number): Clock {
+  return clock.since === null ? { ...clock, since: now } : { accumulated: elapsedMs(clock, now), since: null };
+}
+
+export function timeLabel(seconds: number) {
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map(v => String(v).padStart(2, "0")).join(":");
+}
+
+export function previousTurn(turn: Turn, players: number) {
+  if (players < 1 || (turn.index === turn.first && turn.round === 1)) return turn;
+  return { ...turn, index: (turn.index + players - 1) % players,
+    round: turn.index === turn.first ? turn.round - 1 : turn.round };
+}

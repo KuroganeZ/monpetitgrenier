@@ -1,0 +1,36 @@
+import { expect, test } from "@playwright/test";
+import { loginAsOwner } from "./helpers";
+
+test("du classement hors collection au profil, puis à la partie commune", async ({ page }) => {
+  await loginAsOwner(page);
+  const suffix = Date.now().toString(36);
+  const title = "Duo " + suffix;
+  const left = "Éloïse " + suffix;
+  const right = "Lou " + suffix;
+  await page.goto("/parties/nouvelle?hors=1&titre=" + encodeURIComponent(title));
+  await page.waitForLoadState("networkidle");
+  const names = page.getByLabel("Prénom du joueur");
+  await names.first().fill(left);
+  await page.getByRole("button", { name: "Ajouter un joueur", exact: true }).click();
+  await names.last().fill(right);
+  await page.getByLabel("Score de " + left, { exact: true }).fill("8");
+  await page.getByRole("button", { name: "Enregistrer la partie" }).click();
+  await expect(page).toHaveURL(/history.*filtre=hors/);
+  await page.goto("/leaderboard");
+  await page.getByLabel("Jeu du classement").selectOption({ label: title + " · Hors collection" });
+  await page.getByRole("button", { name: "Filtrer", exact: true }).click();
+  await expect(page).toHaveURL(/jeu=.+/);
+  await page.getByRole("link", { name: new RegExp(left) }).first().click();
+  const panel = page.getByRole("region", { name: "Parties en commun" });
+  await expect(panel).toContainText("1 partie en commun");
+  await expect(panel).toContainText(right);
+  await panel.getByText("Historique commun").click();
+  await panel.getByRole("link", { name: new RegExp(title) }).click();
+  await expect(page).toHaveURL(/history\?jeu=.+&partie=.+#partie-.+/);
+  const selected = page.locator('li[aria-current="location"]');
+  await expect(selected).toHaveAttribute("id", new URL(page.url()).hash.slice(1));
+  await expect(selected).toContainText(right);
+  await expect(selected).toBeInViewport();
+  await page.goto("/amis?q=eloise%20" + suffix);
+  await expect(page.getByRole("link", { name: new RegExp(left) })).toBeVisible();
+});

@@ -8,6 +8,7 @@ import type { ExportGame } from "@/lib/collection-export";
 /** Tous les jeux, collection et partis, par ordre alphabétique. */
 export async function listGamesForExport(): Promise<ExportGame[]> {
   const games = await db.game.findMany({
+    where: { journalKey: null },
     orderBy: { name: "asc" },
     include: {
       parentGame: { select: { name: true } },

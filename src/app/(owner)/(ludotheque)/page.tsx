@@ -55,6 +55,8 @@ import {
 import { LibrarySelection } from "@/components/library/library-selection";
 import { RatingTierLabel } from "@/components/library/rating-tier-label";
 import { NextNightTicket } from "@/components/library/next-night-ticket";
+import { libraryShelves, SHELVES, type ShelfKey } from "@/lib/library-shelves";
+import { GameTable } from "@/components/library/game-table";
 import { SpotlightCard } from "@/components/library/spotlight-card";
 import { TonightResults } from "@/components/library/tonight-results";
 import { TonightSheet } from "@/components/library/tonight-sheet";
@@ -143,17 +145,32 @@ export default async function LudothequePage({ searchParams }: Props) {
   // Le défi le plus proche d'être atteint, en une ligne (cf. /defis).
   const challenge = closestChallenge(challenges);
 
-  const filtered = applyLibraryFilters(allGames, filters);
+  const shelves = libraryShelves(
+    allGames, playContext.playedAtLeastOnceIds, playContext.recentlyPlayedGameIds,
+  );
+  const scope = shelves[filters.shelf ?? "collection"];
+  // Une seule recherche dans les descriptions pour tous les compteurs.
+  const matches = applyLibraryFilters(allGames, { ...filters, hideExtensions: false });
+  const matchingIds = new Set(matches.map(game => game.id));
+  const inScope = (game: (typeof allGames)[number]) =>
+    matchingIds.has(game.id) && (!filters.hideExtensions || game.parentGameId == null);
+  const filtered = scope.filter(inScope);
+  const individualBoxes = filters.shelf === "extensions" || filters.shelf === "prets";
+  const shelfCounts = (Object.keys(SHELVES) as ShelfKey[]).map(key => ({
+    key,
+    count: shelves[key].filter(g => key === "extensions" ? matchingIds.has(g.id) : inScope(g)).length,
+  }));
+  const returnQuery = filters.shelf ? encodeURIComponent(libraryHref(filters).slice(2)) : null;
   // Ce que le panneau « Filtres » compte en direct : les jeux qui passent
   // la recherche et le segment, réduits aux champs que lisent ses filtres.
   const filterFacets = toFilterFacets(
-    applyLibraryFilters(allGames, withoutPanelFilters(filters)),
+    applyLibraryFilters(scope, withoutPanelFilters(filters)),
   );
   // Extensions dont le jeu de base est visible : repliées sous lui (pas
   // d'entrée séparée). Le tri vient APRÈS le repli : seuls les jeux
   // réellement affichés participent à l'ordre.
   const displayGames = sortLibraryGames(
-    foldExtensionsUnderParents(filtered),
+    individualBoxes ? filtered : foldExtensionsUnderParents(filtered),
     filters.sort,
     playStats,
   );
@@ -166,6 +183,9 @@ export default async function LudothequePage({ searchParams }: Props) {
   const activeFilters = describeActiveFilters(filters, allTypes);
   const clearAllHref = libraryHref({
     ...withoutPanelFilters(filters),
+    shelf: undefined,
+    incomplete: false,
+    minComplexity: null,
     q: "",
     sort: DEFAULT_LIBRARY_SORT,
   });
@@ -178,10 +198,7 @@ export default async function LudothequePage({ searchParams }: Props) {
   // limité aux jeux de base possédés qui ne sont pas sortis récemment.
   // Une seule définition de « dormant » pour l'étagère et pour le tri.
   const dormant = sortLibraryGames(
-    owned.filter(
-      (g) =>
-        g.parentGameId == null && !playContext.recentlyPlayedGameIds.has(g.id),
-    ),
+    shelves.ressortir,
     "dormance",
     playStats,
   );
@@ -194,13 +211,11 @@ export default async function LudothequePage({ searchParams }: Props) {
 
   // Ce qu'on peut sortir ce soir : les jeux de base, présents sur
   // l'étagère (un jeu prêté n'est pas là).
-  const onShelf = owned.filter(
-    (g) => g.parentGameId == null && g.loans.length === 0,
-  );
+  const onShelf = shelves.disponibles;
   // Les envies : des pastilles qui filtrent la collection et se cumulent.
   // Elles restent sous les yeux tant qu'une d'elles est posée, pour en
   // ajouter ou en retirer ; une recherche ou un autre filtre les efface.
-  const allEnvies = buildEnvies(allGames, allTypes, filters);
+  const allEnvies = buildEnvies(scope, allTypes, filters);
   const envies =
     discovery || allEnvies.some((e) => e.active) ? allEnvies : [];
   // Les jeux que les envies ne savent pas classer : fiches à compléter.
@@ -208,7 +223,8 @@ export default async function LudothequePage({ searchParams }: Props) {
   // Le jeu mis en avant : un des mieux notés parmi ceux qui ne sont pas
   // sortis récemment. Server Component : rendu par requête, lire l'heure
   // ici est correct.
-  const spotlight = discovery
+  const useTable = discovery && onShelf.length > 0 && sp.accueil !== "classique";
+  const spotlight = discovery && !useTable
     ? pickSpotlight(
         onShelf
           .filter((g) => !playContext.recentlyPlayedGameIds.has(g.id))
@@ -311,14 +327,18 @@ export default async function LudothequePage({ searchParams }: Props) {
         <div className="min-w-0">
           {/* La question d'abord, tant qu'on ne cherche rien : c'est elle
               qu'on se pose en ouvrant l'app. */}
-          <h1 className="text-title">
-            {discovery && spotlight ? (
+          <p className="mb-1 text-xs font-bold tracking-widest text-muted-foreground uppercase">
+            {filters.shelf ? "Ma ludothèque" : "Mon Petit Grenier"}
+          </p>
+          <h1 className="font-serif text-3xl leading-tight font-bold tracking-tight sm:text-5xl">
+            {filters.shelf ? SHELVES[filters.shelf] : (
+            discovery && (useTable || spotlight) ? (
               <>
                 Ce soir, on sort <span className="text-primary">quoi ?</span>
               </>
             ) : (
               "Ma ludothèque"
-            )}
+            ))}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground tabular-nums">
             {hasAnyFilter
@@ -364,12 +384,65 @@ export default async function LudothequePage({ searchParams }: Props) {
             <RecapPrompt nightId={awaitingRecap[0].id} title={awaitingRecap[0].title} />
           ) : null}
 
-          {/* En décembre et janvier : la rétrospective de l'année. */}
-          {discovery ? <RetroBanner /> : null}
+          {allGames.length > 0 ? (
+            <LibraryFilters
+              initial={filters}
+              availableTypes={allTypes}
+              facets={filterFacets}
+            />
+          ) : null}
+
+          {allGames.length > 0 && (
+            <nav aria-label="Rayons de la ludothèque" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              {shelfCounts.map(({ key, count }) => {
+                const active = filters.shelf === key;
+                return (
+                  <Link key={key} prefetch={false}
+                    aria-current={active ? "page" : undefined}
+                    href={libraryHref({
+                      ...filters,
+                      shelf: active ? undefined : key,
+                      hideExtensions: key === "extensions" ? false : filters.hideExtensions,
+                    })}
+                    className={cn(
+                      "flex min-h-12 items-center justify-between gap-1 rounded-xl border px-3 py-2 text-sm font-semibold motion-safe:transition motion-safe:hover:-translate-y-0.5",
+                      active ? "border-transparent bg-cherry text-white" : "bg-card hover:border-foreground/40",
+                    )}
+                  >
+                    <span>{SHELVES[key]}</span>
+                    <span className={cn("rounded-md px-1.5 py-0.5 text-xs tabular-nums",
+                      active ? "bg-griotte text-griotte-foreground" : "bg-muted text-foreground")}>{count}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
+
+          {useTable && (
+            <GameTable
+              key={soonNight?.id ?? "libre"}
+              typicalPlayers={typicalPlayers}
+              night={soonNight}
+              games={onShelf.map(g => ({
+                id: g.id,
+                name: g.name,
+                imageUrl: g.imageUrl ?? g.thumbnailUrl,
+                minPlayers: g.minPlayers,
+                maxPlayers: g.maxPlayers,
+                durationMin: g.durationMin,
+                durationMax: g.durationMax,
+                setupMinutes: g.setupMinutes,
+                explainMinutes: g.explainMinutes,
+                recent: playContext.recentlyPlayedGameIds.has(g.id),
+                unplayed: neverPlayed(g.id),
+                rating: g.personalNote?.rating ?? null,
+              }))}
+            />
+          )}
 
           {/* Le jeu mis en avant, puis le billet de la prochaine soirée.
               Empilés au téléphone, côte à côte à l'ordinateur. */}
-          {discovery && (spotlight || soonNight) ? (
+          {!useTable && discovery && (spotlight || soonNight) ? (
             <div className="grid gap-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
               {spotlight ? (
                 <SpotlightCard
@@ -384,6 +457,16 @@ export default async function LudothequePage({ searchParams }: Props) {
               {soonNight ? <NextNightTicket night={soonNight} /> : null}
             </div>
           ) : null}
+
+          {/* En décembre et janvier : la rétrospective de l'année. */}
+          {discovery ? <RetroBanner /> : null}
+
+          {discovery && onShelf.length > 0 && (
+            <Link href={useTable ? "/?accueil=classique" : "/"}
+              className="self-end text-sm text-muted-foreground underline underline-offset-4">
+              {useTable ? "Accueil classique" : "Découvrir la table"}
+            </Link>
+          )}
 
           {/* Les envies : un toucher en pose une, un second la retire, et
               elles se cumulent. En tête, « Choisis pour moi » : les envies
@@ -502,18 +585,10 @@ export default async function LudothequePage({ searchParams }: Props) {
             </div>
           ) : null}
 
-          {allGames.length > 0 ? (
-            <LibraryFilters
-              initial={filters}
-              availableTypes={allTypes}
-              facets={filterFacets}
-            />
-          ) : null}
-
           {/* « À ressortir » et non « À tester » : le rayon montre les jeux
               pas sortis récemment, dont beaucoup ont déjà été joués. */}
           {discovery && revive.length > 0 ? (
-            <Shelf title="À ressortir" count={dormant.length} href="/?sort=dormance">
+            <Shelf title="À ressortir" count={dormant.length} href="/?rayon=ressortir&sort=dormance">
               <CoverQuickActions
                 games={quickGames}
                 nextNight={quickNight}
@@ -699,23 +774,18 @@ export default async function LudothequePage({ searchParams }: Props) {
                           {/* Intertitre collé en haut de l'écran pendant qu'on
                               parcourt sa section (sous l'encoche en mode app).
                               Le toucher replie ou déplie la section. */}
-                          {/* Les groupes notés portent un bandeau moutarde
-                              clair : la moutarde, c'est la note (les
-                              étoiles). « En attente du verdict » reste sur
-                              le fond de la page. */}
                           <h3
+                            data-tier={group.tier}
                             className={cn(
-                              "sticky top-[calc(env(safe-area-inset-top)+4rem)] z-10 -mx-4 font-heading text-lg font-extrabold",
-                              group.tier != null
-                                ? "bg-mustard-100 dark:bg-mustard-300/15"
-                                : "bg-ground/95",
+                              "sticky top-[calc(env(safe-area-inset-top)+4rem)] z-10 font-heading text-lg font-extrabold",
+                              filters.sort === "note" ? "rating-band rounded-2xl" : "-mx-4 bg-ground/95",
                             )}
                           >
                             <FoldToggle
                               groupKey={group.key}
                               className="flex min-h-10 w-full items-baseline gap-2 px-4 py-1.5"
                             >
-                              {group.tier != null ? (
+                              {filters.sort === "note" ? (
                                 <RatingTierLabel
                                   tier={group.tier}
                                   label={group.label}
@@ -733,11 +803,12 @@ export default async function LudothequePage({ searchParams }: Props) {
                                 place d'écrire « 2 à 4 joueurs » en entier. */}
                             {/* Filtrer, trier, chercher : les cartes glissent
                                 jusqu'à leur nouvelle place (AnimatedList). */}
-                            <AnimatedList className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 md:gap-4 lg:grid-cols-5 xl:grid-cols-6">
+                            <AnimatedList className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 lg:grid-cols-4 xl:grid-cols-5">
                               {group.games.map((g) => (
                                 <GameCover
                                   key={g.id}
                                   game={g}
+                                  href={returnQuery ? `/library/${g.id}?retour=${returnQuery}` : undefined}
                                   playCount={playCount(g.id)}
                                   neverPlayed={neverPlayed(g.id)}
                                   // Dans la collection, c'est le compteur
@@ -747,7 +818,6 @@ export default async function LudothequePage({ searchParams }: Props) {
                                   // plus rien. Il reste au rayon « À
                                   // ressortir ».
                                   quietNeverPlayed
-                                  hideRating={group.tier != null}
                                 />
                               ))}
                             </AnimatedList>

@@ -32,15 +32,15 @@ type Slot = { rank: number; label: string; tier?: number };
  * donnée (PersonalGameNote.rating), le mot dit ce qu'elles veulent dire.
  */
 export const RATING_TIERS: Record<number, string> = {
-  5: "Les reliques sacrées",
-  4: "Toujours partant",
-  3: "Pourquoi pas",
-  2: "Faut me motiver",
-  1: "Bon pour la brocante",
+  5: "Mes coups de cœur",
+  4: "Mes valeurs sûres",
+  3: "De bons moments",
+  2: "À petites doses",
+  1: "Pas pour moi",
 };
 
 /** Intertitre des jeux pas encore notés, en tri « Mes préférés ». */
-export const UNRATED_LABEL = "En attente du verdict";
+export const UNRATED_LABEL = "À noter";
 
 const DAY_MS = 86_400_000;
 

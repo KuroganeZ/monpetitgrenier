@@ -23,7 +23,7 @@ export function DesktopNav() {
             aria-current={selected ? "page" : undefined}
             className={cn("inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition-colors",
               selected ? "bg-primary text-primary-foreground" :
-              item.href === "/parties/nouvelle" ? "bg-griotte text-ink hover:bg-[#ff8168]" : "hover:bg-muted")}>
+              item.href === "/parties/nouvelle" ? "bg-griotte text-griotte-foreground hover:bg-[#ff8168]" : "hover:bg-muted")}>
             <Icon className="size-5" aria-hidden />
             {"mobile" in item && <span className="hidden lg:inline">{item.desktop}</span>}
           </Link>
@@ -48,7 +48,7 @@ export function BottomNav() {
             <Link key={item.href} href={item.href} aria-current={selected ? "page" : undefined}
               className={cn("flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-xs font-semibold touch-manipulation motion-safe:transition-[color,background-color,scale] motion-safe:active:scale-95",
                 selected ? "bg-primary text-primary-foreground" :
-                add ? "bg-griotte text-ink" : "text-muted-foreground hover:bg-muted")}>
+                add ? "bg-griotte text-griotte-foreground" : "text-muted-foreground hover:bg-muted")}>
               <Icon aria-hidden className="size-5" strokeWidth={selected || add ? 2.5 : 2} />
               {item.mobile}
             </Link>

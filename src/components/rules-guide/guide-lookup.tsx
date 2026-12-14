@@ -35,7 +35,7 @@ export function GuideLookup({ base, items, query, gameName, status }: Props) {
           placeholder="Action, terme, règle…"
           className="min-w-0 flex-1 rounded-xl bg-[#fff9ed] px-3 text-base text-ink placeholder:text-[#73594e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff937a]" />
         <button type="submit" aria-label="Chercher"
-          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-griotte px-4 font-semibold text-ink hover:bg-[#ffda9e] motion-safe:transition-transform motion-safe:active:scale-95">
+          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-griotte px-4 font-semibold text-griotte-foreground hover:bg-[#ffda9e] motion-safe:transition-transform motion-safe:active:scale-95">
           <Search aria-hidden className="size-5" /><span className="hidden sm:inline">Chercher</span>
         </button>
       </div>

@@ -21,7 +21,7 @@
   --color-griotte: var(--griotte, #ee4836);
   --color-cherry: #87281e;
   --color-cream: #fff1d8;
-  --color-ink: #170b06;
+  --color-griotte-foreground: #170b06;
   --color-background: var(--background);
   --color-ground: var(--ground);
   /* Palette « Affiche » : les aplats des personnages de joueurs, passés à

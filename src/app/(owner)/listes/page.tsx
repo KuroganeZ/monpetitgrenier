@@ -69,7 +69,7 @@ export default async function ListsPage({ searchParams }: Props) {
       <header className="space-y-4 rounded-3xl bg-cherry p-5 text-[#fff9ed]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="font-serif text-3xl">Mes listes</h1>
-          <Link href="/library/new" className="rounded-xl bg-griotte px-4 py-3 text-sm font-bold text-ink">Ajouter un jeu</Link>
+          <Link href="/library/new" className="rounded-xl bg-griotte px-4 py-3 text-sm font-bold text-griotte-foreground">Ajouter un jeu</Link>
         </div>
         <p>{boxes.length} jeux de base · {loans.length} prêts en cours · {wanted.length} envies</p>
         {older > 0 && <Link className="block text-cream underline" href="/listes">Prêts de plus de 30 jours ({older})</Link>}
@@ -133,7 +133,7 @@ export default async function ListsPage({ searchParams }: Props) {
           <form action={changeList} className="flex gap-2">
             <input type="hidden" name="op" value="add" />
             <input name="title" required maxLength={150} aria-label="Titre souhaité" placeholder="Un jeu à découvrir" className="h-12 min-w-0 flex-1 rounded-xl border bg-card px-3" />
-            <button className="rounded-xl bg-griotte px-4 font-bold text-ink">Ajouter</button>
+            <button className="rounded-xl bg-griotte px-4 font-bold text-griotte-foreground">Ajouter</button>
           </form>
           {!wanted.some(w => matches(w.title)) && <p>{query ? "Aucune envie trouvée." : "Tes envies sont privées et ne comptent pas dans ta ludothèque."}</p>}
           {wanted.filter(w => matches(w.title)).map(w => {
@@ -172,7 +172,7 @@ export default async function ListsPage({ searchParams }: Props) {
                     {sorted.map(b => <option key={b.id} value={b.id}>{b.name} · {b.publisher || "Éditeur inconnu"} · {formatFullDate(b.createdAt)} · {b.id.slice(-5)}</option>)}
                   </select>
                   <label className="block text-sm"><input type="checkbox" required name="confirm" /> Je confirme cette édition</label>
-                  <button className="min-h-11 rounded-xl bg-griotte px-4 font-bold text-ink">Rattacher {s.count} partie{s.count > 1 ? "s" : ""}</button>
+                  <button className="min-h-11 rounded-xl bg-griotte px-4 font-bold text-griotte-foreground">Rattacher {s.count} partie{s.count > 1 ? "s" : ""}</button>
                 </form>}
               </>}
               {s.linked.map(b => <form key={b.id} action={changeList} className="space-y-2 border-t pt-3">

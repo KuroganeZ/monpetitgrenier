@@ -44,7 +44,7 @@ export default async function FriendsPage({ searchParams }: {
             <option value="recent">Dernière partie</option>
             <option value="nom">Prénom</option>
           </select>
-          <button className="rounded-xl bg-griotte px-4 font-semibold text-ink">Afficher</button>
+          <button className="rounded-xl bg-griotte px-4 font-semibold text-griotte-foreground">Afficher</button>
         </form>
       </header>
       {query && <Link href="/amis" className="text-sm underline">Effacer la recherche</Link>}

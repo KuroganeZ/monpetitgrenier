@@ -657,7 +657,7 @@ export function LivePlayForm({
               disabled={turn.round === 1 && turn.index === turn.first}
               onClick={() => setTurn(previousTurn(turn, named.length))}>Précédent</button>
             <LiveTime clock={clock} />
-            <button type="button" className="min-h-11 rounded-xl bg-griotte px-3 text-sm font-bold text-ink"
+            <button type="button" className="min-h-11 rounded-xl bg-griotte px-3 text-sm font-bold text-griotte-foreground"
               onClick={() => setClock(toggleClock(clock, Date.now()))}>
               {clock.since === null ? "Relancer" : "Pause"}
             </button>

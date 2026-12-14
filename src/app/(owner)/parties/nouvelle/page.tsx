@@ -90,7 +90,7 @@ export default async function NewPlayPage({ searchParams }: Props) {
               className="mt-2 block h-12 w-full rounded-xl bg-[#fff9ed] px-3 text-ink" />
           </label>
           <datalist id="journal-titres">{titles.map(t => <option key={t.id} value={t.name} />)}</datalist>
-          <button type="submit" className="min-h-11 rounded-xl bg-griotte px-5 font-semibold text-ink">Continuer</button>
+          <button type="submit" className="min-h-11 rounded-xl bg-griotte px-5 font-semibold text-griotte-foreground">Continuer</button>
         </form>
         {titles.length > 0 && <section>
           <h2 className="mb-3 font-heading text-xl font-bold">Déjà joués hors collection</h2>

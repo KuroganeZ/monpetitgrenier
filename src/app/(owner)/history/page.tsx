@@ -54,14 +54,14 @@ export default async function HistoryPage({ searchParams }: Props) {
             </div>)}
         </dl>
         <div className="flex flex-wrap gap-2">
-          <Link href="/parties/nouvelle" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-griotte px-4 font-semibold text-ink"><Plus className="size-4" />Enregistrer une partie</Link>
+          <Link href="/parties/nouvelle" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-griotte px-4 font-semibold text-griotte-foreground"><Plus className="size-4" />Enregistrer une partie</Link>
           <Link href="/parties/nouvelle?hors=1" className="inline-flex min-h-11 items-center rounded-xl border border-white/40 px-4">Jeu hors collection</Link>
         </div>
       </header>
       <nav aria-label="Filtrer les parties" className="flex flex-wrap gap-2">
         {filters.map(([id,label]) => <Link key={id} href={id ? "/history?filtre=" + id : "/history"}
           aria-current={!jeu && scope === id ? "page" : undefined}
-          className="rounded-full border bg-card px-3 py-3 text-sm transition-colors aria-[current=page]:bg-griotte aria-[current=page]:text-ink">{label}</Link>)}
+          className="rounded-full border bg-card px-3 py-3 text-sm transition-colors aria-[current=page]:bg-griotte aria-[current=page]:text-griotte-foreground">{label}</Link>)}
       </nav>
       {!jeu && top.length > 0 && <details className="rounded-2xl border bg-card p-4">
         <summary className="cursor-pointer font-semibold">Top jeux joués · {top[0][1].name} en tête</summary>
@@ -87,7 +87,7 @@ export default async function HistoryPage({ searchParams }: Props) {
                 
               </div>
               {p.scores.length ? <ul className="mt-3 flex flex-wrap gap-2">{p.scores.map(s =>
-                <li key={s.player.name} className={s.won ? "inline-flex items-center gap-1 rounded-lg bg-griotte px-2 py-1 text-sm text-ink" : "rounded-lg bg-muted px-2 py-1 text-sm"}>
+                <li key={s.player.name} className={s.won ? "inline-flex items-center gap-1 rounded-lg bg-griotte px-2 py-1 text-sm text-griotte-foreground" : "rounded-lg bg-muted px-2 py-1 text-sm"}>
                   {s.won && <Trophy aria-label="Victoire" className="size-4" />}{s.player.name}{s.score !== null && ` · ${s.score}`}
                 </li>)}</ul> : p.playersCount ? <p className="mt-2 text-sm">{p.playersCount} à table</p> : null}
               {p.durationSeconds !== null && <p className="mt-3 text-sm text-muted-foreground tabular-nums">

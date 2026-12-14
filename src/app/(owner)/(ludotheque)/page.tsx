@@ -411,7 +411,7 @@ export default async function LudothequePage({ searchParams }: Props) {
                   >
                     <span>{SHELVES[key]}</span>
                     <span className={cn("rounded-md px-1.5 py-0.5 text-xs tabular-nums",
-                      active ? "bg-griotte text-ink" : "bg-muted text-foreground")}>{count}</span>
+                      active ? "bg-griotte text-griotte-foreground" : "bg-muted text-foreground")}>{count}</span>
                   </Link>
                 );
               })}

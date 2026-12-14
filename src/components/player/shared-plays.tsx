@@ -36,7 +36,7 @@ export function SharedPlays({ player, everyone, selected, gameId }: Props) {
             {partners.map(p => <option key={p.id} value={p.id}>{p.name} ({counts.get(p.id)})</option>)}
           </select>
         </label>
-        <button className="min-h-11 rounded-xl bg-griotte px-4 font-semibold text-ink">Comparer</button>
+        <button className="min-h-11 rounded-xl bg-griotte px-4 font-semibold text-griotte-foreground">Comparer</button>
       </form>
       <form method="get" action={base + "#ensemble"} className="flex items-center gap-2">
         <input type="hidden" name="avec" value={partner.id} />

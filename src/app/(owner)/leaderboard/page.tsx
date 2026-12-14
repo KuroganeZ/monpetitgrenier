@@ -205,7 +205,7 @@ export default async function LeaderboardPage({ searchParams }: Props) {
               href={href}
               className={`rounded-xl px-3 py-3 text-sm font-medium transition ${
                 isActive
-                  ? "bg-griotte text-ink shadow-sm"
+                  ? "bg-griotte text-griotte-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >

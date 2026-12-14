@@ -38,7 +38,7 @@ export function MobileActions() {
   return (
     <>
       <button type="button" aria-label="Actions rapides" aria-haspopup="dialog"
-        className="grid size-11 touch-manipulation place-items-center rounded-2xl bg-griotte text-ink motion-safe:transition-transform motion-safe:active:scale-95"
+        className="grid size-11 touch-manipulation place-items-center rounded-2xl bg-griotte text-griotte-foreground motion-safe:transition-transform motion-safe:active:scale-95"
         onClick={() => sheet.current?.showModal()}>
         <Zap className="size-5" aria-hidden />
       </button>

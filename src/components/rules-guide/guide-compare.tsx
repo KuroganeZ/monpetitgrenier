@@ -53,7 +53,7 @@ export function GuideCompare({
     <div className="flex flex-col gap-4">
       <Link
         href={`${links.base}#consulter`}
-        className="inline-flex min-h-9 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        className="inline-flex min-h-9 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground guest-touch:min-h-11"
       >
         <ArrowLeft className="size-3.5" aria-hidden />
         Toutes les règles
@@ -78,8 +78,8 @@ export function GuideCompare({
                   aria-current={g.id === current.id ? "page" : undefined}
                   className={
                     g.id === current.id
-                      ? "inline-flex min-h-10 items-center rounded-full bg-ink px-3 text-sm font-semibold text-ink-foreground"
-                      : "inline-flex min-h-10 items-center rounded-full border bg-card px-3 text-sm font-medium hover:bg-muted"
+                      ? "inline-flex min-h-10 guest-touch:min-h-11 items-center rounded-full bg-ink px-3 text-sm font-semibold text-ink-foreground"
+                      : "inline-flex min-h-10 guest-touch:min-h-11 items-center rounded-full border bg-card px-3 text-sm font-medium hover:bg-muted"
                   }
                 >
                   {g.titre}

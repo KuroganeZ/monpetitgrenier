@@ -185,7 +185,7 @@ export function GuideShell({
 
       <Link
         href={`${base}/sources`}
-        className="w-fit text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+        className="w-fit text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline guest-touch:inline-flex guest-touch:min-h-11 guest-touch:items-center"
       >
         Sources, périmètre et points à vérifier
       </Link>
@@ -207,7 +207,12 @@ export function GuideShell({
                 {incomplete.map((c) => c.sujet).join(", ")}.{" "}
               </>
             ) : null}
-            <Link href={`${base}/sources`} className="underline underline-offset-2">
+            {/* Au doigt (invité), 44 px de zone tactile sans espacer les
+                lignes de la phrase : les marges négatives rendent la place. */}
+            <Link
+              href={`${base}/sources`}
+              className="underline underline-offset-2 guest-touch:-my-3.5 guest-touch:inline-flex guest-touch:min-h-11 guest-touch:min-w-11 guest-touch:items-center guest-touch:justify-center"
+            >
               Détails
             </Link>
           </p>

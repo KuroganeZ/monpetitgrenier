@@ -78,3 +78,19 @@ export function premierePartieChapters(
       .map((e) => ({ id: e.id, titre: e.titre, fiches: e.fiches })),
   ).map((c) => ({ ...c, main: true, module: null }));
 }
+
+/**
+ * Où reprendre la première partie : le premier chapitre pas encore fini.
+ * `progress` = la progression locale du chemin, par id de chapitre.
+ */
+export function resumePoint(
+  ids: readonly string[],
+  progress: Readonly<Record<string, { done: boolean } | undefined>>,
+): { verb: "Commencer" | "Reprendre" | "Revoir"; index: number; done: number } | null {
+  if (ids.length === 0) return null;
+  const done = ids.filter((id) => progress[id]?.done).length;
+  const next = ids.findIndex((id) => !progress[id]?.done);
+  if (next < 0) return { verb: "Revoir", index: 0, done };
+  const started = ids.some((id) => progress[id]);
+  return { verb: started ? "Reprendre" : "Commencer", index: next, done };
+}

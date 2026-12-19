@@ -214,7 +214,7 @@ function Chip({
       aria-pressed={on}
       onClick={onClick}
       className={cn(
-        "inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-full border px-3 text-sm font-medium transition",
+        "inline-flex min-h-10 min-w-10 guest-touch:min-h-11 guest-touch:min-w-11 items-center justify-center gap-1 rounded-full border px-3 text-sm font-medium transition",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         on ? "border-ink bg-ink text-ink-foreground dark:border-foreground dark:bg-foreground dark:text-background" : "bg-background hover:bg-muted",
       )}

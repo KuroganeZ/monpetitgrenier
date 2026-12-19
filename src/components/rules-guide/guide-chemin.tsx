@@ -247,7 +247,7 @@ export function GuideChemin({
                   <li key={c.id}>
                     <Link
                       href={c.href}
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full border bg-card px-3.5 text-sm font-medium shadow-paper hover:bg-muted"
+                      className="inline-flex min-h-10 guest-touch:min-h-11 items-center gap-1.5 rounded-full border bg-card px-3.5 text-sm font-medium shadow-paper hover:bg-muted"
                     >
                       {isDone(c.id) ? <Check className="size-4 text-teal" aria-label="Terminé" /> : null}
                       {c.titre}

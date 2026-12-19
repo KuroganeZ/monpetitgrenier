@@ -259,7 +259,7 @@ function OriginButton({
       aria-pressed={pressed}
       onClick={onClick}
       className={cn(
-        "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition",
+        "inline-flex min-h-9 guest-touch:min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         pressed
           ? "border-teal bg-teal text-white"
@@ -302,7 +302,7 @@ function OriginSection({
             aria-expanded={open}
             aria-controls={panelId}
             onClick={onToggle}
-            className="flex min-h-10 w-full items-center gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-h-10 guest-touch:min-h-11 w-full items-center gap-2 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ChevronRight
               className={cn("size-4 shrink-0 text-muted-foreground transition", open && "rotate-90")}

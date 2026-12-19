@@ -38,6 +38,10 @@ const LIBRARY_LABELS = {
   shareTitle: "Ma ludothèque",
 };
 
+/** Au doigt, 44 px même sur un écran large (téléphone en paysage) : la
+ * taille compacte des boutons suit la largeur, pas le pointeur. */
+const TOUCH = "pointer-coarse:h-11 pointer-coarse:px-3";
+
 /** L'origine de la page ne change pas : rien à écouter. */
 const noSubscribe = () => () => {};
 
@@ -128,15 +132,15 @@ export function LibraryShareCard({
         {url || `${path}/${code}`}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={share} disabled={!url}>
+        <Button type="button" onClick={share} disabled={!url} className={TOUCH}>
           <Share2 />
           Partager
         </Button>
-        <Button type="button" variant="outline" onClick={copy} disabled={!url}>
+        <Button type="button" variant="outline" onClick={copy} disabled={!url} className={TOUCH}>
           <Copy />
           Copier
         </Button>
-        <Button type="button" variant="outline" onClick={toggleQr} disabled={!url} aria-pressed={qr != null}>
+        <Button type="button" variant="outline" onClick={toggleQr} disabled={!url} aria-pressed={qr != null} className={TOUCH}>
           <QrCode />
           QR code
         </Button>
@@ -150,13 +154,14 @@ export function LibraryShareCard({
           type="button"
           variant="ghost"
           size="sm"
+          className={TOUCH}
           disabled={pending}
           onClick={() => renew("Renouveler le lien ? L'ancien ne marchera plus.")}
         >
           <RotateCcw />
           Renouveler le lien
         </Button>
-        <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={disable}>
+        <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={disable} className={TOUCH}>
           <Link2Off />
           {labels.disable}
         </Button>

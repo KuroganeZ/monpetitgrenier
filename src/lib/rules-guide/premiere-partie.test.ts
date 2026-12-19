@@ -13,6 +13,7 @@ import {
 import {
   premierePartieChapters,
   recommendedEtapes,
+  resumePoint,
   selectedEtapes,
   shareScope,
 } from "./premiere-partie";
@@ -137,5 +138,27 @@ describe("guide sans première partie (pas de scénario officiel ou données abs
 
   it("rien à partager sans parcours de découverte", () => {
     expect(shareScope({ ...guide, parcoursDecouverte: [] })).toBeNull();
+  });
+});
+
+describe("reprise de l'invité", () => {
+  const ids = ["a", "b", "c"];
+
+  it("commence au premier chapitre sans progression", () => {
+    expect(resumePoint(ids, {})).toEqual({ verb: "Commencer", index: 0, done: 0 });
+  });
+
+  it("reprend au premier chapitre pas fini, même commencé plus loin", () => {
+    expect(resumePoint(ids, { a: { done: true }, c: { done: false } })).toEqual({
+      verb: "Reprendre",
+      index: 1,
+      done: 1,
+    });
+  });
+
+  it("propose de revoir quand tout est appris, et rien sans chapitre", () => {
+    const all = { a: { done: true }, b: { done: true }, c: { done: true } };
+    expect(resumePoint(ids, all)).toEqual({ verb: "Revoir", index: 0, done: 3 });
+    expect(resumePoint([], {})).toBeNull();
   });
 });

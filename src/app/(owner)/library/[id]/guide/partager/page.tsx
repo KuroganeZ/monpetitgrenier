@@ -85,63 +85,38 @@ export default async function GuestGuideSharePage({ params, searchParams }: Prop
   const checked = new Set(saved.length > 0 ? saved : recommendedEtapes(pp));
   const error = typeof sp.erreur === "string" ? ERRORS[sp.erreur] : undefined;
 
-  return (
-    <div className="flex flex-col gap-6 py-4 lg:py-6">
-      {back}
-
-      <header className="flex items-start gap-3">
-        <Mascot mood="reflexion" size={64} />
-        <div className="min-w-0 space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight">Lien invité — {game.name}</h1>
-          {pp.source === "livret" ? (
-            <p className="text-sm text-muted-foreground">
-              Je te recommande la première partie du livret : <strong>{pp.titre}</strong>.
-              Décoche les étapes que tu préfères gérer toi-même, valide, puis envoie le lien.
-              Ton invité l&apos;ouvre sans compte, et garde tout le guide pour la table.
-            </p>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Ce guide ne décrit pas de première partie officielle : je ne recommande rien.
-              Coche les chapitres du parcours de découverte à faire apprendre, valide, puis
-              envoie le lien. Ton invité l&apos;ouvre sans compte, et garde tout le guide pour
-              la table.
-            </p>
-          )}
-        </div>
-      </header>
-
-      {pp.intro ? (
-        <p className="text-sm">
-          <GuideText text={pp.intro} links={links} />
-        </p>
-      ) : null}
-      <PremierePartieRefs guide={stored.guide} refs={pp.refs} />
-
-      <form action={saveGuestGuideAction.bind(null, id)} className="flex flex-col gap-4">
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 font-semibold">Les étapes à partager</legend>
+  const recommended = pp.source === "livret";
+  const steps = (
+    <form action={saveGuestGuideAction.bind(null, id)} className="flex flex-col gap-4">
+      <fieldset className="flex flex-col">
+        <legend className="mb-2 text-sm text-muted-foreground">
+          {recommended
+            ? "Décoche les étapes que tu préfères expliquer toi-même."
+            : "Coche les chapitres à faire apprendre."}
+        </legend>
+        <div className="divide-y border-y">
           {pp.etapes.map((e, i) => {
             const { label, Icon } = etapeKind(e);
             return (
-              <label
-                key={e.id}
-                className="flex cursor-pointer items-start gap-3 rounded-xl border bg-card p-3 has-[:checked]:border-mustard-400"
-              >
+              <label key={e.id} className="flex cursor-pointer items-start gap-3 py-3">
                 <input
                   type="checkbox"
                   name="etape"
                   value={e.id}
                   defaultChecked={checked.has(e.id)}
-                  className="mt-1 size-5 shrink-0 accent-primary"
+                  className="mt-0.5 size-5 shrink-0 accent-primary"
                 />
-                <span className="min-w-0 flex-1 space-y-1">
-                  <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {i + 1}. <Icon className="size-3.5" aria-hidden /> {label}
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold leading-snug">
+                    {i + 1}. {e.titre}
+                  </span>
+                  <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Icon className="size-3.5" aria-hidden />
+                    {label}
                     {e.fiches.length ? ` · ${e.fiches.length} fiche${e.fiches.length > 1 ? "s" : ""}` : null}
                   </span>
-                  <span className="block font-semibold">{e.titre}</span>
                   {e.consigne ? (
-                    <span className="block text-sm text-muted-foreground">
+                    <span className="mt-1 line-clamp-2 block text-sm text-muted-foreground">
                       <GuideText text={e.consigne} links={links} />
                     </span>
                   ) : null}
@@ -149,57 +124,112 @@ export default async function GuestGuideSharePage({ params, searchParams }: Prop
               </label>
             );
           })}
-        </fieldset>
+        </div>
+      </fieldset>
+      {error ? (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {error}
+        </p>
+      ) : null}
+      <Button type="submit" className="w-fit">
+        {share.code ? "Enregistrer les étapes" : "Valider et créer le lien"}
+      </Button>
+    </form>
+  );
 
-        {pp.horsPerimetre.length > 0 ? (
-          <div className="rounded-xl bg-muted p-3 text-sm">
-            <p className="font-semibold">Laissé de côté par le livret pour cette première partie</p>
-            <ul className="list-disc pl-5">
-              {pp.horsPerimetre.map((t, i) => (
-                <li key={i}>
-                  <GuideText text={t} links={links} />
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+  return (
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 py-4 lg:py-6">
+      {back}
 
-        {error ? (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {error}
+      <header className="flex items-start gap-3">
+        <Mascot mood="reflexion" size={64} />
+        <div className="min-w-0 space-y-1">
+          <h1 className="text-xl font-semibold tracking-tight">Lien invité — {game.name}</h1>
+          <p className="text-sm text-muted-foreground">
+            Ton invité l&apos;ouvre sans compte, apprend à son rythme et garde tout le guide
+            pour la table.
           </p>
-        ) : null}
-        {sp.ok === "1" ? (
-          <p role="status" className="text-sm font-medium text-teal">
-            Parcours validé. Le lien ci-dessous montre ces étapes.
-          </p>
-        ) : null}
+        </div>
+      </header>
 
-        <Button type="submit" className="w-fit">
-          {share.code ? "Mettre à jour le parcours" : "Valider et créer le lien"}
-        </Button>
-      </form>
+      <section aria-labelledby="recommandation" className="flex flex-col gap-2">
+        <h2 id="recommandation" className="font-semibold">
+          {recommended ? `Griotte recommande : ${pp.titre}` : "À toi de composer"}
+        </h2>
+        {recommended ? (
+          <>
+            <p className="text-sm">
+              {pp.etapes.length} étapes tirées du livret, toutes cochées au départ.
+              {pp.intro ? (
+                <>
+                  {" "}
+                  <GuideText text={pp.intro} links={links} />
+                </>
+              ) : null}
+            </p>
+            <PremierePartieRefs guide={stored.guide} refs={pp.refs} />
+            {pp.horsPerimetre.length > 0 ? (
+              <div className="text-sm text-muted-foreground">
+                <p className="font-medium text-foreground">Laissé de côté par le livret</p>
+                <ul className="list-disc pl-5">
+                  {pp.horsPerimetre.map((t, i) => (
+                    <li key={i}>
+                      <GuideText text={t} links={links} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <p className="text-sm">
+            Ce guide ne décrit pas de première partie officielle : je ne recommande rien.
+            Choisis parmi les chapitres du parcours de découverte.
+          </p>
+        )}
+      </section>
+
+      {sp.ok === "1" ? (
+        <p role="status" className="text-sm font-medium text-teal">
+          Étapes enregistrées : le lien montre ce parcours.
+        </p>
+      ) : null}
 
       {share.code ? (
-        <section aria-labelledby="lien" className="flex flex-col gap-2 border-t pt-5">
-          <h2 id="lien" className="font-semibold">
-            Le lien à envoyer
+        <>
+          <section aria-labelledby="lien" className="flex flex-col gap-2">
+            <h2 id="lien" className="font-semibold">
+              Le lien à envoyer
+            </h2>
+            <LibraryShareCard
+              shareCode={share.code}
+              renewAction={renewGuestGuideAction.bind(null, id)}
+              disableAction={disableGuestGuideAction.bind(null, id)}
+              path="/g"
+              labels={{
+                create: "Recréer le lien",
+                disable: "Couper le lien",
+                disableConfirm: "Couper le lien ? Il affichera « Ce guide n'est pas disponible ».",
+                shareTitle: `Première partie de ${game.name}`,
+              }}
+              testId="guest-guide-url"
+            />
+          </section>
+          <details open={Boolean(error)} className="border-t pt-4">
+            <summary className="w-fit cursor-pointer font-semibold">
+              Modifier les étapes ({checked.size} sur {pp.etapes.length} gardées)
+            </summary>
+            <div className="mt-3">{steps}</div>
+          </details>
+        </>
+      ) : (
+        <section aria-labelledby="etapes" className="flex flex-col gap-2">
+          <h2 id="etapes" className="font-semibold">
+            Les étapes à partager
           </h2>
-          <LibraryShareCard
-            shareCode={share.code}
-            renewAction={renewGuestGuideAction.bind(null, id)}
-            disableAction={disableGuestGuideAction.bind(null, id)}
-            path="/g"
-            labels={{
-              create: "Recréer le lien",
-              disable: "Couper le lien",
-              disableConfirm: "Couper le lien ? Il affichera « Ce guide n'est pas disponible ».",
-              shareTitle: `Première partie de ${game.name}`,
-            }}
-            testId="guest-guide-url"
-          />
+          {steps}
         </section>
-      ) : null}
+      )}
     </div>
   );
 }

@@ -42,6 +42,10 @@ const ERRORS: Record<string, string> = {
   enregistrement: "Le parcours n'a pas pu être enregistré. Réessaie.",
 };
 
+// Au-delà, la consigne risque de dépasser deux lignes sur mobile : on
+// propose de la déplier.
+const CONSIGNE_COURTE = 90;
+
 export default async function GuestGuideSharePage({ params, searchParams }: Props) {
   const { id } = await params;
   const sp = await searchParams;
@@ -98,30 +102,44 @@ export default async function GuestGuideSharePage({ params, searchParams }: Prop
           {pp.etapes.map((e, i) => {
             const { label, Icon } = etapeKind(e);
             return (
-              <label key={e.id} className="flex cursor-pointer items-start gap-3 py-3">
-                <input
-                  type="checkbox"
-                  name="etape"
-                  value={e.id}
-                  defaultChecked={checked.has(e.id)}
-                  className="mt-0.5 size-5 shrink-0 accent-primary"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold leading-snug">
-                    {i + 1}. {e.titre}
-                  </span>
-                  <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Icon className="size-3.5" aria-hidden />
-                    {label}
-                    {e.fiches.length ? ` · ${e.fiches.length} fiche${e.fiches.length > 1 ? "s" : ""}` : null}
-                  </span>
-                  {e.consigne ? (
-                    <span className="mt-1 line-clamp-2 block text-sm text-muted-foreground">
-                      <GuideText text={e.consigne} links={links} />
+              <div key={e.id} className="py-3">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    name="etape"
+                    value={e.id}
+                    defaultChecked={checked.has(e.id)}
+                    className="mt-0.5 size-5 shrink-0 accent-primary"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold leading-snug">
+                      {i + 1}. {e.titre}
                     </span>
-                  ) : null}
-                </span>
-              </label>
+                    <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Icon className="size-3.5" aria-hidden />
+                      {label}
+                      {e.fiches.length ? ` · ${e.fiches.length} fiche${e.fiches.length > 1 ? "s" : ""}` : null}
+                    </span>
+                  </span>
+                </label>
+                {e.consigne ? (
+                  // Consigne coupée à deux lignes ; « Lire toute la consigne »
+                  // la déplie (hors du label : ne coche ni ne décoche l'étape).
+                  <div className="mt-1 pl-8 text-sm text-muted-foreground [&:has(details[open])>p]:line-clamp-none">
+                    <p className="line-clamp-2">
+                      <GuideText text={e.consigne} links={links} />
+                    </p>
+                    {e.consigne.length > CONSIGNE_COURTE ? (
+                      <details className="group">
+                        <summary className="w-fit cursor-pointer py-1.5 text-xs font-medium text-foreground">
+                          <span className="group-open:hidden">Lire toute la consigne</span>
+                          <span className="hidden group-open:inline">Réduire</span>
+                        </summary>
+                      </details>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
             );
           })}
         </div>

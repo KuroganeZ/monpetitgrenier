@@ -211,7 +211,7 @@ export function GuideHome({
               <li key={f.id}>
                 <Link
                   href={ficheHref(links, f.id)}
-                  className="inline-flex min-h-10 items-center rounded-full border bg-card px-4 text-sm font-medium shadow-paper transition hover:bg-muted"
+                  className="inline-flex min-h-10 items-center rounded-full border bg-card px-4 text-sm font-medium shadow-paper transition hover:bg-muted guest-touch:min-h-11"
                 >
                   {f.titre}
                 </Link>
@@ -221,7 +221,7 @@ export function GuideHome({
               <li>
                 <Link
                   href={`${links.base}/lexique`}
-                  className="inline-flex min-h-10 items-center rounded-full border bg-card px-4 text-sm font-medium shadow-paper transition hover:bg-muted"
+                  className="inline-flex min-h-10 items-center rounded-full border bg-card px-4 text-sm font-medium shadow-paper transition hover:bg-muted guest-touch:min-h-11"
                 >
                   Lexique ({guide.lexique.length})
                 </Link>
@@ -269,7 +269,7 @@ function Swatch({ color }: { color: string }) {
 function ColorLegend({ sections }: { sections: ThemeSection[] }) {
   return (
     <details className="group text-sm">
-      <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+      <summary className="inline-flex min-h-9 guest-touch:min-h-11 cursor-pointer list-none items-center gap-1 rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         <ChevronRight className="size-3.5 transition group-open:rotate-90" aria-hidden />
         Que veulent dire les couleurs ?
       </summary>
@@ -428,7 +428,7 @@ export function GuideTheme({
     <div className="flex flex-col gap-4">
       <Link
         href={`${links.base}#consulter`}
-        className="inline-flex min-h-9 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        className="inline-flex min-h-9 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground guest-touch:min-h-11"
       >
         <ArrowLeft className="size-3.5" aria-hidden />
         Toutes les règles

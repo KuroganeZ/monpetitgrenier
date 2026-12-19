@@ -60,6 +60,12 @@ export function PremierePartieRefs({
 const RULE_LINK =
   "inline-flex min-h-9 items-center rounded-xl border bg-card px-3 font-medium shadow-[0_2px_0_color-mix(in_oklab,var(--foreground)_14%,transparent)] transition hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11";
 
+/** « Laissé de côté » (hôte et invité) : au doigt, un renvoi « Voir … » vers
+ * une fiche devient un bloc de 44 px de haut ; sa ligne grandit d'autant,
+ * sans empiéter sur les lignes voisines. */
+export const OUT_OF_SCOPE_LIST =
+  "pointer-coarse:[&_a]:inline-flex pointer-coarse:[&_a]:min-h-11 pointer-coarse:[&_a]:max-w-full pointer-coarse:[&_a]:items-center";
+
 /** Le type d'une étape, en clair. */
 export function etapeKind(etape: PremierePartieEtape): { label: string; Icon: typeof Dices } {
   return etape.type === "apprendre"
@@ -238,7 +244,7 @@ export function GuestPremierePartie({
           <h2 id="hors-perimetre" className="mb-1 font-semibold text-foreground">
             Laissé de côté pour cette première partie
           </h2>
-          <ul className="list-disc space-y-0.5 pl-5">
+          <ul className={`list-disc space-y-0.5 pl-5 ${OUT_OF_SCOPE_LIST}`}>
             {pp.horsPerimetre.map((t, i) => (
               <li key={i}>
                 <GuideText text={t} links={links} />

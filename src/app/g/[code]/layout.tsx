@@ -4,6 +4,8 @@
 // Téléphone en paysage : les marges latérales évitent l'encoche (zones
 // sûres, viewport-fit=cover dans app/layout.tsx) ; écran bas (≤ 30rem),
 // en-tête et marges resserrés pour garder l'action dans le premier écran.
+// data-guest-guide : au doigt, les commandes du guide partagé passent à
+// 44 px (variant guest-touch, app/globals.css).
 
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
@@ -20,7 +22,7 @@ const SAFE_X =
 
 export default function GuestGuideLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-ground">
+    <div data-guest-guide className="min-h-screen bg-ground">
       <header>
         <div
           className={`mx-auto flex max-w-7xl items-center pt-[max(0.75rem,env(safe-area-inset-top))] pb-1 ${SAFE_X}`}

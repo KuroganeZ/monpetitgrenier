@@ -17,6 +17,18 @@
   }
 }
 
+/* Lien invité d'un guide (/g/[code], data-guest-guide) tenu au doigt : les
+   commandes du guide partagé atteignent 44 px pour une consultation à une
+   main. Le guide du propriétaire, la souris et le clavier gardent leurs
+   tailles. */
+@custom-variant guest-touch {
+  @media (pointer: coarse) {
+    &:where([data-guest-guide] *) {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   --color-griotte: var(--griotte, #ee4836);
   --color-cherry: #87281e;

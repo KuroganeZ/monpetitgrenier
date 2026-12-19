@@ -97,7 +97,7 @@ export function GuideFicheView({
                 ? themeHref(links, category.id)
                 : `${links.base}#consulter`
           }
-          className="inline-flex min-h-9 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+          className="inline-flex min-h-9 items-center gap-1 text-sm text-muted-foreground hover:text-foreground guest-touch:min-h-11"
         >
           <ArrowLeft className="size-3.5" aria-hidden />
           {position ? "Retour au parcours" : (category?.titre ?? "Toutes les règles")}
@@ -209,7 +209,7 @@ export function GuideFicheView({
               <li key={id}>
                 <Link
                   href={ficheHref(links, id)}
-                  className="inline-flex min-h-9 items-center rounded-full bg-card px-3 shadow-xs hover:bg-muted"
+                  className="inline-flex min-h-9 items-center rounded-full bg-card px-3 shadow-xs hover:bg-muted guest-touch:min-h-11"
                 >
                   {links.titles[id] ?? id}
                 </Link>

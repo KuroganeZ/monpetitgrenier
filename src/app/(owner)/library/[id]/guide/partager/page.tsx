@@ -13,7 +13,11 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { LibraryShareCard } from "@/components/settings/library-share-card";
 import { GuideText } from "@/components/rules-guide/guide-content";
 import { makeGuideLinks } from "@/components/rules-guide/guide-links";
-import { etapeKind, PremierePartieRefs } from "@/components/rules-guide/guide-premiere-partie";
+import {
+  etapeKind,
+  OUT_OF_SCOPE_LIST,
+  PremierePartieRefs,
+} from "@/components/rules-guide/guide-premiere-partie";
 import { pageTitle } from "@/lib/page-title";
 import { recommendedEtapes, shareScope } from "@/lib/rules-guide/premiere-partie";
 import { getGameById } from "@/server/games";
@@ -181,7 +185,7 @@ export default async function GuestGuideSharePage({ params, searchParams }: Prop
           {pp.horsPerimetre.length > 0 ? (
             <div className="text-sm text-muted-foreground">
               <p className="font-medium text-foreground">Laissé de côté par le livret</p>
-              <ul className="list-disc pl-5">
+              <ul className={`list-disc pl-5 ${OUT_OF_SCOPE_LIST}`}>
                 {pp.horsPerimetre.map((t, i) => (
                   <li key={i}>
                     <GuideText text={t} links={links} />

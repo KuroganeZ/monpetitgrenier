@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft, BookOpenText } from "lucide-react";
+import { ArrowLeft, BookOpenText, ChevronRight } from "lucide-react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Mascot } from "@/components/shared/mascot";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import { getGuestGuideShare } from "@/server/guide-share";
 import { ownerGameName } from "@/server/page-titles";
 import { getRulesGuide } from "@/server/rules-guide";
 import { disableGuestGuideAction, renewGuestGuideAction, saveGuestGuideAction } from "./actions";
+import { StepsDisclosure } from "./steps-disclosure";
 
 export async function generateMetadata({
   params,
@@ -55,7 +56,7 @@ export default async function GuestGuideSharePage({ params, searchParams }: Prop
   const back = (
     <Link
       href={`/library/${id}/guide`}
-      className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
+      className="-my-1 inline-flex min-h-8 w-fit items-center gap-1 rounded-md text-sm text-muted-foreground transition hover:text-foreground pointer-coarse:min-h-11"
     >
       <ArrowLeft className="size-4" aria-hidden />
       Retour au guide
@@ -103,7 +104,7 @@ export default async function GuestGuideSharePage({ params, searchParams }: Prop
             const { label, Icon } = etapeKind(e);
             return (
               <div key={e.id} className="py-3">
-                <label className="flex cursor-pointer items-start gap-3">
+                <label className="flex min-h-11 cursor-pointer items-start gap-3">
                   <input
                     type="checkbox"
                     name="etape"
@@ -131,7 +132,8 @@ export default async function GuestGuideSharePage({ params, searchParams }: Prop
                     </p>
                     {e.consigne.length > CONSIGNE_COURTE ? (
                       <details className="group">
-                        <summary className="w-fit cursor-pointer py-1.5 text-xs font-medium text-foreground">
+                        <summary className="flex min-h-8 w-fit cursor-pointer items-center gap-1 rounded-md text-xs font-medium text-foreground pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+                          <ChevronRight className="size-3.5 motion-safe:transition-transform group-open:rotate-90" aria-hidden />
                           <span className="group-open:hidden">Lire toute la consigne</span>
                           <span className="hidden group-open:inline">Réduire</span>
                         </summary>
@@ -144,23 +146,73 @@ export default async function GuestGuideSharePage({ params, searchParams }: Prop
           })}
         </div>
       </fieldset>
-      {error ? (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {error}
-        </p>
-      ) : null}
-      <Button type="submit" className="w-fit">
-        {share.code ? "Enregistrer les étapes" : "Valider et créer le lien"}
-      </Button>
+      {/* Enregistrer reste à portée du pouce pendant qu'on coche : collé au
+          bas de l'écran, au-dessus de la barre de navigation du téléphone. */}
+      <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex flex-col gap-2 border-t bg-ground px-4 py-3 md:bottom-0 lg:mx-0 lg:px-0">
+        {error ? (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            {error}
+          </p>
+        ) : null}
+        <Button type="submit" className="w-fit pointer-coarse:h-11">
+          {share.code ? "Enregistrer les étapes" : "Valider et créer le lien"}
+        </Button>
+      </div>
     </form>
   );
 
+  const reco = (
+    <section aria-labelledby="recommandation" className="flex flex-col gap-2">
+      <h2 id="recommandation" className="font-semibold">
+        {recommended ? `Griotte recommande : ${pp.titre}` : "À toi de composer"}
+      </h2>
+      {recommended ? (
+        <>
+          <p className="text-sm">
+            {pp.etapes.length} étapes tirées du livret, toutes cochées au départ.
+            {pp.intro ? (
+              <>
+                {" "}
+                <GuideText text={pp.intro} links={links} />
+              </>
+            ) : null}
+          </p>
+          <PremierePartieRefs guide={stored.guide} refs={pp.refs} />
+          {pp.horsPerimetre.length > 0 ? (
+            <div className="text-sm text-muted-foreground">
+              <p className="font-medium text-foreground">Laissé de côté par le livret</p>
+              <ul className="list-disc pl-5">
+                {pp.horsPerimetre.map((t, i) => (
+                  <li key={i}>
+                    <GuideText text={t} links={links} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <p className="text-sm">
+          Ce guide ne décrit pas de première partie officielle : je ne recommande rien.
+          Choisis parmi les chapitres du parcours de découverte.
+        </p>
+      )}
+    </section>
+  );
+
+  // Un même ordre partout (lecture et clavier) : le lien d'abord, à portée
+  // du pouce sur téléphone ; à l'ordinateur, il devient une colonne collée à
+  // gauche et la préparation (recommandation, étapes) prend la place.
+  // Les marges internes complètent celles du layout pour éviter l'encoche
+  // d'un téléphone en paysage.
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 py-4 lg:py-6">
+    <div
+      className={`mx-auto flex w-full max-w-2xl flex-col gap-6 py-4 pl-[max(0px,calc(env(safe-area-inset-left)-1rem))] pr-[max(0px,calc(env(safe-area-inset-right)-1rem))] lg:py-6 ${share.code ? "lg:max-w-5xl" : ""}`}
+    >
       {back}
 
       <header className="flex items-start gap-3">
-        <Mascot mood="reflexion" size={64} />
+        <Mascot mood="reflexion" size={64} imageClassName="[@media(max-height:30rem)]:!size-10" />
         <div className="min-w-0 space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">Lien invité — {game.name}</h1>
           <p className="text-sm text-muted-foreground">
@@ -170,43 +222,6 @@ export default async function GuestGuideSharePage({ params, searchParams }: Prop
         </div>
       </header>
 
-      <section aria-labelledby="recommandation" className="flex flex-col gap-2">
-        <h2 id="recommandation" className="font-semibold">
-          {recommended ? `Griotte recommande : ${pp.titre}` : "À toi de composer"}
-        </h2>
-        {recommended ? (
-          <>
-            <p className="text-sm">
-              {pp.etapes.length} étapes tirées du livret, toutes cochées au départ.
-              {pp.intro ? (
-                <>
-                  {" "}
-                  <GuideText text={pp.intro} links={links} />
-                </>
-              ) : null}
-            </p>
-            <PremierePartieRefs guide={stored.guide} refs={pp.refs} />
-            {pp.horsPerimetre.length > 0 ? (
-              <div className="text-sm text-muted-foreground">
-                <p className="font-medium text-foreground">Laissé de côté par le livret</p>
-                <ul className="list-disc pl-5">
-                  {pp.horsPerimetre.map((t, i) => (
-                    <li key={i}>
-                      <GuideText text={t} links={links} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </>
-        ) : (
-          <p className="text-sm">
-            Ce guide ne décrit pas de première partie officielle : je ne recommande rien.
-            Choisis parmi les chapitres du parcours de découverte.
-          </p>
-        )}
-      </section>
-
       {sp.ok === "1" ? (
         <p role="status" className="text-sm font-medium text-teal">
           Étapes enregistrées : le lien montre ce parcours.
@@ -214,8 +229,8 @@ export default async function GuestGuideSharePage({ params, searchParams }: Prop
       ) : null}
 
       {share.code ? (
-        <>
-          <section aria-labelledby="lien" className="flex flex-col gap-2">
+        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-10">
+          <section aria-labelledby="lien" className="flex flex-col gap-2 lg:sticky lg:top-6">
             <h2 id="lien" className="font-semibold">
               Le lien à envoyer
             </h2>
@@ -233,20 +248,33 @@ export default async function GuestGuideSharePage({ params, searchParams }: Prop
               testId="guest-guide-url"
             />
           </section>
-          <details open={Boolean(error)} className="border-t pt-4">
-            <summary className="w-fit cursor-pointer font-semibold">
-              Modifier les étapes ({checked.size} sur {pp.etapes.length} gardées)
-            </summary>
-            <div className="mt-3">{steps}</div>
-          </details>
-        </>
+          <div className="flex min-w-0 flex-col gap-6">
+            {reco}
+            {/* Repliées sur téléphone, ouvertes d'office à l'ordinateur. */}
+            <StepsDisclosure
+              forceOpen={Boolean(error)}
+              className="group/etapes border-t pt-4"
+              summary={
+                <summary className="flex min-h-11 w-fit cursor-pointer items-center gap-1 rounded-md font-semibold lg:min-h-8 [&::-webkit-details-marker]:hidden">
+                  <ChevronRight className="size-4 motion-safe:transition-transform group-open/etapes:rotate-90" aria-hidden />
+                  Modifier les étapes ({checked.size} sur {pp.etapes.length} gardées)
+                </summary>
+              }
+            >
+              <div className="mt-3">{steps}</div>
+            </StepsDisclosure>
+          </div>
+        </div>
       ) : (
-        <section aria-labelledby="etapes" className="flex flex-col gap-2">
-          <h2 id="etapes" className="font-semibold">
-            Les étapes à partager
-          </h2>
-          {steps}
-        </section>
+        <>
+          {reco}
+          <section aria-labelledby="etapes" className="flex flex-col gap-2">
+            <h2 id="etapes" className="font-semibold">
+              Les étapes à partager
+            </h2>
+            {steps}
+          </section>
+        </>
       )}
     </div>
   );

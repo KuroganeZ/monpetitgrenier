@@ -9,7 +9,7 @@
 // Server Components ; le texte passe par GuideText (aucun HTML importé).
 
 import Link from "next/link";
-import { BookMarked, BookOpenText, Dices, GraduationCap, Search } from "lucide-react";
+import { BookMarked, BookOpenText, ChevronRight, Dices, GraduationCap, Search } from "lucide-react";
 import { Mascot } from "@/components/shared/mascot";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,6 +55,11 @@ export function PremierePartieRefs({
   );
 }
 
+/** Accès aux règles depuis l'accueil du lien : des boutons, pas des liens de
+ * texte (44 px au doigt, plus compacts à la souris). */
+const RULE_LINK =
+  "inline-flex min-h-9 items-center rounded-xl border bg-card px-3 font-medium shadow-[0_2px_0_color-mix(in_oklab,var(--foreground)_14%,transparent)] transition hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11";
+
 /** Le type d'une étape, en clair. */
 export function etapeKind(etape: PremierePartieEtape): { label: string; Icon: typeof Dices } {
   return etape.type === "apprendre"
@@ -90,9 +95,13 @@ export function GuestPremierePartie({
   );
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-8">
+    <div className="mx-auto flex max-w-2xl flex-col gap-8 [@media(max-height:30rem)]:gap-6">
       <header className="flex items-start gap-3">
-        <Mascot mood="cool" size={64} />
+        <Mascot
+          mood="cool"
+          size={64}
+          imageClassName="[@media(max-height:30rem)]:!size-10"
+        />
         <div className="min-w-0 space-y-1">
           <h1 className="font-heading text-2xl font-semibold tracking-tight">{gameName}</h1>
           <p className="font-heading text-lg font-semibold text-muted-foreground">
@@ -101,43 +110,50 @@ export function GuestPremierePartie({
         </div>
       </header>
 
-      <PremierePartieNext storageKey={storageKey} chapters={next} />
+      {/* Commencer et chercher : côte à côte dès qu'il y a la place (téléphone
+          en paysage compris), l'un sous l'autre sinon. Seul, l'un ou l'autre
+          prend toute la largeur. */}
+      <div className="grid items-start gap-8 sm:grid-cols-[repeat(auto-fit,minmax(17rem,1fr))] sm:gap-6">
+        <PremierePartieNext storageKey={storageKey} chapters={next} />
 
-      <section aria-labelledby="regles" className="flex flex-col gap-2">
-        <h2 id="regles" className="flex items-center gap-2 font-heading text-lg font-semibold">
-          <BookOpenText className="size-5" aria-hidden />
-          Les règles, pendant la partie
-        </h2>
-        <form action={links.base} method="get" role="search" className="flex gap-2">
-          <div className="relative flex-1">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              type="search"
-              name="q"
-              placeholder="Une action, un terme…"
-              aria-label="Rechercher dans le guide"
-              className="h-11 pl-9"
-            />
-          </div>
-          <Button type="submit" variant="outline" className="h-11">
-            Chercher
-          </Button>
-        </form>
-        <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <Link href={links.base} className="underline underline-offset-2">
-            Le guide complet
-          </Link>
-          <Link href={`${links.base}/lexique`} className="underline underline-offset-2">
-            Lexique
-          </Link>
-          <Link href={`${links.base}/sources`} className="underline underline-offset-2">
-            Sources et points à vérifier
-          </Link>
-        </p>
-      </section>
+        <section aria-labelledby="regles" className="flex flex-col gap-2">
+          <h2 id="regles" className="flex items-center gap-2 font-heading text-lg font-semibold">
+            <BookOpenText className="size-5" aria-hidden />
+            Les règles, pendant la partie
+          </h2>
+          <form action={links.base} method="get" role="search" className="flex gap-2">
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                type="search"
+                name="q"
+                placeholder="Une action, un terme…"
+                aria-label="Rechercher dans le guide"
+                className="h-11 pl-9 md:h-11"
+              />
+            </div>
+            <Button type="submit" variant="outline" className="h-11 md:h-11">
+              Chercher
+            </Button>
+          </form>
+          <ul className="flex flex-wrap gap-2 text-sm">
+            {[
+              { href: links.base, label: "Le guide complet" },
+              { href: `${links.base}/lexique`, label: "Lexique" },
+              { href: `${links.base}/sources`, label: "Sources et points à vérifier" },
+            ].map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className={RULE_LINK}>
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
 
       <section aria-labelledby="etapes" className="flex flex-col gap-3">
         <h2 id="etapes" className="font-heading text-lg font-semibold">
@@ -165,7 +181,11 @@ export function GuestPremierePartie({
                   <h3 className="font-heading text-base font-semibold leading-snug">
                     <span className="sr-only">Étape {number} : </span>
                     {chapter ? (
-                      <Link href={`${home}/etape/${e.id}`} className="underline-offset-2 hover:underline">
+                      // Zone de toucher agrandie (44 px) sans changer la mise en page.
+                      <Link
+                        href={`${home}/etape/${e.id}`}
+                        className="-my-3.5 block rounded-md py-3.5 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                      >
                         {e.titre}
                       </Link>
                     ) : (
@@ -186,16 +206,17 @@ export function GuestPremierePartie({
                     </p>
                   ) : null}
                   {e.fiches.length > 0 ? (
-                    <details className="text-sm">
-                      <summary className="w-fit cursor-pointer text-muted-foreground hover:text-foreground">
+                    <details className="group/fiches text-sm">
+                      <summary className="flex min-h-8 w-fit cursor-pointer items-center gap-1 text-muted-foreground hover:text-foreground pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+                        <ChevronRight className="size-3.5 motion-safe:transition-transform group-open/fiches:rotate-90" aria-hidden />
                         Les fiches de règles ({e.fiches.length})
                       </summary>
-                      <ul className="mt-2 flex flex-wrap gap-2">
+                      <ul className="mt-1 flex flex-wrap gap-2">
                         {e.fiches.map((id) => (
                           <li key={id}>
                             <Link
                               href={ficheHref(links, id)}
-                              className="inline-flex min-h-9 items-center rounded-lg border px-2.5 hover:bg-muted"
+                              className="inline-flex min-h-9 items-center rounded-lg border px-2.5 hover:bg-muted pointer-coarse:min-h-11"
                             >
                               {links.titles[id] ?? id}
                             </Link>

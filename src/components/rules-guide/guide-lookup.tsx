@@ -19,6 +19,7 @@ export function GuideLookup({ base, items, query, inPlay }: Props) {
       id="chercher" className="sticky top-0 z-30 flex scroll-mt-2 flex-col gap-2 bg-ground py-1"
       onKeyDown={event => {
         if (event.key === "Escape") {
+          event.preventDefault();
           setEditing(false);
           event.currentTarget.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
         }

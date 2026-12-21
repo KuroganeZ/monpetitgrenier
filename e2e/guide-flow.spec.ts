@@ -84,6 +84,7 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
   await expect(search.getByRole("link", { name: /Récolter/ })).toBeVisible();
   await search.getByRole("searchbox").press("Escape");
   await expect(search.getByRole("link")).toHaveCount(0);
+  await expect(search.getByRole("searchbox")).toHaveValue("recolter");
   await page.getByRole("link", { name: /Récolter, puis échanger/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Récolter" })).toBeVisible();
 

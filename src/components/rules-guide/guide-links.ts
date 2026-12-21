@@ -12,12 +12,15 @@ export type GuideLinks = {
   base: string;
   /** Titres des fiches par id (libellé des liens [[id]] sans libellé). */
   titles: Record<string, string>;
+  searchQuery?: string;
+  returnOrigin?: "intro" | "griotte" | "partie";
 };
 
-export function makeGuideLinks(base: string, guide: RulesGuide): GuideLinks {
+export function makeGuideLinks(base: string, guide: RulesGuide, searchQuery?: string): GuideLinks {
   return {
     base,
     titles: Object.fromEntries(guide.fiches.map((f) => [f.id, f.titre])),
+    searchQuery,
   };
 }
 
@@ -27,14 +30,24 @@ export type FicheTab = "essentiel" | "detail" | "exemple";
 export function ficheHref(
   links: GuideLinks,
   id: string,
-  opts: { parcours?: boolean; detail?: boolean; vue?: FicheTab } = {},
+  opts: { parcours?: boolean; detail?: boolean; vue?: FicheTab; searchQuery?: string } = {},
 ): string {
   const sp = new URLSearchParams();
   if (opts.parcours) sp.set("parcours", "1");
+  const searchQuery = opts.searchQuery ?? links.searchQuery;
+  if (searchQuery) sp.set("retour", searchQuery);
+  if (links.returnOrigin) sp.set("depuis", links.returnOrigin);
   const vue = opts.vue ?? (opts.detail ? "detail" : "essentiel");
   if (vue !== "essentiel") sp.set("vue", vue);
   const qs = sp.toString();
   return `${links.base}/fiche/${id}${qs ? `?${qs}` : ""}`;
+}
+
+/** L'adresse des résultats conserve le mode de consultation. */
+export function searchHref(links: GuideLinks, query: string): string {
+  const sp = new URLSearchParams({ q: query });
+  if (links.returnOrigin === "partie") sp.set("depuis", "partie");
+  return `${links.base}?${sp}`;
 }
 
 /** Les fiches d'un thème (une catégorie) du guide. */

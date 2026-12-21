@@ -22,6 +22,7 @@ import { listRulebooks } from "@/server/rulebooks";
 import { listGameVideos } from "@/server/game-videos";
 import { getGameForGuest } from "@/server/games";
 import { getNightForGuest } from "@/server/nights";
+import { getRulesGuideForGuest } from "@/server/rules-guide";
 
 export const dynamic = "force-dynamic";
 
@@ -65,9 +66,10 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
     loadGame(shareCode, gameId),
   ]);
   if (!night || !game) notFound();
-  const [rulebooks, videos] = await Promise.all([
+  const [rulebooks, videos, storedGuide] = await Promise.all([
     listRulebooks(game.id),
     listGameVideos(game.id),
+    game.hasRulesGuide ? getRulesGuideForGuest(shareCode, gameId) : null,
   ]);
 
   const activeTab = parseGameTab(sp.onglet, GUEST_TAB_KEYS);
@@ -81,7 +83,8 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
       backHref={`/n/${shareCode}/jeux`}
       backLabel="Tous les jeux de la soirée"
       rulebookHref={(bookId) => `/n/${shareCode}/livrets/${bookId}`}
-      guideBase={game.hasRulesGuide ? `${pathname}/guide` : null}
+      guideBase={storedGuide ? `${pathname}/guide` : null}
+      guide={storedGuide?.guide ?? null}
       activeTab={activeTab}
       pathname={pathname}
       searchParams={sp}

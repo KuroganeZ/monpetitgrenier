@@ -6,8 +6,9 @@
 // « Régler ma partie » ouvre la feuille « Ta partie » sur le sommaire.
 
 import Link from "next/link";
-import { BookOpenText, Compass, FileJson, Search, SlidersHorizontal } from "lucide-react";
+import { BookOpenText, Boxes, Compass, Dices, FileJson, Search, SlidersHorizontal } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 type Props = {
   /** Préfixe des pages du guide ; null = pas de guide. */
@@ -19,10 +20,11 @@ type Props = {
   partySetup?: boolean;
   /** La partie réglée, en clair (« 2 joueurs · Compétitif »), ou null. */
   partySummary?: string | null;
+  setupHref?: string | null;
 };
 
 const HIGHLIGHT =
-  "rounded-2xl border-2 border-mustard-300 bg-gradient-to-br from-mustard-50 via-mustard-100/70 to-mustard-200/40 p-5 shadow-[0_3px_0_var(--paper-shadow)] dark:border-mustard-300/40 dark:from-mustard-300/15 dark:via-mustard-300/10 dark:to-transparent";
+  "rounded-2xl border border-mustard-300 bg-mustard-50 p-3 shadow-[0_3px_0_var(--paper-shadow)] sm:p-4 dark:border-mustard-300/40 dark:bg-mustard-300/10";
 
 export function RulesGuideCard({
   base,
@@ -30,6 +32,7 @@ export function RulesGuideCard({
   importHref,
   partySetup = false,
   partySummary = null,
+  setupHref = null,
 }: Props) {
   if (!base) {
     return importHref ? (
@@ -57,10 +60,10 @@ export function RulesGuideCard({
   }
 
   return (
-    <section aria-labelledby="guide-regles-titre" className={`${HIGHLIGHT} flex flex-col gap-4`}>
+    <section aria-labelledby="guide-regles-titre" className={`${HIGHLIGHT} flex flex-col gap-2.5`}>
       <div className="flex items-start gap-3">
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-mustard-600 text-white shadow-sm">
-          <BookOpenText className="size-6" aria-hidden />
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-mustard-600 text-white shadow-sm">
+          <BookOpenText className="size-5" aria-hidden />
         </span>
         <div className="min-w-0">
           <h2 id="guide-regles-titre" className="font-heading text-lg font-semibold">
@@ -70,9 +73,30 @@ export function RulesGuideCard({
             {summary ? `${summary.fiches} fiches` : "Fiches thématiques"}
             {summary?.draft ? " · brouillon" : null}
             {summary?.partial ? " · partiel" : null}
-            {" — l'essentiel d'abord, le détail sur demande."}
           </p>
         </div>
+      </div>
+      <div className="grid gap-2 min-[380px]:grid-cols-2">
+        <Link href={base} className={cn(buttonVariants({ size: "lg" }), "h-auto min-h-11 min-w-0 w-full whitespace-normal text-center leading-tight")}>
+          <Search aria-hidden />
+          Consulter une règle
+        </Link>
+        <Link href={`${base}/decouvrir`} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-auto min-h-11 min-w-0 w-full whitespace-normal bg-card text-center leading-tight")}>
+          <Compass aria-hidden />
+          Apprendre le jeu
+        </Link>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4">
+      <Link href={`${base}/partie`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Dices className="size-4" aria-hidden />
+        En partie
+      </Link>
+      {setupHref ? (
+        <Link href={setupHref} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Boxes className="size-4" aria-hidden />
+          Mise en place
+        </Link>
+      ) : null}
       </div>
       {partySetup ? (
         <Link
@@ -80,23 +104,13 @@ export function RulesGuideCard({
           className="flex min-h-11 items-center gap-2 rounded-xl border border-dashed border-mustard-500 bg-card px-3 text-sm transition hover:border-solid dark:border-mustard-300/50"
         >
           <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="min-w-0 flex-1 truncate">
+          <span className="min-w-0 flex-1 break-words py-1.5">
             <span className="font-semibold">Ma partie</span>
             {partySummary ? <span className="text-teal"> · {partySummary}</span> : null}
           </span>
           <span className="font-semibold text-primary">Régler</span>
         </Link>
       ) : null}
-      <div className="grid gap-2 sm:grid-cols-2">
-        <Link href={`${base}/decouvrir`} className={`${buttonVariants({ variant: "outline", size: "lg" })} w-full bg-card`}>
-          <Compass aria-hidden />
-          Apprendre le jeu
-        </Link>
-        <Link href={base} className={`${buttonVariants({ size: "lg" })} w-full`}>
-          <Search aria-hidden />
-          Consulter une règle
-        </Link>
-      </div>
     </section>
   );
 }

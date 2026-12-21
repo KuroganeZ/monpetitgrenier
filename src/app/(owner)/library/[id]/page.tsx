@@ -237,6 +237,7 @@ export default async function LibraryGameDetailPage({
               }}
               partySetup={hasContextFilters(rulesGuide.guide)}
               partySummary={partySummary}
+              setupHref={setupFiche ? `/library/${id}/guide/fiche/${setupFiche.id}` : null}
             />
           ) : null
         }

@@ -31,6 +31,7 @@ import { GameTabOverview } from "@/components/game/game-tab-overview";
 import { GameDetailTabs } from "@/components/game/game-detail-tabs";
 import { formatFullDate, formatRelativeTime } from "@/lib/format-date";
 import { computeCostPerPlay } from "@/lib/format-game";
+import { cn } from "@/lib/utils";
 import {
   GAME_TAB_KEYS,
   buildTabHref,
@@ -86,10 +87,9 @@ type Props = {
    */
   readyToPlay?: { setupHref: string | null; videoUrl: string | null } | null;
   /**
-   * La carte du guide des règles, quand le jeu en a un : elle passe au-dessus
-   * des onglets, et « Prêt à jouer ? » descend en tête de l'onglet Règles.
-   * Sans guide, « Prêt à jouer ? » reste au-dessus des onglets et la carte
-   * d'import est dans l'onglet (guidePanel).
+   * Le guide réunit les liens de lecture et de préparation au-dessus des
+   * onglets. Sans guide, l'encart vidéo prend sa place et l'import reste
+   * dans l'onglet Règles (guidePanel).
    */
   guideCard?: React.ReactNode;
   /** Onglet actif, lu depuis ?onglet= par la page hôte. */
@@ -157,10 +157,10 @@ export function GameDetailView({
   const href = (tab: GameTabKey) => buildTabHref(pathname, searchParams, tab);
 
   return (
-    <div className="flex flex-col gap-4 py-4 lg:gap-5 lg:py-6">
+    <div className="flex flex-col gap-4 py-3 lg:gap-5 lg:py-5">
       <Link
         href={backHref}
-        className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
+        className="inline-flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
         {backLabel}
@@ -215,18 +215,10 @@ export function GameDetailView({
 
       {/* La fiche d'abord : « on est 5, ça rentre ? » est la première
           question qu'on vient poser ici. */}
-      <div className="animate-arrive [animation-delay:150ms]">
+      <div id="contenu-fiche" className={cn("scroll-mt-5 flex flex-col gap-4", (guideCard || readyToPlay?.setupHref || readyToPlay?.videoUrl) && "lg:grid lg:grid-cols-2 lg:items-start")}>
+      <div className="animate-arrive min-w-0 [animation-delay:150ms]">
         <GameStatsBand game={game} />
       </div>
-
-      {activeTab === "jeu" && (
-        <GameSessionTime key={game.id} timing={{
-          durationMin: game.durationMin, durationMax: game.durationMax,
-          setupMinutes: game.setupMinutes, explainMinutes: game.explainMinutes,
-        }} />
-      )}
-
-      <div id="contenu-fiche" className="scroll-mt-5">
       {/* Avec un guide, c'est lui qu'on vient chercher ici ; sinon, le
           raccourci vers la mise en place (ou la vidéo). */}
       {guideCard ? (
@@ -241,6 +233,13 @@ export function GameDetailView({
       ) : null}
 
       </div>
+
+      {activeTab === "jeu" && (
+        <GameSessionTime key={game.id} timing={{
+          durationMin: game.durationMin, durationMax: game.durationMax,
+          setupMinutes: game.setupMinutes, explainMinutes: game.explainMinutes,
+        }} />
+      )}
 
       {/* Fin de la cascade d'arrivée (classe posée sur la barre elle-même :
           un div autour casserait son « sticky »). Pas de délai sur le
@@ -289,16 +288,6 @@ export function GameDetailView({
 
         {activeTab === "regles" ? (
           <>
-            {/* Le guide est au-dessus des onglets : « Prêt à jouer ? » ouvre
-                l'onglet, sans lien « Toutes les règles » (on y est). */}
-            {guideCard && readyToPlay ? (
-              <GameReadyToPlayCard
-                explainMinutes={game.explainMinutes}
-                setupHref={readyToPlay.setupHref}
-                videoUrl={readyToPlay.videoUrl}
-                rulesHref={null}
-              />
-            ) : null}
             {/* Puis « j'ai une question » avant « je veux tout apprendre » :
                 le bot, le livret, le guide (sans guide : son import), puis
                 la vidéo. */}

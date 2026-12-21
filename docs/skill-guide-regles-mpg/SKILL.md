@@ -971,6 +971,14 @@ Sans rien changer au JSON, l'app met aussi en forme deux habitudes :
 - "principe" : liste de 1 à 3 paragraphes courts (textes non vides) ;
 - "objectif" : une phrase ;
 - "commentGagner" : une ou deux phrases ;
+- "introduction" : facultatif, pour la découverte rapide et l'initiation en
+  trois étapes avec Griotte. Objet contenant `titre`, `objectif`, `principe`
+  (textes courts) et `fiche` (id de la règle correspondante), un `exemple`
+  (`titre`, `texte`, `fiche`, et éventuellement `etapes`, 2 à 4 textes) et
+  une `decision` (`question`, `fiche`, `choix` de 2 à 4 objets avec `texte`,
+  `correct` booléen et `explication`). Une seule réponse correcte. Tous les
+  ids renvoient à des fiches existantes. Présente un exemple concret et une
+  décision vérifiables dans le livret sans omettre les exceptions essentielles.
 - "bggId" : facultatif, nombre entier positif : l’identifiant
   BoardGameGeek que je t’ai donné dans mon message, ou celui qui figure
   dans les documents. Sinon, omets-le. Il permet à l’app de vérifier

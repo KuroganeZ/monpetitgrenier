@@ -7,7 +7,7 @@
 // JavaScript et chaque recherche a son URL (?q=…).
 
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, CheckCircle2, Search } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2 } from "lucide-react";
 import { GuideLookup } from "./guide-lookup";
 import type { Shortcut } from "@/lib/rules-guide/lookup";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,8 @@ type Props = {
   /** Validation / retour en brouillon (propriétaire seulement). */
   statutAction?: (formData: FormData) => Promise<void>;
   section: GuideSection;
+  guided?: boolean;
+  inPlay?: boolean;
   query?: string;
   /** La barre de contexte de partie (guides v2 qui ont de quoi filtrer). */
   contextBar?: React.ReactNode;
@@ -66,6 +68,8 @@ export function GuideShell({
   guestShareHref,
   statutAction,
   section,
+  guided = false,
+  inPlay = false,
   query = "",
   contextBar = null,
   offlineNote = null,
@@ -80,13 +84,28 @@ export function GuideShell({
   const draft = guide.statut !== "valide";
   // Sur une fiche, le titre de la fiche est le h1 de la page.
   const Title = section === "fiche" ? "p" : "h1";
-  // Le grand en-tête et la recherche : sur le sommaire seulement. Ailleurs,
-  // une ligne, pour que le contenu arrive tout de suite (« En partie » a sa
-  // propre recherche, en grand ; une loupe y mène depuis les autres pages).
-  const compact = section !== "accueil";
+  // Un en-tête compact sur les pages de lecture. La recherche reste
+  // disponible au même endroit dans toutes les sections du guide.
+  const quick = section === "accueil" || section === "fiche" || section === "partie" || guided || inPlay;
 
   return (
-    <div className="flex flex-col gap-5 py-4 lg:py-6">
+    <div className="flex min-w-0 flex-col gap-3 py-3 lg:gap-4 lg:py-5">
+      {quick ? (
+        <nav aria-label="Sections du guide" className="flex min-w-0 items-center gap-2">
+          <Link href={backHref} aria-label={backLabel} className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <ArrowLeft className="size-5" aria-hidden />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <Title className="truncate font-heading text-xl font-extrabold">{gameName}</Title>
+            {inPlay && section !== "fiche" && (draft || incomplete.length > 0) ? (
+              <Link href={`${base}/sources`} className="block w-fit text-xs leading-tight text-muted-foreground underline-offset-2 hover:underline">{draft ? "Brouillon" : "Partiel"}</Link>
+            ) : null}
+          </div>
+          <Link href={`${base}#consulter`} className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-1.5 text-sm font-medium hover:bg-muted">Sommaire</Link>
+          <Link href={`${base}/partie`} data-pin-target="" aria-current={section === "partie" ? "page" : inPlay ? "location" : undefined} className={cn("inline-flex min-h-11 shrink-0 items-center rounded-lg px-1.5 text-sm font-medium hover:bg-muted", inPlay && "bg-mustard-100 text-mustard-900 dark:bg-mustard-900/40 dark:text-mustard-100")}>En partie</Link>
+        </nav>
+      ) : (
+      <>
       <div className="flex items-center justify-between gap-3">
         <Link
           href={backHref}
@@ -117,41 +136,30 @@ export function GuideShell({
         ) : null}
       </div>
 
-      {compact ? (
-        <header className="flex items-baseline gap-2">
-          <p className="shrink-0 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Guide des règles
-          </p>
-          <Title className="min-w-0 truncate font-heading text-lg font-semibold tracking-tight">
-            {gameName}
-          </Title>
+        <header className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <Title className="min-w-0 font-heading text-lg font-semibold break-words tracking-tight">{gameName}</Title>
+          <p className="text-xs text-muted-foreground">Guide des règles</p>
+          {draft || incomplete.length > 0 ? (
+            <Link href={`${base}/sources`} className="text-xs font-medium text-mustard-800 underline-offset-2 hover:underline dark:text-mustard-300">
+              {draft ? "Brouillon" : ""}{draft && incomplete.length > 0 ? " · " : ""}{incomplete.length > 0 ? "Couverture partielle" : ""}
+            </Link>
+          ) : null}
         </header>
-      ) : (
-        <GuideLookup
-          key={query}
-          base={base}
-          items={shortcuts}
-          query={query}
-          gameName={gameName}
-          status={[
-            draft ? "Brouillon" : "Validé",
-            guide.version && `Version ${guide.version}`,
-            `${guide.fiches.length} fiche${guide.fiches.length > 1 ? "s" : ""}`,
-          ].filter(Boolean).join(" · ")}
-        />
+      </>
       )}
 
-      <nav aria-label="Sections du guide" className="-mx-1 flex gap-1 overflow-x-auto px-1">
+      <GuideLookup key={query} base={base} items={shortcuts} query={query} inPlay={inPlay} />
+      {!quick ? <nav aria-label="Sections du guide" className="flex flex-wrap gap-1">
         {nav.map((item) => {
-          const active = item.key === section && !(item.key === "accueil" && query);
+          const active = item.key === section;
           return (
             <Link
               key={item.key}
               href={`${base}${item.path}`}
               data-pin-target={item.key === "partie" ? "" : undefined}
-              aria-current={active ? "page" : undefined}
+              aria-current={active ? (item.key === section ? "page" : "location") : undefined}
               className={cn(
-                "relative isolate inline-flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm font-medium transition-colors",
+                "relative isolate inline-flex min-h-11 items-center rounded-lg px-2.5 text-sm font-medium transition-colors sm:px-3",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 active
                   ? "text-mustard-900 dark:text-mustard-100"
@@ -166,22 +174,27 @@ export function GuideShell({
             </Link>
           );
         })}
-        {compact && section !== "partie" ? (
-          <Link
-            href={`${base}/partie#chercher`}
-            aria-label="Rechercher dans le guide"
-            className="ml-auto inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Search className="size-4" aria-hidden />
-          </Link>
-        ) : null}
-      </nav>
+      </nav> : null}
 
-      {contextBar}
+      {!guided ? contextBar : null}
+
+      {quick && !inPlay && section !== "fiche" && (draft || incomplete.length > 0) ? (
+        <Link href={`${base}/sources`} className="w-fit text-xs font-medium text-muted-foreground underline-offset-2 hover:underline">
+          {draft ? "Guide en brouillon" : "Guide validé"}{incomplete.length > 0 ? " · Couverture partielle" : ""}
+        </Link>
+      ) : null}
 
       {offlineNote}
 
       {children}
+
+      {quick ? (
+        <nav aria-label="Autres sections du guide" className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          {nav.filter((item) => item.key !== "accueil" && item.key !== "partie").map((item) => <Link key={item.key} href={`${base}${item.path}`} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">{item.label}</Link>)}
+          {guestShareHref ? <Link href={guestShareHref} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">Lien invité</Link> : null}
+          {manageHref ? <Link href={manageHref} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">Remplacer le guide</Link> : null}
+        </nav>
+      ) : null}
 
       <Link
         href={`${base}/sources`}
@@ -189,6 +202,9 @@ export function GuideShell({
       >
         Sources, périmètre et points à vérifier
       </Link>
+      <p className="text-xs text-muted-foreground">
+        {guide.version ? `Version ${guide.version} · ` : ""}{guide.fiches.length} fiches
+      </p>
 
       {offlineStatus}
 

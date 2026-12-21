@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   Clock,
+  ChevronDown,
   Dices,
   Handshake,
   Puzzle,
@@ -63,7 +64,7 @@ export function GameDetailHero({
   const loan = showLibraryLinks ? game.loans[0] : undefined;
   const coverSrc = game.imageUrl ?? game.thumbnailUrl;
   // Via l'optimiseur : l'original BGG pèse souvent 1 à 3 Mo.
-  const coverSizes = "(min-width: 640px) 288px, 256px";
+  const coverSizes = "(min-width: 640px) 192px, 112px";
   // Coup de cœur (5 étoiles) : ma note, donc jamais côté invité.
   const favorite = showLibraryLinks && isFavorite(game.personalNote?.rating);
 
@@ -73,12 +74,10 @@ export function GameDetailHero({
     // (cf. GameDetailView).
     <section className="relative rounded-3xl border bg-card p-4 shadow-sm sm:p-7">
       {actionsSlot}
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-8">
-        {/* La boîte entière, carrée, sans rogner une boîte en largeur,
-            dans le même cadre de papier que les cartes de la ludothèque.
-            Elle laisse à sa droite la place du menu « ⋯ ». */}
-        <CoverArrival gameId={game.id} className="relative w-44 max-w-[calc(100%-3.5rem)] shrink-0 self-center sm:w-[34%] sm:max-w-72">
-          <div className="rounded-2xl bg-cherry bg-[radial-gradient(ellipse_at_top_right,#752217,transparent_72%)] p-3 shadow-lg sm:p-5">
+      <div className="flex items-start gap-3 sm:items-center sm:gap-6">
+        {/* La boîte entière, sans rogner l'image, dans le cadre papier. */}
+        <CoverArrival gameId={game.id} className="relative w-28 shrink-0 sm:w-48">
+          <div className="rounded-2xl border border-paper-edge bg-paper p-2 shadow-[0_4px_0_var(--paper-shadow)]">
             <div className="relative aspect-square overflow-hidden rounded-xl bg-paper-tint">
               <PlayedStamp gameId={game.id} gameName={game.name} totalPlayed={totalPlayed} />
               {/* Arrivée en vol depuis la ludothèque (CoverFlight). */}
@@ -101,15 +100,15 @@ export function GameDetailHero({
           {favorite ? (
             // Collé de travers et débordant du cadre, comme une étiquette
             // de vidéoclub.
-            <span className="absolute top-5 -left-2 -rotate-[4deg] bg-mustard-300 px-2.5 py-1 font-heading text-sm font-extrabold tracking-wide text-paper-foreground shadow-sm">
+            <span className="absolute top-2 -left-1 -rotate-[4deg] bg-mustard-300 px-1.5 py-0.5 font-heading text-[10px] font-extrabold tracking-wide text-paper-foreground shadow-sm sm:top-4 sm:px-2.5 sm:text-sm">
               Coup de cœur
             </span>
           ) : null}
         </CoverArrival>
         {/* Identité */}
-        <div className="animate-arrive min-w-0 flex-1 space-y-3 [animation-delay:100ms] sm:pr-9">
-          <div className="space-y-1.5">
-            <h1 className="font-serif text-3xl leading-[1.07] font-bold tracking-tight text-balance [overflow-wrap:anywhere] sm:text-4xl lg:text-5xl">{game.name}</h1>
+        <div className="animate-arrive min-w-0 flex-1 space-y-2 [animation-delay:180ms]">
+          <div className="space-y-1 pr-12 sm:pr-14">
+            <h1 className="font-heading text-2xl leading-tight font-extrabold break-words sm:text-4xl lg:text-5xl">{game.name}</h1>
             {game.publisher || game.designer ? (
               <p className="text-sm text-muted-foreground">
                 {game.designer ? <>de {game.designer}</> : null}
@@ -197,22 +196,17 @@ export function GameDetailHero({
               Déjà joué, avant le journal
             </Link>
           ) : null}
-
-          {primaryActions ? (
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              {primaryActions}
-            </div>
-          ) : null}
-          {/* Badges : tags (cliquables → ludothèque filtrée),
-              chips de rebond (joueurs / durée), source. Les chips de rebond
-              disent « Autres jeux… » : sans ça, elles semblaient répéter
-              la bande de chiffres juste en dessous. La fiche devient
-              un point de départ, pas un cul-de-sac. */}
-          <details className="text-sm" open={!showLibraryLinks}>
-            <summary className="w-fit cursor-pointer py-2 font-semibold underline-offset-4 hover:underline">
-              Thèmes et mécaniques{game.types.length ? ` · ${game.types.length}` : ""}
-            </summary>
-            <div className="animate-fade-up flex flex-wrap items-center gap-2 pt-1">
+        </div>
+      </div>
+      <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-1">
+        {primaryActions}
+        {/* Types et liens vers la ludothèque filtrée. */}
+        <details className="group min-w-0 flex-1">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            Types et jeux similaires
+            <ChevronDown className="size-4 shrink-0 transition group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="flex flex-wrap items-center gap-2 pb-2">
             {game.types.map((t) =>
               showLibraryLinks ? (
                 <Link
@@ -262,9 +256,8 @@ export function GameDetailHero({
                 Saisie manuelle
               </Badge>
             ) : null}
-            </div>
-          </details>
-        </div>
+          </div>
+        </details>
       </div>
     </section>
   );

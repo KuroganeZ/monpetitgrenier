@@ -25,12 +25,13 @@ import { discoveryPosition, moduleOfFiche } from "@/lib/rules-guide/navigation";
 import { categoryTile } from "@/lib/rules-guide/themes";
 import { GuideIcon } from "./guide-icon";
 import { fichePoints } from "@/lib/rules-guide/profils";
+import { incompleteCoverage } from "@/lib/validation/rules-guide-values";
 import type { GuideFiche, RulesGuide } from "@/lib/validation/rules-guide";
 import { ficheMismatch, NO_CONTEXT, type GuideContext } from "@/lib/rules-guide/context";
 import { GuideBlocks, OffContextBadge } from "./guide-content";
 import { GuidePinButton } from "./guide-pins";
 import { GuideSpoiler } from "./guide-spoiler";
-import { ficheHref, themeHref, type FicheTab, type GuideLinks } from "./guide-links";
+import { ficheHref, searchHref, themeHref, type FicheTab, type GuideLinks } from "./guide-links";
 import { OriginPill } from "./guide-origin";
 import { GuidePointNote } from "./guide-point";
 
@@ -40,6 +41,7 @@ type Props = {
   links: GuideLinks;
   inParcours: boolean;
   tab: FicheTab;
+  searchQuery?: string;
   /** La barre de l'app occupe le bas de l'écran (mobile, propriétaire). */
   hasBottomNav: boolean;
   /** La partie décrite dans la barre de contexte. */
@@ -58,6 +60,7 @@ export function GuideFicheView({
   links,
   inParcours,
   tab,
+  searchQuery,
   hasBottomNav,
   context = NO_CONTEXT,
 }: Props) {
@@ -85,22 +88,23 @@ export function GuideFicheView({
   const current: FicheTab = tabs.includes(tab) ? tab : "essentiel";
   const blocks =
     current === "detail" ? detail : current === "exemple" ? examples : fiche.essentiel;
+  const inPlay = links.returnOrigin === "partie";
+  const back = searchQuery ? { href: searchHref(links, searchQuery), label: "Retour aux résultats" }
+    : inPlay ? { href: `${links.base}/partie`, label: "Retour en partie" }
+    : links.returnOrigin === "griotte" ? { href: `${links.base}?griotte=1`, label: "Retour à Griotte" }
+    : links.returnOrigin === "intro" ? { href: links.base, label: "Retour au jeu en bref" }
+    : position ? { href: `${links.base}/decouvrir`, label: "Retour au parcours" }
+    : { href: category ? themeHref(links, category.id) : `${links.base}#consulter`, label: category?.titre ?? "Toutes les règles" };
 
   return (
-    <article className="flex max-w-3xl flex-col gap-5">
+    <article className="mx-auto flex min-w-0 w-full max-w-3xl flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <Link
-          href={
-            position
-              ? `${links.base}/decouvrir`
-              : category
-                ? themeHref(links, category.id)
-                : `${links.base}#consulter`
-          }
-          className="inline-flex min-h-9 items-center gap-1 text-sm text-muted-foreground hover:text-foreground guest-touch:min-h-11"
+          href={back.href}
+          className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-3.5" aria-hidden />
-          {position ? "Retour au parcours" : (category?.titre ?? "Toutes les règles")}
+          {back.label}
         </Link>
         {mod && mod.id !== "base" && mod.id !== guide.categories[0]?.module ? (
           <span className="rounded-full bg-muted px-2 py-0.5">Module : {mod.titre}</span>
@@ -108,6 +112,9 @@ export function GuideFicheView({
         {position && category ? (
           <span className="rounded-full bg-muted px-2 py-0.5">{category.titre}</span>
         ) : null}
+        <div className="ml-auto">
+          <GuidePinButton base={links.base} ficheId={fiche.id} compact />
+        </div>
       </div>
 
       <header>
@@ -115,25 +122,27 @@ export function GuideFicheView({
             dans quel thème du guide on se trouve. */}
         <div
           className={cn(
-            "flex items-center gap-3 rounded-2xl px-4 py-3",
+            "flex items-center gap-2 rounded-xl px-3 py-2.5",
             !tile && "bg-card shadow-paper",
           )}
           style={tile ? { backgroundColor: tile.color.bg, color: tile.color.fg } : undefined}
         >
           {tile ? (
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-black/10 dark:bg-black/15">
-              <GuideIcon name={tile.icon} className="size-6" />
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-black/10 dark:bg-black/15">
+              <GuideIcon name={tile.icon} className="size-5" />
             </span>
           ) : null}
           <div className="min-w-0">
-            <h1 className="font-heading text-3xl leading-none font-extrabold tracking-tight">
+            <h1 className="font-heading text-2xl leading-tight font-extrabold tracking-tight sm:text-3xl">
               {fiche.titre}
             </h1>
-            {category ? <p className="mt-1 text-sm opacity-85">{category.titre}</p> : null}
+            {category && !inPlay ? <p className="mt-1 text-sm opacity-85">{category.titre}</p> : null}
           </div>
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+        <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
           <OriginPill origine={fiche.origine} className="text-xs" />
+          {inPlay && category ? <span className="text-xs font-medium text-muted-foreground">{category.titre}</span> : null}
+          {guide.statut !== "valide" || incompleteCoverage(guide).length > 0 ? <Link href={`${links.base}/sources`} className="text-xs font-medium text-muted-foreground underline underline-offset-2">{guide.statut !== "valide" ? "Guide en brouillon" : "Guide partiel"}</Link> : null}
           {fiche.spoiler ? (
             <span className="rounded-full bg-prune-100 px-2 py-0.5 text-xs font-semibold text-prune-900 dark:bg-prune-900/50 dark:text-prune-100">
               Scénario / campagne
@@ -141,9 +150,6 @@ export function GuideFicheView({
           ) : null}
         </div>
         {fiche.accroche ? <p className="mt-2 text-muted-foreground">{fiche.accroche}</p> : null}
-        <div className="mt-3">
-          <GuidePinButton base={links.base} ficheId={fiche.id} />
-        </div>
       </header>
 
       {offContext.length > 0 ? (
@@ -160,18 +166,18 @@ export function GuideFicheView({
       ) : null}
 
       {tabs.length > 1 ? (
-        <nav aria-label="Niveau de lecture" className="-mt-1 flex gap-1 border-b-2 border-border">
+        <nav aria-label="Niveau de lecture" className="-mt-1 grid grid-flow-col auto-cols-fr gap-1 border-b-2 border-border sm:flex">
           {tabs.map((t) => {
             const active = t === current;
             return (
               <Link
                 key={t}
-                href={ficheHref(links, fiche.id, { parcours: inParcours, vue: t })}
+                href={ficheHref(links, fiche.id, { parcours: inParcours, vue: t, searchQuery })}
                 aria-current={active ? "page" : undefined}
                 // L'onglet ne fait pas défiler : on reste à hauteur de lecture.
                 scroll={false}
                 className={cn(
-                  "-mb-0.5 inline-flex min-h-11 items-center border-b-[3px] px-2.5 text-sm transition",
+                  "-mb-0.5 inline-flex min-h-11 min-w-0 items-center justify-center border-b-[3px] px-1 text-center text-sm transition sm:px-2.5",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   active
                     ? "border-primary font-bold text-foreground"
@@ -209,7 +215,7 @@ export function GuideFicheView({
               <li key={id}>
                 <Link
                   href={ficheHref(links, id)}
-                  className="inline-flex min-h-9 items-center rounded-full bg-card px-3 shadow-xs hover:bg-muted guest-touch:min-h-11"
+                  className="inline-flex min-h-11 items-center rounded-full bg-card px-3 shadow-xs hover:bg-muted"
                 >
                   {links.titles[id] ?? id}
                 </Link>

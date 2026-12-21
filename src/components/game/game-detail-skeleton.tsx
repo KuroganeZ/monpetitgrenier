@@ -15,10 +15,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function GameDetailSkeleton({ gameId: id }: { gameId: string }) {
   const src = useCoverFlightSrc(id);
   return (
-    <div className="flex flex-col gap-6 py-4 lg:py-6" aria-busy="true">
+    <div className="flex flex-col gap-4 py-3 lg:gap-5 lg:py-5" aria-busy="true">
       <Skeleton className="h-5 w-32" />
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:gap-8">
-        <div className="relative w-64 max-w-[calc(100%-3.5rem)] shrink-0 sm:w-72">
+      <div className="flex items-start gap-3 sm:items-center sm:gap-6">
+        <div className="relative w-28 shrink-0 sm:w-48">
           <div className="rounded-2xl border border-paper-edge bg-paper p-2 shadow-[0_4px_0_var(--paper-shadow)]">
             <div className="relative aspect-square overflow-hidden rounded-xl bg-paper-tint">
               {src !== null ? (
@@ -43,8 +43,8 @@ export function GameDetailSkeleton({ gameId: id }: { gameId: string }) {
           </div>
         </div>
       </div>
-      <Skeleton className="h-12 w-full rounded-xl" />
-      <Skeleton className="h-40 w-full rounded-2xl" />
+      <Skeleton className="h-24 w-full rounded-xl" />
+      <Skeleton className="h-24 w-full rounded-2xl" />
     </div>
   );
 }

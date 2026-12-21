@@ -9,8 +9,7 @@
 // jamais caché.
 //
 // Elle porte aussi la feuille « Ta partie » (guide-setup-sheet.tsx), qui
-// s'ouvre d'elle-même tant que la partie n'a jamais été réglée, ou sur
-// demande (?regler=1) : les deux partagent le même réglage.
+// s'ouvre sur demande (?regler=1 ou premier réglage depuis la barre).
 
 "use client";
 
@@ -50,6 +49,7 @@ export function GuideContextBar({
   askSetup,
   partyHint,
   liveGameId,
+  compact = false,
 }: {
   /** Adresse du guide : le chemin du cookie. */
   base: string;
@@ -63,6 +63,7 @@ export function GuideContextBar({
   partyHint: PartyHint | null;
   /** Le jeu, pour lire une partie en cours sur ce téléphone. */
   liveGameId?: string;
+  compact?: boolean;
 }) {
   const router = useRouter();
   const [ctx, setCtx] = useState(initial);
@@ -98,21 +99,22 @@ export function GuideContextBar({
     <section
       aria-label="Ma partie"
       className={cn(
-        "rounded-2xl border bg-card shadow-paper",
+        compact ? "rounded-xl border bg-card" : "rounded-2xl border bg-card shadow-paper",
         active && "border-teal/60",
       )}
     >
-      <div className="flex min-h-12 items-center gap-2 px-3">
+      <div className={cn("flex items-center gap-2 px-3", compact ? "min-h-11" : "min-h-12")}>
         <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         <button
           type="button"
-          aria-expanded={open}
-          aria-controls="ma-partie-reglages"
-          onClick={() => setOpen((o) => !o)}
+          aria-expanded={neverSet ? undefined : open}
+          aria-haspopup={neverSet ? "dialog" : undefined}
+          aria-controls={neverSet ? undefined : "ma-partie-reglages"}
+          onClick={() => neverSet ? setSheetOpen(true) : setOpen((o) => !o)}
           className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="shrink-0 font-semibold">Ma partie</span>
-          <span className={cn("min-w-0 truncate", active ? "font-medium text-teal" : "text-muted-foreground")}>
+          <span className={cn("min-w-0 py-1.5", compact ? "truncate" : "break-words", active ? "font-medium text-teal" : "text-muted-foreground")}>
             {active ? contextSummary(ctx, options) : "toutes les règles"}
           </span>
           {pending ? <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden /> : null}
@@ -214,7 +216,7 @@ function Chip({
       aria-pressed={on}
       onClick={onClick}
       className={cn(
-        "inline-flex min-h-10 min-w-10 guest-touch:min-h-11 guest-touch:min-w-11 items-center justify-center gap-1 rounded-full border px-3 text-sm font-medium transition",
+        "inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-full border px-3 text-sm font-medium transition",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         on ? "border-ink bg-ink text-ink-foreground dark:border-foreground dark:bg-foreground dark:text-background" : "bg-background hover:bg-muted",
       )}

@@ -72,8 +72,8 @@ export function PlayedStamp({ gameId, gameName, totalPlayed }: { gameId: string;
   return (
     <span key={stamp.beat} aria-hidden className="pointer-events-none absolute inset-0 z-10">
       <span className="mpg-splat absolute inset-0 rounded-xl" />
-      <span className="mpg-stamp flex size-28 flex-col items-center justify-center rounded-full border-4 border-vermillon-600 bg-paper/90 text-vermillon-600 shadow-[inset_0_0_0_3px_var(--paper),inset_0_0_0_5px_var(--color-vermillon-600)]">
-        <span className="font-heading text-3xl leading-[0.9] font-black uppercase [font-stretch:62.5%]">
+      <span className="mpg-stamp flex size-20 flex-col items-center justify-center rounded-full border-4 border-vermillon-600 bg-paper/90 text-vermillon-600 shadow-[inset_0_0_0_3px_var(--paper),inset_0_0_0_5px_var(--color-vermillon-600)] sm:size-28">
+        <span className="font-heading text-2xl leading-[0.9] font-black uppercase [font-stretch:62.5%] sm:text-3xl">
           Joué&nbsp;!
         </span>
         <span className="text-[11px] font-extrabold tracking-wide">{stamp.date}</span>

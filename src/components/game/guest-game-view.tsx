@@ -23,6 +23,11 @@ import { ExpandableText } from "@/components/shared/expandable-text";
 import { RulebookLinks } from "@/components/rulebook/rulebook-links";
 import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
 import { GUEST_TAB_KEYS, type GameTabKey } from "@/lib/game-detail-tabs";
+import { hasContextFilters } from "@/lib/rules-guide/context";
+import { findSetupFiche } from "@/lib/rules-guide/navigation";
+import { incompleteCoverage } from "@/lib/validation/rules-guide-values";
+import { cn } from "@/lib/utils";
+import type { RulesGuide } from "@/lib/validation/rules-guide";
 import type { GuestGame } from "@/server/games";
 
 type Props = {
@@ -38,6 +43,7 @@ type Props = {
    * même autorisation que la fiche), ou null s'il n'y a pas de guide.
    */
   guideBase?: string | null;
+  guide?: RulesGuide | null;
   activeTab: GameTabKey;
   pathname: string;
   searchParams: Record<string, string | string[] | undefined>;
@@ -51,15 +57,17 @@ export function GuestGameView({
   backLabel,
   rulebookHref,
   guideBase = null,
+  guide = null,
   activeTab,
   pathname,
   searchParams: sp,
 }: Props) {
+  const setupFiche = guide ? findSetupFiche(guide) : null;
   return (
-    <div className="flex flex-col gap-6 py-2">
+    <div className="flex flex-col gap-4 py-3 lg:gap-5">
       <Link
         href={backHref}
-        className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
+        className="inline-flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
         {backLabel}
@@ -69,8 +77,8 @@ export function GuestGameView({
           la boîte en grand dans son cadre de papier, le nom en capitales
           géantes. Sans menu d'actions, sans liens vers la bibliothèque
           (pages protégées). */}
-      <section className="animate-fade-up flex flex-col gap-5 sm:flex-row sm:items-end sm:gap-8">
-        <div className="w-64 max-w-full shrink-0 sm:w-72">
+      <section className="animate-fade-up flex items-start gap-3 sm:items-center sm:gap-6">
+        <div className="w-28 shrink-0 sm:w-48">
           <div className="rounded-2xl border border-paper-edge bg-paper p-2 shadow-[0_4px_0_var(--paper-shadow)]">
             <div className="relative aspect-square overflow-hidden rounded-xl bg-paper-tint">
               {/* Arrivée en vol depuis la liste (CoverFlight). */}
@@ -80,7 +88,7 @@ export function GuestGameView({
                     <GameImage
                       imageUrl={game.imageUrl}
                       thumbnailUrl={game.thumbnailUrl}
-                      sizes="(min-width: 640px) 288px, 256px"
+                      sizes="(min-width: 640px) 192px, 112px"
                       fit="contain"
                     />
                   ) : (
@@ -94,7 +102,7 @@ export function GuestGameView({
 
         <div className="min-w-0 flex-1 space-y-3">
           <div className="space-y-1.5">
-            <h1 className="text-display">{game.name}</h1>
+            <h1 className="font-heading text-2xl leading-tight font-extrabold break-words sm:text-4xl lg:text-5xl">{game.name}</h1>
             {game.publisher || game.designer ? (
               <p className="text-sm text-muted-foreground">
                 {game.designer ? <>de {game.designer}</> : null}
@@ -119,7 +127,15 @@ export function GuestGameView({
       </section>
 
       {/* La fiche étiquetée, comme côté propriétaire, sans le rangement. */}
-      <GameStatsBand game={game} showStorage={false} />
+      <div className={cn("flex flex-col gap-4", guideBase && "lg:grid lg:grid-cols-2 lg:items-start")}>
+        <GameStatsBand game={game} showStorage={false} />
+        <RulesGuideCard
+          base={guideBase}
+          summary={guide ? { fiches: guide.fiches.length, draft: guide.statut !== "valide", partial: incompleteCoverage(guide).length > 0 } : null}
+          partySetup={guide ? hasContextFilters(guide) : false}
+          setupHref={guideBase && setupFiche ? `${guideBase}/fiche/${setupFiche.id}` : null}
+        />
+      </div>
 
       <GameDetailTabs
         tabs={GUEST_TAB_KEYS}
@@ -176,8 +192,6 @@ export function GuestGameView({
             {/* Même ordre que la fiche du propriétaire (sans le bot, qui lui
                 est réservé) : le livret, le guide, la vidéo. */}
             <RulebookLinks rulebooks={rulebooks} hrefFor={rulebookHref} prominent />
-
-            <RulesGuideCard base={guideBase} />
 
             <RuleVideoList videos={videos} />
 

@@ -13,6 +13,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { listGameVideos } from "@/server/game-videos";
 import { getGameForLibraryShare } from "@/server/games";
 import { listRulebooks } from "@/server/rulebooks";
+import { getRulesGuideForLibraryShare } from "@/server/rules-guide";
 
 export const dynamic = "force-dynamic";
 
@@ -47,9 +48,10 @@ export default async function SharedLibraryGamePage({ params, searchParams }: Pr
 
   const game = await loadGame(shareCode, gameId);
   if (!game) notFound();
-  const [rulebooks, videos] = await Promise.all([
+  const [rulebooks, videos, storedGuide] = await Promise.all([
     listRulebooks(game.id),
     listGameVideos(game.id),
+    game.hasRulesGuide ? getRulesGuideForLibraryShare(shareCode, gameId) : null,
   ]);
 
   return (
@@ -60,7 +62,8 @@ export default async function SharedLibraryGamePage({ params, searchParams }: Pr
       backHref={`/l/${shareCode}`}
       backLabel="Toute la ludothèque"
       rulebookHref={(bookId) => `/l/${shareCode}/livrets/${bookId}`}
-      guideBase={game.hasRulesGuide ? `/l/${shareCode}/jeux/${gameId}/guide` : null}
+      guideBase={storedGuide ? `/l/${shareCode}/jeux/${gameId}/guide` : null}
+      guide={storedGuide?.guide ?? null}
       activeTab={parseGameTab(sp.onglet, GUEST_TAB_KEYS)}
       pathname={`/l/${shareCode}/jeux/${gameId}`}
       searchParams={sp}

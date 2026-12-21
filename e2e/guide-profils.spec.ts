@@ -24,9 +24,7 @@ async function importGuide(page: Page, gameId: string, file: string, name: strin
   await chooseGuideFile(page, file, name);
   await page.getByRole("button", { name: /Enregistrer le guide|Remplacer le guide actuel/ }).click();
   await page.waitForURL(`**/library/${gameId}/guide`);
-  // Guide à modules : « Ta partie » s'ouvre à la première visite. Ce
-  // parcours lit tout le guide, sans filtre.
-  await page.getByRole("button", { name: "Toutes les règles, sans filtre" }).click();
+  // Ce parcours lit tout le guide, sans réglage de partie.
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 

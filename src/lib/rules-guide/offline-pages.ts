@@ -23,6 +23,7 @@ export function guideOfflinePages(
     base,
     `${base}/partie`,
     `${base}/decouvrir`,
+    ...(guide.jeu.introduction ? [`${base}?griotte=1`] : []),
     `${base}/lexique`,
     `${base}/sources`,
     ...(guide.jeu.bienDemarrer ? [`${base}/demarrer`] : []),

@@ -1,6 +1,6 @@
 // Guide des règles (propriétaire) : page « lexique ».
 
-import { GuideRoute } from "@/components/rules-guide/guide-route";
+import { GuideRoute, lexiqueView } from "@/components/rules-guide/guide-route";
 import { loadOwnerGuide } from "../load-guide";
 import type { Metadata } from "next";
 import { pageTitle } from "@/lib/page-title";
@@ -16,11 +16,11 @@ export async function generateMetadata({
   return { title: pageTitle("Lexique", "Guide des règles", name) };
 }
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-export default async function OwnerGuideLexiquePage({ params }: Props) {
+export default async function OwnerGuideLexiquePage({ params, searchParams }: Props) {
   const { id } = await params;
   const loaded = await loadOwnerGuide(id);
   if ("missing" in loaded) return loaded.missing;
-  return <GuideRoute frame={loaded.frame} view={{ kind: "lexique" }} />;
+  return <GuideRoute frame={loaded.frame} view={lexiqueView(await searchParams)} />;
 }

@@ -128,7 +128,7 @@ function flyToTable(from: HTMLElement) {
 }
 
 /** Le bouton d'épinglage, sur une fiche. */
-export function GuidePinButton({ base, ficheId }: { base: string; ficheId: string }) {
+export function GuidePinButton({ base, ficheId, compact = false }: { base: string; ficheId: string; compact?: boolean }) {
   const { pins, available, toggle } = usePins(pinsKey(base));
   const pinned = pins?.includes(ficheId) ?? false;
   const label = pinned ? "Retirer de mes fiches de table" : "Épingler dans mes fiches de table";
@@ -143,7 +143,8 @@ export function GuidePinButton({ base, ficheId }: { base: string; ficheId: strin
       }}
       title={available ? label : "Ce navigateur ne garde pas les épingles : elles seront perdues en quittant la page."}
       className={cn(
-        "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition",
+        "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border text-sm font-medium transition",
+        compact ? "min-w-11" : "px-3",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         pinned
           ? "border-mustard-500 bg-mustard-100 text-mustard-950 dark:bg-mustard-900/50 dark:text-mustard-100"
@@ -151,7 +152,7 @@ export function GuidePinButton({ base, ficheId }: { base: string; ficheId: strin
       )}
     >
       {pinned ? <PinOff className="size-4" aria-hidden /> : <Pin className="size-4" aria-hidden />}
-      {pinned ? "Épinglée" : "Épingler"}
+      <span className={compact ? "sr-only" : undefined}>{pinned ? "Épinglée" : "Épingler"}</span>
       <span className="sr-only"> — {label}</span>
     </button>
   );
@@ -171,15 +172,14 @@ export function GuidePins({
   const shown = (pins ?? []).filter((id) => fiches[id]);
 
   return (
-    <section aria-labelledby="h-epingles" className="flex flex-col gap-3">
+    <section aria-labelledby="h-epingles" className="flex flex-col gap-2">
       <h2 id="h-epingles" className="flex items-center gap-2 font-heading text-lg font-bold text-muted-foreground">
         <Pin className="size-4" aria-hidden />
         Mes fiches de table
       </h2>
-      {pins === null ? null : shown.length === 0 ? (
-        <p className="rounded-2xl border border-dashed p-3 text-sm text-muted-foreground">
-          Épingle les fiches que tu consultes souvent (bouton « Épingler » en haut d&apos;une fiche) :
-          elles t&apos;attendront ici, à un toucher.
+      {shown.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Épingle une règle pour la retrouver ici.
           {available ? null : " Ce navigateur ne les garde pas d'une visite à l'autre."}
         </p>
       ) : (

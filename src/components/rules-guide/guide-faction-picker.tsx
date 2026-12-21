@@ -10,7 +10,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ChevronRight, RotateCcw } from "lucide-react";
+import { ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
 
 export type PickerFaction = {
   id: string;
@@ -69,34 +69,38 @@ export function GuideFactionPicker({
 
   const faction = factions.find((f) => f.id === picked);
 
-  if (!faction) {
-    return (
-      <div className="flex flex-col gap-2">
+  return (
+    <details className="group rounded-xl border bg-card">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        {faction ? <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ backgroundColor: faction.color }} /> : null}
+        <span className="min-w-0 flex-1 text-[15px] font-semibold break-words">
+          Ma faction <span className="font-normal text-muted-foreground">· {faction?.titre ?? "Choisir"}</span>
+        </span>
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition group-open:rotate-180" aria-hidden />
+      </summary>
+      {!faction ? (
+      <div className="flex flex-col gap-2 border-t p-3">
         <p className="text-sm text-muted-foreground">Avec quelle faction joues-tu ?</p>
-        <ul className="grid grid-cols-2 gap-2">
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {factions.map((f) => (
             <li key={f.id}>
               <button
                 type="button"
                 onClick={() => choose(f.id)}
-                className="flex h-full min-h-12 w-full items-center gap-2.5 rounded-xl bg-card p-2.5 text-left text-sm font-semibold shadow-paper transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-full min-h-12 w-full min-w-0 items-center gap-2 rounded-lg border p-2.5 text-left text-sm font-semibold transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span aria-hidden className="w-2 self-stretch rounded-full" style={{ backgroundColor: f.color }} />
-                {f.titre}
+                <span className="min-w-0 break-words">{f.titre}</span>
               </button>
             </li>
           ))}
         </ul>
       </div>
-    );
-  }
-
-  return (
-    <div className="overflow-hidden rounded-2xl bg-card shadow-paper">
-      <div className="flex items-center gap-3 border-b p-3">
-        <span aria-hidden className="h-10 w-2 shrink-0 rounded-full" style={{ backgroundColor: faction.color }} />
+      ) : (
+      <div className="overflow-hidden border-t">
+      <div className="flex items-center gap-3 border-b px-3">
         <div className="min-w-0 flex-1">
-          <p className="font-heading text-xl leading-none font-extrabold">{faction.titre}</p>
+          <p className="text-sm font-semibold">{faction.fiches.length} fiches</p>
           {faction.module ? <p className="mt-0.5 text-xs text-muted-foreground">{faction.module}</p> : null}
         </div>
         <button
@@ -113,14 +117,16 @@ export function GuideFactionPicker({
           <li key={f.id}>
             <Link
               href={f.href}
-              className="flex min-h-12 items-center justify-between gap-2 px-4 py-2 text-[15px] font-medium hover:bg-muted"
+              className="flex min-h-12 items-center justify-between gap-2 px-4 py-2 text-base font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
-              {f.titre}
+              <span className="min-w-0 break-words">{f.titre}</span>
               <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             </Link>
           </li>
         ))}
       </ul>
-    </div>
+      </div>
+      )}
+    </details>
   );
 }

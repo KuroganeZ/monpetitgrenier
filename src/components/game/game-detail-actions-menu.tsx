@@ -44,10 +44,10 @@ export function GameDetailActionsMenu({
   partControl,
 }: Props) {
   return (
-    <DismissibleDetails className="absolute right-3 top-3 z-20 sm:right-5 sm:top-5">
+    <DismissibleDetails className="absolute right-0 top-0 z-20">
       <summary
         aria-label="Plus d'actions"
-        className="flex size-9 cursor-pointer list-none items-center justify-center rounded-full border bg-background/80 backdrop-blur transition hover:bg-background [&::-webkit-details-marker]:hidden"
+        className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full border bg-background transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
       >
         <MoreHorizontal className="size-4" />
       </summary>

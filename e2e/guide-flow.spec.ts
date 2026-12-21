@@ -111,7 +111,7 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
 
   // Chapitre 2 en cartes, puis la question : « Pas tout à fait » met la
   // fiche dans « À revoir ».
-  await guestPage.getByRole("navigation", { name: "Sections du guide" }).getByRole("link", { name: "Apprendre" }).click();
+  await guestPage.getByRole("navigation", { name: "Autres sections du guide" }).getByRole("link", { name: "Apprendre" }).click();
   await guestPage.getByRole("link", { name: "Commencer le chapitre" }).click();
   await guestPage.getByRole("button", { name: "C'est parti !" }).click();
   await guestPage.getByRole("button", { name: "J'ai compris" }).click();

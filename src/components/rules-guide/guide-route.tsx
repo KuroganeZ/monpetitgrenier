@@ -27,6 +27,7 @@ import { GuideContextBar } from "./guide-context-bar";
 import { GuideStart } from "./guide-start";
 import { GuideShell, type GuideSection } from "./guide-shell";
 import { GuideHome, GuideLearn, GuideTheme } from "./guide-home";
+import { GuideIntroductionCard } from "./guide-introduction";
 import { GuideChapter } from "./guide-chapter";
 import { learningPath } from "@/lib/rules-guide/path";
 import { GuidePlay } from "./guide-play";
@@ -35,13 +36,13 @@ import { GuideLexicon, GuideSearchResults, GuideSources } from "./guide-pages";
 import { ficheHref, lexiconAnchor, cheminKey, makeGuideLinks, type FicheTab } from "./guide-links";
 
 export type GuideView =
-  | { kind: "home"; query: string; regler: boolean }
-  | { kind: "fiche"; ficheId: string; parcours: boolean; tab: FicheTab }
+  | { kind: "home"; query: string; regler: boolean; guided?: boolean; fromPlay?: boolean }
+  | { kind: "fiche"; ficheId: string; parcours: boolean; tab: FicheTab; searchQuery?: string; returnOrigin?: "intro" | "griotte" | "partie" }
   | { kind: "partie" }
   | { kind: "decouvrir" }
   | { kind: "chapitre"; chapterId: string }
   | { kind: "theme"; catId: string }
-  | { kind: "lexique" }
+  | { kind: "lexique"; searchQuery?: string; fromPlay?: boolean }
   | { kind: "sources" }
   | { kind: "comparer"; groupe: string; a: string; b: string }
   | { kind: "demarrer" };
@@ -79,18 +80,26 @@ function first(v: string | string[] | undefined): string {
 
 /** Vue « sommaire » ou « résultats » selon ?q= ; ?regler=1 ouvre « Ta partie ». */
 export function homeView(sp: SearchParams): GuideView {
+  const query = first(sp.q).trim().slice(0, 100);
+  const fromPlay = first(sp.depuis) === "partie";
+  if (fromPlay && !query) return { kind: "partie" };
   return {
     kind: "home",
-    query: first(sp.q).trim().slice(0, 100),
+    query,
     regler: first(sp.regler) === "1",
+    guided: first(sp.griotte) === "1",
+    fromPlay,
   };
 }
 
 export function ficheView(ficheId: string, sp: SearchParams): GuideView {
+  const origin = first(sp.depuis);
   return {
     kind: "fiche",
     ficheId,
     parcours: first(sp.parcours) === "1",
+    searchQuery: first(sp.retour).trim().slice(0, 100),
+    returnOrigin: origin === "intro" || origin === "griotte" || origin === "partie" ? origin : undefined,
     // ?detail=1 : l'ancienne adresse (avant les onglets) reste valable.
     tab:
       first(sp.vue) === "detail" || first(sp.detail) === "1"
@@ -99,6 +108,10 @@ export function ficheView(ficheId: string, sp: SearchParams): GuideView {
           ? "exemple"
           : "essentiel",
   };
+}
+
+export function lexiqueView(sp: SearchParams): GuideView {
+  return { kind: "lexique", searchQuery: first(sp.retour).trim().slice(0, 100), fromPlay: first(sp.depuis) === "partie" };
 }
 
 /** « Comparer » : la famille (?groupe=) et les deux rôles (?a=, ?b=). */
@@ -113,7 +126,9 @@ export function compareView(sp: SearchParams): GuideView {
 
 export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: GuideView }) {
   const { guide } = frame;
-  const links = makeGuideLinks(frame.base, guide);
+  const links = makeGuideLinks(frame.base, guide, view.kind === "fiche" || view.kind === "lexique" ? view.searchQuery : undefined);
+  if (view.kind === "fiche") links.returnOrigin = view.returnOrigin;
+  if (view.kind === "partie" || ((view.kind === "home" || view.kind === "lexique") && view.fromPlay)) links.returnOrigin = "partie";
   // La partie décrite dans la barre de contexte : un cookie propre à ce
   // guide (son chemin). Un guide sans rien à filtrer n'a pas de barre.
   const filterable = hasContextFilters(guide);
@@ -155,7 +170,7 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
     );
   }
 
-  const shortcuts = view.kind === "home" || view.kind === "partie" ? [
+  const shortcuts = [
     ...guide.fiches.map(f => ({
       title: f.titre,
       href: ficheHref(links, f.id),
@@ -164,19 +179,23 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
     })),
     ...guide.lexique.map((term, i) => ({
       title: term.terme,
-      href: `${links.base}/lexique#${lexiconAnchor(i)}`,
+      href: `${links.base}/lexique${links.returnOrigin === "partie" ? "?depuis=partie" : ""}#${lexiconAnchor(i)}`,
       label: "Lexique",
     })),
-  ] : [];
+  ];
 
   let section: GuideSection = "accueil";
   let content: React.ReactNode;
+  const guided = view.kind === "home" && view.guided && !view.query && !!guide.jeu.introduction;
   switch (view.kind) {
     case "home":
       content = view.query ? (
-        <GuideSearchResults guide={guide} links={links} query={view.query} context={context} />
+        <GuideSearchResults guide={guide} links={links} query={view.query} context={context} botHref={frame.botHref} />
       ) : (
-        <GuideHome guide={guide} links={links} context={context} />
+        <>
+          <GuideIntroductionCard jeu={guide.jeu} links={{ ...links, returnOrigin: guided ? "griotte" : "intro" }} guided={guided} />
+          {guided ? null : <GuideHome guide={guide} links={links} context={context} />}
+        </>
       );
       break;
     case "fiche": {
@@ -190,6 +209,7 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
           links={links}
           inParcours={view.parcours}
           tab={view.tab}
+          searchQuery={view.searchQuery}
           hasBottomNav={frame.hasBottomNav ?? false}
           context={context}
         />
@@ -198,7 +218,7 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
     }
     case "partie":
       section = "partie";
-      content = <GuidePlay shortcuts={shortcuts} guide={guide} links={links} botHref={frame.botHref} />;
+      content = <GuidePlay guide={guide} links={links} context={context} botHref={frame.botHref} />;
       break;
     case "decouvrir":
       section = "decouvrir";
@@ -250,6 +270,8 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
       guestShareHref={frame.guestShareHref}
       statutAction={frame.statutAction}
       section={section}
+      guided={guided}
+      inPlay={links.returnOrigin === "partie"}
       query={view.kind === "home" ? view.query : ""}
       offlineNote={frame.keepOffline ? <GuideOfflineNote /> : null}
       offlineStatus={
@@ -264,7 +286,8 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
             options={options}
             initial={context}
             neverSet={neverSet}
-            askSetup={neverSet || (view.kind === "home" && view.regler)}
+            askSetup={view.kind === "home" && view.regler}
+            compact={links.returnOrigin === "partie" || section === "fiche"}
             partyHint={frame.partyHint ?? null}
             liveGameId={frame.liveGameId}
           />

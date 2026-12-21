@@ -356,6 +356,42 @@ def check_guide(g, r: Report) -> dict:
             check_text(r, f"jeu.principe[{k}]", p)
         if isinstance(jeu.get("joueurs"), str) and "joueur" in jeu["joueurs"].lower():
             r.conseil("jeu.joueurs", "sans le mot « joueurs » (l'app l'ajoute), ex. \"2 à 4\"")
+        if "introduction" in jeu:
+            intro = check_obj(r, "jeu.introduction", jeu["introduction"])
+            if intro is not None:
+                for f in ("titre", "objectif", "principe"):
+                    check_text(r, f"jeu.introduction.{f}", intro.get(f))
+                check_id(r, "jeu.introduction.fiche", intro.get("fiche"))
+                example = check_obj(r, "jeu.introduction.exemple", intro.get("exemple"))
+                if example is not None:
+                    for f in ("titre", "texte"):
+                        check_text(r, f"jeu.introduction.exemple.{f}", example.get(f))
+                    check_id(r, "jeu.introduction.exemple.fiche", example.get("fiche"))
+                    if "etapes" in example:
+                        steps = check_list(r, "jeu.introduction.exemple.etapes", example["etapes"], min_len=2)
+                        if len(steps) > 4:
+                            r.error("jeu.introduction.exemple.etapes", "4 étapes maximum")
+                        for k, step in enumerate(steps):
+                            check_text(r, f"jeu.introduction.exemple.etapes[{k}]", step)
+                decision = check_obj(r, "jeu.introduction.decision", intro.get("decision"))
+                if decision is not None:
+                    check_text(r, "jeu.introduction.decision.question", decision.get("question"))
+                    check_id(r, "jeu.introduction.decision.fiche", decision.get("fiche"))
+                    choices = check_list(r, "jeu.introduction.decision.choix", decision.get("choix"), min_len=2)
+                    if len(choices) > 4:
+                        r.error("jeu.introduction.decision.choix", "4 choix maximum")
+                    correct = 0
+                    for k, choice in enumerate(choices):
+                        where = f"jeu.introduction.decision.choix[{k}]"
+                        choice = check_obj(r, where, choice)
+                        if choice is not None:
+                            check_text(r, where + ".texte", choice.get("texte"))
+                            check_text(r, where + ".explication", choice.get("explication"))
+                            if not isinstance(choice.get("correct"), bool):
+                                r.error(where + ".correct", "booléen attendu")
+                            correct += choice.get("correct") is True
+                    if correct != 1:
+                        r.error("jeu.introduction.decision.choix", "une seule réponse correcte attendue")
         # v2
         if "aNePasConfondre" in jeu:
             used["v2"] = True
@@ -662,6 +698,29 @@ def check_guide(g, r: Report) -> dict:
             for i in p.get("sources") or []:
                 need(sset, i, where, "source")
     # v2
+    intro = jeu.get("introduction")
+    if isinstance(intro, dict):
+        for field in ("titre", "objectif", "principe"):
+            check_links(intro.get(field), "Introduction")
+        if isinstance(intro.get("fiche"), str):
+            need(fset, intro["fiche"], "Introduction", "fiche")
+        example = intro.get("exemple")
+        if isinstance(example, dict):
+            steps = example.get("etapes")
+            for value in [example.get("titre"), example.get("texte"), *(steps if isinstance(steps, list) else [])]:
+                check_links(value, "Introduction")
+            if isinstance(example.get("fiche"), str):
+                need(fset, example["fiche"], "Introduction", "fiche")
+        decision = intro.get("decision")
+        if isinstance(decision, dict):
+            check_links(decision.get("question"), "Introduction")
+            if isinstance(decision.get("fiche"), str):
+                need(fset, decision["fiche"], "Introduction", "fiche")
+            choices = decision.get("choix")
+            for choice in choices if isinstance(choices, list) else []:
+                if isinstance(choice, dict):
+                    check_links(choice.get("texte"), "Introduction")
+                    check_links(choice.get("explication"), "Introduction")
     if isinstance(jeu.get("mecaniqueSignature"), str):
         need(fset, jeu["mecaniqueSignature"], "Mécanique signature", "fiche")
     for pair in jeu.get("aNePasConfondre") or []:

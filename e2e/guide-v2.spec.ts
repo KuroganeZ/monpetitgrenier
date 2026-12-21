@@ -1,6 +1,6 @@
 // Parcours « guide v2 » : un guide au format 2 s'importe, puis on vérifie
 // chaque nouveauté de lecture et de jeu :
-//   - « Ta partie » : la feuille de réglage s'ouvre à la première visite,
+//   - « Ta partie » : la feuille de réglage s'ouvre sur demande,
 //     puis les thèmes hors partie sont grisés (jamais cachés) ;
 //   - l'accueil : mécanique signature et « À ne pas confondre » ;
 //   - les blocs iconographie et arbre de décision ;
@@ -61,8 +61,10 @@ test("guide v2 : vue d'ensemble, blocs, spoiler, contexte, épingles, comparer, 
 
   await importGuide(page, gameId);
 
-  // ── « Ta partie » : à la première visite, on règle la partie ──
+  // ── « Ta partie » : la configuration se déclenche sur demande ──
   const sheet = page.getByRole("dialog", { name: "Ta partie" });
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole("region", { name: "Ma partie" }).getByRole("button", { name: /Ma partie/ }).click();
   await expect(sheet).toBeVisible();
   await sheet.getByRole("group", { name: "Nombre de joueurs" }).getByRole("button", { name: "2", exact: true }).click();
   await sheet.getByRole("group", { name: "Mode de jeu" }).getByRole("button", { name: "Compétitif" }).click();
@@ -138,6 +140,18 @@ test("guide v2 : vue d'ensemble, blocs, spoiler, contexte, épingles, comparer, 
   await expect(pins.getByRole("link", { name: "Amarrer un navire" })).toBeVisible();
   await page.reload();
   await expect(pins.getByRole("link", { name: "Amarrer un navire" })).toBeVisible();
+  await pins.getByRole("link", { name: "Amarrer un navire" }).click();
+  await expect(page).toHaveURL(/depuis=partie/);
+  await page.getByRole("link", { name: "Retour en partie" }).click();
+  await expect(page).toHaveURL(`${base}/partie`);
+  await expect(page.getByRole("heading", { name: "Mon tour" })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Rechercher dans le guide" }).fill("Amarrer");
+  await page.getByRole("button", { name: "Chercher" }).click();
+  await expect(page).toHaveURL((url) => url.searchParams.get("q") === "Amarrer" && url.searchParams.get("depuis") === "partie");
+  await page.getByRole("link", { name: /Amarrer un navire/ }).first().click();
+  await expect(page).toHaveURL(/depuis=partie/);
+  await page.getByRole("link", { name: "Retour aux résultats" }).click();
+  await expect(page).toHaveURL((url) => url.searchParams.get("q") === "Amarrer" && url.searchParams.get("depuis") === "partie");
 
   // ── Comparer deux factions, puis deux profils ──
   await page.goto(base);
@@ -179,6 +193,8 @@ test("guide v2 : vue d'ensemble, blocs, spoiler, contexte, épingles, comparer, 
 
   await guestPage.goto(`/n/${E2E_NIGHT_SHARECODE}/jeux/${gameId}/guide`);
   const guestSheet = guestPage.getByRole("dialog", { name: "Ta partie" });
+  await expect(guestSheet).toHaveCount(0);
+  await guestPage.getByRole("region", { name: "Ma partie" }).getByRole("button", { name: /Ma partie/ }).click();
   await expect(guestSheet).toBeVisible();
   await expect(
     guestSheet.getByText(/D'après la soirée « Soirée E2E » : \d+ oui \+ l'organisateur/),

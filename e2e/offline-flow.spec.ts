@@ -105,7 +105,7 @@ test("le guide des règles est gardé en entier pour la table", async ({ page, c
   await chooseGuideFile(page, "e2e/fixtures/guide-v2.json", "Jeu d'essai v2");
   await page.getByRole("button", { name: /Enregistrer le guide|Remplacer le guide actuel/ }).click();
   await page.waitForURL(`**${base}`);
-  await page.getByRole("button", { name: "Toutes les règles, sans filtre" }).click();
+  await expect(page.getByRole("dialog", { name: "Ta partie" })).toHaveCount(0);
 
   // La copie se fait en fond, puis le guide le dit.
   await expect(page.getByRole("status").filter({ hasText: /Disponible hors ligne · \d+ pages/ })).toBeVisible({

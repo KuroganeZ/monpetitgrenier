@@ -64,6 +64,21 @@ describe("rulesGuideSchema", () => {
   it("liste la couverture incomplète", () => {
     expect(incompleteCoverage(guide).map((c) => c.sujet)).toEqual(["Variante solo"]);
   });
+
+  it("valide une introduction pédagogique et refuse les références ou réponses invalides", () => {
+    const intro = {
+      titre: "Le but", objectif: "Gagner", principe: "Récolter", fiche: guide.fiches[0].id,
+      exemple: { titre: "Exemple", texte: "Prends une pomme", fiche: guide.fiches[1].id },
+      decision: { question: "Que choisir ?", fiche: guide.fiches[1].id, choix: [
+        { texte: "Récolter", correct: true, explication: "Oui" },
+        { texte: "Attendre", correct: false, explication: "Essaie encore" },
+      ] },
+    };
+    expect(rulesGuideSchema.safeParse({ ...guide, jeu: { ...guide.jeu, introduction: intro } }).success).toBe(true);
+    expect(rulesGuideSchema.safeParse({ ...guide, jeu: { ...guide.jeu, introduction: { ...intro, fiche: "introuvable" } } }).success).toBe(false);
+    intro.decision.choix[1].correct = true;
+    expect(rulesGuideSchema.safeParse({ ...guide, jeu: { ...guide.jeu, introduction: intro } }).success).toBe(false);
+  });
 });
 
 describe("parseInline", () => {

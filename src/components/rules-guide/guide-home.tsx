@@ -9,7 +9,7 @@
 // Les couleurs et icônes viennent de lib/rules-guide/themes.ts.
 
 import Link from "next/link";
-import { ArrowLeft, ArrowLeftRight, ChevronRight, Compass, Star } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ChevronRight, Star } from "lucide-react";
 import { FACTIONS_GROUP } from "@/lib/rules-guide/compare";
 import {
   categoryFit,
@@ -40,8 +40,6 @@ import { GuidePointNote } from "./guide-point";
 import { chapterHref, ficheHref, themeHref, type GuideLinks } from "./guide-links";
 
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
-/** Au-delà, au téléphone, les factions défilent de côté. */
-const FACTIONS_IN_VIEW = 6;
 /** Le filtre local d'une catégorie ordinaire apparaît à partir de ce nombre de fiches. */
 const FILTER_FROM = 6;
 
@@ -69,20 +67,94 @@ export function GuideHome({
   const confusions = guide.jeu.aNePasConfondre ?? [];
 
   return (
-    <div className="flex flex-col gap-7">
-      <Link
-        href={`${links.base}/decouvrir`}
-        className="flex items-center gap-4 rounded-2xl bg-ink p-4 text-ink-foreground shadow-box transition hover:-translate-y-0.5 hover:shadow-lift"
-      >
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-mustard-300 text-ink">
-          <Compass className="size-6" aria-hidden />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-heading text-xl font-extrabold">Apprendre le jeu</span>
-          <span className="block text-sm opacity-80">Le but, le tour, puis pas à pas.</span>
-        </span>
-        <ChevronRight className="size-5 shrink-0 opacity-70" aria-hidden />
-      </Link>
+    <div className="flex flex-col gap-5">
+      <section id="consulter" aria-labelledby="h-themes" className="flex scroll-mt-16 flex-col gap-3">
+        <h2 id="h-themes" className="font-heading text-lg font-bold text-muted-foreground">
+          Les thèmes
+        </h2>
+        {sections ? (
+          <>
+            {sections.map((s) => {
+              const key = s.groupe ?? "autres";
+              return (
+                <section key={key} aria-labelledby={`h-groupe-${key}`} className="flex flex-col gap-2">
+                  <h3
+                    id={`h-groupe-${key}`}
+                    className="flex items-center gap-2 text-sm font-bold tracking-wide text-muted-foreground uppercase"
+                  >
+                    {s.groupe ? <Swatch color={GROUP_INFO[s.groupe].bg} /> : null}
+                    {s.label}
+                  </h3>
+                  <TileGrid tiles={s.tiles} links={links} fitOf={fitOf} />
+                </section>
+              );
+            })}
+            <ColorLegend sections={sections} />
+          </>
+        ) : (
+          <TileGrid tiles={themes} links={links} fitOf={fitOf} />
+        )}
+      </section>
+
+      {keys.length > 0 ? (
+        <section aria-labelledby="h-cles" className="flex flex-col gap-3">
+          <h2 id="h-cles" className="font-heading text-lg font-bold text-muted-foreground">
+            Les règles clés
+          </h2>
+          <ul className="flex flex-wrap gap-2">
+            {keys.map((f) => (
+              <li key={f.id}>
+                <Link
+                  href={ficheHref(links, f.id)}
+                  className="inline-flex min-h-11 items-center rounded-full border bg-card px-4 text-sm font-medium shadow-paper transition hover:bg-muted"
+                >
+                  {f.titre}
+                </Link>
+              </li>
+            ))}
+            {guide.lexique.length > 0 ? (
+              <li>
+                <Link
+                  href={`${links.base}/lexique`}
+                  className="inline-flex min-h-11 items-center rounded-full border bg-card px-4 text-sm font-medium shadow-paper transition hover:bg-muted"
+                >
+                  Lexique ({guide.lexique.length})
+                </Link>
+              </li>
+            ) : null}
+          </ul>
+        </section>
+      ) : null}
+
+      {factions.length > 0 ? (
+        <section aria-labelledby="h-factions" className="flex flex-col gap-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 id="h-factions" className="font-heading text-lg font-bold text-muted-foreground">
+              {sections ? "Les camps" : "Les factions"}
+            </h2>
+            <span className="text-xs text-muted-foreground">
+              {plural(factions.length, factionWord)}
+              {extensions > 0 ? ` · ${plural(extensions, "extension")}` : null}
+            </span>
+          </div>
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {factions.map((tile) => (
+              <li key={tile.id}>
+                <FactionCard tile={tile} href={themeHref(links, tile.id)} fit={fitOf(tile.id)} />
+              </li>
+            ))}
+          </ul>
+          {factions.length >= 2 ? (
+            <Link
+              href={compareHref(links, FACTIONS_GROUP)}
+              className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border bg-card px-4 text-sm font-semibold shadow-paper transition hover:bg-muted"
+            >
+              <ArrowLeftRight className="size-4" aria-hidden />
+              Comparer deux {sections ? "camps" : "factions"}
+            </Link>
+          ) : null}
+        </section>
+      ) : null}
 
       {signature ? (
         <Link
@@ -133,103 +205,6 @@ export function GuideHome({
         </section>
       ) : null}
 
-      <section id="consulter" aria-labelledby="h-themes" className="flex scroll-mt-4 flex-col gap-3">
-        <h2 id="h-themes" className="font-heading text-lg font-bold text-muted-foreground">
-          Les thèmes
-        </h2>
-        {sections ? (
-          <>
-            <ColorLegend sections={sections} />
-            {sections.map((s) => {
-              const key = s.groupe ?? "autres";
-              return (
-                <section key={key} aria-labelledby={`h-groupe-${key}`} className="flex flex-col gap-2">
-                  <h3
-                    id={`h-groupe-${key}`}
-                    className="flex items-center gap-2 text-sm font-bold tracking-wide text-muted-foreground uppercase"
-                  >
-                    {s.groupe ? <Swatch color={GROUP_INFO[s.groupe].bg} /> : null}
-                    {s.label}
-                  </h3>
-                  <TileGrid tiles={s.tiles} links={links} fitOf={fitOf} />
-                </section>
-              );
-            })}
-          </>
-        ) : (
-          <TileGrid tiles={themes} links={links} fitOf={fitOf} />
-        )}
-      </section>
-
-      {factions.length > 0 ? (
-        <section aria-labelledby="h-factions" className="flex flex-col gap-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 id="h-factions" className="font-heading text-lg font-bold text-muted-foreground">
-              {sections ? "Les camps" : "Les factions"}
-            </h2>
-            <span className="text-xs text-muted-foreground">
-              {plural(factions.length, factionWord)}
-              {extensions > 0 ? ` · ${plural(extensions, "extension")}` : null}
-            </span>
-          </div>
-          {/* Aucune limite de nombre : au-delà de six, au téléphone, les
-              cartes défilent de côté sur deux rangées pour garder le
-              sommaire court ; à partir de la tablette, la grille entière. */}
-          <ul
-            className={cn(
-              "grid gap-2 sm:grid-cols-3",
-              factions.length > FACTIONS_IN_VIEW
-                ? "auto-cols-[minmax(9.5rem,44%)] grid-flow-col grid-rows-2 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:thin] snap-x snap-mandatory sm:auto-cols-auto sm:grid-flow-row sm:grid-rows-none sm:overflow-visible sm:pb-0"
-                : "grid-cols-2",
-            )}
-          >
-            {factions.map((tile) => (
-              <li key={tile.id} className="snap-start">
-                <FactionCard tile={tile} href={themeHref(links, tile.id)} fit={fitOf(tile.id)} />
-              </li>
-            ))}
-          </ul>
-          {factions.length >= 2 ? (
-            <Link
-              href={compareHref(links, FACTIONS_GROUP)}
-              className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border bg-card px-4 text-sm font-semibold shadow-paper transition hover:bg-muted"
-            >
-              <ArrowLeftRight className="size-4" aria-hidden />
-              Comparer deux {sections ? "camps" : "factions"}
-            </Link>
-          ) : null}
-        </section>
-      ) : null}
-
-      {keys.length > 0 ? (
-        <section aria-labelledby="h-cles" className="flex flex-col gap-3">
-          <h2 id="h-cles" className="font-heading text-lg font-bold text-muted-foreground">
-            Les règles clés
-          </h2>
-          <ul className="flex flex-wrap gap-2">
-            {keys.map((f) => (
-              <li key={f.id}>
-                <Link
-                  href={ficheHref(links, f.id)}
-                  className="inline-flex min-h-10 items-center rounded-full border bg-card px-4 text-sm font-medium shadow-paper transition hover:bg-muted guest-touch:min-h-11"
-                >
-                  {f.titre}
-                </Link>
-              </li>
-            ))}
-            {guide.lexique.length > 0 ? (
-              <li>
-                <Link
-                  href={`${links.base}/lexique`}
-                  className="inline-flex min-h-10 items-center rounded-full border bg-card px-4 text-sm font-medium shadow-paper transition hover:bg-muted guest-touch:min-h-11"
-                >
-                  Lexique ({guide.lexique.length})
-                </Link>
-              </li>
-            ) : null}
-          </ul>
-        </section>
-      ) : null}
     </div>
   );
 }
@@ -304,7 +279,7 @@ function ThemeTile({ tile, href, fit }: { tile: GuideTile; href: string; fit: Ca
     return (
       <Link
         href={href}
-        className="mpg-hors-partie flex h-full min-h-28 flex-col justify-between gap-3 rounded-2xl p-3 transition hover:-translate-y-0.5"
+        className="mpg-hors-partie flex h-full min-h-24 flex-col justify-between gap-2 rounded-2xl p-3 transition hover:-translate-y-0.5"
       >
         <span className="flex items-start justify-between gap-2">
           <GuideIcon name={tile.icon} className="size-6 shrink-0 text-muted-foreground" />
@@ -324,7 +299,7 @@ function ThemeTile({ tile, href, fit }: { tile: GuideTile; href: string; fit: Ca
     <Link
       href={href}
       style={{ backgroundColor: tile.color.bg, color: tile.color.fg }}
-      className="flex h-full min-h-28 flex-col justify-between gap-4 rounded-2xl p-3.5 shadow-paper transition hover:-translate-y-0.5 hover:shadow-box"
+      className="flex h-full min-h-24 flex-col justify-between gap-2 rounded-2xl p-3 shadow-paper transition hover:-translate-y-0.5 hover:shadow-box"
     >
       <GuideIcon name={tile.icon} className="size-6" />
       <span className="flex flex-col gap-1">
@@ -428,7 +403,7 @@ export function GuideTheme({
     <div className="flex flex-col gap-4">
       <Link
         href={`${links.base}#consulter`}
-        className="inline-flex min-h-9 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground guest-touch:min-h-11"
+        className="inline-flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-3.5" aria-hidden />
         Toutes les règles

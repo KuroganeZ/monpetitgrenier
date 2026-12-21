@@ -33,7 +33,7 @@ function nextValue(value: number | null, n: number): number | null {
 export function StarRating({ value, onChange, disabled, size = "md" }: Props) {
   const lg = size === "lg";
   return (
-    <div className={cn("inline-flex items-center", lg ? "gap-0" : "gap-1")}>
+    <div className={cn("inline-flex items-center", lg ? "max-w-full flex-wrap gap-0" : "gap-1")}>
       {[1, 2, 3, 4, 5].map((n) => {
         const full = value != null && value >= n * 2;
         const half = value === n * 2 - 1;
@@ -51,7 +51,7 @@ export function StarRating({ value, onChange, disabled, size = "md" }: Props) {
             aria-pressed={full || half}
             className={cn(
               "relative rounded transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              lg ? "p-1.5" : "p-0.5",
+              lg ? "shrink-0 p-1.5" : "p-0.5",
               disabled
                 ? "cursor-not-allowed opacity-50"
                 : "hover:scale-110 cursor-pointer motion-safe:active:scale-95",
@@ -81,11 +81,11 @@ export function StarRating({ value, onChange, disabled, size = "md" }: Props) {
         );
       })}
       {value != null ? (
-        <>
+        <span className="inline-flex shrink-0 items-center gap-2 pl-2">
           {/* La note en chiffres : « 4,5 » se lit plus vite qu'une demi-étoile. */}
           <span
             className={cn(
-              "ml-2 font-semibold tabular-nums text-mustard-800 dark:text-mustard-300",
+              "font-semibold tabular-nums text-mustard-800 dark:text-mustard-300",
               lg ? "text-base" : "text-sm",
             )}
             aria-live="polite"
@@ -98,13 +98,13 @@ export function StarRating({ value, onChange, disabled, size = "md" }: Props) {
             disabled={disabled}
             onClick={() => onChange(null)}
             className={cn(
-              "ml-2 text-xs text-muted-foreground underline-offset-2 hover:underline",
+              "text-xs text-muted-foreground underline-offset-2 hover:underline",
               lg && "min-h-11 px-1",
             )}
           >
             Effacer
           </button>
-        </>
+        </span>
       ) : null}
     </div>
   );

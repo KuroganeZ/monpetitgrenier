@@ -9,7 +9,7 @@ import { ficheRequirement, NO_CONTEXT, type GuideContext } from "@/lib/rules-gui
 import { cn } from "@/lib/utils";
 import { GuideText } from "./guide-content";
 import { OffContextPill } from "./guide-off-context";
-import { ficheHref, lexiconAnchor, type GuideLinks } from "./guide-links";
+import { ficheHref, lexiconAnchor, searchHref, type GuideLinks } from "./guide-links";
 import { OriginPill } from "./guide-origin";
 
 export function GuideSearchResults({
@@ -17,14 +17,18 @@ export function GuideSearchResults({
   links,
   query,
   context = NO_CONTEXT,
+  botHref,
 }: {
   guide: RulesGuide;
   links: GuideLinks;
   query: string;
   /** La partie décrite dans la barre de contexte. */
   context?: GuideContext;
+  botHref?: string;
 }) {
   const results = searchGuide(guide, query);
+  const lexiconQuery = new URLSearchParams({ retour: query });
+  if (links.returnOrigin === "partie") lexiconQuery.set("depuis", "partie");
   const fichesById = new Map(guide.fiches.map((f) => [f.id, f]));
   /** Ce qu'il faudrait à la fiche pour s'appliquer à la partie, ou null. */
   const offContext = (id: string) => {
@@ -46,10 +50,11 @@ export function GuideSearchResults({
             sommaire par thème
           </Link>{" "}
           ou le{" "}
-          <Link href={`${links.base}/lexique`} className="underline underline-offset-2">
+          <Link href={`${links.base}/lexique?${lexiconQuery}`} className="underline underline-offset-2">
             lexique
           </Link>
           .
+          {botHref ? <> Tu peux aussi <Link href={botHref} className="font-medium text-primary underline underline-offset-2">demander à Griotte</Link>.</> : null}
         </p>
       ) : (
         <ul className="flex flex-col gap-2">
@@ -57,8 +62,8 @@ export function GuideSearchResults({
             const off = entry.kind === "fiche" ? offContext(entry.id) : null;
             const href =
               entry.kind === "fiche"
-                ? ficheHref(links, entry.id, { detail: detailOnly })
-                : `${links.base}/lexique#${lexiconAnchor(Number(entry.id))}`;
+                ? ficheHref(links, entry.id, { detail: detailOnly, searchQuery: query })
+                : `${links.base}/lexique?${lexiconQuery}#${lexiconAnchor(Number(entry.id))}`;
             return (
               <li key={`${entry.kind}-${entry.id}`}>
                 <Link
@@ -70,7 +75,7 @@ export function GuideSearchResults({
                 >
                   {off !== null ? <OffContextPill reason={off} /> : null}
                   <span className="flex items-center justify-between gap-2">
-                    <span className="font-medium">{entry.title}</span>
+                    <span className="min-w-0 font-medium break-words">{entry.title}</span>
                     <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                   </span>
                   <span className="flex flex-wrap gap-1 text-xs">
@@ -114,6 +119,7 @@ export function GuideLexicon({ guide, links }: { guide: RulesGuide; links: Guide
 
   return (
     <section aria-labelledby="h-lexique" className="flex flex-col gap-3">
+      {links.searchQuery ? <Link href={searchHref(links, links.searchQuery)} className="inline-flex min-h-11 w-fit items-center text-sm font-medium text-primary underline underline-offset-2">Retour aux résultats</Link> : links.returnOrigin === "partie" ? <Link href={`${links.base}/partie`} className="inline-flex min-h-11 w-fit items-center text-sm font-medium text-primary underline underline-offset-2">Retour en partie</Link> : null}
       <h2 id="h-lexique" className="font-heading text-xl font-semibold">
         Lexique
       </h2>
@@ -122,7 +128,7 @@ export function GuideLexicon({ guide, links }: { guide: RulesGuide; links: Guide
       ) : (
         <dl className="flex flex-col divide-y rounded-lg bg-card shadow-xs">
           {entries.map(({ entry, index }) => (
-            <div key={index} id={lexiconAnchor(index)} className="scroll-mt-4 px-4 py-3 target:bg-mustard-50 dark:target:bg-mustard-950">
+            <div key={index} id={lexiconAnchor(index)} className="scroll-mt-16 px-4 py-3 target:bg-mustard-50 dark:target:bg-mustard-950">
               <dt className="font-medium">{entry.terme}</dt>
               <dd className="text-sm">
                 <GuideText text={entry.def} links={links} />
@@ -130,7 +136,7 @@ export function GuideLexicon({ guide, links }: { guide: RulesGuide; links: Guide
               {entry.fiches.length > 0 ? (
                 <dd className="mt-1 flex flex-wrap gap-x-4 text-xs">
                   {entry.fiches.map((id) => (
-                    <Link key={id} href={ficheHref(links, id)} className="inline-flex min-h-6 items-center guest-touch:min-h-11 text-mustard-800 underline underline-offset-2 dark:text-mustard-300">
+                    <Link key={id} href={ficheHref(links, id)} className="inline-flex min-h-11 items-center text-mustard-800 underline underline-offset-2 dark:text-mustard-300">
                       {links.titles[id] ?? id}
                     </Link>
                   ))}
@@ -203,7 +209,7 @@ export function GuideSources({ guide, links }: { guide: RulesGuide; links: Guide
                 {p.fiches.length > 0 ? (
                   <p className="mt-1 flex flex-wrap gap-x-4 text-xs">
                     {p.fiches.map((id) => (
-                      <Link key={id} href={ficheHref(links, id)} className="inline-flex min-h-6 items-center underline underline-offset-2 guest-touch:min-h-11">
+                      <Link key={id} href={ficheHref(links, id)} className="inline-flex min-h-11 items-center underline underline-offset-2">
                         {links.titles[id] ?? id}
                       </Link>
                     ))}

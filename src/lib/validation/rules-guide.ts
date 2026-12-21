@@ -291,6 +291,30 @@ export type GuideIcon = z.infer<typeof guideIconSchema>;
 export const guideStatutSchema = z.enum(["brouillon", "valide"]);
 export type GuideStatut = z.infer<typeof guideStatutSchema>;
 
+const introductionSchema = z.object({
+  titre: textSchema,
+  objectif: textSchema,
+  principe: textSchema,
+  fiche: idSchema,
+  exemple: z.object({
+    titre: textSchema,
+    texte: textSchema,
+    etapes: z.array(textSchema).min(2).max(4).optional(),
+    fiche: idSchema,
+  }),
+  decision: z.object({
+    question: textSchema,
+    choix: z.array(z.object({
+      texte: textSchema,
+      correct: z.boolean(),
+      explication: textSchema,
+    })).min(2).max(4).refine((choices) => choices.filter((choice) => choice.correct).length === 1, {
+      message: "Une seule réponse doit être correcte.",
+    }),
+    fiche: idSchema,
+  }),
+});
+
 const guideShapeSchema = z
   .object({
     formatVersion: z.string().optional(),
@@ -309,6 +333,7 @@ const guideShapeSchema = z
         principe: z.array(textSchema).default([]),
         objectif: z.string().optional(),
         commentGagner: z.string().optional(),
+        introduction: introductionSchema.optional(),
         // v2 — Paires de notions proches, présentées côte à côte.
         aNePasConfondre: z
           .array(
@@ -501,6 +526,7 @@ export type RulesGuide = z.infer<typeof rulesGuideSchema>;
 export type GuideFiche = RulesGuide["fiches"][number];
 export type GuideBlock = z.infer<typeof blockSchema>;
 export type GuideJeu = RulesGuide["jeu"];
+export type GuideIntroduction = NonNullable<GuideJeu["introduction"]>;
 export type GuideBienDemarrer = NonNullable<GuideJeu["bienDemarrer"]>;
 export type GuideDecompte = NonNullable<GuideJeu["decompte"]>;
 export type GuideReference = z.infer<typeof referenceSchema>;
@@ -569,6 +595,17 @@ export function findBrokenReferences(
   }
   // v2 — Les champs du jeu qui renvoient à des fiches ou à des modes.
   const { jeu } = guide;
+  if (jeu.introduction) {
+    const intro = jeu.introduction;
+    for (const id of [intro.fiche, intro.exemple.fiche, intro.decision.fiche]) {
+      need(fiches, id, "Introduction", "fiche");
+    }
+    for (const t of [intro.titre, intro.objectif, intro.principe, intro.exemple.titre, intro.exemple.texte,
+      ...(intro.exemple.etapes ?? []), intro.decision.question,
+      ...intro.decision.choix.flatMap((c) => [c.texte, c.explication])]) {
+      checkText(t, "Introduction");
+    }
+  }
   if (jeu.mecaniqueSignature) {
     need(fiches, jeu.mecaniqueSignature, "Mécanique signature", "fiche");
   }

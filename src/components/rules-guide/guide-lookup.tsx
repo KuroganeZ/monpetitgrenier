@@ -9,6 +9,12 @@ import { shortcuts, type Shortcut } from "@/lib/rules-guide/lookup";
 
 type Props = { base: string; items: Shortcut[]; query: string; inPlay?: boolean };
 
+function withReturn(href: string, value: string) {
+  const url = new URL(href, "https://guide.local");
+  url.searchParams.set("retour", value.trim().slice(0, 100));
+  return url.pathname + url.search + url.hash;
+}
+
 export function GuideLookup({ base, items, query, inPlay }: Props) {
   const [value, setValue] = useState(query);
   const [editing, setEditing] = useState(false);
@@ -39,12 +45,12 @@ export function GuideLookup({ base, items, query, inPlay }: Props) {
       {active && (
         <div className="max-h-[45dvh] overflow-y-auto rounded-xl border bg-card p-3 shadow-paper motion-safe:animate-in motion-safe:fade-in">
           <p role="status" className="text-sm text-muted-foreground">
-            {hits.length ? "Accès direct" : "Aucun titre trouvé."} La loupe cherche aussi dans le texte.
+            {hits.length ? "Accès direct" : "Aucun titre exact."} Appuie sur Chercher pour consulter les règles.
           </p>
           <ul aria-label="Accès direct" className="mt-1 divide-y divide-border">
             {hits.map(hit => (
               <li key={hit.href}>
-                <Link href={hit.href} prefetch={false} className="flex min-h-12 items-center gap-2 rounded-lg px-1 py-2 hover:bg-muted">
+                <Link href={withReturn(hit.href, value)} prefetch={false} className="flex min-h-12 items-center gap-2 rounded-lg px-1 py-2 hover:bg-muted">
                   <span className="flex-1 wrap-anywhere">{hit.title}</span>
                   <span className="text-xs text-muted-foreground">{hit.outside ? "Hors partie" : hit.label}</span>
                   <ChevronRight className="size-4" aria-hidden />

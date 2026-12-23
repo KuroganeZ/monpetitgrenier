@@ -8,6 +8,8 @@
 
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { isRoot } from "@/lib/rules-guide/root";
+import "./forest.css";
 import { GuideLookup } from "./guide-lookup";
 import type { Shortcut } from "@/lib/rules-guide/lookup";
 import { Button } from "@/components/ui/button";
@@ -27,6 +29,7 @@ export type GuideSection =
 
 type Props = {
   shortcuts: Shortcut[];
+  exampleHref?: string;
   guide: RulesGuide;
   gameName: string;
   base: string;
@@ -59,6 +62,7 @@ const NAV: { key: GuideSection; label: string; path: string }[] = [
 
 export function GuideShell({
   shortcuts,
+  exampleHref,
   guide,
   gameName,
   base,
@@ -89,7 +93,7 @@ export function GuideShell({
   const quick = section === "accueil" || section === "fiche" || section === "partie" || guided || inPlay;
 
   return (
-    <div className="flex min-w-0 flex-col gap-3 py-3 lg:gap-4 lg:py-5">
+    <div data-forest={isRoot(guide.jeu) ? "clairiere" : undefined} className="flex min-w-0 flex-col gap-3 py-3 lg:gap-4 lg:py-5">
       {quick ? (
         <nav aria-label="Sections du guide" className="flex min-w-0 items-center gap-2">
           <Link href={backHref} aria-label={backLabel} className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -148,6 +152,13 @@ export function GuideShell({
       </>
       )}
 
+      {isRoot(guide.jeu) && section === "partie" && (
+        <header className="forest-answer">
+          <h2>Un doute à table ?</h2>
+          <p>Pose ta question ou cherche quelques mots.</p>
+          {exampleHref && <Link className="inline-flex min-h-11 items-center gap-2 font-semibold underline" href={exampleHref}>La Canopée peut-elle bâtir au Donjon ?</Link>}
+        </header>
+      )}
       <GuideLookup key={query} base={base} items={shortcuts} query={query} inPlay={inPlay} />
       {!quick ? <nav aria-label="Sections du guide" className="flex flex-wrap gap-1">
         {nav.map((item) => {

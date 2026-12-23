@@ -45,7 +45,7 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
 
   // Retrouvé depuis la fiche.
   await page.goto(`${gameUrl}?onglet=regles`);
-  await page.getByRole("link", { name: "Consulter une règle" }).click();
+  await page.getByRole("link", { name: "Apprendre" }).click();
   await expect(page.getByRole("heading", { name: "Les thèmes" })).toBeVisible();
   // Une tuile de thème mène à ses fiches.
   await page.getByRole("link", { name: /Actions/ }).first().click();
@@ -93,7 +93,7 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
   const guestPage = await guest.newPage();
   await guestPage.goto(`/n/${E2E_NIGHT_SHARECODE}/jeux/${gameId}?onglet=regles`);
   // Le chemin de Griotte : chapitre 1 (une carte, pas de question).
-  await guestPage.getByRole("link", { name: "Apprendre le jeu" }).click();
+  await guestPage.getByRole("link", { name: "Parcours complet" }).click();
   await expect(guestPage.getByRole("heading", { name: "Le chemin" })).toBeVisible();
   await guestPage.getByRole("link", { name: "Commencer le chapitre" }).click();
   await expect(guestPage.getByRole("heading", { name: "Le but" })).toBeVisible();

@@ -29,6 +29,7 @@ import { incompleteCoverage } from "@/lib/validation/rules-guide-values";
 import type { GuideFiche, RulesGuide } from "@/lib/validation/rules-guide";
 import { ficheMismatch, NO_CONTEXT, type GuideContext } from "@/lib/rules-guide/context";
 import { GuideBlocks, OffContextBadge } from "./guide-content";
+import { searchGuide } from "@/lib/rules-guide/search";
 import { GuidePinButton } from "./guide-pins";
 import { GuideSpoiler } from "./guide-spoiler";
 import { ficheHref, searchHref, themeHref, type FicheTab, type GuideLinks } from "./guide-links";
@@ -69,7 +70,21 @@ export function GuideFicheView({
   // La couleur et l'icône de la catégorie, celles de sa tuile au sommaire.
   const tile = categoryTile(guide, fiche.cat);
   const mod = moduleOfFiche(guide, fiche);
-  const position = inParcours ? discoveryPosition(guide, fiche.id) : null;
+  const discovery = inParcours ? discoveryPosition(guide, fiche.id) : null;
+  const results = !discovery && searchQuery
+    ? searchGuide(guide, searchQuery, context).filter(r => r.entry.kind === "fiche")
+    : [];
+  const ids = results.length > 1 && results.some(r => r.entry.id === fiche.id)
+    ? results.map(r => r.entry.id)
+    : guide.fiches.filter(f => f.cat === fiche.cat && (f.id === fiche.id || !ficheMismatch(guide, f, context).length)).map(f => f.id);
+  const index = ids.indexOf(fiche.id);
+  const position = discovery ?? (ids.length > 1 && index >= 0
+    ? { index, total: ids.length, prev: ids[index - 1], next: ids[index + 1] }
+    : null);
+  const adjacent = (id: string) => ficheHref(links, id, {
+    parcours: !!discovery,
+    detail: results.find(r => r.entry.id === id)?.detailOnly,
+  });
   const sourceOf = (id: string) => guide.sources.find((s) => s.id === id);
   // Les points à vérifier qui concernent la fiche : ceux qu'elle cite
   // (fiche.pv) et ceux qui la citent (point.fiches). Un point lié à plus de
@@ -93,7 +108,7 @@ export function GuideFicheView({
     : inPlay ? { href: `${links.base}/partie`, label: "Retour en partie" }
     : links.returnOrigin === "griotte" ? { href: `${links.base}?griotte=1`, label: "Retour à Griotte" }
     : links.returnOrigin === "intro" ? { href: links.base, label: "Retour au jeu en bref" }
-    : position ? { href: `${links.base}/decouvrir`, label: "Retour au parcours" }
+    : discovery ? { href: `${links.base}/decouvrir`, label: "Retour au parcours" }
     : { href: category ? themeHref(links, category.id) : `${links.base}#consulter`, label: category?.titre ?? "Toutes les règles" };
 
   return (
@@ -109,7 +124,7 @@ export function GuideFicheView({
         {mod && mod.id !== "base" && mod.id !== guide.categories[0]?.module ? (
           <span className="rounded-full bg-muted px-2 py-0.5">Module : {mod.titre}</span>
         ) : null}
-        {position && category ? (
+        {discovery && category ? (
           <span className="rounded-full bg-muted px-2 py-0.5">{category.titre}</span>
         ) : null}
         <div className="ml-auto">
@@ -247,7 +262,7 @@ export function GuideFicheView({
 
       {position ? (
         <nav
-          aria-label="Parcours"
+          aria-label={discovery ? "Parcours" : "Fiches voisines"}
           className={cn(
             // Collée en bas de l'écran pendant la lecture, au-dessus de la
             // barre de l'app quand il y en a une (mobile).
@@ -259,29 +274,29 @@ export function GuideFicheView({
         >
           {position.prev ? (
             <Link
-              href={ficheHref(links, position.prev, { parcours: true })}
+              href={adjacent(position.prev)}
               aria-label={`Précédent : ${links.titles[position.prev]}`}
               className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}
             >
               <ArrowLeft aria-hidden />
-              Précédent
+              <span className="hidden sm:inline">Précédent</span>
             </Link>
           ) : (
-            <span className="w-24" />
+            <span />
           )}
           <span className="text-center text-xs text-muted-foreground">
-            Étape {position.index + 1} sur {position.total}
+            {discovery ? "Étape " : ""}{position.index + 1} sur {position.total}
           </span>
           {position.next ? (
             <Link
-              href={ficheHref(links, position.next, { parcours: true })}
+              href={adjacent(position.next)}
               aria-label={`Suivant : ${links.titles[position.next]}`}
-              className={cn(buttonVariants(), "min-h-11")}
+              className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-bold text-primary-foreground"
             >
-              Suivant
+              <span className="wrap-anywhere"><small className="block">Suivant : </small>{links.titles[position.next]}</span>
               <ArrowRight aria-hidden />
             </Link>
-          ) : (
+          ) : !discovery ? <Link className="inline-flex min-h-11 items-center text-sm underline" href={back.href}>{searchQuery ? "Résultats" : "Retour"}</Link> : (
             <Link href={`${links.base}/decouvrir`} className={cn(buttonVariants(), "min-h-11")}>
               Terminé
               <ArrowRight aria-hidden />

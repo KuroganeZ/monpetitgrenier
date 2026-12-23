@@ -10,7 +10,7 @@ test("navigation du téléphone au bureau et accès au journal", async ({ page }
     await expect(nav.locator('a[aria-current="page"]')).toHaveCount(1);
     await expect(nav.locator('a[aria-current="page"]')).toHaveAccessibleName(width < 768 ? "Plus" : "Mes listes");
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await nav.getByRole("link", { name: "Partie", exact: true }).click();
+    await nav.getByRole("link", { name: "Parties", exact: true }).click();
     await expect(page).toHaveURL(/parties\/nouvelle/);
   }
   await page.setViewportSize({ width: 375, height: 812 });

@@ -5,6 +5,15 @@
 // des segments, que le composant React transforme en éléments : aucun HTML
 // n'est jamais construit à partir du contenu (pas de dangerouslySetInnerHTML).
 
+/** Minuscule, sans accents, apostrophes typographiques normalisées. */
+export function fold(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[’‘]/g, "'");
+}
+
 export type InlineSegment =
   | { kind: "text"; text: string; bold: boolean; mark?: boolean }
   | { kind: "link"; id: string; label: string | null; bold: boolean; mark?: boolean };

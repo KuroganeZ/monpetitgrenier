@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { ArrowRight, ChevronDown, ChevronRight } from "lucide-react";
+import { isRoot } from "@/lib/rules-guide/root";
+import { Logs, House, Trophy, Trees } from "lucide-react";
 import { Mascot } from "@/components/shared/mascot";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -68,6 +70,33 @@ export function GuideIntroductionCard({ jeu, links, guided = false }: { jeu: Gui
   const goal = intro?.objectif ?? jeu.commentGagner ?? jeu.objectif;
   const principle = intro?.principe ?? jeu.principe[0];
   const learnHref = intro ? `${links.base}?griotte=1` : `${links.base}/decouvrir`;
+
+  if (isRoot(jeu) && intro?.exemple.fiche === "marquise-construire" && !guided) {
+    return (
+      <section className="forest-opening" aria-labelledby="intro-titre">
+        <div className="forest-story">
+          <div className="flex items-center gap-2 text-sm font-bold"><Trees aria-hidden />{jeu.nom} · But du jeu</div>
+          <h2 id="intro-titre">{intro.titre}</h2>
+          <p><GuideText text={intro.objectif} links={links} /></p>
+          <p><GuideText text={intro.principe} links={links} /></p>
+          <Link className="inline-flex min-h-11 items-center text-sm underline" href={ficheHref(links, intro.fiche)}>Règle complète</Link>
+        </div>
+        <div className="forest-example">
+          <h3 className="font-heading text-lg font-bold">{intro.exemple.titre}</h3>
+          <details><summary className="cursor-pointer py-2 text-sm underline">Comment utiliser le bois ?</summary><GuideText text={intro.exemple.texte} links={links} /></details>
+          <ol>{intro.exemple.etapes?.map((step, i) => {
+            const Icon = [Logs, House, Trophy][i];
+            return <li key={i}>{Icon && <Icon aria-hidden />}<GuideText text={step} links={links} /></li>;
+          })}</ol>
+          <Decision intro={intro} links={links} selected={progress.answer} onSelect={answer => write(key, { ...progress, answer })} />
+          <div className="flex flex-wrap justify-between gap-x-3">
+            <RuleLink links={links} id={intro.exemple.fiche} />
+            <Link href={learnHref} className="inline-flex min-h-11 items-center text-sm font-semibold underline">Apprendre avec Griotte</Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   if (!guided || !intro) {
     return (

@@ -6,7 +6,7 @@
 // d'un module de bout en bout.
 
 import type { GuideFiche, RulesGuide } from "@/lib/validation/rules-guide";
-import { fold } from "./search";
+import { fold } from "./inline";
 
 const DEFAULT_MODULE = "base";
 

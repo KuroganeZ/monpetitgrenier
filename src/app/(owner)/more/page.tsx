@@ -2,7 +2,6 @@ import { Mascot } from "@/components/shared/mascot";
 import Link from "next/link";
 import {
   ChevronRight,
-  Heart,
   PackagePlus,
   History,
   Lightbulb,
@@ -26,7 +25,6 @@ export const metadata: Metadata = { title: pageTitle("Plus") };
 const GROUPS = [
   { title: "Ma collection", links: [
   { href: "/listes", label: "Mes listes", icon: ListChecks },
-  { href: "/listes?liste=envies", label: "Mes envies", icon: Heart },
   { href: "/listes?liste=achats", label: "Mes acquisitions", icon: PackagePlus },
   { href: "/tri", label: "Noter mes jeux", icon: Star },
   {

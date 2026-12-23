@@ -12,7 +12,9 @@
 
 import type { GuideBlock, RulesGuide } from "@/lib/validation/rules-guide";
 import { blockTexts } from "@/lib/validation/rules-guide-values";
-import { plainText } from "./inline";
+import { ficheMismatch, NO_CONTEXT, type GuideContext } from "./context";
+import { keepRuling } from "./root";
+import { fold, plainText } from "./inline";
 
 export type SearchEntry = {
   kind: "fiche" | "lexique";
@@ -37,16 +39,15 @@ export type SearchResult = {
   snippet: SnippetPart[];
 };
 
-/** Minuscule, sans accents, apostrophes typographiques normalisées. */
-export function fold(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[’‘]/g, "'");
-}
+export { fold } from "./inline";
 
 function variants(token: string): string[] {
+  const synonyms: Record<string, string[]> = {
+    batir: ["construire", "construction"], construire: ["batir", "construction"],
+    poser: ["placer", "placez"], deplacer: ["deplacement", "deplacez"],
+    gagner: ["victoire"], attaquer: ["combat"],
+  };
+  if (Object.hasOwn(synonyms, token)) return [token, ...synonyms[token]];
   return token.length > 3 && /[sx]$/.test(token) ? [token, token.slice(0, -1)] : [token];
 }
 
@@ -135,8 +136,15 @@ function snippet(entry: SearchEntry, tokens: string[]): SnippetPart[] {
   return parts;
 }
 
-export function searchGuide(guide: RulesGuide, query: string): SearchResult[] {
-  const tokens = fold(query).split(/\s+/).filter(Boolean);
+export function queryWords(query: string) {
+  const words = fold(query).match(/[\p{L}\p{N}]+/gu) ?? [];
+  const terms = words.filter(w => !/^(est|ce|que|qu|le|la|les|un|une|des|du|de|d|l|dans|sur|au|aux|en|a|avec|je|on|il|elle|peut|peux|puis|comment|nous|pouvons|t|y)$/.test(w));
+  return terms.length ? terms : words;
+}
+
+export function searchGuide(guide: RulesGuide, query: string, context: GuideContext = NO_CONTEXT): SearchResult[] {
+  const tokens = queryWords(query);
+  const proof = keepRuling(guide, tokens, context);
   if (tokens.length === 0) return [];
 
   const results: SearchResult[] = [];
@@ -161,6 +169,13 @@ export function searchGuide(guide: RulesGuide, query: string): SearchResult[] {
       if (s > 1) detailOnly = false;
       score += s;
     }
+    const source = entry.kind === "fiche" ? proof?.find(p => p.id === entry.id) : undefined;
+    // Les deux articles suivent le même ordre que les liens de la réponse.
+    if (proof && source) {
+      results.push({ entry, score: 1000 - proof.indexOf(source), detailOnly: true,
+        snippet: [{ text: plainText(source.text), hit: false }] });
+      continue;
+    }
     if (!all) continue;
     results.push({
       entry,
@@ -169,5 +184,7 @@ export function searchGuide(guide: RulesGuide, query: string): SearchResult[] {
       snippet: snippet(entry, tokens),
     });
   }
-  return results.sort((a, b) => b.score - a.score);
+  const outside = new Set(guide.fiches.filter(f => ficheMismatch(guide, f, context).length).map(f => f.id));
+  const rank = (r: SearchResult) => Number(r.entry.kind === "fiche" && outside.has(r.entry.id));
+  return results.sort((a, b) => rank(a) - rank(b) || b.score - a.score);
 }

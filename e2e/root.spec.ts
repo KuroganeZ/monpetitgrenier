@@ -1,0 +1,74 @@
+import AxeBuilder from "@axe-core/playwright";
+import { test, expect } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
+import { E2E_NIGHT_SHARECODE } from "./global-setup";
+import { loginAsOwner, seededIds, chooseGuideFile } from "./helpers";
+
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+for (const width of [390, 1440]) test("Root · de la première décision à une réponse justifiée · " + width, async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  const { nightId } = await seededIds();
+  const db = new PrismaClient({ datasources: { db: { url: process.env.E2E_DATABASE_URL } } });
+  const game = await db.game.create({ data: {
+    name: "Root", slug: "root-test-" + Date.now(), minPlayers: 2, maxPlayers: 6,
+  } });
+  try {
+    await db.nightGame.create({ data: { nightId, gameId: game.id } });
+    await loginAsOwner(page);
+    const base = "/library/" + game.id + "/guide";
+    await page.goto(base + "/importer");
+    await chooseGuideFile(page, "root-guide-donnees - Claude-v2.json", "Root");
+    await page.getByRole("button", { name: /Enregistrer le guide/ }).click();
+    await page.waitForURL("**" + base);
+    const visitor = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: "reduce", viewport: { width, height: width === 390 ? 844 : 960 }, isMobile: width === 390, hasTouch: width === 390 });
+    const guest = await visitor.newPage();
+    const path = "/n/" + E2E_NIGHT_SHARECODE + "/jeux/" + game.id + "/guide";
+    const capture = async (name: string) => {
+      await guest.evaluate(() => document.fonts.ready);
+      await guest.evaluate(() => window.scrollTo(0, 0));
+      expect.soft(await guest.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      if (process.env.ROOT_SHOTS) {
+        const prefix = process.env.ROOT_SHOTS + "/" + name + "-" + width;
+        await guest.screenshot({ path: prefix + ".png", animations: "disabled", style: "nextjs-portal {display:none}" });
+        const style = await guest.addStyleTag({ path: "e2e/fixtures/index-terrain.css" });
+        await guest.screenshot({ path: prefix + "-index.png", animations: "disabled", style: "nextjs-portal {display:none}" });
+        await style.evaluate(el => el.parentNode?.removeChild(el));
+      }
+      const audit = await new AxeBuilder({ page: guest }).withTags(["wcag2a","wcag2aa","wcag21a","wcag21aa"]).analyze();
+      expect.soft(audit.violations.map(v => [v.id,v.nodes.slice(0,3).map(n => [n.target,n.failureSummary])]), name).toEqual([]);
+    };
+    await guest.goto(path);
+    await expect(guest.getByRole("searchbox")).toBeVisible();
+    await expect(guest.getByText("La course aux 30 points")).toBeVisible();
+    await expect(guest.getByText("Remplacer le guide")).toHaveCount(0);
+    await capture("entree");
+    const choice = guest.getByRole("button", { name: "Construire", exact: true });
+    if (width === 390) await choice.tap();
+    else await choice.press("Enter");
+    await expect(guest.getByText(/Oui ! En construisant/)).toBeVisible();
+    await guest.getByRole("link", { name: "En partie", exact: true }).first().click();
+    await expect(guest.getByText("Un doute à table")).toBeVisible();
+    await capture("partie");
+    const q = "Est-ce que la Canopée peut construire un perchoir dans la clairière du Donjon ?";
+    const start = Date.now();
+    await guest.getByRole("searchbox").fill(q);
+    await guest.getByRole("searchbox").press("Enter");
+    await expect(guest.getByText(/Non, tant que/)).toBeVisible();
+    console.log("Recherche automatisée (ms)", Date.now() - start);
+    await capture("reponse");
+    await guest.getByRole("link", { name: "§ 6.2.2" }).click();
+    await expect(guest.getByRole("link", { name: /^Suivant :/ })).toBeVisible();
+    await capture("fiche");
+    await guest.getByRole("link", { name: /^Suivant :/ }).click();
+    await expect(guest).toHaveURL(/canopee-decret-et-crise.*depuis=partie/);
+    await guest.getByText("Retour aux résultats").click();
+    await expect(guest.getByRole("searchbox")).toHaveValue(q);
+    await expect(guest.getByText(/Non, tant que/)).toBeVisible();
+    await visitor.close();
+  } finally {
+    await db.nightGame.deleteMany({ where: { gameId: game.id } });
+    await db.game.delete({ where: { id: game.id } });
+    await db.$disconnect();
+  }
+});

@@ -109,6 +109,7 @@ export function GameDetailHero({
         <div className="animate-arrive min-w-0 flex-1 space-y-2 [animation-delay:180ms]">
           <div className="space-y-1 pr-12 sm:pr-14">
             <h1 className="font-heading text-2xl leading-tight font-extrabold break-words sm:text-4xl lg:text-5xl">{game.name}</h1>
+            {game.description && <p className="line-clamp-3 text-sm leading-relaxed">{game.description}</p>}
             {game.publisher || game.designer ? (
               <p className="text-sm text-muted-foreground">
                 {game.designer ? <>de {game.designer}</> : null}

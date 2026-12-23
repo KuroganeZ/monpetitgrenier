@@ -3,7 +3,8 @@
 
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { fold, searchGuide } from "@/lib/rules-guide/search";
+import { keepRuling } from "@/lib/rules-guide/root";
+import { fold, searchGuide, queryWords } from "@/lib/rules-guide/search";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
 import { ficheRequirement, NO_CONTEXT, type GuideContext } from "@/lib/rules-guide/context";
 import { cn } from "@/lib/utils";
@@ -26,7 +27,8 @@ export function GuideSearchResults({
   context?: GuideContext;
   botHref?: string;
 }) {
-  const results = searchGuide(guide, query);
+  const results = searchGuide(guide, query, context);
+  const evidence = keepRuling(guide, queryWords(query), context);
   const lexiconQuery = new URLSearchParams({ retour: query });
   if (links.returnOrigin === "partie") lexiconQuery.set("depuis", "partie");
   const fichesById = new Map(guide.fiches.map((f) => [f.id, f]));
@@ -38,6 +40,16 @@ export function GuideSearchResults({
 
   return (
     <section aria-labelledby="h-resultats" className="flex flex-col gap-3">
+      {evidence && (
+        <aside className="forest-answer" aria-label="Réponse courte">
+          <h2>Perchoir au Donjon ?</h2>
+          <p><strong>Non, tant que le jeton du Donjon est là.</strong> Construire un perchoir, c’est le placer. Seule la Marquise peut y placer des pièces. On peut en revanche s’y déplacer.</p>
+          <div className="flex flex-wrap items-center gap-x-3 text-sm">
+            Loi de Root · 3 août 2023
+            {evidence.map(p => <Link key={p.id} href={ficheHref(links, p.id, { detail: true, searchQuery: query })} className="inline-flex min-h-11 min-w-11 items-center justify-center font-bold underline">§ {p.article}</Link>)}
+          </div>
+        </aside>
+      )}
       <h2 id="h-resultats" className="font-heading text-xl font-semibold">
         {results.length === 0
           ? `Aucun résultat pour « ${query} »`

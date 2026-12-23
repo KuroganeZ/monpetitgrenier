@@ -1,0 +1,51 @@
+[data-forest] {
+  --ground: #edf4ee;
+  --background: var(--ground);
+  --card: white;
+  --foreground: #143b30;
+  --muted-foreground: #405d52;
+  --primary: #145540;
+  --primary-foreground: white;
+  --muted: #dcece1;
+  --border: #abc6b8;
+  --ring: #b65510;
+  background: var(--ground);
+  color: var(--foreground);
+  box-shadow: 0 0 0 100vmax var(--ground);
+  clip-path: inset(0 -100vmax);
+  padding-inline: .35rem;
+}
+[data-forest] :is(input,button,a):focus-visible { outline: 3px solid #bc5817; outline-offset: 2px }
+[data-forest] article header > div:first-child,
+[data-forest] .forest-story, .forest-answer {
+  background: #123d32 !important;
+  color: white !important;
+  border-radius: 1rem;
+  padding: 1.15rem;
+}
+.forest-opening { display:grid; overflow:hidden; background:white; border-radius:1rem }
+[data-forest] .forest-story { border-radius:0 }
+.forest-story, .forest-example, .forest-answer { display:grid; align-content:center; gap:.6rem }
+.forest-story h2, .forest-answer h2 {
+  font: bold clamp(1.6rem, 3vw, 2.6rem)/1.07 Georgia, serif;
+  color:#ffdc89;
+}
+.forest-story a, .forest-answer a { color:#ffdc89 }
+.forest-example { padding:1rem }
+@media(max-width: 799px) {
+  [data-forest] { gap:.45rem; padding-inline:0 }
+  [data-forest] .forest-story, .forest-example { padding:.85rem; gap:.3rem; font-size:.94rem }
+  .forest-story h2, .forest-answer h2 { font-size:1.35rem }
+  .forest-story > div { display:none }
+  .forest-example h3 { font-size:1rem; line-height:1.2 }
+}
+.forest-example ol { display:flex; background:var(--muted); border-radius:.8rem; padding:.7rem 0 }
+.forest-example li { display:grid; flex:1; justify-items:center; align-content:start; text-align:center; font-size:.8rem; line-height:1.2; font-weight:650; gap:.35rem; padding:0 .4rem }
+.forest-example li + li { border-left:1px solid var(--border) }
+.forest-example button { border:1px solid var(--primary) }
+.forest-example button[aria-pressed=true] { color:white; background:var(--primary) }
+@media (min-width: 800px) {
+  .forest-opening { grid-template-columns: 2fr 3fr }
+  [data-forest] .forest-story, .forest-example, .forest-answer { padding:1.6rem }
+  .forest-story { gap:1rem; font-size:1.1rem }
+}

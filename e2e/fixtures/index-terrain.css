@@ -1,0 +1,22 @@
+/* Variante de comparaison uniquement, injectée par Playwright. */
+[data-forest] { --ground:#f0f5fa; --primary:#903c1a; --foreground:#152b45; --muted:#e3edf6; --muted-foreground:#344965; --border:#9aafbf }
+[data-forest] .forest-story, [data-forest] .forest-answer, [data-forest] article header > div:first-child {
+  background:white !important; color:#152b45 !important; border-left:5px solid #963710; border-radius:0
+}
+[data-forest] .forest-opening { display:block; border-radius:0 }
+[data-forest] .forest-story h2, [data-forest] .forest-answer h2 { font:800 1.45rem/1.1 system-ui; color:#152b45 }
+[data-forest] .forest-story a, [data-forest] .forest-answer a { color:#903c1a }
+[data-forest] .forest-story { font-size:1rem; gap:.3rem; padding:.85rem }
+[data-forest] .forest-example { align-items:start; padding:.85rem }
+[data-forest] .forest-example ol { display:block; counter-reset:item; border-radius:0; padding:.3rem }
+[data-forest] .forest-example li { display:flex; text-align:left; border:none; padding:.35rem }
+[data-forest] .forest-example li::before { counter-increment:item; content:counter(item,decimal-leading-zero); color:#903c1a }
+[data-forest] .forest-example svg { display:none }
+@media(min-width:800px){
+  [data-forest] .forest-example { grid-template-columns:1fr 2fr; column-gap:2rem }
+  .forest-example ol { grid-row:1/4; grid-column:1 }
+  .forest-example > *:not(ol) { grid-column:2 }
+  [data-forest] article { display:grid; grid-template-columns:1fr 2fr; max-width:100% }
+  [data-forest] article > * { grid-column:2 }
+  [data-forest] article header { grid-column:1; grid-row:2/6 }
+}

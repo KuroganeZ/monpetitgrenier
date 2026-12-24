@@ -25,7 +25,6 @@ import { GameDetailActionsMenu } from "@/components/game/game-detail-actions-men
 import { GameDetailHero } from "@/components/game/game-detail-hero";
 import { GamePlayHistory } from "@/components/game/game-play-history";
 import { GameReadyToPlayCard } from "@/components/game/game-ready-to-play-card";
-import { GameSessionTime } from "@/components/game/game-session-time";
 import { GameStatsBand, StatItem } from "@/components/game/game-stats-band";
 import { GameTabOverview } from "@/components/game/game-tab-overview";
 import { GameDetailTabs } from "@/components/game/game-detail-tabs";
@@ -233,13 +232,6 @@ export function GameDetailView({
       ) : null}
 
       </div>
-
-      {activeTab === "jeu" && (
-        <GameSessionTime key={game.id} timing={{
-          durationMin: game.durationMin, durationMax: game.durationMax,
-          setupMinutes: game.setupMinutes, explainMinutes: game.explainMinutes,
-        }} />
-      )}
 
       {/* Fin de la cascade d'arrivée (classe posée sur la barre elle-même :
           un div autour casserait son « sticky »). Pas de délai sur le

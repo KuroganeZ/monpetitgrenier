@@ -1,0 +1,57 @@
+# Sur une copie DEDIEE de MPG, jamais avec le compose de production.
+# docker compose -p mpg-oauth-recette --env-file .env.preprod -f compose.preprod.yml -f compose.oauth-recette.yml up -d --build
+services:
+  preprod-app:
+    image: monpetitgrenier:oauth-recette
+    environment:
+      MPG_OAUTH_RECETTE: "true"
+      MPG_RECETTE_SUBJECT: ${MPG_RECETTE_SUBJECT:?Sujet OAuth de recette requis}
+      MPG_RECETTE_CLIENT_ID: ${MPG_RECETTE_CLIENT_ID:?Client OAuth de recette requis}
+    networks:
+      default:
+      caddy:
+        aliases:
+          - mpg-oauth-recette-app
+    extra_hosts:
+      - "${MPG_STAGE_AUTH_HOST:?Hôte OAuth de recette requis}:${MPG_STAGE_CADDY_IP:?IP privée de Caddy requise}"
+  oauth-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: keycloak_recette
+      POSTGRES_DB: keycloak_recette
+      POSTGRES_PASSWORD: ${MPG_STAGE_KEYCLOAK_DB_PASSWORD:?Secret PostgreSQL Keycloak requis}
+    volumes:
+      - oauth-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "keycloak_recette", "-d", "keycloak_recette"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  oauth-idp:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start", "--features=resource-indicators", "--import-realm"]
+    restart: unless-stopped
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://oauth-db:5432/keycloak_recette
+      KC_DB_USERNAME: keycloak_recette
+      KC_DB_PASSWORD: ${MPG_STAGE_KEYCLOAK_DB_PASSWORD:?Secret PostgreSQL Keycloak requis}
+      KC_HOSTNAME: https://${MPG_STAGE_AUTH_HOST:?Hôte OAuth de recette requis}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_BOOTSTRAP_ADMIN_USERNAME: mpg-recette-admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${MPG_STAGE_KEYCLOAK_ADMIN_PASSWORD:?Secret administrateur de recette requis}
+      JAVA_OPTS_KC_HEAP: "-Xms128m -Xmx512m"
+    volumes:
+      - ./keycloak-realm:/opt/keycloak/data/import:ro
+    depends_on:
+      oauth-db:
+        condition: service_healthy
+    networks:
+      default:
+      caddy:
+        aliases:
+          - mpg-oauth-recette-auth
+volumes:
+  oauth-postgres:

@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   // dépendances tracées par @vercel/nft. L'image Docker finale passe de
   // ~1 Go à ~150 Mo. Doc : node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/output.md
   output: "standalone",
+  // La recette OAuth dispose de sa propre sortie et ne bloque pas la preview Root.
+  ...(process.env.MPG_MCP_OAUTH_PROVIDER_TEST === "1" ? { distDir: ".next-oauth-test" } : {}),
 
   // Numéro de build du mode hors ligne : la page enregistre
   // /sw.js?v=<ce numéro>. Chaque build donne donc un nouveau service

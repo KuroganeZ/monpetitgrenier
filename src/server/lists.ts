@@ -68,9 +68,9 @@ export function wishes(userId: string) {
   return db.wish.findMany({ where: { userId }, orderBy: { createdAt: "desc" } });
 }
 
-export function saveWish(userId: string, title: string) {
+export function saveWish(userId: string, title: string, client: Prisma.TransactionClient = db) {
   const key = journalKey(title);
-  return db.wish.upsert({
+  return client.wish.upsert({
     where: { userId_key: { userId, key } },
     create: { userId, key, title }, update: {},
   });

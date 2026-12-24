@@ -76,6 +76,35 @@ model User {
   wishes Wish[]
   nights    Night[]
   gameNotes PersonalGameNote[]
+  mcpGrants McpGrant[]
+}
+
+model McpGrant {
+  id String @id @default(cuid())
+  ownerId String
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  label String
+  tokenHash String @unique
+  // Empreinte de la liaison OAuth, indépendante des jetons d'accès et de renouvellement.
+  oauthSubjectKey String? @unique
+  scopes String[]
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  changes McpChange[]
+}
+
+model McpChange {
+  id String @id @default(cuid())
+  grantId String
+  grant McpGrant @relation(fields: [grantId], references: [id], onDelete: Restrict)
+  requestId String
+  tool String
+  fingerprint String
+  result Json
+  createdAt DateTime @default(now())
+
+  @@unique([grantId, requestId])
 }
 
 /// Fiche de référence d'un jeu (créée manuellement ou importée de BGG).

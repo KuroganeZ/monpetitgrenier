@@ -42,6 +42,8 @@ if (!e2eDb) {
 }
 
 const isCI = !!process.env.CI;
+const oauthProviderTest = process.env.MPG_MCP_OAUTH_PROVIDER_TEST === "1";
+const port = oauthProviderTest ? 58446 : 3100;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -55,7 +57,7 @@ export default defineConfig({
   forbidOnly: isCI,
   reporter: isCI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
-    baseURL: "http://localhost:3100",
+    baseURL: "http://localhost:" + port,
     // En cas d'échec, une trace rejouable (DOM, réseau, console) plutôt
     // qu'une capture muette.
     trace: "retain-on-failure",
@@ -73,18 +75,19 @@ export default defineConfig({
   webServer: {
     command: isCI
       ? "node .next/standalone/server.js"
-      : "npm run dev -- --port 3100",
-    port: 3100,
+      : "npm run dev -- --port " + port + (oauthProviderTest ? " --hostname 127.0.0.1" : ""),
+    port,
     reuseExistingServer: false,
     timeout: 120_000,
     env: {
       // Lus par server.js (standalone) ; sans effet sur `next dev`, qui
       // reçoit le port en argument.
-      PORT: "3100",
+      PORT: String(port),
       HOSTNAME: "localhost",
       DATABASE_URL: e2eDb,
       AUTH_SECRET: "e2e-secret-not-for-production",
       AUTH_TRUST_HOST: "true",
+      MPG_MCP_ENABLED: "true",
       // Vide exprès : les E2E ne doivent jamais appeler BoardGameGeek, même
       // si un token traîne dans le .env local.
       BGG_TOKEN: "",

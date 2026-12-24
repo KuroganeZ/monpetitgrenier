@@ -195,11 +195,11 @@ export async function getGamePlayHistory(
 }
 
 /** Trouve un slug libre en suffixant -2, -3, ... si besoin. */
-async function findFreeSlug(base: string): Promise<string> {
+async function findFreeSlug(base: string, client: Prisma.TransactionClient = db): Promise<string> {
   let candidate = base;
   let suffix = 2;
   while (
-    await db.game.findUnique({
+    await client.game.findUnique({
       where: { slug: candidate },
       select: { id: true },
     })
@@ -227,14 +227,15 @@ export async function createGame(
     bestPlayers: number[];
     thumbnailUrl: string | null;
   },
+  client?: Prisma.TransactionClient,
 ): Promise<{ id: string }> {
   const data = normalizeForDb(input);
-  const slug = await findFreeSlug(slugify(data.name));
+  const slug = await findFreeSlug(slugify(data.name), client ?? db);
 
   const hasNote =
     data.rating != null || data.comment != null || data.priceCents != null;
 
-  const created = await db.$transaction(async (tx) => {
+  const run = async (tx: Prisma.TransactionClient) => {
     const game = await tx.game.create({
       data: {
         name: data.name,
@@ -277,7 +278,8 @@ export async function createGame(
     }
 
     return game;
-  });
+  };
+  const created = client ? await run(client) : await db.$transaction(run);
 
   return { id: created.id };
 }
@@ -291,22 +293,23 @@ export async function updateGame(
   id: string,
   input: GameFormValues,
   ownerId: string,
+  client?: Prisma.TransactionClient,
 ): Promise<{ id: string }> {
   const data = normalizeForDb(input);
 
-  const existing = await db.game.findUnique({
+  const existing = await (client ?? db).game.findUnique({
     where: { id },
     select: { name: true },
   });
   if (!existing) throw new Error("Jeu introuvable");
 
   const slug =
-    existing.name === data.name ? undefined : await findFreeSlug(slugify(data.name));
+    existing.name === data.name ? undefined : await findFreeSlug(slugify(data.name), client ?? db);
 
   const hasNote =
     data.rating != null || data.comment != null || data.priceCents != null;
 
-  await db.$transaction(async (tx) => {
+  const run = async (tx: Prisma.TransactionClient) => {
     await tx.game.update({
       where: { id },
       data: {
@@ -352,7 +355,9 @@ export async function updateGame(
       // Plus de note, de commentaire ni de prix : la ligne n'a plus lieu d'être.
       await tx.personalGameNote.deleteMany({ where: { gameId: id } });
     }
-  });
+  };
+  if (client) await run(client);
+  else await db.$transaction(run);
 
   return { id };
 }
@@ -366,17 +371,18 @@ export async function setPersonalRating(
   gameId: string,
   rating: number | null,
   ownerId: string,
+  client: Prisma.TransactionClient = db,
 ): Promise<void> {
   if (rating == null) {
     // Pas de note à effacer si le jeu n'a pas encore de ligne : inutile
     // d'en créer une vide.
-    await db.personalGameNote.updateMany({
+    await client.personalGameNote.updateMany({
       where: { gameId },
       data: { rating: null },
     });
     return;
   }
-  await db.personalGameNote.upsert({
+  await client.personalGameNote.upsert({
     where: { gameId },
     update: { rating },
     create: { gameId, userId: ownerId, rating },

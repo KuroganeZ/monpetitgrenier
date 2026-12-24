@@ -25,7 +25,7 @@ import type { KnownRules } from "./guide-chapter";
 import { GuideCompare } from "./guide-compare";
 import { GuideContextBar } from "./guide-context-bar";
 import { GuideStart } from "./guide-start";
-import { isRoot, keepRuling } from "@/lib/rules-guide/root";
+import { isRoot } from "@/lib/rules-guide/root";
 import { GuideShell, type GuideSection } from "./guide-shell";
 import { GuideHome, GuideLearn, GuideTheme } from "./guide-home";
 import { GuideIntroductionCard } from "./guide-introduction";
@@ -34,7 +34,7 @@ import { learningPath } from "@/lib/rules-guide/path";
 import { GuidePlay } from "./guide-play";
 import { GuideFicheView } from "./guide-fiche";
 import { GuideLexicon, GuideSearchResults, GuideSources } from "./guide-pages";
-import { searchHref, ficheHref, lexiconAnchor, cheminKey, makeGuideLinks, type FicheTab } from "./guide-links";
+import { ficheHref, lexiconAnchor, cheminKey, makeGuideLinks, type FicheTab } from "./guide-links";
 
 export type GuideView =
   | { kind: "home"; query: string; regler: boolean; guided?: boolean; fromPlay?: boolean }
@@ -150,6 +150,7 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
     const chapter = path[i];
     const following = path.slice(i + 1).find((c) => c.main === chapter.main) ?? null;
     return (
+      <div data-forest={isRoot(guide.jeu) ? "chapter" : undefined}>
       <GuideChapter
         chapter={chapter}
         mainCount={path.filter((c) => c.main).length}
@@ -168,6 +169,7 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
         storageKey={cheminKey(frame.base)}
         knownRules={frame.knownRules ?? null}
       />
+      </div>
     );
   }
 
@@ -196,6 +198,7 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
       initial={context}
       neverSet={neverSet}
       askSetup={view.kind === "home" && view.regler}
+      iconOnly={isRoot(guide.jeu) && view.kind === "fiche"}
       compact={links.returnOrigin === "partie" || view.kind === "fiche"}
       partyHint={frame.partyHint ?? null}
       liveGameId={frame.liveGameId}
@@ -222,6 +225,7 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
           guide={guide}
           fiche={fiche}
           links={links}
+          tools={isRoot(guide.jeu) ? { contextBar, shortcuts, name: frame.gameName } : undefined}
           inParcours={view.parcours}
           tab={view.tab}
           searchQuery={view.searchQuery}
@@ -276,8 +280,6 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
   return (
     <GuideShell
       shortcuts={shortcuts}
-      exampleHref={section === "partie" && keepRuling(guide, ["perchoir", "donjon"], context)
-        ? searchHref(links, "perchoir donjon") : undefined}
       guide={guide}
       gameName={frame.gameName}
       base={frame.base}

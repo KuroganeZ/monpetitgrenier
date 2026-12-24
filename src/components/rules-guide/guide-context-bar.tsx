@@ -50,6 +50,7 @@ export function GuideContextBar({
   partyHint,
   liveGameId,
   compact = false,
+  iconOnly = false,
 }: {
   /** Adresse du guide : le chemin du cookie. */
   base: string;
@@ -64,6 +65,7 @@ export function GuideContextBar({
   /** Le jeu, pour lire une partie en cours sur ce téléphone. */
   liveGameId?: string;
   compact?: boolean;
+  iconOnly?: boolean;
 }) {
   const router = useRouter();
   const [ctx, setCtx] = useState(initial);
@@ -85,6 +87,19 @@ export function GuideContextBar({
     // et elle ne se rouvre plus d'elle-même.
     if (next) apply(next);
     else if (neverSet) writeContextCookie(base, ctx);
+  }
+
+  if (iconOnly) {
+    const label = active ? "Ma partie · " + contextSummary(ctx, options) : "Ma partie";
+    return (
+      <div>
+        <button aria-label={label} title={label} aria-haspopup="dialog" type="button"
+          className={cn("grid size-11 place-items-center rounded-full", active && "bg-[#ffda85] text-[#123d32]")}
+          onClick={() => setSheetOpen(true)}><SlidersHorizontal size={19} aria-hidden /></button>
+        <GuideSetupSheet open={sheetOpen} onOpenChange={o => o ? setSheetOpen(true) : closeSheet()}
+          options={options} current={ctx} firstTime={neverSet} partyHint={partyHint} liveGameId={liveGameId} onApply={closeSheet} />
+      </div>
+    );
   }
 
   const toggleModule = (id: string) => {

@@ -15,7 +15,7 @@ export default async function GuestLayout({ children, params }: Props) {
   const participant = await getCurrentParticipant(shareCode);
 
   return (
-    <div className="min-h-screen bg-ground">
+    <div data-guide-host className="min-h-screen bg-ground">
       {/* Compte une ouverture du lien par chargement réel (hors refreshes
           RSC du LivePoller). Ne rend rien. */}
       <ViewTracker shareCode={shareCode} />

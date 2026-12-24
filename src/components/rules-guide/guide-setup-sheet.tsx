@@ -1,10 +1,7 @@
 // « Ta partie » : la feuille qui règle le guide sur la partie qu'on va
 // jouer — combien de joueurs, quel mode, quels modules sortis de la boîte.
 //
-// Elle s'ouvre d'elle-même à la première visite d'un guide qui a quelque
-// chose à filtrer, et à la demande (« Régler ma partie » sur la fiche du
-// jeu). Ensuite, la barre « Ma partie » sert à changer à la volée.
-//
+// Sur demande, depuis la fiche du jeu ou le bandeau du guide.
 // Deux sorties, qui toutes deux enregistrent un réglage (la feuille ne
 // revient plus d'elle-même) :
 //   - « Voir mes règles » : les choix faits ici ;
@@ -12,19 +9,13 @@
 // Fermer la feuille (croix, Échap, clic à côté) garde le réglage d'avant.
 //
 // Au téléphone, elle monte du bas de l'écran ; dès sm, fenêtre centrée
-// (DialogContent `sheet`).
+// grâce au dialogue natif.
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { X } from "lucide-react";
 import { ChoiceGroup } from "@/components/shared/choice-group";
 import { Mascot } from "@/components/shared/mascot";
 import {
@@ -33,7 +24,7 @@ import {
   type ContextOptions,
   type GuideContext,
 } from "@/lib/rules-guide/context";
-import { MASCOT_NAME } from "@/lib/mascot";
+
 import {
   applyHint,
   liveDraftHint,
@@ -92,10 +83,23 @@ export function GuideSetupSheet({
   liveGameId,
   onApply,
 }: Props) {
+  // Le dialogue natif gère l’inertie, Échap et le retour du focus, y compris
+  // sous WebKit, sans ajouter deux boutons de garde au lecteur d’écran.
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (open) dialog?.showModal();
+    else dialog?.close();
+    return () => dialog?.close();
+  }, [open]);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent sheet className="max-h-[90dvh]">
-        {/* Remonté à chaque ouverture : les choix repartent du réglage en cours. */}
+    <dialog ref={ref} aria-labelledby="setup-title" aria-describedby="setup-note"
+      onCancel={() => onOpenChange(false)}
+      onClick={event => { if (event.target === event.currentTarget) onOpenChange(false); }}
+      className="fixed inset-0 m-auto mb-0 max-h-[92dvh] w-full max-w-full rounded-t-2xl bg-card text-foreground backdrop:bg-black/50 sm:mb-auto sm:max-w-md sm:rounded-2xl">
+      <div className="relative flex max-h-[92dvh] flex-col pb-[env(safe-area-inset-bottom)]">
+        <button type="button" onClick={() => onOpenChange(false)} aria-label="Fermer"
+          className="absolute right-1 top-1 grid size-11 place-items-center rounded-full hover:bg-muted"><X aria-hidden /></button>
         {open ? (
           <SetupForm
             options={options}
@@ -106,8 +110,8 @@ export function GuideSetupSheet({
             onApply={onApply}
           />
         ) : null}
-      </DialogContent>
-    </Dialog>
+      </div>
+    </dialog>
   );
 }
 
@@ -139,17 +143,17 @@ function SetupForm({
 
   return (
     <>
-      <DialogHeader className="flex-row items-center gap-3 border-b px-4 py-3 text-left">
+      <header className="flex items-center gap-3 border-b py-3 pr-12 pl-4 text-left">
         <Mascot mood="loupe" size={56} className="shrink-0" />
         <div className="min-w-0">
-          <DialogTitle className="font-heading text-2xl font-extrabold uppercase [font-stretch:62.5%]">
+          <h2 id="setup-title" className="font-heading text-2xl font-extrabold uppercase [font-stretch:62.5%]">
             Ta partie
-          </DialogTitle>
-          <DialogDescription>
-            {MASCOT_NAME} te montre d&apos;abord les règles qui comptent pour elle.
-          </DialogDescription>
+          </h2>
+          <p id="setup-note" className="text-sm text-muted-foreground">
+            Indique ce que tu utilises pour voir les règles adaptées.
+          </p>
         </div>
-      </DialogHeader>
+      </header>
 
       <div className="space-y-5 overflow-y-auto px-4 py-4">
         {options.joueurs.length > 1 ? (
@@ -187,6 +191,7 @@ function SetupForm({
                 >
                   <input
                     type="checkbox"
+                    aria-label={m.titre}
                     checked={modules.includes(m.id)}
                     onChange={() => toggle(m.id)}
                     className="size-5 accent-primary"

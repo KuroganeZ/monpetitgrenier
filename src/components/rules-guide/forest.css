@@ -1,4 +1,4 @@
-[data-forest] {
+[data-forest], :is([data-guest-guide], [data-guide-host]):has([data-forest]) {
   --ground: #edf4ee;
   --background: var(--ground);
   --card: white;
@@ -11,12 +11,18 @@
   --ring: #b65510;
   background: var(--ground);
   color: var(--foreground);
-  box-shadow: 0 0 0 100vmax var(--ground);
-  clip-path: inset(0 -100vmax);
-  padding-inline: .35rem;
+  font-family:system-ui,sans-serif;
+  --ink:#133f32;
+  --ink-foreground:#fffaf0;
+  --paper:#fffdf6;
+  --paper-foreground:#15382c;
+  --teal:#165242;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground:var(--foreground);
 }
 [data-forest] :is(input,button,a):focus-visible { outline: 3px solid #bc5817; outline-offset: 2px }
-[data-forest] article header > div:first-child,
+[data-forest] article header:not(.reading-title) > div:first-child,
 [data-forest] .forest-story, .forest-answer {
   background: #123d32 !important;
   color: white !important;
@@ -49,3 +55,81 @@
   [data-forest] .forest-story, .forest-example, .forest-answer { padding:1.6rem }
   .forest-story { gap:1rem; font-size:1.1rem }
 }
+/* Le thème appartient au guide. Le dialogue natif hérite des mêmes couleurs. */
+:is([data-guest-guide], [data-guide-host]):has([data-forest]) > header {
+  background:var(--ink);
+  color:var(--ink-foreground);
+}
+:is([data-guest-guide], [data-guide-host]):has([data-forest]) > header > div { max-width:48rem; padding-block:max(.45rem,env(safe-area-inset-top)) .45rem }
+:is([data-guest-guide], [data-guide-host]):has([data-forest]) > header span {
+  color:var(--ink-foreground); font:700 1rem/1.2 Georgia,serif; text-transform:none; letter-spacing:.02em;
+}
+:is([data-guest-guide], [data-guide-host]):has([data-forest]) > main { padding-top:0; max-width:48rem }
+[data-forest] :is(h1,h2,h3,.font-heading), [data-forest] dialog legend {
+  font-stretch:normal; font-variation-settings:"wdth" 100; letter-spacing:normal;
+  text-transform:none; line-height:1.22;
+}
+[data-forest] :is(h1,h2), [data-forest] dialog h2 {
+  font-family:Georgia,serif; font-weight:700; text-wrap:balance;
+}
+[data-forest] :is(dialog,footer) { font-size:1rem }
+[data-forest] dialog header { background:var(--ink);color:var(--ink-foreground);padding-right:3rem }
+[data-forest] dialog :is(#setup-note,button[aria-label="Fermer"]) { color:var(--ink-foreground) }
+[data-forest] dialog button[aria-label="Fermer"] { color:#ffde9a;z-index:1 }
+[data-forest] dialog button[aria-label="Fermer"]:hover { background:#235645 }
+[data-forest] dialog label:has(:checked) { background:var(--muted);border-color:var(--primary) }
+[data-forest] footer { margin-block:1.25rem; padding-block:1rem; border-top:1px solid var(--border) }
+[data-forest] footer [role=note] { background:var(--muted);color:var(--foreground);border:none }
+[data-forest] :is(a,button,summary) { touch-action:manipulation }
+[data-forest] :is(a,button,summary):focus-visible { outline:3px solid #bc5817;outline-offset:2px }
+[data-forest] :is(.reading-bar,.woodland-intro) :focus-visible { outline-color:#ffdc89 }
+[data-forest=welcome] {gap:1.3rem}
+.woodland-intro, .reading-bar { color:var(--ink-foreground); background:var(--ink) }
+.woodland-intro {padding:1.5rem; border-radius:0 0 1.4rem 1.4rem; display:grid;gap:.8rem}
+.woodland-intro h1 {font-size:1.05rem}
+.woodland-intro h2 {font-size:2rem;color:#ffdc89}
+.woodland-intro a {color:#ffdc89;display:inline-flex;min-height:44px;align-items:center}
+.woodland-paths {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.6rem}
+.woodland-paths a {display:flex;gap:.65rem;align-items:center;justify-content:center;min-height:3.25rem;border-radius:.9rem;font-weight:700;border:1px solid var(--primary)}
+.woodland-paths a:first-child {background:var(--primary);color:var(--primary-foreground)}
+.woodland-basics { display:grid; gap:.7rem; line-height:1.55 }
+.woodland-basics h2, [data-forest] #etapes { font-size:1.35rem }
+.woodland-basics > a { display:flex;align-items:center;min-height:44px;font-weight:700;text-decoration:underline }
+[data-forest=chapter] h2 {font-size:2rem;line-height:1.14}
+[data-forest=chapter] :is(.animate-pop,.animate-fade-up) {animation:none}
+[data-forest=chapter] .bg-paper {background:#fffdf6;color:#15382c}
+[data-forest=chapter] .bg-ink {background:var(--ink);color:var(--ink-foreground)}
+[data-forest=chapter] .bg-background {background:var(--ground)}
+[data-forest]:has(.reading-bar) {padding-top:0}
+[data-forest] article:has(.reading-bar) {max-width:42rem;gap:1.2rem}
+.reading-bar {display:flex;align-items:center;justify-content:space-between;font-size:.88rem;font-weight:650;flex-wrap:wrap;border-radius:0 0 1rem 1rem;padding:0 .45rem .25rem}
+.reading-bar > a,.reading-bar summary {min-height:44px;min-width:44px;display:flex;align-items:center;justify-content:center;gap:.2rem}
+.reading-bar summary {cursor:pointer;list-style:none}
+.reading-bar summary::-webkit-details-marker {display:none}
+.reading-bar .reading-game {margin-inline:auto;font:bold 1.15rem Georgia,serif;color:#ffdc89}
+.reading-bar details {display:contents}
+.reading-bar [aria-label="Retour aux résultats"] {gap:.4rem}
+.reading-bar details[open] > summary { background:#295a48; border-radius:50% }
+.reading-bar form {order:5;flex:0 0 100%;position:static;border-radius:.7rem;color:var(--foreground);padding:.5rem}
+.reading-title {display:flex;align-items:flex-start;justify-content:space-between;gap:.5rem}
+.reading-title h1 {font-size:1.65rem;line-height:1.17}
+.reading-text {display:grid;gap:1rem}
+.reading-text :is(section,details)>div {font-size:1.04rem;line-height:1.6}
+.reading-text details {border-top:1px solid var(--border)}
+.reading-text summary {padding-block:.8rem;cursor:pointer;font-weight:700}
+.reading-next {display:flex;align-items:center;gap:.6rem;padding-block:1rem max(1rem,env(safe-area-inset-bottom));border-top:1px solid var(--border)}
+.reading-next a {min-width:44px}
+.reading-next svg {flex-shrink:0}
+@media(max-width:500px){
+  :is([data-guest-guide], [data-guide-host]):has([data-forest]) {background:var(--ground)}
+  :is([data-guest-guide], [data-guide-host]):has([data-forest]) > header > div {padding-left:1rem}
+  .woodland-intro,.reading-bar {margin-inline:-1rem}
+  .woodland-intro {padding:1rem 1.25rem 1.4rem}
+  .woodland-intro h2 {font-size:1.65rem}
+}
+@media(min-width:800px){
+ .reading-title h1 {font-size:2rem}
+ .reading-bar {padding-inline:1rem}
+ [data-forest=chapter] h2 {font-size:2.4rem}
+}
+.reading-extract { font-size:1.08rem; line-height:1.55; border-left:4px solid #b8801e; padding:.75rem 1rem; background:var(--card) }

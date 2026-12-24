@@ -20,6 +20,8 @@ import type {
   PremierePartieEtape,
   RulesGuide,
 } from "@/lib/validation/rules-guide";
+import { isRoot } from "@/lib/rules-guide/root";
+import "./forest.css";
 import { GuideText } from "./guide-content";
 import { ficheHref, type GuideLinks } from "./guide-links";
 import { EtapeDone } from "./premiere-partie-done";
@@ -92,6 +94,7 @@ export function GuestPremierePartie({
   home: string;
   storageKey: string;
 }) {
+  const intro = isRoot(guide.jeu) && pp.source === "decouverte" ? guide.jeu.introduction : undefined;
   const chapterOf = new Map(chapters.map((c) => [c.id, c]));
   const numbered = etapes.map((e, i) => ({ etape: e, number: i + 1, chapter: chapterOf.get(e.id) }));
   const next: NextChapter[] = numbered.flatMap(({ etape, number, chapter }) =>
@@ -101,7 +104,28 @@ export function GuestPremierePartie({
   );
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-8 [@media(max-height:30rem)]:gap-6">
+    <div data-forest={intro ? "welcome" : undefined} className="mx-auto flex max-w-2xl flex-col gap-8 [@media(max-height:30rem)]:gap-6">
+      {intro ? (
+        <>
+          <header className="woodland-intro">
+            <h1>{gameName}</h1>
+            <h2>{intro.titre}</h2>
+            <p><GuideText text={intro.objectif} links={links} /></p>
+            <p><GuideText text={intro.principe} links={links} /></p>
+          </header>
+          <div className="woodland-paths">
+            <PremierePartieNext storageKey={storageKey} chapters={next} direct />
+            <Link href={links.base + "/partie"}><Search aria-hidden />Trouver une règle</Link>
+          </div>
+          <section className="woodland-basics">
+            <h2>Les règles essentielles</h2>
+            <p><GuideText text={guide.jeu.principe[1] ?? intro.exemple.texte} links={links} /></p>
+            <p><GuideText text={guide.jeu.principe[2] ?? intro.exemple.texte} links={links} /></p>
+            <Link href={links.base}>Voir tous les thèmes →</Link>
+          </section>
+        </>
+      ) : (
+      <>
       <header className="flex items-start gap-3">
         <Mascot
           mood="cool"
@@ -161,9 +185,11 @@ export function GuestPremierePartie({
         </section>
       </div>
 
+      </>
+      )}
       <section aria-labelledby="etapes" className="flex flex-col gap-3">
         <h2 id="etapes" className="font-heading text-lg font-semibold">
-          Les étapes
+          {intro ? "Les chapitres choisis par ton hôte" : "Les étapes"}
         </h2>
         {pp.intro ? (
           <p className="text-sm text-muted-foreground">

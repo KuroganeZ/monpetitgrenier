@@ -1,5 +1,7 @@
 # Root · Recette du parcours invité
 
+Voir la [deuxième itération de Clairière](root-v2.md) pour le lien direct, la fiche et les mesures Chromium et WebKit.
+
 Chromium, 390 × 844 avec émulation tactile et 1 440 × 960 avec contexte de bureau. Même guide importé, même soirée jetable, mêmes étapes, mouvement réduit. Le témoin de développement Next est masqué sur les captures. Chaque lien ouvre le rendu complet de la fenêtre.
 
 | Écran | Clairière mobile | Index mobile | Clairière bureau | Index bureau |

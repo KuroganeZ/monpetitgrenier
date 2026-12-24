@@ -49,3 +49,32 @@ it("Arcs · simulation de configuration avec et sans Les Confins dévastés", ()
     expect(searchGuide(arcs, "décret", ctx)[0].entry.id).toBe(applicable ? "campagne-test" : arcs.fiches[1].id);
   }
 });
+
+it.each([
+  ["Quand deux joueurs atteignent 30 points en même temps, qui gagne ?", ["3.1"]],
+  ["Je défends dans une clairière lapin, puis-je jouer une embuscade lapin ?", ["4.3.1"]],
+  ["Le Culte des Lézards doit-il défausser les cartes oiseaux après le sacrifice ?", ["10.5.4","10.6.1"]],
+  ["La base des Rebelles peut-elle cohabiter avec un jeton sympathie ?", ["8.2.5","8.4.1"]],
+  ["Qui l’emporte si on arrive ensemble à 30 PV ?", ["3.1"]],
+  ["embuscdae lapin en défense", ["4.3.1"]],
+  ["les lézards gardent la carte oiseau après un sacrifce ?", ["10.5.4","10.6.1"]],
+  ["un jeton de sympatihie avec la base de l’Alliance ?", ["8.2.5","8.4.1"]],
+] as const)("retrouve les articles sans générer de réponse · %s", (query, articles) => {
+  const first = searchGuide(guide, query)[0];
+  expect(first.confident).toBe(true);
+  expect(first.passages?.map(p => p.article)).toEqual(articles);
+  expect(first.passages?.every(p => p.source?.includes("2023"))).toBe(true);
+});
+
+it("ne prête pas les articles de 2023 à une réédition ou à une source absente", () => {
+  const other = structuredClone(guide);
+  other.jeu.editionConnue = "Réédition";
+  const query = "Qui gagne quand les joueurs arrivent ensemble à 30 PV ?";
+  expect(searchGuide(other, query)[0].passages?.[0].article).toBeUndefined();
+  expect(searchGuide(other, query)[0].confident).toBe(false);
+  other.jeu.editionConnue = guide.jeu.editionConnue;
+  other.sources = [];
+  expect(searchGuide(other, query)[0].confident).toBe(false);
+  expect(searchGuide(guide, "embuscade")).toHaveLength(5);
+  expect(searchGuide(guide, "perchoir donjnon")[0].ruling).toHaveLength(2);
+});

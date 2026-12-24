@@ -24,7 +24,7 @@ export function keepRuling(guide: RulesGuide, words: string[], context: GuideCon
   const evidence = [
     { id: "marquise-principe", section: "6. Marquise de Chat, 6.1-6.2", article: "6.2.2",
       text: "**Le Donjon** (6.2.2) : seule la Marquise peut placer des pièces dans la clairière où se trouve le jeton du Donjon ; des pièces peuvent s'y **déplacer**. Si le jeton du Donjon est retiré, il est retiré définitivement de la partie." },
-    { id: "canopee-decret-et-crise", section: "7.5 Jour, 7.7 Crise", article: "7.5",
+    { id: "canopee-decret-et-crise", section: "7.5 Jour, 7.7 Crise", article: "7.5.2 IV",
       text: "**Construction** : placez 1 Perchoir dans une clairière que vous **contrôlez**, de la couleur de la carte et **sans Perchoir**." },
   ];
   for (const proof of evidence) {

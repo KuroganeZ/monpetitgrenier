@@ -3,8 +3,7 @@
 
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { keepRuling } from "@/lib/rules-guide/root";
-import { fold, searchGuide, queryWords } from "@/lib/rules-guide/search";
+import { fold, searchGuide } from "@/lib/rules-guide/search";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
 import { ficheRequirement, NO_CONTEXT, type GuideContext } from "@/lib/rules-guide/context";
 import { cn } from "@/lib/utils";
@@ -28,7 +27,8 @@ export function GuideSearchResults({
   botHref?: string;
 }) {
   const results = searchGuide(guide, query, context);
-  const evidence = keepRuling(guide, queryWords(query), context);
+  const evidence = results[0]?.ruling;
+  const leading = results[0];
   const lexiconQuery = new URLSearchParams({ retour: query });
   if (links.returnOrigin === "partie") lexiconQuery.set("depuis", "partie");
   const fichesById = new Map(guide.fiches.map((f) => [f.id, f]));
@@ -46,12 +46,30 @@ export function GuideSearchResults({
           <p><strong>Non, tant que le jeton du Donjon est là.</strong> Construire un perchoir, c’est le placer. Seule la Marquise peut y placer des pièces. On peut en revanche s’y déplacer.</p>
           <div className="flex flex-wrap items-center gap-x-3 text-sm">
             Loi de Root · 3 août 2023
-            {evidence.map(p => <Link key={p.id} href={ficheHref(links, p.id, { detail: true, searchQuery: query })} className="inline-flex min-h-11 min-w-11 items-center justify-center font-bold underline">§ {p.article}</Link>)}
+            {evidence.map(p => <Link key={p.id} prefetch={false} href={ficheHref(links, p.id, { detail: true, searchQuery: query })} className="inline-flex min-h-11 min-w-11 items-center justify-center font-bold underline">§ {p.article}</Link>)}
           </div>
         </aside>
       )}
+      {!evidence && leading?.passages && (
+        <aside className="forest-answer" aria-label="Passages du guide">
+          <h2>{leading.confident ? leading.entry.title : "À vérifier dans le guide"}</h2>
+          {!leading.confident && <p>Les passages trouvés ne suffisent pas pour trancher.</p>}
+          {leading.passages.map((passage, i) => (
+            <div key={i}>
+              <p>{passage.text.replace(/ Dans ce cas, résolvez dans l.ordre :$/, "")}</p>
+              <Link prefetch={false} className="inline-flex min-h-11 items-center text-sm underline"
+                href={ficheHref(links, passage.id, { detail: passage.detail, searchQuery: query })}>
+                {passage.article ? "Loi de Root · 3 août 2023 · § " + passage.article : passage.source || "Voir la fiche sans référence précise"}
+              </Link>
+            </div>
+          ))}
+        </aside>
+      )}
+      {!evidence && !leading?.passages && !leading?.confident && query.includes("?") && (
+        <p>Le guide ne permet pas de trancher cette question avec certitude.</p>
+      )}
       <h2 id="h-resultats" className="font-heading text-xl font-semibold">
-        {results.length === 0
+        {evidence || leading?.passages ? "Fiches à consulter" : results.length === 0
           ? `Aucun résultat pour « ${query} »`
           : `${results.length} résultat${results.length > 1 ? "s" : ""} pour « ${query} »`}
       </h2>
@@ -79,6 +97,7 @@ export function GuideSearchResults({
             return (
               <li key={`${entry.kind}-${entry.id}`}>
                 <Link
+                  prefetch={false}
                   href={href}
                   className={cn(
                     "flex flex-col gap-1 rounded-lg p-3",
@@ -104,7 +123,7 @@ export function GuideSearchResults({
                     ) : null}
                   </span>
                   <span className={cn("text-sm", off !== null ? "text-foreground" : "text-muted-foreground")}>
-                    {snippet.map((part, i) =>
+                    {!(entry === leading?.entry && leading.passages) && snippet.map((part, i) =>
                       part.hit ? (
                         <mark key={i} className="rounded bg-mustard-200 px-0.5 text-foreground dark:bg-mustard-800">
                           {part.text}

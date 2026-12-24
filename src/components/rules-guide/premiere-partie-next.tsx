@@ -22,9 +22,11 @@ export type NextChapter = {
 export function PremierePartieNext({
   storageKey,
   chapters,
+  direct = false,
 }: {
   storageKey: string;
   chapters: NextChapter[];
+  direct?: boolean;
 }) {
   const progress = useCheminProgress(storageKey);
   const point = resumePoint(
@@ -34,6 +36,13 @@ export function PremierePartieNext({
   if (!point) return null;
   const { verb, done } = point;
   const target = chapters[point.index];
+  if (direct) return (
+    <Link href={target.href}>
+      <GraduationCap aria-hidden />
+      {done === 0 && verb === "Commencer" ? "Apprendre" : verb} avec Griotte
+      <span className="sr-only"> · étape {target.number} sur {chapters.length}</span>
+    </Link>
+  );
 
   return (
     <div className="flex flex-col gap-2">

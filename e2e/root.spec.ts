@@ -62,9 +62,40 @@ for (const width of [390, 1440]) test("Root · de la première décision à une 
     await capture("fiche");
     await guest.getByRole("link", { name: /^Suivant :/ }).click();
     await expect(guest).toHaveURL(/canopee-decret-et-crise.*depuis=partie/);
-    await guest.getByText("Retour aux résultats").click();
+    await guest.getByRole("link", { name: "Retour aux résultats" }).click();
     await expect(guest.getByRole("searchbox")).toHaveValue(q);
     await expect(guest.getByText(/Non, tant que/)).toBeVisible();
+    // Même jeu, cette fois par le lien choisi par l’hôte, sans soirée.
+    const code = game.id.slice(-8);
+    await db.rulesGuide.update({ where: { gameId: game.id }, data: {
+      guestShareCode: code, guestEtapes: ["c1","c2","c4"],
+    } });
+    const direct = "/g/" + code;
+    await guest.goto(direct);
+    await expect(guest.locator('a[href$="/etape/c3"]')).toHaveCount(0);
+    await expect(guest.getByRole("link", { name: "Trouver une règle" })).toBeVisible();
+    await capture("invite");
+    await guest.getByRole("link", { name: /Apprendre avec Griotte/ }).click();
+    await guest.getByRole("button", { name: "C'est parti !" }).waitFor();
+    await capture("griotte");
+    await guest.getByRole("button", { name: "C'est parti !" }).click();
+    await guest.getByRole("button", { name: "J'ai compris" }).first().click();
+    await expect.poll(() => guest.evaluate(() => JSON.stringify(localStorage))).toContain("mpg-chemin");
+    await guest.goto(direct);
+    await guest.getByRole("link", { name: /Reprendre avec Griotte/ }).waitFor();
+    await guest.getByRole("link", { name: "Trouver une règle" }).click();
+    await guest.getByRole("button", { name: /Ma partie/ }).first().click();
+    const sheet = guest.getByRole("dialog", { name: "Ta partie" });
+    await sheet.waitFor();
+    await capture("filtre");
+    await sheet.getByRole("checkbox").first().check();
+    await sheet.getByRole("button", { name: "Voir mes règles" }).click();
+    await expect.poll(async () => (await visitor.cookies()).some(c => c.name === "mpg-ma-partie")).toBe(true);
+    await guest.reload();
+    await expect(guest.getByRole("button", { name: /Ma partie/ }).first()).toContainText(/module|Rivière|extension/i);
+    await db.rulesGuide.update({ where: { gameId: game.id }, data: { guestShareCode: null } });
+    await guest.goto(direct);
+    await expect(guest.getByText(/Ce guide n.est pas disponible/)).toBeVisible();
     await visitor.close();
   } finally {
     await db.nightGame.deleteMany({ where: { gameId: game.id } });

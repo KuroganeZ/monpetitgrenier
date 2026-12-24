@@ -29,7 +29,6 @@ export type GuideSection =
 
 type Props = {
   shortcuts: Shortcut[];
-  exampleHref?: string;
   guide: RulesGuide;
   gameName: string;
   base: string;
@@ -62,7 +61,6 @@ const NAV: { key: GuideSection; label: string; path: string }[] = [
 
 export function GuideShell({
   shortcuts,
-  exampleHref,
   guide,
   gameName,
   base,
@@ -90,11 +88,12 @@ export function GuideShell({
   const Title = section === "fiche" ? "p" : "h1";
   // Un en-tête compact sur les pages de lecture. La recherche reste
   // disponible au même endroit dans toutes les sections du guide.
+  const reading = isRoot(guide.jeu) && section === "fiche";
   const quick = section === "accueil" || section === "fiche" || section === "partie" || guided || inPlay;
 
   return (
     <div data-forest={isRoot(guide.jeu) ? "clairiere" : undefined} className="flex min-w-0 flex-col gap-3 py-3 lg:gap-4 lg:py-5">
-      {quick ? (
+      {reading ? null : quick ? (
         <nav aria-label="Sections du guide" className="flex min-w-0 items-center gap-2">
           <Link href={backHref} aria-label={backLabel} className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <ArrowLeft className="size-5" aria-hidden />
@@ -153,13 +152,9 @@ export function GuideShell({
       )}
 
       {isRoot(guide.jeu) && section === "partie" && (
-        <header className="forest-answer">
-          <h2>Un doute à table ?</h2>
-          <p>Pose ta question ou cherche quelques mots.</p>
-          {exampleHref && <Link className="inline-flex min-h-11 items-center gap-2 font-semibold underline" href={exampleHref}>La Canopée peut-elle bâtir au Donjon ?</Link>}
-        </header>
+        <h2 className="text-xl">Un doute à table ?</h2>
       )}
-      <GuideLookup key={query} base={base} items={shortcuts} query={query} inPlay={inPlay} />
+      {!reading && <GuideLookup key={query} base={base} items={shortcuts} query={query} inPlay={inPlay} />}
       {!quick ? <nav aria-label="Sections du guide" className="flex flex-wrap gap-1">
         {nav.map((item) => {
           const active = item.key === section;
@@ -187,7 +182,7 @@ export function GuideShell({
         })}
       </nav> : null}
 
-      {!guided ? contextBar : null}
+      {!guided && !reading ? contextBar : null}
 
       {quick && !inPlay && section !== "fiche" && (draft || incomplete.length > 0) ? (
         <Link href={`${base}/sources`} className="w-fit text-xs font-medium text-muted-foreground underline-offset-2 hover:underline">
@@ -198,6 +193,7 @@ export function GuideShell({
       {offlineNote}
 
       {children}
+      <footer className="flex flex-col gap-2">
 
       {quick ? (
         <nav aria-label="Autres sections du guide" className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
@@ -274,6 +270,7 @@ export function GuideShell({
           </form>
         )
       ) : null}
+      </footer>
     </div>
   );
 }

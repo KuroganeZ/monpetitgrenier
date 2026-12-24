@@ -79,6 +79,10 @@ COPY --link --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 # pour pouvoir tourner via `node` sans tsx. Lancés à la demande via
 # `docker compose exec app node scripts/<nom>.js`.
 COPY --link --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
+# bcryptjs est utilisé aussi par create-owner.js hors des bundles Next.
+COPY --link --from=builder --chown=nextjs:nodejs /app/node_modules/bcryptjs ./node_modules/bcryptjs
+# Le CLI MCP utilise la liste des autorisations au runtime.
+COPY --link --from=builder --chown=nextjs:nodejs /app/src/server/mcp/scopes.json ./src/server/mcp/scopes.json
 
 COPY --link --chown=nextjs:nodejs docker-entrypoint.sh ./
 RUN chmod +x ./docker-entrypoint.sh

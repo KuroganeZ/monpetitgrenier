@@ -59,3 +59,6 @@ rulebooks/
 
 # Livrets de recette stockés sur le NAS
 rulebooks-preprod/
+
+# Sortie de la recette OAuth locale
+/.next-oauth-test/

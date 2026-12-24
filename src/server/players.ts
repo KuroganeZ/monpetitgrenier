@@ -77,19 +77,20 @@ export async function listPlayerNames(): Promise<string[]> {
  */
 export async function findOrCreatePlayer(
   name: string,
+  client: Prisma.TransactionClient = db,
 ): Promise<{ id: string }> {
   const trimmed = name.trim();
   if (trimmed === "") throw new Error("Un prénom est nécessaire.");
   const nameKey = normalizePlayerName(trimmed);
 
-  const existing = await db.player.findUnique({
+  const existing = await client.player.findUnique({
     where: { nameKey },
     select: { id: true },
   });
   if (existing) return existing;
 
   // Un jeton à lui dès l'arrivée : le premier couple dé + couleur libre.
-  const used = await db.player.findMany({
+  const used = await client.player.findMany({
     select: { avatarDie: true, avatarColor: true },
   });
   const look = nextFreeLook(
@@ -97,7 +98,7 @@ export async function findOrCreatePlayer(
   );
 
   try {
-    return await db.player.create({
+    return await client.player.create({
       data: {
         name: trimmed,
         nameKey,
@@ -107,19 +108,19 @@ export async function findOrCreatePlayer(
       select: { id: true },
     });
   } catch (err) {
-    if (
+    if (client === db &&
       err instanceof Prisma.PrismaClientKnownRequestError &&
       err.code === "P2002"
     ) {
       // Course perdue : quelqu'un vient de créer le même. On relit.
-      const won = await db.player.findUnique({
+      const won = await client.player.findUnique({
         where: { nameKey },
         select: { id: true },
       });
       if (won) return won;
       // Sinon c'est le jeton qui a été pris entre-temps : on crée l'ami
       // sans jeton, il se choisira sur sa fiche.
-      return db.player.create({
+      return client.player.create({
         data: { name: trimmed, nameKey },
         select: { id: true },
       });
@@ -219,32 +220,32 @@ export class PlayerNameTakenError extends Error {
 }
 
 /** Renomme un ami. La clé de comparaison suit le nouveau prénom. */
-export async function renamePlayer(id: string, name: string): Promise<void> {
+export async function renamePlayer(id: string, name: string, client: Prisma.TransactionClient = db): Promise<void> {
   const trimmed = name.trim();
   if (trimmed === "") throw new Error("Un prénom est nécessaire.");
   const nameKey = normalizePlayerName(trimmed);
 
   // « chloe » → « Chloé » garde la même clé : c'est une correction
   // d'écriture, pas un conflit. On ne cherche que chez les AUTRES.
-  const other = await db.player.findFirst({
+  const other = await client.player.findFirst({
     where: { nameKey, id: { not: id } },
     select: { id: true, name: true },
   });
   if (other) throw new PlayerNameTakenError(other);
 
   try {
-    await db.player.update({
+    await client.player.update({
       where: { id },
       data: { name: trimmed, nameKey },
     });
   } catch (err) {
     // Course perdue entre la lecture et l'écriture : c'est la contrainte
     // qui tranche, comme dans findOrCreatePlayer.
-    if (
+    if (client === db &&
       err instanceof Prisma.PrismaClientKnownRequestError &&
       err.code === "P2002"
     ) {
-      const taken = await db.player.findUnique({
+      const taken = await client.player.findUnique({
         where: { nameKey },
         select: { id: true, name: true },
       });
@@ -583,12 +584,12 @@ export async function createPlayWithScores(input: {
   direction: ScoreDirection;
   lines: ScoreLine[];
   coopWon?: boolean;
-}): Promise<{ id: string }> {
+}, client?: Prisma.TransactionClient): Promise<{ id: string }> {
   const winners = new Set(
     deriveWinners(input.lines, input.direction, input.coopWon ?? false),
   );
 
-  return db.$transaction(async (tx) => {
+  const run = async (tx: Prisma.TransactionClient) => {
     // Une annulation ou un échec ne laisse jamais de boîte fictive dans
     // la collection. La clé unique rattache les prochaines parties au jeu.
     const title = input.outsideTitle;
@@ -629,7 +630,8 @@ export async function createPlayWithScores(input: {
     }
 
     return play;
-  });
+  };
+  return client ? run(client) : db.$transaction(run);
 }
 
 /** Détail des scores d'une partie, pour l'afficher après coup. */

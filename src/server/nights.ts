@@ -478,8 +478,9 @@ export async function hasGuestAlreadyProposed(
 export async function setNightRecap(
   nightId: string,
   recap: string | null,
+  client: Prisma.TransactionClient = db,
 ): Promise<void> {
-  await db.night.update({
+  await client.night.update({
     where: { id: nightId },
     data: { recap },
   });
@@ -592,10 +593,10 @@ export async function setNightGameScore(
 }
 
 /** Génère un shareCode court (8 chars base64url) garanti unique. */
-async function generateShareCode(): Promise<string> {
+async function generateShareCode(client: Prisma.TransactionClient = db): Promise<string> {
   for (let i = 0; i < 5; i++) {
     const candidate = randomBytes(6).toString("base64url");
-    const exists = await db.night.findUnique({
+    const exists = await client.night.findUnique({
       where: { shareCode: candidate },
       select: { id: true },
     });
@@ -608,11 +609,12 @@ async function generateShareCode(): Promise<string> {
 export async function createNight(
   input: NightFormValues,
   ownerId: string,
+  client: Prisma.TransactionClient = db,
 ): Promise<{ id: string }> {
   const data = normalizeNightForDb(input);
-  const shareCode = await generateShareCode();
+  const shareCode = await generateShareCode(client);
 
-  const created = await db.night.create({
+  const created = await client.night.create({
     data: {
       ownerId,
       shareCode,

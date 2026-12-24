@@ -6,6 +6,7 @@ node_modules
 
 # Sortie de build local : régénérée par `next build` dans le stage builder.
 .next
+.next-oauth-test
 out
 
 # Git, éditeurs, OS
@@ -59,3 +60,9 @@ rulebooks
 
 # Livrets de recette stockés sur le NAS
 rulebooks-preprod/
+
+# Secrets et sauvegardes de la recette OAuth
+keycloak-realm/
+.oauth-recette-connection
+Caddyfile.*
+configure.py

@@ -33,16 +33,16 @@ export async function lendGame(input: {
   gameId: string;
   borrowerName: string;
   lentAt: Date;
-}): Promise<{ id: string }> {
-  const game = await db.game.findUnique({
+}, client: Prisma.TransactionClient = db): Promise<{ id: string }> {
+  const game = await client.game.findUnique({
     where: { id: input.gameId },
     select: { partedAt: true },
   });
   if (!game || game.partedAt) throw new GameNotLendableError();
 
-  const player = await findOrCreatePlayer(input.borrowerName);
+  const player = await findOrCreatePlayer(input.borrowerName, client);
   try {
-    return await db.loan.create({
+    return await client.loan.create({
       data: { gameId: input.gameId, playerId: player.id, lentAt: input.lentAt },
       select: { id: true },
     });
@@ -64,14 +64,15 @@ export async function lendGame(input: {
 export async function returnLoan(
   loanId: string,
   note: string | null = null,
+  client: Prisma.TransactionClient = db,
 ): Promise<{ gameId: string } | null> {
-  const loan = await db.loan.findUnique({
+  const loan = await client.loan.findUnique({
     where: { id: loanId },
     select: { gameId: true, returnedAt: true },
   });
   if (!loan) return null;
   if (loan.returnedAt == null) {
-    await db.loan.update({
+    await client.loan.update({
       where: { id: loanId },
       data: { returnedAt: new Date(), returnNote: note },
     });

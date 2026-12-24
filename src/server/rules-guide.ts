@@ -87,9 +87,9 @@ export async function getRulesGuideForLibraryShare(
 }
 
 /** Crée ou remplace entièrement le guide d'un jeu. Contenu déjà validé. */
-export async function saveRulesGuide(gameId: string, guide: RulesGuide): Promise<void> {
+export async function saveRulesGuide(gameId: string, guide: RulesGuide, client: Prisma.TransactionClient = db): Promise<void> {
   const content = guide as unknown as Prisma.InputJsonValue;
-  await db.rulesGuide.upsert({
+  await client.rulesGuide.upsert({
     where: { gameId },
     create: { gameId, content },
     update: { content },

@@ -1,0 +1,134 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { Prisma } from "@prisma/client";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import { gameRatingSchema } from "@/lib/validation/game";
+import { setPersonalRating } from "@/server/games";
+import { registerDomainTools } from "./domains";
+import scopeNames from "./scopes.json";
+import { oauthToolMeta } from "./oauth";
+
+export const scopes = scopeNames;
+type Scope = string;
+const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+const activeGrant = (tokenHash: string) => ({ tokenHash, revokedAt: null, expiresAt: { gt: new Date() } });
+
+export async function authenticate(token: string) {
+  if (!/^mpg_[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  const grant = await db.mcpGrant.findFirst({ where: { ...activeGrant(digest(token)), oauthSubjectKey: null } });
+  // La collection, les joueurs et le journal sont globaux dans le modèle mono-propriétaire.
+  if (!grant || await db.user.count() !== 1) return null;
+  return grant;
+}
+
+type Grant = NonNullable<Awaited<ReturnType<typeof authenticate>>>;
+type Client = Prisma.TransactionClient;
+const gameSelect = {
+  id: true, name: true, minPlayers: true, maxPlayers: true, partedAt: true,
+  personalNote: { select: { userId: true, rating: true, updatedAt: true } },
+} satisfies Prisma.GameSelect;
+
+async function readGame(client: Client, ownerId: string, id: string) {
+  const game = await client.game.findUnique({ where: { id }, select: gameSelect });
+  if (!game || (game.personalNote && game.personalNote.userId !== ownerId)) {
+    throw new Error("Jeu introuvable.");
+  }
+  const { personalNote, ...data } = game;
+  return {
+    ...data, rating: personalNote?.rating ?? null,
+    version: digest(JSON.stringify([id, personalNote?.rating, personalNote?.updatedAt])),
+  };
+}
+
+function reply(value: unknown) {
+  return { content: [{ type: "text" as const, text: JSON.stringify(value) }] };
+}
+
+const ratingInput = gameRatingSchema.extend({
+  version: z.string().regex(/^[0-9a-f]{64}$/),
+  requestId: z.uuid(),
+}).strict();
+
+export function createGateway(grant: Grant, oauth = false) {
+  const server = new McpServer({ name: "mon-petit-grenier", version: "0.1.0" });
+  const allowed = (scope: Scope) => grant.scopes.includes(scope);
+  const meta = (required: string[]) => oauth ? oauthToolMeta(required) : undefined;
+
+  if (allowed("library.read")) {
+    server.registerTool("library_list", {
+      description: "Lister ou rechercher les jeux disponibles par nom, avec pagination par identifiant.",
+      inputSchema: z.object({ after: z.string().min(1).optional(), search: z.string().trim().min(1).max(120).optional(), limit: z.number().int().min(1).max(100).default(30) }).strict(),
+      annotations: { readOnlyHint: true },
+      _meta: meta(["library.read"]),
+    }, async ({ after, search, limit }) => {
+      try {
+        const rows = await db.game.findMany({
+          where: { partedAt: null, id: after ? { gt: after } : undefined, name: search ? { contains: search, mode: "insensitive" } : undefined },
+          select: { id: true, name: true }, orderBy: { id: "asc" }, take: limit + 1,
+        });
+        const items = rows.slice(0, limit);
+        return reply({ items, next: rows.length > limit ? items.at(-1)?.id : null });
+      } catch {
+        return { ...reply({ error: "Lecture impossible." }), isError: true };
+      }
+    });
+    server.registerTool("library_get", {
+      description: "Lire un jeu et sa note personnelle (demi-étoiles) avec la version de la note.",
+      inputSchema: z.object({ gameId: gameRatingSchema.shape.gameId }).strict(),
+      annotations: { readOnlyHint: true },
+      _meta: meta(["library.read"]),
+    }, async ({ gameId }) => {
+      try {
+        return reply(await readGame(db, grant.ownerId, gameId));
+      } catch {
+        return { ...reply({ error: "Jeu introuvable ou lecture impossible." }), isError: true };
+      }
+    });
+  }
+
+  const write = <T extends z.ZodObject>(name: string, description: string, required: string[], schema: T, run: (tx: Client, input: z.output<T>) => Promise<unknown>) => {
+    if (!required.every(allowed)) return;
+    server.registerTool(name, {
+      description, inputSchema: schema as z.ZodObject,
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      _meta: meta(required),
+    }, async (raw) => {
+      try {
+        const input = schema.parse(raw);
+        const requestId = z.object({ requestId: z.uuid() }).parse(input).requestId;
+        const result = await db.$transaction(async (tx) => {
+          const current = await tx.mcpGrant.findFirst({ where: { id: grant.id, ...activeGrant(grant.tokenHash) } });
+          if (!current || !required.every(scope => current.scopes.includes(scope)) || await tx.user.count() !== 1) {
+            throw new Error("Accès révoqué.");
+          }
+          const fingerprint = digest(JSON.stringify(input));
+          const prior = await tx.mcpChange.findUnique({ where: { grantId_requestId: { grantId: grant.id, requestId } } });
+          if (prior) {
+            if (prior.tool !== name || prior.fingerprint !== fingerprint) throw new Error("UUID déjà utilisé.");
+            return prior.result;
+          }
+          const result = JSON.parse(JSON.stringify(await run(tx, input))) as Prisma.InputJsonValue;
+          await tx.mcpChange.create({ data: { grantId: grant.id, requestId, tool: name, fingerprint, result } });
+          return result;
+        }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+        return reply(result);
+      } catch (error) {
+        const message = error instanceof Prisma.PrismaClientKnownRequestError
+          ? "Conflit ou écriture impossible. Relire puis réessayer avec le même UUID si nécessaire."
+          : error instanceof Error && ["Accès révoqué.", "UUID déjà utilisé.", "Version périmée. Relire le jeu.", "Jeu introuvable.", "Version périmée.", "Enregistrement introuvable.", "Joueur inconnu.", "Joueur répété.", "Un jeu de ce nom existe déjà."].includes(error.message)
+            ? error.message : "Écriture impossible.";
+        return { ...reply({ error: message }), isError: true };
+      }
+    });
+  };
+  write("library_set_rating", "Modifier la note personnelle (1 à 10 demi-étoiles, null pour effacer), avec version lue et UUID stable pour chaque intention.", ["library.read", "library.rating.write"], ratingInput, async (tx, input) => {
+    const before = await readGame(tx, grant.ownerId, input.gameId);
+    if (before.version !== input.version) throw new Error("Version périmée. Relire le jeu.");
+    await setPersonalRating(input.gameId, input.rating, grant.ownerId, tx);
+    return { before, after: await readGame(tx, grant.ownerId, input.gameId) };
+  });
+  registerDomainTools(server, grant.ownerId, allowed, write, meta);
+  return server;
+}

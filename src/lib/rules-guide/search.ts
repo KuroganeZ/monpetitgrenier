@@ -2,7 +2,7 @@
 // (page ?q=…). Portée du prototype HTML :
 //   - insensible à la casse et aux accents ;
 //   - tolère le pluriel simple (-s / -x) ;
-//   - TOUS les mots doivent être trouvés (ET) ;
+//   - correspondance stricte, complétée par les passages proches pour les questions ;
 //   - poids : titre 10 > accroche et origine 4 > essentiel 3 > détail 1 ;
 //   - signale les résultats trouvés seulement dans le détail, pour que la
 //     fiche s'ouvre détail déplié.
@@ -12,7 +12,10 @@
 
 import type { GuideBlock, RulesGuide } from "@/lib/validation/rules-guide";
 import { blockTexts } from "@/lib/validation/rules-guide-values";
-import { plainText } from "./inline";
+import { ficheMismatch, NO_CONTEXT, type GuideContext } from "./context";
+import { rankPassages, type Passage } from "./passages";
+import { keepRuling } from "./root";
+import { fold, plainText } from "./inline";
 
 export type SearchEntry = {
   kind: "fiche" | "lexique";
@@ -35,18 +38,20 @@ export type SearchResult = {
   score: number;
   detailOnly: boolean;
   snippet: SnippetPart[];
+  passages?: Passage[];
+  ruling?: ReturnType<typeof keepRuling>;
+  confident?: boolean;
 };
 
-/** Minuscule, sans accents, apostrophes typographiques normalisées. */
-export function fold(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[’‘]/g, "'");
-}
+export { fold } from "./inline";
 
 function variants(token: string): string[] {
+  const synonyms: Record<string, string[]> = {
+    batir: ["construire", "construction"], construire: ["batir", "construction"],
+    poser: ["placer", "placez"], deplacer: ["deplacement", "deplacez"],
+    gagner: ["victoire"], attaquer: ["combat"],
+  };
+  if (Object.hasOwn(synonyms, token)) return [token, ...synonyms[token]];
   return token.length > 3 && /[sx]$/.test(token) ? [token, token.slice(0, -1)] : [token];
 }
 
@@ -135,9 +140,17 @@ function snippet(entry: SearchEntry, tokens: string[]): SnippetPart[] {
   return parts;
 }
 
-export function searchGuide(guide: RulesGuide, query: string): SearchResult[] {
-  const tokens = fold(query).split(/\s+/).filter(Boolean);
+export function queryWords(query: string) {
+  const words = fold(query).match(/[\p{L}\p{N}]+/gu) ?? [];
+  const terms = words.filter(w => !/^(est|ce|que|qu|le|la|les|un|une|des|du|de|d|l|dans|sur|au|aux|en|a|avec|je|on|il|elle|peut|peux|puis|comment|nous|pouvons|t|y)$/.test(w));
+  return terms.length ? terms : words;
+}
+
+export function searchGuide(guide: RulesGuide, query: string, context: GuideContext = NO_CONTEXT): SearchResult[] {
+  const tokens = queryWords(query);
   if (tokens.length === 0) return [];
+  const { matches, corrected } = rankPassages(guide, tokens, context);
+  const proof = keepRuling(guide, corrected, context);
 
   const results: SearchResult[] = [];
   for (const entry of buildIndex(guide)) {
@@ -161,6 +174,21 @@ export function searchGuide(guide: RulesGuide, query: string): SearchResult[] {
       if (s > 1) detailOnly = false;
       score += s;
     }
+    const source = entry.kind === "fiche" ? proof?.find(p => p.id === entry.id) : undefined;
+    // Les deux articles suivent le même ordre que les liens de la réponse.
+    if (proof && source) {
+      results.push({ entry, ruling: proof, score: 1000 - proof.indexOf(source), detailOnly: true,
+        snippet: [{ text: plainText(source.text), hit: false }] });
+      continue;
+    }
+    const hit = entry.kind === "fiche" ? matches.get(entry.id) : undefined;
+    if (!proof && hit && (tokens.length >= 3 || (guide.jeu.id === "root" && hit.confident) || (!all && (hit.confident || corrected.join() !== tokens.join())))) {
+      const first = hit.passages.find(p => p.id === entry.id) ?? hit.passages[0];
+      results.push({ entry, score: hit.score, detailOnly: first.detail,
+        passages: hit.passages, confident: hit.confident,
+        snippet: [{ text: first.text, hit: false }] });
+      continue;
+    }
     if (!all) continue;
     results.push({
       entry,
@@ -169,5 +197,7 @@ export function searchGuide(guide: RulesGuide, query: string): SearchResult[] {
       snippet: snippet(entry, tokens),
     });
   }
-  return results.sort((a, b) => b.score - a.score);
+  const outside = new Set(guide.fiches.filter(f => ficheMismatch(guide, f, context).length).map(f => f.id));
+  const rank = (r: SearchResult) => Number(r.entry.kind === "fiche" && outside.has(r.entry.id));
+  return results.sort((a, b) => rank(a) - rank(b) || b.score - a.score);
 }

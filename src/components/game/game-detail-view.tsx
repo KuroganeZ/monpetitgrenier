@@ -217,6 +217,9 @@ export function GameDetailView({
       <div id="contenu-fiche" className={cn("scroll-mt-5 flex flex-col gap-4", (guideCard || readyToPlay?.setupHref || readyToPlay?.videoUrl) && "lg:grid lg:grid-cols-2 lg:items-start")}>
       <div className="animate-arrive min-w-0 [animation-delay:150ms]">
         <GameStatsBand game={game} />
+        {game.extensions.length > 0 && (
+          <p className="mt-2 text-sm"><strong>Extensions disponibles</strong> · {game.extensions.map(e => e.name).join(" · ")}</p>
+        )}
       </div>
       {/* Avec un guide, c'est lui qu'on vient chercher ici ; sinon, le
           raccourci vers la mise en place (ou la vidéo). */}

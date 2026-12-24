@@ -26,7 +26,11 @@ export function GuideSearchResults({
   context?: GuideContext;
   botHref?: string;
 }) {
-  const results = searchGuide(guide, query);
+  const results = searchGuide(guide, query, context);
+  const evidence = results[0]?.ruling;
+  const leading = results[0];
+  const scope = leading?.passages?.[0]?.scope;
+  const hasCondition = leading?.passages?.some(p => p.condition);
   const lexiconQuery = new URLSearchParams({ retour: query });
   if (links.returnOrigin === "partie") lexiconQuery.set("depuis", "partie");
   const fichesById = new Map(guide.fiches.map((f) => [f.id, f]));
@@ -37,9 +41,53 @@ export function GuideSearchResults({
   };
 
   return (
-    <section aria-labelledby="h-resultats" className="flex flex-col gap-3">
+    <section aria-labelledby="h-resultats" data-has-answer={evidence || leading?.passages ? "" : undefined} className="flex flex-col gap-3">
+      {evidence && (
+        <aside className="forest-answer" aria-label="Réponse courte">
+          <h2>Perchoir au Donjon ?</h2>
+          <p><strong>Non, tant que le jeton du Donjon est là.</strong> Construire un perchoir, c’est le placer. Seule la Marquise peut y placer des pièces. On peut en revanche s’y déplacer.</p>
+          <div className="flex flex-wrap items-center gap-x-3 text-sm">
+            Loi de Root · 3 août 2023
+            {evidence.map(p => <Link key={p.id} prefetch={false} href={ficheHref(links, p.id, { detail: true, searchQuery: query })} className="inline-flex min-h-11 min-w-11 items-center justify-center font-bold underline">§ {p.article}</Link>)}
+          </div>
+        </aside>
+      )}
+      {!evidence && leading?.passages && (
+        <aside className="forest-answer" aria-label="Passages du guide">
+          {leading.confident && (
+            <span className="folio-label">{scope || (hasCondition ? "Règle et condition" : "Règle du guide")}</span>
+          )}
+          <h2>{leading.confident ? leading.entry.title : "À vérifier dans le guide"}</h2>
+          {!leading.confident && (
+            <>
+              <p>Les passages trouvés ne suffisent pas pour trancher.</p>
+              {scope && <p className="text-sm">Ce passage s’applique à « {scope} ». Il ne suffit pas à établir une règle générale.</p>}
+              <h3>{leading.entry.title}</h3>
+            </>
+          )}
+          {leading.passages.map((passage, i, passages) => {
+            const next = passages[i + 1];
+            const sameReference = next?.id === passage.id && next.source === passage.source && next.article === passage.article;
+            return (
+              <div key={i}>
+                {passage.condition && <strong className="block text-sm">Point de vigilance</strong>}
+                <p>{passage.text.replace(/ Dans ce cas, résolvez dans l.ordre :$/, "")}</p>
+                {!sameReference && (
+                  <Link prefetch={false} className="inline-flex min-h-11 items-center text-sm underline"
+                    href={ficheHref(links, passage.id, { detail: passage.detail, searchQuery: query })}>
+                    {passage.article ? "Loi de Root · 3 août 2023 · § " + passage.article : passage.source || "Voir la fiche sans référence précise"}
+                  </Link>
+                )}
+              </div>
+            );
+          })}
+        </aside>
+      )}
+      {!evidence && !leading?.passages && !leading?.confident && query.includes("?") && (
+        <p>Le guide ne permet pas de trancher cette question avec certitude.</p>
+      )}
       <h2 id="h-resultats" className="font-heading text-xl font-semibold">
-        {results.length === 0
+        {evidence || leading?.passages ? "Fiches à consulter" : results.length === 0
           ? `Aucun résultat pour « ${query} »`
           : `${results.length} résultat${results.length > 1 ? "s" : ""} pour « ${query} »`}
       </h2>
@@ -67,6 +115,7 @@ export function GuideSearchResults({
             return (
               <li key={`${entry.kind}-${entry.id}`}>
                 <Link
+                  prefetch={false}
                   href={href}
                   className={cn(
                     "flex flex-col gap-1 rounded-lg p-3",
@@ -92,7 +141,7 @@ export function GuideSearchResults({
                     ) : null}
                   </span>
                   <span className={cn("text-sm", off !== null ? "text-foreground" : "text-muted-foreground")}>
-                    {snippet.map((part, i) =>
+                    {!evidence && !(entry === leading?.entry && leading.passages) && snippet.map((part, i) =>
                       part.hit ? (
                         <mark key={i} className="rounded bg-mustard-200 px-0.5 text-foreground dark:bg-mustard-800">
                           {part.text}

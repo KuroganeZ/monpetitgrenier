@@ -1,7 +1,7 @@
 export const sections = [
-  { href: "/", mobile: "Jeux", desktop: "Ludothèque", roots: ["/library"] },
+  { href: "/", mobile: "Ludothèque", desktop: "Ludothèque", roots: ["/library"] },
   { href: "/nights", mobile: "Soirées", desktop: "Soirées", roots: ["/nights"] },
-  { href: "/parties/nouvelle", mobile: "Partie", desktop: "Partie", roots: ["/parties"] },
+  { href: "/parties/nouvelle", mobile: "Parties", desktop: "Parties", roots: ["/parties"] },
   { href: "/amis", mobile: "Amis", desktop: "Amis", roots: ["/amis"] },
   { href: "/more", mobile: "Plus", desktop: "Plus", roots: ["/more", "/tri", "/retro", "/defis", "/bilan", "/oublies", "/tonight"] },
   { href: "/history", desktop: "Historique", roots: ["/history"] },

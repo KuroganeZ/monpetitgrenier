@@ -1,16 +1,28 @@
 import { expect, test } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
+import { E2E_OWNER } from "./global-setup";
 import { loginAsOwner } from "./helpers";
 
-test("envie privée puis rattachement réversible avec le souvenir", async ({ page }) => {
+test("archive privée puis rattachement réversible avec le souvenir", async ({ page }) => {
   await loginAsOwner(page);
   const title = "Boîte " + Date.now();
-  await page.goto("/listes?liste=envies");
-  await page.getByLabel("Titre souhaité").fill(title);
-  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
-  const wish = page.locator("article").filter({ hasText: title });
-  await expect(wish).toBeVisible();
-  await wish.getByText("Retirer des envies").click();
-  await expect(wish).toHaveCount(0);
+  const db = new PrismaClient({ datasources: { db: { url: process.env.E2E_DATABASE_URL } } });
+  const owner = await db.user.findUniqueOrThrow({ where: { email: E2E_OWNER.email } });
+  const wish = await db.wish.create({ data: { userId: owner.id, title, key: title } });
+  try {
+    const before = await db.game.findMany({ select: { id: true }, orderBy: { id: "asc" } });
+    await page.goto("/listes?liste=envies");
+    await expect(page.getByText(title, { exact: true })).toBeVisible();
+    await expect(page.getByText("Retirer des envies")).toHaveCount(0);
+    expect(await db.wish.findUnique({ where: { id: wish.id } })).toEqual(wish);
+    expect(await db.game.findMany({ select: { id: true }, orderBy: { id: "asc" } })).toEqual(before);
+  } finally {
+    await db.wish.delete({ where: { id: wish.id } });
+    await db.$disconnect();
+  }
+  await expect(page.getByText(/Archive privée en lecture seule/)).toBeVisible();
+  await expect(page.getByLabel("Titre souhaité")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Listes", exact: true }).getByText("Envies")).toHaveCount(0);
 
   await page.goto("/parties/nouvelle?hors=1&titre=" + encodeURIComponent(title));
   await page.waitForLoadState("networkidle");

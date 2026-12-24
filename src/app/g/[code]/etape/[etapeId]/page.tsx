@@ -3,6 +3,8 @@
 // progression reste dans le navigateur.
 
 import type { Metadata } from "next";
+import { isRoot } from "@/lib/rules-guide/root";
+import "@/components/rules-guide/forest.css";
 import { GuideChapter } from "@/components/rules-guide/guide-chapter";
 import { cheminKey, makeGuideLinks } from "@/components/rules-guide/guide-links";
 import { GuestGuideUnavailable } from "@/components/rules-guide/guest-guide-unavailable";
@@ -27,7 +29,8 @@ export default async function GuestGuideEtapePage({ params }: Props) {
   const following = chapters[i + 1] ?? null;
 
   return (
-    <GuideChapter
+    <div data-forest={isRoot(frame.guide.jeu) ? "chapter" : undefined}>
+    <GuideChapter notebook={isRoot(frame.guide.jeu)}
       chapter={chapter}
       mainCount={chapters.length}
       next={
@@ -44,5 +47,6 @@ export default async function GuestGuideEtapePage({ params }: Props) {
       cheminHref={home}
       storageKey={cheminKey(home)}
     />
+    </div>
   );
 }

@@ -78,18 +78,18 @@ export function RulesGuideCard({
       </div>
       <div className="grid gap-2 min-[380px]:grid-cols-2">
         <Link href={base} className={cn(buttonVariants({ size: "lg" }), "h-auto min-h-11 min-w-0 w-full whitespace-normal text-center leading-tight")}>
-          <Search aria-hidden />
-          Consulter une règle
-        </Link>
-        <Link href={`${base}/decouvrir`} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-auto min-h-11 min-w-0 w-full whitespace-normal bg-card text-center leading-tight")}>
           <Compass aria-hidden />
-          Apprendre le jeu
+          Apprendre
+        </Link>
+        <Link href={`${base}/partie`} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-auto min-h-11 min-w-0 w-full whitespace-normal bg-card text-center leading-tight")}>
+          <Search aria-hidden />
+          Trouver une règle
         </Link>
       </div>
       <div className="flex flex-wrap items-center gap-x-4">
-      <Link href={`${base}/partie`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Link href={`${base}/decouvrir`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <Dices className="size-4" aria-hidden />
-        En partie
+        Parcours complet
       </Link>
       {setupHref ? (
         <Link href={setupHref} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

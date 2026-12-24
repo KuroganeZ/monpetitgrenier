@@ -48,7 +48,7 @@ export default async function ListsPage({ searchParams }: Props) {
     listActiveLoans(),
     listExtensionGroups(),
     listPartedGames(),
-    wishes(session.user.id),
+    active === "envies" ? wishes(session.user.id) : Promise.resolve([]),
     ownedBoxes(),
     active === "achats" ? journalLinks() : Promise.resolve([]),
   ]);
@@ -71,13 +71,13 @@ export default async function ListsPage({ searchParams }: Props) {
           <h1 className="font-serif text-3xl">Mes listes</h1>
           <Link href="/library/new" className="rounded-xl bg-griotte px-4 py-3 text-sm font-bold text-griotte-foreground">Ajouter un jeu</Link>
         </div>
-        <p>{boxes.length} jeux de base · {loans.length} prêts en cours · {wanted.length} envies</p>
+        <p>{boxes.length} jeux de base · {loans.length} prêts en cours</p>
         {older > 0 && <Link className="block text-cream underline" href="/listes">Prêts de plus de 30 jours ({older})</Link>}
       </header>
 
       <nav aria-label="Listes" className="rounded-xl border bg-card p-1">
         <ul className="flex flex-wrap gap-1">
-          {LIST_KEYS.map((key) => {
+          {LIST_KEYS.filter(key => key !== "envies").map((key) => {
             const isActive = key === active;
             return (
               <li key={key} className="grow">
@@ -129,29 +129,9 @@ export default async function ListsPage({ searchParams }: Props) {
         </>}
         {active === "extensions" && <ExtensionGroups groups={groups} />}
         {active === "envies" && <>
-          <h2 className="font-serif text-2xl">Mes envies</h2>
-          <form action={changeList} className="flex gap-2">
-            <input type="hidden" name="op" value="add" />
-            <input name="title" required maxLength={150} aria-label="Titre souhaité" placeholder="Un jeu à découvrir" className="h-12 min-w-0 flex-1 rounded-xl border bg-card px-3" />
-            <button className="rounded-xl bg-griotte px-4 font-bold text-griotte-foreground">Ajouter</button>
-          </form>
-          {!wanted.some(w => matches(w.title)) && <p>{query ? "Aucune envie trouvée." : "Tes envies sont privées et ne comptent pas dans ta ludothèque."}</p>}
-          {wanted.filter(w => matches(w.title)).map(w => {
-            const found = boxes.find(b => journalKey(b.name) === w.key);
-            return <article key={w.id} className="rounded-2xl border bg-card p-4">
-              <h3 className="font-semibold wrap-anywhere">{w.title}</h3>
-              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                <Link className="py-3 underline" href={found ? "/library/" + found.id : "/library/new?titre=" + encodeURIComponent(w.title)}>
-                  {found ? "Voir la boîte du même nom" : "Ajouter à la ludothèque"}
-                </Link>
-                <form action={changeList}>
-                  <input type="hidden" name="op" value="remove" />
-                  <input type="hidden" name="id" value={w.id} />
-                  <button className="py-3">Retirer des envies</button>
-                </form>
-              </div>
-            </article>;
-          })}
+          <h2 className="font-serif text-2xl">Anciennes envies</h2>
+          <p>Archive privée en lecture seule. Les nouvelles envies se gèrent dans Notion.</p>
+          <ul>{wanted.filter(w => matches(w.title)).map(w => <li key={w.id}>{w.title}</li>)}</ul>
         </>}
         {active === "achats" && <>
           <h2 className="font-serif text-2xl">Joués hors collection</h2>

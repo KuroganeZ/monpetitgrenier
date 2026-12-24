@@ -38,7 +38,7 @@ export function BottomNav() {
   return (
     <nav aria-label="Navigation principale"
       className="mpg-dock fixed inset-x-0 bottom-0 z-50 border-t bg-card px-1 pt-1 pb-[calc(.25rem+env(safe-area-inset-bottom))] shadow-[0_-5px_24px_#381a1410] md:hidden">
-      <div className="grid grid-cols-5 gap-1">
+      <div className="grid grid-cols-[1.4fr_repeat(4,1fr)] gap-1">
         {sections.map(item => {
           if (!("mobile" in item)) return null;
           const Icon = icons[item.href];
@@ -46,7 +46,7 @@ export function BottomNav() {
           const add = item.href === "/parties/nouvelle";
           return (
             <Link key={item.href} href={item.href} aria-current={selected ? "page" : undefined}
-              className={cn("flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-xs font-semibold touch-manipulation motion-safe:transition-[color,background-color,scale] motion-safe:active:scale-95",
+              className={cn("flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] min-[400px]:text-xs font-semibold touch-manipulation motion-safe:transition-[color,background-color,scale] motion-safe:active:scale-95",
                 selected ? "bg-primary text-primary-foreground" :
                 add ? "bg-griotte text-griotte-foreground" : "text-muted-foreground hover:bg-muted")}>
               <Icon aria-hidden className="size-5" strokeWidth={selected || add ? 2.5 : 2} />

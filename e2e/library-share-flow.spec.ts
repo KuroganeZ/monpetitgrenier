@@ -59,7 +59,7 @@ test("partager sa ludothèque en lecture seule, puis couper le lien", async ({
   // Le guide des règles du jeu, en lecture, sans Griotte (réservée au
   // propriétaire).
   await friend.goto(`${sharePath}/jeux/${gameId}?onglet=regles`);
-  await friend.getByRole("link", { name: "Consulter une règle" }).click();
+  await friend.getByRole("link", { name: "Apprendre" }).click();
   await expect(friend.getByRole("heading", { name: "Les thèmes" })).toBeVisible();
   await friend.getByRole("link", { name: /Actions/ }).first().click();
   await friend.getByRole("link", { name: /Récolter/ }).click();

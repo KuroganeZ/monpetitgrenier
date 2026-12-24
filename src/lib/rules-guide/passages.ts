@@ -18,11 +18,12 @@ const equivalents = [
   "defenseur defends defend defendre defense defendant", "jouer joue utiliser utilise",
   "defausser defausse jette jeter perdre perd", "reprendre reprenez recuperer recupere garder garde gardent",
   "sacrifice sacrifier sacrifie", "construire construction batir construit",
-  "placer poser place placez", "oiseau oiseaux", "embuscade embusquer",
+  "deplacement deplacer deplace deplacez deplacements bouger mouvement mouvements",
+  "controle controler controlez", "limite limiter maximum maxi depasser", "5 cinq", "placer poser place placez", "oiseau oiseaux", "embuscade embusquer",
 ];
 const factions = [
   "alliance rebelle rebelles resistance", "culte lezard lezards", "canopee dynastie dynasties",
-  "marquise chat chats", "compagnie loutres", "duche taupes", "corvides corbeaux",
+  "marquise chat chats", "compagnie loutres", "duche taupes", "corvides corbeaux", "vagabond vagabonds", "gardiens", "cents",
 ];
 const factionNames = new Set(factions.map(group => group.split(" ")[0]));
 const weak = new Set("quand meme qui doit faut apres combien plusieurs deux si par ont sont se mes ma mon son leur cette fait faire ai suis pour alors au aussi quoi comme y a".split(" "));
@@ -90,28 +91,47 @@ export function rankPassages(guide: RulesGuide, words: string[], ctx: GuideConte
       }));
     for (const token of title) vocabulary.add(token);
     for (const p of passages) for (const token of p.tokens) vocabulary.add(token);
-    return [{ id: f.id, title, passages }];
+    const specific = root && guide.categories.some(c => c.id === f.cat && c.faction);
+    return [{ id: f.id, title, passages, specific }];
   });
 
   const corrected = words.map(word => {
     const w = normalize(word);
     if (vocabulary.has(w) || w.length < 5) return word;
-    const candidates = [...vocabulary].filter(token => near(w,token));
+    const candidates = [...new Set([...vocabulary, ...equivalents.flatMap(group => group.split(" "))].filter(token => near(w,token)).map(normalize))];
     return candidates.length === 1 ? candidates[0] : word;
   });
   const keys = [...new Set(corrected.filter(w => !weak.has(w)).map(normalize))];
   const frequency = new Map(keys.map(k => [k, entries.filter(f => f.title.has(k) || f.passages.some(p => p.tokens.has(k))).length]));
+  const askedFaction = root && keys.some(k => factionNames.has(k));
+  const hand = root && keys.includes("carte") && (keys.some(k => ["main","limite"].includes(k))
+    || (keys.some(k => /^\d+$/.test(k)) && keys.some(k => ["defausser","reprendre"].includes(k))));
+  const move = root && keys.includes("deplacement");
   const matches = new Map<string,{ score: number; passages: Passage[]; confident: boolean }>();
-  for (const {id,title,passages} of entries) {
+  for (const {id,title,passages,specific} of entries) {
     const weight = (k: string) => (["jeton","carte","clairiere","joueur"].includes(k) ? .35 : 1) + Math.log((entries.length + 1) / (1 + (frequency.get(k) ?? 0)));
     const score = (tokens: Set<string>) => keys.reduce((sum,k) => sum + (tokens.has(k) ? weight(k) : 0),0);
-    const sorted = passages.map(p => ({...p, score:score(p.tokens) * (p.passage.article ? 1.32 : 1)})).sort((a,b) => b.score-a.score);
+    // La quantité doit concerner la main, pas une pioche initiale ou une pile de partisans.
+    const sorted = passages.map(p => {
+      const limit = p.tokens.has("carte") && /défauss.{0,70}jusqu.à \d|limite.{0,15}\d+ cartes/i.test(p.passage.text);
+      const relevance = hand ? (limit ? (/\d+ cartes/i.test(p.passage.text) ? 11 : 8) : -2) : 0;
+      const movement = move && p.tokens.has("deplacement") && p.tokens.has("clairiere") ? (p.tokens.has("controle") ? 10 : 4) : 0;
+      return { ...p, score: score(p.tokens) * (p.passage.article ? 1.32 : 1) + relevance + movement };
+    }).sort((a,b) => b.score-a.score);
     const best = sorted[0];
-    if (!best?.score) continue;
+    if (!best || best.score <= 0) continue;
     const covered = keys.filter(k => title.has(k) || sorted.some(p => p.tokens.has(k)));
-    if (covered.length < Math.max(1,Math.ceil(keys.length * .45))) continue;
+    if (!hand && covered.length < Math.max(1,Math.ceil(keys.length * .45))) continue;
+    if (!covered.length) continue;
     const relevant = [best.passage];
     let complete = true;
+    if (move && title.has("deplacement") && !specific) {
+      // Le trajet et sa condition de contrôle sont deux blocs distincts.
+      const condition = passages.find(p => p.tokens.has("controle") && p.tokens.has("clairiere"));
+      const path = passages.find(p => p.tokens.has("deplacement") && p.tokens.has("adjacente"));
+      if (path && condition) relevant.splice(0, 1, path.passage, condition.passage);
+      else complete = false;
+    }
     if (best.passage.article === "8.4.1") {
       const definition = entries.flatMap(e => e.passages).find(p => p.passage.article === "8.2.5");
       if (definition) relevant.unshift(definition.passage);
@@ -127,10 +147,17 @@ export function rankPassages(guide: RulesGuide, words: string[], ctx: GuideConte
     }
     const strong = keys.filter(k => best.tokens.has(k) && (frequency.get(k) ?? 0) < entries.length / 3);
     const faction = root && keys.some(k => factionNames.has(k) && title.has(k));
+    // Une spécialisation ne suffit pas à prouver une règle commune.
+    const scope = faction ? 18 : specific && !askedFaction ? -7 : 0;
+    const topic = move && title.has("deplacement") && !specific && !askedFaction;
+    const direct = topic && keys.every(k => title.has(k) || relevant.some(p => terms(p.text).includes(k)));
+    const supported = new Set(relevant.flatMap(p => terms(p.text)));
+    const unexplained = keys.filter(k => !supported.has(k) && !title.has(k)
+      && !["garder","reprendre","defausser","cohabiter","lapin","partie","emporte","meme"].includes(k));
     matches.set(id, {
-      score: best.score * 3 + score(title) * 2 + covered.length + (faction ? 5 : 0),
+      score: best.score * 3 + score(title) * 2 + covered.length + scope + (topic ? 18 : 0),
       passages: relevant,
-      confident: complete && strong.length >= 2 && covered.length >= keys.length * .6 && relevant.every(p => p.source),
+      confident: complete && (!hand || askedFaction) && (!askedFaction || faction) && (!root || !unexplained.length) && (direct || strong.length >= 2) && covered.length >= keys.length * .6 && relevant.every(p => p.source),
     });
   }
   return { matches, corrected };

@@ -107,8 +107,12 @@ export function GuestPremierePartie({
     <div data-forest={intro ? "welcome" : undefined} className="mx-auto flex max-w-2xl flex-col gap-8 [@media(max-height:30rem)]:gap-6">
       {intro ? (
         <>
-          <header className="woodland-intro">
+          <div className="notebook-cover">
             <h1>{gameName}</h1>
+            <span className="folio-label">Guide de jeu</span>
+            <div className="woodcut" aria-hidden />
+          </div>
+          <header className="woodland-intro">
             <h2>{intro.titre}</h2>
             <p><GuideText text={intro.objectif} links={links} /></p>
             <p><GuideText text={intro.principe} links={links} /></p>

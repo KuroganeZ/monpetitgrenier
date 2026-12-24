@@ -119,6 +119,26 @@ export function GuideFicheView({
     : discovery ? { href: `${links.base}/decouvrir`, label: "Retour au parcours" }
     : { href: category ? themeHref(links, category.id) : `${links.base}#consulter`, label: category?.titre ?? "Toutes les règles" };
 
+  const references = fiche.refs.length > 0 ? (
+    <section aria-labelledby="refs" className="text-sm text-muted-foreground">
+      <h2 id="refs" className="mb-1 flex items-center gap-1.5 font-semibold text-foreground">
+        <BookMarked className="size-4" aria-hidden />
+        Références
+      </h2>
+      <ul className="list-disc space-y-0.5 pl-5">
+        {fiche.refs.map((r, i) => {
+          const src = sourceOf(r.doc);
+          return (
+            <li key={i}>
+              {src?.label ?? src?.titre ?? r.doc} — {article ? "§ " + article : r.section}
+              {r.pages?.length ? ` (p. ${r.pages.join(", ")})` : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  ) : null;
+
   return (
     <article className="mx-auto flex min-w-0 w-full max-w-3xl flex-col gap-3">
       {tools ? (
@@ -130,11 +150,14 @@ export function GuideFicheView({
             <Link href={links.base} className="reading-game">{tools.name}</Link>
             <details>
               <summary aria-label="Rechercher dans le guide"><Search size={20} aria-hidden /></summary>
-              <GuideLookup key={fiche.id} base={links.base} items={tools.shortcuts} query={searchQuery ?? ""} inPlay={inPlay} />
+              <GuideLookup notebook key={fiche.id} base={links.base} items={tools.shortcuts} query={searchQuery ?? ""} inPlay={inPlay} />
             </details>
             {tools.contextBar}
             <Link href={links.base + "/partie"}>En partie</Link>
           </nav>
+          <div className="folio-label reading-folio">
+            Fiche {position && `· ${position.index + 1} / ${position.total}`}
+          </div>
           <header className="reading-title">
             <h1>{fiche.titre}</h1>
             <GuidePinButton base={links.base} ficheId={fiche.id} compact />
@@ -242,6 +265,7 @@ export function GuideFicheView({
           {focused && match && (
             <p className="reading-extract">{match.snippet.map(s => s.text).join("")}</p>
           )}
+          {focused && references}
           {focused ? (
             <details>
               <summary>Principes de la fiche</summary>
@@ -281,25 +305,7 @@ export function GuideFicheView({
         <GuidePointNote key={p.id} point={p} />
       ))}
 
-      {fiche.refs.length > 0 ? (
-        <section aria-labelledby="refs" className="text-sm text-muted-foreground">
-          <h2 id="refs" className="mb-1 flex items-center gap-1.5 font-semibold text-foreground">
-            <BookMarked className="size-4" aria-hidden />
-            Références
-          </h2>
-          <ul className="list-disc space-y-0.5 pl-5">
-            {fiche.refs.map((r, i) => {
-              const src = sourceOf(r.doc);
-              return (
-                <li key={i}>
-                  {src?.label ?? src?.titre ?? r.doc} — {article ? "§ " + article : r.section}
-                  {r.pages?.length ? ` (p. ${r.pages.join(", ")})` : null}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
+      {!focused && references}
 
       {position ? (
         <nav

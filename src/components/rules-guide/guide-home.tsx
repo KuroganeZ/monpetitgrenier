@@ -219,7 +219,7 @@ function TileGrid({
   fitOf: (catId: string) => CategoryFit | null;
 }) {
   return (
-    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+    <ul className="theme-index grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
       {tiles.map((tile) => (
         <li key={tile.id}>
           <ThemeTile tile={tile} href={themeHref(links, tile.id)} fit={fitOf(tile.id)} />
@@ -408,7 +408,7 @@ export function GuideTheme({
         <ArrowLeft className="size-3.5" aria-hidden />
         Toutes les règles
       </Link>
-      <header
+      <header data-guide-theme=""
         style={{ backgroundColor: tile.color.bg, color: tile.color.fg }}
         className="flex items-center gap-3 rounded-2xl p-4 shadow-box"
       >

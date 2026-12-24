@@ -19,7 +19,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, BookCheck, Check, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, TriangleAlert, BookCheck, Check, X } from "lucide-react";
 import { Mascot } from "@/components/shared/mascot";
 import { TapMascot } from "@/components/motion/tap-mascot";
 import { MASCOT_NAME } from "@/lib/mascot";
@@ -65,6 +65,7 @@ function chunky(tone: "primary" | "ink" | "paper" | "teal" | "teal-dark") {
 }
 
 export function GuideChapter({
+  notebook = false,
   chapter,
   mainCount,
   next,
@@ -73,6 +74,7 @@ export function GuideChapter({
   storageKey,
   knownRules = null,
 }: {
+  notebook?: boolean;
   chapter: PathChapter;
   /** Nombre de chapitres du jeu de base (« chapitre 2 sur 5 »). */
   mainCount: number;
@@ -142,7 +144,7 @@ export function GuideChapter({
   const advance = () => {
     if (leaving) return;
     setHop((h) => h + 1);
-    if (reducedMotion()) {
+    if (notebook || reducedMotion()) {
       goTo(index + 1);
       return;
     }
@@ -199,7 +201,12 @@ export function GuideChapter({
         (phase === "intro" || phase === "fin") && "bg-background text-foreground",
       )}
     >
-      <div className="relative mx-auto flex w-full max-w-lg flex-1 flex-col">
+      {notebook && (
+        <div className="notebook-mast">
+          <Mascot mood="joie" size={32} /> Mon Petit Grenier <span>Root</span>
+        </div>
+      )}
+      <div className="relative mx-auto flex w-full max-w-lg flex-1 flex-col" data-lesson={notebook ? phase : undefined}>
         {phase === "intro" ? (
           <Intro
             chapter={chapter}
@@ -213,19 +220,35 @@ export function GuideChapter({
 
         {phase === "cartes" && card ? (
           <>
-            <TopBar
+            {notebook ? (
+              <>
+                <nav className="lesson-nav">
+                  <Link href={cheminHref} aria-label="Quitter le chapitre (ta place est gardée)"><ArrowLeft size={18} aria-hidden /> Quitter</Link>
+                  <span>{kicker}</span>
+                </nav>
+                <div className="lesson-index">
+                  <p className="folio-label">Carte {index + 1} sur {total}</p>
+                  <p>{chapter.titre}</p>
+                  <div className="lesson-meter" aria-hidden>
+                    {chapter.cards.map((_, n) => <span key={n} data-read={n <= index} />)}
+                  </div>
+                  <div className="woodcut" aria-hidden />
+                </div>
+              </>
+            ) : <TopBar
               cheminHref={cheminHref}
               label={`${chapter.main ? `Chapitre ${chapter.number} · ` : ""}${chapter.titre}`}
             >
               <ProgressBar index={index} total={total} />
-            </TopBar>
-            <div className="relative flex min-h-0 flex-1 flex-col px-4 pt-2">
+            </TopBar>}
+            <div className="lesson-body relative flex min-h-0 flex-1 flex-col px-4 pt-2">
               <div
                 aria-hidden
                 data-rise={leaving}
                 className="chemin-under absolute inset-x-4 top-2 bottom-0 rounded-3xl bg-[#c9bba5]"
               />
               <SwipeCard
+                notebook={notebook}
                 key={index}
                 card={card}
                 links={links}
@@ -238,11 +261,11 @@ export function GuideChapter({
               />
             </div>
             <div className="flex items-end gap-2.5 px-4 pt-3 pb-4">
-              <span key={hop} className={cn(hop > 0 && "chemin-hop", "inline-flex")}>
+              {!notebook && <span key={hop} className={cn(hop > 0 && "chemin-hop", "inline-flex")}>
                 <span className={cn("inline-flex", card.kind === "attention" && "chemin-tilt")}>
                   <Mascot mood={card.kind === "attention" ? "reflexion" : "loupe"} size={56} />
                 </span>
-              </span>
+              </span>}
               <p className="mb-2 text-xs opacity-70">
                 {card.kind === "attention" ? "Celle-là, on la retient !" : "Glisse la carte vers la gauche pour avancer"}
               </p>
@@ -447,6 +470,7 @@ function Intro({
 
 /** Une carte, à glisser du doigt (ou les boutons, ou le clavier). */
 function SwipeCard({
+  notebook,
   card,
   links,
   leaving,
@@ -456,6 +480,7 @@ function SwipeCard({
   onPrev,
   onNext,
 }: {
+  notebook: boolean;
   card: PathCard;
   links: GuideLinks;
   leaving: boolean;
@@ -554,7 +579,15 @@ function SwipeCard({
         warn ? "bg-mustard-300 text-ink" : "bg-paper text-paper-foreground",
       )}
     >
-      <header className="flex items-center gap-2.5">
+      {notebook ? (
+        <header className="lesson-byline">
+          <Mascot mood={warn ? "surprise" : "loupe"} size={64} />
+          <div>
+            <p className="folio-label">Griotte · Fiche {card.fiche.position} sur {card.fiche.count}</p>
+            <h2>{card.fiche.titre}</h2>
+          </div>
+        </header>
+      ) : <header className="flex items-center gap-2.5">
         {card.kind === "texte" ? <Mascot mood="loupe" size={44} /> : null}
         <div className="min-w-0">
           <p className={cn("text-xs font-extrabold tracking-wide uppercase", warn ? "text-mustard-900" : "text-primary")}>
@@ -567,10 +600,15 @@ function SwipeCard({
             </p>
           ) : null}
         </div>
-      </header>
+      </header>}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto select-text">
-        <CardBody card={card} links={links} />
+      <div className="lesson-prose flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto select-text">
+        {notebook && card.kind === "attention" ? (
+          <>
+            <p className="lesson-alert"><TriangleAlert size={18} aria-hidden /> Attention !</p>
+            <p><GuideText text={card.text} links={links} /></p>
+          </>
+        ) : <CardBody card={card} links={links} />}
       </div>
 
       <div className="flex flex-col gap-3">
@@ -581,7 +619,7 @@ function SwipeCard({
             warn ? "text-mustard-950/80" : "text-paper-muted",
           )}
         >
-          Voir la fiche complète
+          {notebook && <BookOpen size={18} aria-hidden />} Voir la fiche complète
         </Link>
         <div className="flex gap-2.5 pb-1">
           <button
@@ -598,7 +636,7 @@ function SwipeCard({
             onClick={onNext}
             className={cn(chunky(warn || isLast ? "ink" : "primary"), "flex min-h-14 flex-1 items-center justify-center text-lg")}
           >
-            {nextLabel}
+            {nextLabel}{notebook && <ArrowRight size={18} aria-hidden />}
           </button>
         </div>
       </div>

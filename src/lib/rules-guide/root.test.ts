@@ -78,3 +78,25 @@ it("ne prête pas les articles de 2023 à une réédition ou à une source absen
   expect(searchGuide(guide, "embuscade")).toHaveLength(5);
   expect(searchGuide(guide, "perchoir donjnon")[0].ruling).toHaveLength(2);
 });
+
+it.each(["comment se déplacer", "déplacer mes guerriers", "déplacement"])("priorité au trajet commun et à sa condition · %s", q => {
+  const first = searchGuide(guide, q)[0];
+  expect(first.entry.id).toBe("deplacement");
+  expect(first.confident).toBe(true);
+  expect(first.passages?.map(p => p.text).join(" ")).toMatch(/adjacente.*contrôler/);
+});
+
+it("respecte une spécialisation explicitement demandée", () => {
+  expect(searchGuide(guide, "Comment se déplace le Vagabond ?")[0].entry.id).toBe("vagabond-principe");
+});
+
+it.each(["limite de 5 cartes", "Dois-je défausser si j’ai plus de 5 cartes ?", "Puis-je garder plus de cinq cartes en main ?"])("ne généralise pas une limite de faction · %s", q => {
+  const first = searchGuide(guide, q)[0];
+  expect(first.passages?.[0].text).toMatch(/défauss.*5 cartes/i);
+  expect(first.confident).toBe(false);
+});
+
+it("résout une faute sur un synonyme et laisse une condition inconnue en suspens", () => {
+  expect(searchGuide(guide, "gagnier partie")[0].entry.id).toBe("victoire-30-pv");
+  expect(searchGuide(guide, "Comment se déplacer en hélicoptère ?")[0].confident).toBe(false);
+});

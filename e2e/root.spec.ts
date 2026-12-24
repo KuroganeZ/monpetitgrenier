@@ -6,7 +6,7 @@ import { loginAsOwner, seededIds, chooseGuideFile } from "./helpers";
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
-for (const width of [390, 1440]) test("Root · de la première décision à une réponse justifiée · " + width, async ({ page, browser }) => {
+for (const width of [320, 390, 1440]) test("Root · de la première décision à une réponse justifiée · " + width, async ({ page, browser }) => {
   test.setTimeout(180_000);
   const { nightId } = await seededIds();
   const db = new PrismaClient({ datasources: { db: { url: process.env.E2E_DATABASE_URL } } });
@@ -21,7 +21,7 @@ for (const width of [390, 1440]) test("Root · de la première décision à une 
     await chooseGuideFile(page, "root-guide-donnees - Claude-v2.json", "Root");
     await page.getByRole("button", { name: /Enregistrer le guide/ }).click();
     await page.waitForURL("**" + base);
-    const visitor = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: "reduce", viewport: { width, height: width === 390 ? 844 : 960 }, isMobile: width === 390, hasTouch: width === 390 });
+    const visitor = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: "reduce", viewport: { width, height: width === 320 ? 640 : width === 390 ? 844 : 960 }, isMobile: width < 500, hasTouch: width < 500 });
     const guest = await visitor.newPage();
     const path = "/n/" + E2E_NIGHT_SHARECODE + "/jeux/" + game.id + "/guide";
     const capture = async (name: string) => {
@@ -80,6 +80,10 @@ for (const width of [390, 1440]) test("Root · de la première décision à une 
     await capture("griotte");
     await guest.getByRole("button", { name: "C'est parti !" }).click();
     await guest.getByRole("button", { name: "J'ai compris" }).first().click();
+    await capture("lecture");
+    await guest.getByRole("button", { name: "J'ai compris" }).first().press("Enter");
+    await capture("attention");
+    await guest.getByRole("button", { name: /Noté/ }).press("Enter");
     await expect.poll(() => guest.evaluate(() => JSON.stringify(localStorage))).toContain("mpg-chemin");
     await guest.goto(direct);
     await guest.getByRole("link", { name: /Reprendre avec Griotte/ }).waitFor();
@@ -93,6 +97,12 @@ for (const width of [390, 1440]) test("Root · de la première décision à une 
     await expect.poll(async () => (await visitor.cookies()).some(c => c.name === "mpg-ma-partie")).toBe(true);
     await guest.reload();
     await expect(guest.getByRole("button", { name: /Ma partie/ }).first()).toContainText(/module|Rivière|extension/i);
+    await guest.getByRole("searchbox").fill("Puis-je garder plus de cinq cartes en main ?");
+    await guest.getByRole("searchbox").press("Enter");
+    await expect(guest.getByText("Les passages trouvés ne suffisent pas pour trancher.")).toBeVisible();
+    await guest.getByRole("searchbox").fill("gagnier partie");
+    await guest.getByRole("searchbox").press("Enter");
+    await expect(guest.getByRole("complementary", { name: "Passages du guide" })).toContainText("30 points");
     await db.rulesGuide.update({ where: { gameId: game.id }, data: { guestShareCode: null } });
     await guest.goto(direct);
     await expect(guest.getByText(/Ce guide n.est pas disponible/)).toBeVisible();

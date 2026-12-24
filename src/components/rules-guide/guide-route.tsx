@@ -151,7 +151,7 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
     const following = path.slice(i + 1).find((c) => c.main === chapter.main) ?? null;
     return (
       <div data-forest={isRoot(guide.jeu) ? "chapter" : undefined}>
-      <GuideChapter
+      <GuideChapter notebook={isRoot(guide.jeu)}
         chapter={chapter}
         mainCount={path.filter((c) => c.main).length}
         next={

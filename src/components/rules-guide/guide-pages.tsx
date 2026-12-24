@@ -39,7 +39,7 @@ export function GuideSearchResults({
   };
 
   return (
-    <section aria-labelledby="h-resultats" className="flex flex-col gap-3">
+    <section aria-labelledby="h-resultats" data-has-answer={evidence || leading?.passages ? "" : undefined} className="flex flex-col gap-3">
       {evidence && (
         <aside className="forest-answer" aria-label="Réponse courte">
           <h2>Perchoir au Donjon ?</h2>
@@ -53,16 +53,22 @@ export function GuideSearchResults({
       {!evidence && leading?.passages && (
         <aside className="forest-answer" aria-label="Passages du guide">
           <h2>{leading.confident ? leading.entry.title : "À vérifier dans le guide"}</h2>
-          {!leading.confident && <p>Les passages trouvés ne suffisent pas pour trancher.</p>}
-          {leading.passages.map((passage, i) => (
-            <div key={i}>
-              <p>{passage.text.replace(/ Dans ce cas, résolvez dans l.ordre :$/, "")}</p>
-              <Link prefetch={false} className="inline-flex min-h-11 items-center text-sm underline"
-                href={ficheHref(links, passage.id, { detail: passage.detail, searchQuery: query })}>
-                {passage.article ? "Loi de Root · 3 août 2023 · § " + passage.article : passage.source || "Voir la fiche sans référence précise"}
-              </Link>
-            </div>
-          ))}
+          {!leading.confident && <><p>Les passages trouvés ne suffisent pas pour trancher.</p><h3>{leading.entry.title}</h3></>}
+          {leading.passages.map((passage, i, passages) => {
+            const next = passages[i + 1];
+            const sameReference = next?.id === passage.id && next.source === passage.source && next.article === passage.article;
+            return (
+              <div key={i}>
+                <p>{passage.text.replace(/ Dans ce cas, résolvez dans l.ordre :$/, "")}</p>
+                {!sameReference && (
+                  <Link prefetch={false} className="inline-flex min-h-11 items-center text-sm underline"
+                    href={ficheHref(links, passage.id, { detail: passage.detail, searchQuery: query })}>
+                    {passage.article ? "Loi de Root · 3 août 2023 · § " + passage.article : passage.source || "Voir la fiche sans référence précise"}
+                  </Link>
+                )}
+              </div>
+            );
+          })}
         </aside>
       )}
       {!evidence && !leading?.passages && !leading?.confident && query.includes("?") && (
@@ -123,7 +129,7 @@ export function GuideSearchResults({
                     ) : null}
                   </span>
                   <span className={cn("text-sm", off !== null ? "text-foreground" : "text-muted-foreground")}>
-                    {!(entry === leading?.entry && leading.passages) && snippet.map((part, i) =>
+                    {!evidence && !(entry === leading?.entry && leading.passages) && snippet.map((part, i) =>
                       part.hit ? (
                         <mark key={i} className="rounded bg-mustard-200 px-0.5 text-foreground dark:bg-mustard-800">
                           {part.text}

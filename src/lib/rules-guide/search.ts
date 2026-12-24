@@ -182,7 +182,7 @@ export function searchGuide(guide: RulesGuide, query: string, context: GuideCont
       continue;
     }
     const hit = entry.kind === "fiche" ? matches.get(entry.id) : undefined;
-    if (!proof && hit && (tokens.length >= 3 || (!all && (hit.confident || corrected.join() !== tokens.join())))) {
+    if (!proof && hit && (tokens.length >= 3 || (guide.jeu.id === "root" && hit.confident) || (!all && (hit.confident || corrected.join() !== tokens.join())))) {
       const first = hit.passages.find(p => p.id === entry.id) ?? hit.passages[0];
       results.push({ entry, score: hit.score, detailOnly: first.detail,
         passages: hit.passages, confident: hit.confident,

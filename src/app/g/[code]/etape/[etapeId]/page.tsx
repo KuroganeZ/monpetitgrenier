@@ -30,7 +30,7 @@ export default async function GuestGuideEtapePage({ params }: Props) {
 
   return (
     <div data-forest={isRoot(frame.guide.jeu) ? "chapter" : undefined}>
-    <GuideChapter
+    <GuideChapter notebook={isRoot(frame.guide.jeu)}
       chapter={chapter}
       mainCount={chapters.length}
       next={

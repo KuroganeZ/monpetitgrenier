@@ -88,11 +88,12 @@ export function GuideShell({
   const Title = section === "fiche" ? "p" : "h1";
   // Un en-tête compact sur les pages de lecture. La recherche reste
   // disponible au même endroit dans toutes les sections du guide.
-  const reading = isRoot(guide.jeu) && section === "fiche";
+  const forest = isRoot(guide.jeu);
+  const reading = forest && section === "fiche";
   const quick = section === "accueil" || section === "fiche" || section === "partie" || guided || inPlay;
 
   return (
-    <div data-forest={isRoot(guide.jeu) ? "clairiere" : undefined} className="flex min-w-0 flex-col gap-3 py-3 lg:gap-4 lg:py-5">
+    <div data-forest={forest ? section : undefined} data-query={forest && query ? "" : undefined} className="flex min-w-0 flex-col gap-3 py-3 lg:gap-4 lg:py-5">
       {reading ? null : quick ? (
         <nav aria-label="Sections du guide" className="flex min-w-0 items-center gap-2">
           <Link href={backHref} aria-label={backLabel} className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -105,7 +106,7 @@ export function GuideShell({
             ) : null}
           </div>
           <Link href={`${base}#consulter`} className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-1.5 text-sm font-medium hover:bg-muted">Sommaire</Link>
-          <Link href={`${base}/partie`} data-pin-target="" aria-current={section === "partie" ? "page" : inPlay ? "location" : undefined} className={cn("inline-flex min-h-11 shrink-0 items-center rounded-lg px-1.5 text-sm font-medium hover:bg-muted", inPlay && "bg-mustard-100 text-mustard-900 dark:bg-mustard-900/40 dark:text-mustard-100")}>En partie</Link>
+          <Link href={`${base}/partie`} data-pin-target="" aria-current={section === "partie" ? "page" : inPlay ? "location" : undefined} className={cn("inline-flex min-h-11 shrink-0 items-center rounded-lg px-1.5 text-sm font-medium hover:bg-muted", inPlay && !forest && "bg-mustard-100 text-mustard-900 dark:bg-mustard-900/40 dark:text-mustard-100")}>En partie</Link>
         </nav>
       ) : (
       <>
@@ -154,7 +155,7 @@ export function GuideShell({
       {isRoot(guide.jeu) && section === "partie" && (
         <h2 className="text-xl">Un doute à table ?</h2>
       )}
-      {!reading && <GuideLookup key={query} base={base} items={shortcuts} query={query} inPlay={inPlay} />}
+      {!reading && <GuideLookup notebook={forest} key={query} base={base} items={shortcuts} query={query} inPlay={inPlay} />}
       {!quick ? <nav aria-label="Sections du guide" className="flex flex-wrap gap-1">
         {nav.map((item) => {
           const active = item.key === section;

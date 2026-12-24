@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Search, ChevronRight } from "lucide-react";
+import { ArrowRight, Search, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { shortcuts, type Shortcut } from "@/lib/rules-guide/lookup";
 
-type Props = { base: string; items: Shortcut[]; query: string; inPlay?: boolean };
+type Props = { base: string; items: Shortcut[]; query: string; notebook?: boolean; inPlay?: boolean };
 
 function withReturn(href: string, value: string) {
   const url = new URL(href, "https://guide.local");
@@ -15,7 +15,7 @@ function withReturn(href: string, value: string) {
   return url.pathname + url.search + url.hash;
 }
 
-export function GuideLookup({ base, items, query, inPlay }: Props) {
+export function GuideLookup({ base, items, query, inPlay, notebook }: Props) {
   const [value, setValue] = useState(query);
   const [editing, setEditing] = useState(false);
   const active = editing && value.trim().length >= 2;
@@ -27,20 +27,39 @@ export function GuideLookup({ base, items, query, inPlay }: Props) {
         if (event.key === "Escape") {
           event.preventDefault();
           setEditing(false);
-          event.currentTarget.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+          event.currentTarget.querySelector<HTMLInputElement>('input[type="search"],textarea')?.focus();
         }
       }}>
       {inPlay ? <input type="hidden" name="depuis" value="partie" /> : null}
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input type="search" name="q" value={value}
+          {notebook ? (
+            <textarea name="q" rows={1} value={value} role="searchbox"
+              className="notebook-query" aria-label="Rechercher dans le guide"
+              placeholder="Une règle, un terme…"
+              ref={field => {
+                if (!field) return;
+                field.style.height = "auto";
+                field.style.height = field.scrollHeight + "px";
+              }}
+              onKeyDown={event => {
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }}
+              onChange={event => { setValue(event.target.value.replace(/[\r\n]+/g, " ")); setEditing(true); }}
+            />
+          ) : <Input type="search" name="q" value={value}
             aria-label="Rechercher dans le guide"
             onChange={event => { setValue(event.target.value); setEditing(true); }}
             placeholder="Une règle, un terme…"
-            className="h-12 min-w-0 pl-9 text-base md:h-11" />
+            className="h-12 min-w-0 pl-9 text-base md:h-11" />}
         </div>
-        <Button type="submit" className="min-h-12 md:min-h-11">Chercher</Button>
+        <Button type="submit" aria-label="Chercher" className="min-h-12 md:min-h-11">
+          {notebook ? <ArrowRight aria-hidden /> : "Chercher"}
+        </Button>
       </div>
       {active && (
         <div className="max-h-[45dvh] overflow-y-auto rounded-xl border bg-card p-3 shadow-paper motion-safe:animate-in motion-safe:fade-in">

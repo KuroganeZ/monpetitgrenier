@@ -35,7 +35,7 @@ export function GuideLookup({ base, items, query, inPlay, notebook }: Props) {
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           {notebook ? (
-            <textarea name="q" rows={1} value={value} role="searchbox"
+            <textarea enterKeyHint="search" name="q" rows={1} value={value} role="searchbox"
               className="notebook-query" aria-label="Rechercher dans le guide"
               placeholder="Une règle, un terme…"
               ref={field => {
@@ -51,7 +51,7 @@ export function GuideLookup({ base, items, query, inPlay, notebook }: Props) {
               }}
               onChange={event => { setValue(event.target.value.replace(/[\r\n]+/g, " ")); setEditing(true); }}
             />
-          ) : <Input type="search" name="q" value={value}
+          ) : <Input enterKeyHint="search" type="search" name="q" value={value}
             aria-label="Rechercher dans le guide"
             onChange={event => { setValue(event.target.value); setEditing(true); }}
             placeholder="Une règle, un terme…"

@@ -79,7 +79,7 @@ it("ne prête pas les articles de 2023 à une réédition ou à une source absen
   expect(searchGuide(guide, "perchoir donjnon")[0].ruling).toHaveLength(2);
 });
 
-it.each(["comment se déplacer", "déplacer mes guerriers", "déplacement"])("priorité au trajet commun et à sa condition · %s", q => {
+it.each(["Puis-je me déplacer vers une clairière que je ne contrôle pas ?", "comment se déplacer", "déplacer mes guerriers", "déplacement"])("priorité au trajet commun et à sa condition · %s", q => {
   const first = searchGuide(guide, q)[0];
   expect(first.entry.id).toBe("deplacement");
   expect(first.confident).toBe(true);
@@ -90,8 +90,9 @@ it("respecte une spécialisation explicitement demandée", () => {
   expect(searchGuide(guide, "Comment se déplace le Vagabond ?")[0].entry.id).toBe("vagabond-principe");
 });
 
-it.each(["limite de 5 cartes", "Dois-je défausser si j’ai plus de 5 cartes ?", "Puis-je garder plus de cinq cartes en main ?"])("ne généralise pas une limite de faction · %s", q => {
+it.each(["Combien de cartes maximum à la fin de mon tour ?", "limite de 5 cartes", "Dois-je défausser si j’ai plus de 5 cartes ?", "Puis-je garder plus de cinq cartes en main ?"])("ne généralise pas une limite de faction · %s", q => {
   const first = searchGuide(guide, q)[0];
+  expect(first.passages?.[0].scope).toBeTruthy();
   expect(first.passages?.[0].text).toMatch(/défauss.*5 cartes/i);
   expect(first.confident).toBe(false);
 });

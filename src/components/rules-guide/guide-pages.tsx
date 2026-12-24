@@ -29,6 +29,8 @@ export function GuideSearchResults({
   const results = searchGuide(guide, query, context);
   const evidence = results[0]?.ruling;
   const leading = results[0];
+  const scope = leading?.passages?.[0]?.scope;
+  const hasCondition = leading?.passages?.some(p => p.condition);
   const lexiconQuery = new URLSearchParams({ retour: query });
   if (links.returnOrigin === "partie") lexiconQuery.set("depuis", "partie");
   const fichesById = new Map(guide.fiches.map((f) => [f.id, f]));
@@ -52,13 +54,23 @@ export function GuideSearchResults({
       )}
       {!evidence && leading?.passages && (
         <aside className="forest-answer" aria-label="Passages du guide">
+          {leading.confident && (
+            <span className="folio-label">{scope || (hasCondition ? "Règle et condition" : "Règle du guide")}</span>
+          )}
           <h2>{leading.confident ? leading.entry.title : "À vérifier dans le guide"}</h2>
-          {!leading.confident && <><p>Les passages trouvés ne suffisent pas pour trancher.</p><h3>{leading.entry.title}</h3></>}
+          {!leading.confident && (
+            <>
+              <p>Les passages trouvés ne suffisent pas pour trancher.</p>
+              {scope && <p className="text-sm">Ce passage s’applique à « {scope} ». Il ne suffit pas à établir une règle générale.</p>}
+              <h3>{leading.entry.title}</h3>
+            </>
+          )}
           {leading.passages.map((passage, i, passages) => {
             const next = passages[i + 1];
             const sameReference = next?.id === passage.id && next.source === passage.source && next.article === passage.article;
             return (
               <div key={i}>
+                {passage.condition && <strong className="block text-sm">Point de vigilance</strong>}
                 <p>{passage.text.replace(/ Dans ce cas, résolvez dans l.ordre :$/, "")}</p>
                 {!sameReference && (
                   <Link prefetch={false} className="inline-flex min-h-11 items-center text-sm underline"

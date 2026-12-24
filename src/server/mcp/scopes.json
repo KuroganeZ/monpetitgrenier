@@ -1,0 +1,1 @@
+["library.read", "library.rating.write", "library.games.write", "guides.read", "guides.write", "nights.read", "nights.write", "journal.read", "journal.write", "scores.read", "scores.write", "players.read", "players.write", "loans.read", "loans.write", "wishes.read", "wishes.write"]

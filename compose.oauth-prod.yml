@@ -1,0 +1,53 @@
+# Fournisseur OAuth de production. Projet distinct ; ne pas utiliser .env.preprod.
+# Le fichier d'environnement et le realm sont provisionnes par l'operateur hors Git.
+services:
+  oauth-prod-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: keycloak_mpg
+      POSTGRES_DB: keycloak_mpg
+      POSTGRES_PASSWORD: ${MPG_PROD_KEYCLOAK_DB_PASSWORD:?Secret DB requis}
+    volumes:
+      - oauth-prod-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "keycloak_mpg", "-d", "keycloak_mpg"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - oauth-private
+  oauth-prod-idp:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start", "--features=resource-indicators", "--import-realm"]
+    restart: unless-stopped
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://oauth-prod-db:5432/keycloak_mpg
+      KC_DB_USERNAME: keycloak_mpg
+      KC_DB_PASSWORD: ${MPG_PROD_KEYCLOAK_DB_PASSWORD:?Secret DB requis}
+      KC_HOSTNAME: https://${MPG_PROD_AUTH_HOST:?Hote OAuth requis}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_PROXY_TRUSTED_ADDRESSES: ${MPG_PROD_CADDY_IP:?IP du proxy Caddy requise}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${MPG_PROD_KEYCLOAK_ADMIN_USERNAME:?Compte admin requis}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${MPG_PROD_KEYCLOAK_ADMIN_PASSWORD:?Secret admin requis}
+      JAVA_OPTS_KC_HEAP: "-Xms128m -Xmx512m"
+    volumes:
+      - ./keycloak-realm:/opt/keycloak/data/import:ro
+    depends_on:
+      oauth-prod-db:
+        condition: service_healthy
+    networks:
+      oauth-private:
+      caddy:
+        aliases:
+          - mpg-oauth-production-auth
+volumes:
+  oauth-prod-data:
+networks:
+  oauth-private:
+    internal: true
+  caddy:
+    name: budgetduo-network
+    external: true

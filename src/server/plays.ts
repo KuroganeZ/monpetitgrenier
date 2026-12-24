@@ -207,8 +207,9 @@ export async function getRecentlyPlayedGameIds(
 export async function createPlay(
   gameId: string,
   input: { playedAt: Date; playersCount: number | null; context: PlayContext },
+  client: import("@prisma/client").Prisma.TransactionClient = db,
 ): Promise<{ id: string }> {
-  const created = await db.play.create({
+  const created = await client.play.create({
     data: {
       gameId,
       playedAt: input.playedAt,

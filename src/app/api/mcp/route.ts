@@ -1,6 +1,6 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { authenticate, createGateway } from "@/server/mcp/gateway";
-import { authenticateOAuth, oauthChallenge } from "@/server/mcp/oauth";
+import { authenticateOAuth, oauthChallenge, OAuthUnavailableError } from "@/server/mcp/oauth";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -46,10 +46,21 @@ export async function POST(request: Request) {
       return operator
         ? (!oauthEnabled || process.env.MPG_MCP_OPERATOR_TOKENS_ENABLED === "true") ? await authenticate(token) : null
         : oauthEnabled ? await authenticateOAuth(token) : null;
+    } catch (error) {
+      if (error instanceof OAuthUnavailableError) return error;
+      throw error;
     } finally {
       authInFlight--;
     }
   })();
+  if (grant instanceof OAuthUnavailableError) {
+    // Une panne ne vaut pas révocation. Aucune exécution MCP n'est autorisée.
+    // Pas de WWW-Authenticate : le client peut réessayer avec le même jeton.
+    return new Response(null, {
+      status: 503,
+      headers: { "Retry-After": "60", "Cache-Control": "no-store" },
+    });
+  }
   if (!grant) return oauthChallenge(true);
   const quota = checkRateLimit("mcp:grant:" + grant.id, { limit: 180, windowMs: 60_000 });
   if (!quota.allowed) return throttled(quota.retryAfterMs);

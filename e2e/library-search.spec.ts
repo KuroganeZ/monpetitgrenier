@@ -40,7 +40,7 @@ for (const viewport of [
       await expect(page).toHaveURL((u) => u.searchParams.get("q") === "E2E Catan" && u.searchParams.get("players") === "3");
       await expect(field).toHaveValue("E2E Catan");
       await expect(field).toBeFocused();
-      await expect(page.getByRole("link", { name: "E2E Catan", exact: true })).toBeVisible();
+      await expect(page.locator('a[data-cover-name="E2E Catan"]')).toBeVisible();
     } finally {
       release();
       await page.unroute(match);

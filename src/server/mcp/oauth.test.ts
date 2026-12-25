@@ -104,7 +104,7 @@ test("un jeton OAuth autorisé découvre uniquement les outils permis, avec les 
   try {
     await client.connect(transport);
     const tools = (await client.listTools()).tools;
-    expect(tools.map(tool => tool.name)).toEqual(["library_list", "library_get", "game_get"]);
+    expect(tools.map(tool => tool.name)).toEqual(["library_list", "library_get", "game_get", "game_focus_get", "game_focus_list"]);
     expect(tools.every(tool => JSON.stringify(tool._meta?.securitySchemes) === JSON.stringify([{ type: "oauth2", scopes: ["library.read"] }]))).toBe(true);
     expect((await client.callTool({ name: "library_list", arguments: {} })).isError).not.toBe(true);
     introspect({ active: false });

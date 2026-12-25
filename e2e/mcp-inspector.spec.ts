@@ -56,10 +56,10 @@ test("MCP Inspector : permissions, lecture, écriture, rejeu et révocation", as
   try {
     const response = await inspector("tools/list");
     const tools = response.result?.tools ?? response.tools;
-    expect(tools.map((tool: { name: string }) => tool.name).sort()).toEqual(["game_get", "library_get", "library_list", "library_set_rating"]);
+    expect(tools.map((tool: { name: string }) => tool.name).sort()).toEqual(["game_focus_get", "game_focus_list", "game_get", "library_get", "library_list", "library_set_rating"]);
     const readOnlyResponse = await inspector("tools/list", [], readToken);
     const readOnlyTools = readOnlyResponse.result?.tools ?? readOnlyResponse.tools;
-    expect(readOnlyTools.map((tool: { name: string }) => tool.name).sort()).toEqual(["game_get", "library_get", "library_list"]);
+    expect(readOnlyTools.map((tool: { name: string }) => tool.name).sort()).toEqual(["game_focus_get", "game_focus_list", "game_get", "library_get", "library_list"]);
     const initial = await call("library_get", { gameId: game.id });
     expect(initial.rating).toBeNull();
     const input = { gameId: game.id, rating: 7, version: initial.version, requestId: randomUUID() };

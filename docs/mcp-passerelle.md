@@ -27,6 +27,8 @@ La commande de création affiche le secret une seule fois. La base conserve son 
 | `library_get` | `library.read` | Jeu, note et version de la note. |
 | `library_set_rating` | `library.read` + `library.rating.write` | Modification en demi-étoiles avec version et UUID de requête. |
 | `game_get` | `library.read` | Fiche complète et version. |
+| `game_focus_get`, `game_focus_list` | `library.read` | Intentions personnelles à court terme et leur version. |
+| `game_focus_set` | `library.read` + `library.games.write` | Activer ou retirer une intention, version et UUID requis. |
 | `game_create`, `game_update` | `library.read` + `library.games.write` | Ajout manuel et correction de fiche. |
 | `game_import_bgg` | `library.read` + `library.games.write` | Import lié à BGG, sans doublon, avec rattachement explicite facultatif. |
 | `game_link_extension` | `library.read` + `library.games.write` | Rattachement versionné d'une extension existante à une boîte de base. |
@@ -61,6 +63,10 @@ Même ID BGG, y compris dans les archives, ou nom BGG déjà présent dans la lu
 Lire les deux fiches via `game_get` puis appeler `game_link_extension` avec `requestId`, `parentId`, `parentVersion`, `extensionId` et `version` (version de l'extension). Le parent doit être choisi explicitement, en vérifiant le jeu et l'édition concernés. Le service vérifie que les deux fiches sont actives, distinctes, que le parent n'est pas lui-même une extension et que l'extension n'a pas d'enfants. Il refuse de déplacer une extension déjà rattachée à un autre parent ; une correction de ce type reste dans l'interface propriétaire. Un rattachement déjà présent est sans changement. Les droits, les versions, l'UUID et la trace d'audit sont vérifiés dans la même transaction sérialisable. Les métadonnées, notes, parties et fiches de règles sont conservées.
 
 Après déploiement, actualiser la liste des outils dans ChatGPT pour découvrir le nouvel outil et le paramètre facultatif de l'import. Les autorisations actuelles suffisent ; aucun changement de scope ni reconnexion n'est nécessaire.
+
+### À explorer bientôt
+
+Lire `game_focus_get` avec l'identifiant du jeu, ou `game_focus_list` (pagination `after` / `limit`) pour retrouver les intentions actives. Puis appeler `game_focus_set` avec `gameId`, `intent: "play"` ou `"learn"`, `active: true` ou `false`, la version lue du couple d'intentions et un `requestId` stable. Les deux intentions sont indépendantes : retirer l'une conserve l'autre. Les jeux hors collection ne sont pas modifiables depuis cet outil. Les droits existants sont conservés sans ajout de scope. La table de sélection est liée au propriétaire et n'est pas exposée aux invités ; les notes, historiques, prêts et envies restent inchangés.
 
 ## Vérification et revue
 

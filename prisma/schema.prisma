@@ -76,6 +76,7 @@ model User {
   wishes Wish[]
   nights    Night[]
   gameNotes PersonalGameNote[]
+  gameFocus GameFocus[]
   mcpGrants McpGrant[]
 }
 
@@ -187,6 +188,7 @@ model Game {
   updatedAt DateTime @updatedAt
 
   personalNote PersonalGameNote?
+  focusPlans   GameFocus[]
   nightGames   NightGame[]
   rulesGuide   RulesGuide?
   plays        Play[] @relation("PlayedGame")
@@ -394,6 +396,20 @@ model GameType {
 
 /// Données personnelles du propriétaire sur un Game (note, commentaire, corrections manuelles).
 /// Séparé de `Game` pour pouvoir réimporter sans écraser les notes perso.
+// Intentions personnelles à court terme : ne modifie ni la boîte ni sa note.
+model GameFocus {
+  ownerId String
+  gameId  String
+  play    Boolean @default(false)
+  learn   Boolean @default(false)
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  game  Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@id([ownerId, gameId])
+  @@index([gameId])
+}
+
 model PersonalGameNote {
   id     String @id @default(cuid())
   userId String

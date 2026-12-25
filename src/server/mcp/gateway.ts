@@ -88,28 +88,46 @@ export function createGateway(grant: Grant, oauth = false) {
     });
   }
 
-  const write = <T extends z.ZodObject>(name: string, description: string, required: string[], schema: T, run: (tx: Client, input: z.output<T>) => Promise<unknown>) => {
+  const write = <T extends z.ZodObject, P = undefined>(name: string, description: string, required: string[], schema: T, run: (tx: Client, input: z.output<T>, prepared: P) => Promise<unknown>, prepare?: (input: z.output<T>) => Promise<P>) => {
     if (!required.every(allowed)) return;
     server.registerTool(name, {
       description, inputSchema: schema as z.ZodObject,
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: Boolean(prepare) },
       _meta: meta(required),
     }, async (raw) => {
       try {
         const input = schema.parse(raw);
         const requestId = z.object({ requestId: z.uuid() }).parse(input).requestId;
-        const result = await db.$transaction(async (tx) => {
+        const fingerprint = digest(JSON.stringify(input));
+        const authorize = async (tx: Client) => {
           const current = await tx.mcpGrant.findFirst({ where: { id: grant.id, ...activeGrant(grant.tokenHash) } });
           if (!current || !required.every(scope => current.scopes.includes(scope)) || await tx.user.count() !== 1) {
             throw new Error("Accès révoqué.");
           }
-          const fingerprint = digest(JSON.stringify(input));
+        };
+        const findPrior = async (tx: Client) => {
           const prior = await tx.mcpChange.findUnique({ where: { grantId_requestId: { grantId: grant.id, requestId } } });
-          if (prior) {
-            if (prior.tool !== name || prior.fingerprint !== fingerprint) throw new Error("UUID déjà utilisé.");
-            return prior.result;
-          }
-          const result = JSON.parse(JSON.stringify(await run(tx, input))) as Prisma.InputJsonValue;
+          if (prior && (prior.tool !== name || prior.fingerprint !== fingerprint)) throw new Error("UUID déjà utilisé.");
+          return prior;
+        };
+        let prepared: P | undefined;
+        if (prepare) {
+          // BGG peut attendre plusieurs secondes : aucun appel réseau dans
+          // la transaction d'écriture. Un rejeu ne dépend pas de BGG.
+          const prior = await db.$transaction(async tx => {
+            await authorize(tx);
+            return findPrior(tx);
+          }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+          if (prior) return reply(prior.result);
+          prepared = await prepare(input);
+        }
+        const result = await db.$transaction(async (tx) => {
+          // Les droits et le rejeu sont revérifiés après la préparation :
+          // une révocation ou une écriture concurrente peut être survenue.
+          await authorize(tx);
+          const prior = await findPrior(tx);
+          if (prior) return prior.result;
+          const result = JSON.parse(JSON.stringify(await run(tx, input, prepared as P))) as Prisma.InputJsonValue;
           await tx.mcpChange.create({ data: { grantId: grant.id, requestId, tool: name, fingerprint, result } });
           return result;
         }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -117,7 +135,7 @@ export function createGateway(grant: Grant, oauth = false) {
       } catch (error) {
         const message = error instanceof Prisma.PrismaClientKnownRequestError
           ? "Conflit ou écriture impossible. Relire puis réessayer avec le même UUID si nécessaire."
-          : error instanceof Error && ["Accès révoqué.", "UUID déjà utilisé.", "Version périmée. Relire le jeu.", "Jeu introuvable.", "Version périmée.", "Enregistrement introuvable.", "Joueur inconnu.", "Joueur répété.", "Un jeu de ce nom existe déjà."].includes(error.message)
+          : error instanceof Error && ["Accès révoqué.", "UUID déjà utilisé.", "Version périmée. Relire le jeu.", "Jeu introuvable.", "Version périmée.", "Enregistrement introuvable.", "Joueur inconnu.", "Joueur répété.", "Un jeu de ce nom existe déjà.", "Ce jeu BGG existe déjà dans la ludothèque ou les archives.", "Lien ou identifiant BGG invalide.", "Jeu BGG introuvable.", "BGG indisponible. Réessayer plus tard.", "Ce titre ne correspond pas à un nom connu de BGG."].includes(error.message)
             ? error.message : "Écriture impossible.";
         return { ...reply({ error: message }), isError: true };
       }

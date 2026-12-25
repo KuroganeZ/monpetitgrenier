@@ -422,8 +422,8 @@ export async function listBggGames(): Promise<
 }
 
 /** Les tags de la ludothèque, pour les traduire depuis BGG (lib/bgg-tags.ts). */
-export async function listTagsForBgg(): Promise<ExistingTag[]> {
-  return db.gameType.findMany({ select: { id: true, name: true, category: true } });
+export async function listTagsForBgg(client: Prisma.TransactionClient = db): Promise<ExistingTag[]> {
+  return client.gameType.findMany({ select: { id: true, name: true, category: true } });
 }
 
 /**

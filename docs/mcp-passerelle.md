@@ -28,6 +28,7 @@ La commande de création affiche le secret une seule fois. La base conserve son 
 | `library_set_rating` | `library.read` + `library.rating.write` | Modification en demi-étoiles avec version et UUID de requête. |
 | `game_get` | `library.read` | Fiche complète et version. |
 | `game_create`, `game_update` | `library.read` + `library.games.write` | Ajout manuel et correction de fiche. |
+| `game_import_bgg` | `library.read` + `library.games.write` | Import lié à BGG, sans doublon et sans modifier les fiches existantes. |
 | `guide_get` | `guides.read` | Guide et version. |
 | `guide_save` | `guides.read` + `guides.write` | Import validé et remplacement versionné. |
 | `night_list`, `night_get` | `nights.read` | Soirées et propositions, sans code invité. |
@@ -45,6 +46,14 @@ La commande de création affiche le secret une seule fois. La base conserve son 
 | `wish_add` | `wishes.read` + `wishes.write` | Ajout, avec titre normalisé unique. |
 
 Les outils sont visibles uniquement avec les permissions correspondantes. Le client reçoit les schémas JSON d'entrée via `tools/list` et les réponses sous forme de JSON textuel. Une écriture relit l'autorisation, vérifie la version lors d'une modification, appelle le service métier existant et ajoute la trace avant validation de la transaction sérialisable. Une répétition avec le même UUID et le même contenu retourne le résultat initial. Un UUID réutilisé avec un autre contenu ou une version périmée provoque une erreur. La trace contient l'identifiant de l'autorisation, l'outil, l'UUID, une empreinte de la demande et les états avant/après lorsqu'ils existent. Pour consulter les traces, utiliser Prisma Studio en accès opérateur local.
+
+### Importer une fiche BGG
+
+Appeler `game_import_bgg` avec `source` (URL de fiche BGG ou ID sous forme de chaîne) et un UUID `requestId` stable. Les champs facultatifs `name` (titre officiel ou alternatif connu de BGG) et `description` permettent de choisir le titre VF et une description française. Sans description, celle de BGG est conservée ; il n'y a pas de traduction automatique.
+
+L'import réutilise le client BGG serveur (`BGG_TOKEN` déjà configuré), le préremplissage du formulaire, les suggestions de tags existants et le service métier de création. L'ID BGG, la note BGG, les joueurs idéaux et la vignette sont conservés. Les notes personnelles, les durées de mise en place et d'explication restent vides. Les extensions sont identifiées dans la réponse mais jamais liées automatiquement.
+
+Même ID BGG, y compris dans les archives, ou nom BGG déjà présent dans la ludothèque : refus sans modification. Une panne BGG ne crée pas de fiche incomplète. Le réseau est utilisé avant la transaction d'écriture ; les droits et le rejeu sont revérifiés dans celle-ci. Une requête réussie répétée avec le même UUID ne recontacte pas BGG. Aucun nouveau scope ni migration.
 
 ## Vérification et revue
 

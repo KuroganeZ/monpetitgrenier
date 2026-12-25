@@ -4,14 +4,17 @@ import type { Prisma } from "@prisma/client";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { gameFormSchema } from "@/lib/validation/game";
+import { bggDetailsToFormValues, gameFormSchema } from "@/lib/validation/game";
+import { getGameDetails, type BggGameDetails } from "@/lib/bgg";
+import { parseBggIdInput } from "@/lib/bgg-search-rank";
+import { suggestTagIds } from "@/lib/bgg-tags";
 import { rulesGuideImportSchema } from "@/lib/validation/rules-guide";
 import { nightFormSchema } from "@/lib/validation/night";
 import { finishedPlaySchema, normalizePlayForDb, normalizeScoreLine, playFormSchema } from "@/lib/validation/play";
 import { playerNameSchema } from "@/lib/validation/player";
 import { lendGameSchema, returnLoanSchema } from "@/lib/validation/loan";
 import { normalizePlayerName } from "@/lib/player-name";
-import { createGame, updateGame } from "@/server/games";
+import { createGame, listTagsForBgg, updateGame } from "@/server/games";
 import { saveRulesGuide, parseStoredGuide } from "@/server/rules-guide";
 import { createNight, setNightRecap } from "@/server/nights";
 import { createPlay } from "@/server/plays";
@@ -20,10 +23,18 @@ import { lendGame, returnLoan } from "@/server/loans";
 import { saveWish } from "@/server/lists";
 
 type Tx = Prisma.TransactionClient;
-type Write = <T extends z.ZodObject>(name: string, description: string, scopes: string[], schema: T, run: (tx: Tx, input: z.output<T>) => Promise<unknown>) => void;
+type Write = <T extends z.ZodObject, P = undefined>(name: string, description: string, scopes: string[], schema: T, run: (tx: Tx, input: z.output<T>, prepared: P) => Promise<unknown>, prepare?: (input: z.output<T>) => Promise<P>) => void;
 const id = z.string().min(1).max(100);
 const version = z.string().regex(/^[0-9a-f]{64}$/);
 const requestId = z.uuid();
+
+// Ne jamais requêter l'URL fournie : elle désigne uniquement un ID sur le
+// client BGG existant, qui appelle son endpoint fixe avec le token serveur.
+const bggReference = z.string().trim().min(1).max(2048).refine(ref => {
+  const parsed = parseBggIdInput(ref);
+  return parsed !== null && Number.isSafeInteger(parsed.id) &&
+    (parsed.kind === "number" || /^(?:https?:\/\/)?(?:www\.)?boardgamegeek\.com\/(?:boardgame|boardgameexpansion|boardgameaccessory|thing)\/\d+(?:[/?#]|$)/i.test(ref));
+}, "Lien ou identifiant BGG invalide.");
 const pagination = z.object({ after: id.optional(), limit: z.number().int().min(1).max(100).default(30) });
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const stamp = <T>(value: T) => ({ value, version: hash(value) });
@@ -64,6 +75,49 @@ export function registerDomainTools(server: McpServer, ownerId: string, allowed:
     if (await tx.game.findFirst({ where: { name: { equals: input.game.name, mode: "insensitive" }, partedAt: null }, select: { id: true } })) throw new Error("Un jeu de ce nom existe déjà.");
     const created = await createGame(input.game, ownerId, undefined, tx);
     return { after: await game(tx, created.id) };
+  });
+  write("game_import_bgg", "Ajouter un jeu depuis une URL BoardGameGeek ou un ID BGG (texte). Conserve le lien BGG, la note, les joueurs idéaux et la vignette ; utilise les tags existants. Un titre alternatif BGG et une description française facultatifs sont possibles. Refuse les doublons, ne réactive pas les jeux archivés et ne lie pas automatiquement les extensions.", ["library.read", "library.games.write"], z.object({
+    requestId,
+    source: bggReference,
+    name: z.string().trim().min(1).max(120).optional(),
+    description: z.string().trim().min(1).max(10000).optional(),
+  }).strict(), async (tx, input, details: BggGameDetails) => {
+    if (await tx.game.findUnique({ where: { bggId: details.bggId }, select: { id: true } })) {
+      throw new Error("Ce jeu BGG existe déjà dans la ludothèque ou les archives.");
+    }
+    const form = bggDetailsToFormValues(details, { name: input.name });
+    // Les titres BGG alternatifs (notamment VF) évitent de doubler une
+    // fiche manuelle existante. Ne pas modifier une fiche pour la rattacher.
+    const names = [form.name, details.name, ...details.alternateNames];
+    if (await tx.game.findFirst({ where: { OR: names.map(name => ({ name: { equals: name, mode: "insensitive" as const } })), partedAt: null }, select: { id: true } })) {
+      throw new Error("Un jeu de ce nom existe déjà.");
+    }
+    const values = gameFormSchema.parse({
+      ...form,
+      description: input.description ?? form.description,
+      typeIds: suggestTagIds(details, await listTagsForBgg(tx)),
+    });
+    const created = await createGame(values, ownerId, {
+      bggId: details.bggId,
+      bggRating: details.bggRating,
+      bestPlayers: details.bestPlayers,
+      thumbnailUrl: details.thumbnailUrl,
+    }, tx);
+    return { after: await game(tx, created.id), isExpansion: details.isExpansion };
+  }, async input => {
+    const requested = parseBggIdInput(input.source);
+    if (!requested) throw new Error("Lien ou identifiant BGG invalide.");
+    let details: BggGameDetails | null;
+    try {
+      details = await getGameDetails(requested.id);
+    } catch {
+      throw new Error("BGG indisponible. Réessayer plus tard.");
+    }
+    if (!details || details.bggId !== requested.id || !details.name.trim()) throw new Error("Jeu BGG introuvable.");
+    if (input.name && ![details.name, ...details.alternateNames].includes(input.name)) {
+      throw new Error("Ce titre ne correspond pas à un nom connu de BGG.");
+    }
+    return details;
   });
   write("game_update", "Corriger une fiche complète avec sa version.", ["library.read", "library.games.write"], z.object({ requestId, gameId: id, version, game: gameFormSchema }), async (tx, input) => {
     const before = await game(tx, input.gameId);

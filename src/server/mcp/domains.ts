@@ -14,7 +14,7 @@ import { finishedPlaySchema, normalizePlayForDb, normalizeScoreLine, playFormSch
 import { playerNameSchema } from "@/lib/validation/player";
 import { lendGameSchema, returnLoanSchema } from "@/lib/validation/loan";
 import { normalizePlayerName } from "@/lib/player-name";
-import { createGame, listTagsForBgg, updateGame } from "@/server/games";
+import { createGame, linkExtensionToGame, listTagsForBgg, updateGame } from "@/server/games";
 import { saveRulesGuide, parseStoredGuide } from "@/server/rules-guide";
 import { createNight, setNightRecap } from "@/server/nights";
 import { createPlay } from "@/server/plays";
@@ -76,12 +76,29 @@ export function registerDomainTools(server: McpServer, ownerId: string, allowed:
     const created = await createGame(input.game, ownerId, undefined, tx);
     return { after: await game(tx, created.id) };
   });
-  write("game_import_bgg", "Ajouter un jeu depuis une URL BoardGameGeek ou un ID BGG (texte). Conserve le lien BGG, la note, les joueurs idéaux et la vignette ; utilise les tags existants. Un titre alternatif BGG et une description française facultatifs sont possibles. Refuse les doublons, ne réactive pas les jeux archivés et ne lie pas automatiquement les extensions.", ["library.read", "library.games.write"], z.object({
+  const linkExtension = async (tx: Tx, parentId: string, extensionId: string) => {
+    const result = await linkExtensionToGame(parentId, extensionId, tx, { refuseReparent: true });
+    if (!result.ok) throw new Error(result.reason);
+  };
+  write("game_link_extension", "Rattacher une extension déjà présente au jeu de base choisi explicitement. Lire les deux fiches via game_get et fournir leurs versions. Refuse les jeux archivés, les cycles, les extensions d'extensions et tout changement d'un parent déjà attribué.", ["library.read", "library.games.write"], z.object({
+    requestId, parentId: id, parentVersion: version, extensionId: id, version,
+  }).strict(), async (tx, input) => {
+    const parent = await game(tx, input.parentId);
+    const before = await game(tx, input.extensionId);
+    checkVersion(parent, input.parentVersion);
+    checkVersion(before, input.version);
+    await linkExtension(tx, parent.id, before.id);
+    return { before, after: await game(tx, before.id), parent: { id: parent.id, name: parent.name } };
+  });
+  write("game_import_bgg", "Ajouter un jeu depuis une URL BoardGameGeek ou un ID BGG (texte). Conserve le lien BGG, la note, les joueurs idéaux et la vignette ; utilise les tags existants. Un titre alternatif BGG et une description française facultatifs sont possibles. Pour une extension BGG, fournir facultativement parent (gameId et version lue via game_get) si le jeu de base est explicitement choisi. Refuse les doublons et les jeux archivés ; aucun rattachement automatique.", ["library.read", "library.games.write"], z.object({
     requestId,
     source: bggReference,
     name: z.string().trim().min(1).max(120).optional(),
     description: z.string().trim().min(1).max(10000).optional(),
+    parent: z.object({ gameId: id, version }).strict().optional(),
   }).strict(), async (tx, input, details: BggGameDetails) => {
+    const parent = input.parent ? await game(tx, input.parent.gameId) : null;
+    if (input.parent && parent) checkVersion(parent, input.parent.version);
     if (await tx.game.findUnique({ where: { bggId: details.bggId }, select: { id: true } })) {
       throw new Error("Ce jeu BGG existe déjà dans la ludothèque ou les archives.");
     }
@@ -103,6 +120,7 @@ export function registerDomainTools(server: McpServer, ownerId: string, allowed:
       bestPlayers: details.bestPlayers,
       thumbnailUrl: details.thumbnailUrl,
     }, tx);
+    if (parent) await linkExtension(tx, parent.id, created.id);
     return { after: await game(tx, created.id), isExpansion: details.isExpansion };
   }, async input => {
     const requested = parseBggIdInput(input.source);
@@ -114,6 +132,9 @@ export function registerDomainTools(server: McpServer, ownerId: string, allowed:
       throw new Error("BGG indisponible. Réessayer plus tard.");
     }
     if (!details || details.bggId !== requested.id || !details.name.trim()) throw new Error("Jeu BGG introuvable.");
+    if (input.parent && !details.isExpansion) {
+      throw new Error("BGG ne référence pas cette fiche comme une extension.");
+    }
     if (input.name && ![details.name, ...details.alternateNames].includes(input.name)) {
       throw new Error("Ce titre ne correspond pas à un nom connu de BGG.");
     }

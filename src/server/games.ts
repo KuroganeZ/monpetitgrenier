@@ -568,43 +568,54 @@ export async function createGameFromBgg(
 export async function linkExtensionToGame(
   parentId: string,
   extensionId: string,
+  client?: Prisma.TransactionClient,
+  options: { refuseReparent?: boolean } = {},
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
   if (parentId === extensionId) {
     return { ok: false, reason: "Un jeu ne peut pas être sa propre extension." };
   }
 
-  const [parent, extension] = await Promise.all([
-    db.game.findUnique({
-      where: { id: parentId },
-      select: { id: true, parentGameId: true },
-    }),
-    db.game.findUnique({
-      where: { id: extensionId },
-      select: { id: true, _count: { select: { extensions: true } } },
-    }),
-  ]);
+  const run = async (tx: Prisma.TransactionClient): Promise<{ ok: true } | { ok: false; reason: string }> => {
+    const [parent, extension] = await Promise.all([
+      tx.game.findUnique({
+        where: { id: parentId },
+        select: { id: true, parentGameId: true, partedAt: true },
+      }),
+      tx.game.findUnique({
+        where: { id: extensionId },
+        select: { id: true, parentGameId: true, partedAt: true, _count: { select: { extensions: true } } },
+      }),
+    ]);
+    if (!parent) return { ok: false, reason: "Jeu de base introuvable." };
+    if (!extension) return { ok: false, reason: "Extension introuvable." };
+    if (parent.partedAt || extension.partedAt) {
+      return { ok: false, reason: "Un jeu archivé ne peut pas être rattaché." };
+    }
 
-  if (!parent) return { ok: false, reason: "Jeu de base introuvable." };
-  if (!extension) return { ok: false, reason: "Extension introuvable." };
-
-  if (parent.parentGameId !== null) {
-    return {
-      ok: false,
-      reason: "Le jeu de base est déjà une extension d'un autre jeu.",
-    };
-  }
-  if (extension._count.extensions > 0) {
-    return {
-      ok: false,
-      reason: "Ce jeu a déjà des extensions liées — il ne peut pas devenir lui-même une extension.",
-    };
-  }
-
-  await db.game.update({
-    where: { id: extensionId },
-    data: { parentGameId: parentId },
-  });
-  return { ok: true };
+    if (parent.parentGameId !== null) {
+      return {
+        ok: false,
+        reason: "Le jeu de base est déjà une extension d'un autre jeu.",
+      };
+    }
+    if (extension._count.extensions > 0) {
+      return {
+        ok: false,
+        reason: "Ce jeu a déjà des extensions liées — il ne peut pas devenir lui-même une extension.",
+      };
+    }
+    if (options.refuseReparent && extension.parentGameId && extension.parentGameId !== parentId) {
+      return { ok: false, reason: "Extension déjà rattachée à un autre jeu." };
+    }
+    if (extension.parentGameId !== parentId) {
+      await tx.game.update({
+        where: { id: extensionId },
+        data: { parentGameId: parentId },
+      });
+    }
+    return { ok: true };
+  };
+  return client ? run(client) : db.$transaction(run, { isolationLevel: "Serializable" });
 }
 
 /** Délie une extension de son jeu de base (parentGameId = null). */

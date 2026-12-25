@@ -76,6 +76,7 @@ model User {
   wishes Wish[]
   nights    Night[]
   gameNotes PersonalGameNote[]
+  gameFocus GameFocus[]
   mcpGrants McpGrant[]
 }
 
@@ -124,7 +125,7 @@ model Game {
   durationMax Int? // minutes
   complexity  Float? // échelle BGG 1.0..5.0
   // Note moyenne des joueurs sur BGG (sur 10, ex. 7.84). Distincte de la
-  // note perso (PersonalGameNote.rating, en demi-étoiles). Rafraîchie depuis
+  // note perso (PersonalGameNote.rating, sur 10). Rafraîchie depuis
   // Paramètres → « Mettre à jour depuis BGG ». Null = jeu manuel ou pas
   // encore assez noté sur BGG.
   bggRating   Float?
@@ -187,6 +188,7 @@ model Game {
   updatedAt DateTime @updatedAt
 
   personalNote PersonalGameNote?
+  focusPlans   GameFocus[]
   nightGames   NightGame[]
   rulesGuide   RulesGuide?
   plays        Play[] @relation("PlayedGame")
@@ -392,6 +394,20 @@ model GameType {
   @@unique([name, category])
 }
 
+// Intentions personnelles à court terme : ne modifie ni la boîte ni sa note.
+model GameFocus {
+  ownerId String
+  gameId  String
+  play    Boolean @default(false)
+  learn   Boolean @default(false)
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  game  Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@id([ownerId, gameId])
+  @@index([gameId])
+}
+
 /// Données personnelles du propriétaire sur un Game (note, commentaire, corrections manuelles).
 /// Séparé de `Game` pour pouvoir réimporter sans écraser les notes perso.
 model PersonalGameNote {
@@ -400,7 +416,7 @@ model PersonalGameNote {
   gameId String @unique
 
   owned        Boolean       @default(true)
-  // Demi-étoiles : 1..10 (9 = 4,5 étoiles). CHECK "PersonalGameNote_rating_range"
+  // Note personnelle : 1..10, stockée telle quelle. CHECK "PersonalGameNote_rating_range"
   // (SQL, migration 20261103210000). Cf. src/lib/rating.ts.
   rating       Int?
   comment      String?

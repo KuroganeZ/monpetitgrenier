@@ -152,7 +152,7 @@ const GAMES_DATA = [
   },
 ];
 
-// Notes en demi-étoiles (1..10) : 9 = 4,5 étoiles. Cf. src/lib/rating.ts.
+// Notes personnelles sur 10 (1..10), stockées telles quelles. Cf. src/lib/rating.ts.
 const PERSONAL_NOTES = [
   {
     gameName: "Codenames",

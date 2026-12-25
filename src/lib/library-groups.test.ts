@@ -81,7 +81,7 @@ describe("groupLibraryGames", () => {
     ]);
   });
 
-  it("note : étoiles décroissantes, non notés à la fin", () => {
+  it("note : notes décroissantes, non notés à la fin", () => {
     const note = (rating: number) =>
       ({ rating }) as GameWithNote["personalNote"];
     const out = groupLibraryGames(
@@ -89,7 +89,7 @@ describe("groupLibraryGames", () => {
         game("a", { personalNote: note(10) }),
         game("b", { personalNote: note(10) }),
         game("c"),
-        // 3,5 étoiles : rejoint le palier « 3 ».
+        // 7/10 : garde le palier « De bons moments ».
         game("d", { personalNote: note(7) }),
       ],
       "note",

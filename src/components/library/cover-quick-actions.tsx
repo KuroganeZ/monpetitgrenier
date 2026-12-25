@@ -2,7 +2,7 @@
 // clic droit à la souris) ouvre un panneau avec les gestes qu'on fait
 // vraiment avec un jeu, sans passer par sa fiche.
 //
-//   - Ma note            → cinq étoiles, enregistrées d'un toucher
+//   - Ma note            → note sur 10, enregistrée d'un toucher
 //   - J'y ai joué        → la feuille de score de ce jeu
 //   - Proposer pour …    → l'ajoute à la prochaine soirée
 //   - Voir la fiche
@@ -98,7 +98,7 @@ export function CoverQuickActions({
     // Un nouveau geste commence : le « click » d'après l'appui long, s'il
     // devait venir, est passé. Sans ça, après un clic droit (ou un appui
     // long que le téléphone ne termine pas par un click), le premier
-    // toucher dans le panneau — une étoile — était avalé. Les touchers
+    // toucher dans le panneau — une note — était avalé. Les touchers
     // dans le panneau arrivent ici aussi : React fait remonter les
     // événements du portail jusqu'à ce composant.
     swallowClick.current = false;

@@ -17,7 +17,7 @@ test("MCP : lecture, modification, vérification, rejeu, conflit, révocation", 
   const transport = new StreamableHTTPClientTransport(new URL("http://localhost:3100/api/mcp"), { requestInit: { headers: { Authorization: `Bearer ${token}` } } });
   try {
     await client.connect(transport);
-    expect((await client.listTools()).tools.map(tool => tool.name)).toEqual(["library_list", "library_get", "library_set_rating", "game_get"]);
+    expect((await client.listTools()).tools.map(tool => tool.name)).toEqual(["library_list", "library_get", "library_set_rating", "game_get", "game_focus_get", "game_focus_list"]);
     const read = async () => {
       const response = await client.callTool({ name: "library_get", arguments: { gameId: game.id } });
       expect(response.isError).not.toBe(true);

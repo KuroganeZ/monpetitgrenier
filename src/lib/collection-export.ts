@@ -116,6 +116,8 @@ const CSV_COLUMNS: { header: string; value: (g: ExportGame) => CsvCell }[] = [
     header: "Parti le",
     value: (g) => (g.partedAt ? isoDay(g.partedAt) : null),
   },
+  // Ajout en dernière colonne pour préserver la position des anciens champs.
+  { header: "Ma note (sur 10)", value: (g) => g.rating },
 ];
 
 /**
@@ -162,8 +164,9 @@ export function toJson(games: ExportGame[], exportedAt: Date): string {
         durationMinutes: { min: g.durationMin, max: g.durationMax },
         complexity: g.complexity,
         minAge: g.minAge,
-        // En étoiles (4.5), pas en demi-étoiles stockées (9).
+        // Compatibilité des anciens exports /5 : cette clé ne change pas.
         rating: g.rating == null ? null : ratingToStars(g.rating),
+        ratingOutOf10: g.rating,
         comment: g.comment,
         bggRating: g.bggRating,
         tags: g.tags,

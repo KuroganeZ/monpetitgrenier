@@ -39,7 +39,7 @@
 
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowDownWideNarrow,
@@ -73,6 +73,14 @@ import {
 } from "@/lib/default-game-types";
 import { cn } from "@/lib/utils";
 import {
+  createLibrarySearch,
+  editLibrarySearch,
+  reconcileLibrarySearch,
+  restoreLibrarySearch,
+  submitLibrarySearch,
+  librarySearchTarget,
+} from "@/lib/library-search";
+import {
   applyLibraryFilters,
   DEFAULT_LIBRARY_SORT,
   type FilterFacet,
@@ -83,7 +91,7 @@ import {
 const PLAYER_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20];
 const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
 const COMPLEXITY_OPTIONS = [1.5, 2, 2.5, 3, 3.5, 4, 5];
-const RATING_OPTIONS = [5, 4, 3, 2, 1];
+const RATING_OPTIONS = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 
 const VIEW_LABELS = {
   grid: "Grille",
@@ -187,18 +195,29 @@ export function LibraryFilters({
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  // Champ texte avec état local pour debounce.
-  const [q, setQ] = useState(initial.q);
-  // Resync si on revient en arrière (back) ou si les params changent
-  // autrement. Pattern "deriving state from props" recommandé par React
-  // (https://react.dev/learn/you-might-not-need-an-effect#adjusting-some-state-when-a-prop-changes)
-  // — plus performant qu'un useEffect qui déclencherait un render cascade.
-  const [lastInitialQ, setLastInitialQ] = useState(initial.q);
-  if (initial.q !== lastInitialQ) {
-    setLastInitialQ(initial.q);
-    setQ(initial.q);
+  // Le serveur peut livrer une recherche intermédiaire après une nouvelle
+  // frappe. Un retour de notre propre navigation confirme les résultats,
+  // mais ne remplace jamais le brouillon de l'utilisateur.
+  const [search, setSearch] = useState(() => createLibrarySearch(initial.q));
+  const currentSearch = reconcileLibrarySearch(search, initial.q);
+  if (currentSearch !== search) setSearch(currentSearch);
+  const q = currentSearch.draft;
+  const searchTarget = librarySearchTarget(currentSearch);
+
+  function setQ(value: string) {
+    setSearch((state) => editLibrarySearch(state, value));
   }
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Back/forward reste une navigation explicite, même si sa query est
+  // identique à une requête qui était encore en vol.
+  useEffect(() => {
+    function restoreHistory() {
+      const query = new URLSearchParams(window.location.search).get("q") ?? "";
+      setSearch((state) => restoreLibrarySearch(state, query));
+    }
+    window.addEventListener("popstate", restoreHistory);
+    return () => window.removeEventListener("popstate", restoreHistory);
+  }, []);
   const [panelOpen, setPanelOpen] = useState(false);
   // Section vers laquelle défiler à l'ouverture (pastille touchée).
   const [focusSection, setFocusSection] = useState<PanelSection | null>(null);
@@ -268,7 +287,7 @@ export function LibraryFilters({
    * Pousse de nouveaux query params dans l'URL. Les clés non incluses dans
    * `next` sont préservées. Les valeurs nulles/vides effacent la clé.
    */
-  function pushParams(
+  const pushParams = useCallback((
     next: Partial<{
       q: string;
       players: number | null;
@@ -282,7 +301,7 @@ export function LibraryFilters({
       view: "grid" | "table";
       sort: LibrarySort;
     }>,
-  ) {
+  ) => {
     const sp = new URLSearchParams(searchParams.toString());
     const apply = (
       key: string,
@@ -303,12 +322,18 @@ export function LibraryFilters({
         sp.set(key, String(value));
       }
     };
-    if ("q" in next) apply("q", next.q ?? "");
+    // Le brouillon de recherche est également emporté si l’utilisateur
+    // change de filtre ou de vue avant la fin du debounce.
+    const query = next.q ?? q;
+    apply("q", query);
     if ("players" in next) apply("players", next.players);
     if ("maxDuration" in next) apply("maxDuration", next.maxDuration);
     if ("maxComplexity" in next) apply("maxComplexity", next.maxComplexity);
     if ("minComplexity" in next) apply("minComplexity", next.minComplexity);
-    if ("minRating" in next) apply("minRating", next.minRating);
+    if ("minRating" in next) {
+      sp.delete("minRating"); // ancien lien sur 5
+      apply("minScore", next.minRating);
+    }
     if ("tags" in next) apply("tags", next.tags);
     if ("incomplet" in next) apply("incomplet", next.incomplet);
     // « connus » ne précise que la durée max et la complexité max : sans
@@ -324,21 +349,18 @@ export function LibraryFilters({
     // grille = défaut → on omet le param ; le tableau est explicite.
     if ("view" in next) apply("view", next.view === "grid" ? null : next.view);
     const qs = sp.toString();
+    setSearch((state) => submitLibrarySearch(state, query));
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  }
+  }, [pathname, q, router, searchParams]);
 
-  // Debounce la recherche : on attend 300ms après la dernière frappe.
+  // Le délai suit la dernière frappe et les params courants. Comparer à
+  // la dernière recherche demandée (et non seulement au serveur) permet
+  // aussi d'annuler une requête en vol en revenant au texte d'origine.
   useEffect(() => {
-    if (q === initial.q) return; // pas de changement
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      pushParams({ q });
-    }, 300);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q]);
+    if (q === searchTarget) return;
+    const timeout = setTimeout(() => pushParams({ q }), 300);
+    return () => clearTimeout(timeout);
+  }, [q, searchTarget, pushParams]);
 
   function toggleTag(id: string) {
     setDraft((d) => ({
@@ -405,7 +427,7 @@ export function LibraryFilters({
   if (initial.minRating != null) {
     chips.push({
       key: "minRating",
-      label: `${"★".repeat(initial.minRating)} et +`,
+      label: `${initial.minRating}/10 et +`,
       section: "rating",
       onRemove: () => pushParams({ minRating: null }),
     });
@@ -444,7 +466,7 @@ export function LibraryFilters({
   }
 
   function resetAll() {
-    setQ("");
+    setSearch((state) => submitLibrarySearch(editLibrarySearch(state, ""), ""));
     // On préserve la vue : c'est un choix d'affichage, pas un filtre. Le
     // statut et le tri, eux, figurent dans les pastilles : les effacer
     // avec le reste est ce qu'on attend.
@@ -670,8 +692,8 @@ export function LibraryFilters({
               defaultOpen={startsOpen("rating", panelStart.minRating != null)}
               value={draft.minRating}
               options={RATING_OPTIONS}
-              format={(n) => `${"★".repeat(n)} et +`}
-              describe={(n) => `${n} étoile${n > 1 ? "s" : ""} et plus`}
+              format={(n) => `${n}/10 et +`}
+              describe={(n) => `${n} sur 10 et plus`}
               onChange={(v) => editDraft({ minRating: v })}
             />
 

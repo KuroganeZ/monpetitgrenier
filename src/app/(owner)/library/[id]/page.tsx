@@ -1,6 +1,9 @@
 // Fiche détaillée d'un jeu de la collection.
 
 import { notFound, redirect } from "next/navigation";
+import { auth } from "@/auth";
+import { getGameFocus } from "@/server/game-focus";
+import { GameFocusControls } from "@/components/library/game-focus-controls";
 import { GameDetailView } from "@/components/game/game-detail-view";
 import { getRulesGuide } from "@/server/rules-guide";
 import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
@@ -77,6 +80,9 @@ export default async function LibraryGameDetailPage({
   params,
   searchParams,
 }: Props) {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/login");
+  const ownerId = session.user.id;
   const { id } = await params;
   const sp = await searchParams;
   // Reconstruire uniquement les paramètres de collection reconnus.
@@ -109,6 +115,7 @@ export default async function LibraryGameDetailPage({
     linkableGames,
     friendNames,
     rulesGuide,
+    focus,
   ] =
     await Promise.all([
       getGamePlayStats(id),
@@ -128,6 +135,7 @@ export default async function LibraryGameDetailPage({
       // Le guide sert à l'onglet « Règles » ET à l'encart « Prêt à jouer »
       // (sa fiche « mise en place ») : lu à chaque visite.
       getRulesGuide(id),
+      game.partedAt ? Promise.resolve(null) : getGameFocus(ownerId, id),
     ]);
   const activeLoan = game.loans[0];
 
@@ -165,6 +173,7 @@ export default async function LibraryGameDetailPage({
         backLabel="Retour à la ludothèque"
         deleteAction={deleteGameAction}
         redirectAfterDelete="/"
+        focusControl={focus ? <GameFocusControls gameId={game.id} gameName={game.name} focus={focus} /> : null}
         linkableGames={linkableGames}
         linkExtensionAction={linkExtensionAction}
         unlinkExtensionAction={unlinkExtensionAction}

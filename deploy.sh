@@ -190,7 +190,12 @@ step "Version à déployer"
 git fetch --quiet origin main || die "impossible de joindre GitHub (git fetch)."
 target=$(git rev-parse origin/main)
 short=${target:0:7}
-info "main = $(git log -1 --format='%h %s' "$target")"
+# Numéro stable sur la première branche de l’historique de main.
+[ "$(git rev-parse --is-shallow-repository)" = false ] || die "historique git incomplet : git fetch --unshallow avant de déployer."
+revision=$(git rev-list --first-parent --count "$target") || die "impossible de compter les commits de main."
+case "$revision" in ''|*[!0-9]*|0) die "numéro de version invalide." ;; esac
+version="v0.$revision"
+info "main = $(git log -1 --format='%h %s' "$target") ($version)"
 wait_main_ci "$target"
 
 # --- 3) Version en service sur le NAS, et ce qui change --------------------
@@ -290,6 +295,7 @@ remote_values() {
   echo "REMOTE_DIR=$(quote_sh "$REMOTE_DIR")"
   echo "TARGET=$target"
   echo "SHORT=$short"
+  echo "VERSION=$version"
   echo "ARCHIVE_NAME=$ARCHIVE_NAME"
   echo "DOCKER=$(quote_sh "$DOCKER")"
   echo "CONTAINER=$CONTAINER"
@@ -340,7 +346,7 @@ mkdir -p rulebooks && chmod 777 rulebooks
 # configuration a changé (la sauvegarde, par exemple) est recréé.
 # Postgres, inchangé, n'est pas touché.
 echo "-> Reconstruction de l'image et redémarrage (quelques minutes)..."
-$DOCKER compose up -d --build
+MPG_BUILD_VERSION="$VERSION" MPG_BUILD_COMMIT="$GOT" $DOCKER compose up -d --build
 echo "-> Attente du feu vert de l'app (migrations comprises)..."
 i=0
 s=inconnu

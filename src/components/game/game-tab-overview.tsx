@@ -1,6 +1,6 @@
 // Contenu de l'onglet « Le jeu » : description et notes personnelles.
 //
-// `showPersonalNote` est faux côté invité : la note /5 et le commentaire
+// `showPersonalNote` est faux côté invité : la note /10 et le commentaire
 // du propriétaire sont des données privées. Côté propriétaire, la note
 // d'un jeu en collection se pose ici d'un toucher (GameRatingInput).
 

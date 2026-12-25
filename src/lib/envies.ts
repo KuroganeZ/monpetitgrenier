@@ -62,7 +62,7 @@ export const FIXED_ENVIES: Envie[] = [
     filters: { minComplexity: 3 },
   },
   { key: "leger", label: "Léger", emoji: "🪶", filters: { maxComplexity: 2 } },
-  { key: "preferes", label: "Nos préférés", emoji: "⭐", filters: { minRating: 4 } },
+  { key: "preferes", label: "Nos préférés", emoji: "⭐", filters: { minRating: 8 } },
 ];
 
 /** Combien de tags de la collection deviennent des envies. */

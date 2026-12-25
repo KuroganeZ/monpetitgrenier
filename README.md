@@ -122,6 +122,15 @@ passe (clé SSH, et l'utilisateur SSH est dans le groupe docker) :
    fichier ;
 4. reconstruit l'image et attend que l'app réponde (`/api/health`).
 
+La version visible dans **Plus** est figée dans le build : `v0.N`,
+où N est le nombre de commits first-parent du commit de `main` livré,
+accompagnée de son SHA court. Un nouvel état de main avance le compteur
+(l'historique de main ne doit pas être réécrit) ; un rebuild du même commit
+garde le même numéro. Les deux scripts utilisent un historique Git complet
+et transmettent les deux métadonnées via Docker Compose. Si la copie
+est superficielle, faire `git fetch --unshallow` avant le déploiement.
+Un build manuel sans métadonnées indique « Version non identifiée ».
+
 Depuis le PC Windows :
 
 ```powershell

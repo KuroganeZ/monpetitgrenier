@@ -115,7 +115,7 @@ test("OAuth réel : discovery, consentement, PKCE, portée, lecture/écriture et
       return client;
     }
     const reader = await connect(readToken.access_token);
-    expect((await reader.listTools()).tools.map(t => t.name)).toEqual(["library_list", "library_get", "game_get"]);
+    expect((await reader.listTools()).tools.map(t => t.name)).toEqual(["library_list", "library_get", "game_get", "game_focus_get", "game_focus_list"]);
 
     // Arrêt réel du fournisseur isolé, sans supprimer son stockage PostgreSQL.
     // Ne jamais prendre pour cible un conteneur de production.
@@ -144,7 +144,7 @@ test("OAuth réel : discovery, consentement, PKCE, portée, lecture/écriture et
     expect(afterRestart.status).toBe(200);
     const recoveredToken = await afterRestart.json() as { access_token: string; scope: string };
     const recoveredReader = await connect(recoveredToken.access_token);
-    expect((await recoveredReader.listTools()).tools.map(t => t.name)).toEqual(["library_list", "library_get", "game_get"]);
+    expect((await recoveredReader.listTools()).tools.map(t => t.name)).toEqual(["library_list", "library_get", "game_get", "game_focus_get", "game_focus_list"]);
     expect((await recoveredReader.callTool({ name: "library_list", arguments: {} })).isError).not.toBe(true);
 
     const forbiddenWrite = await recoveredReader.callTool({ name: "library_set_rating", arguments: { gameId: game.id, rating: 7, version: "0".repeat(64), requestId: randomUUID() } });

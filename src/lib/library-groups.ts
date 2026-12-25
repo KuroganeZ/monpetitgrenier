@@ -1,6 +1,6 @@
 // Découpe la ludothèque en sections selon le tri choisi : A, B, C… pour
 // le tri par nom, « Jamais sortis », « Plus d'un an »… pour les oubliés,
-// les étoiles pour la note, etc. Chaque section porte un intertitre.
+// les paliers sur 10 pour la note, etc. Chaque section porte un intertitre.
 //
 // Logique pure, testée. L'ordre DANS une section reste celui du tri
 // (sortLibraryGames) ; l'ordre DES sections est fixé ici (rang croissant),
@@ -18,7 +18,7 @@ export type LibraryGroup = {
   /** Intertitre affiché. */
   label: string;
   /**
-   * Tri « Mes préférés » : le palier (1 à 5 étoiles), que l'intertitre
+   * Tri « Mes préférés » : le palier historique (1 à 5), que l'intertitre
    * dessine en pastille colorée. Absent ailleurs et pour les non notés.
    */
   tier?: number;
@@ -28,8 +28,8 @@ export type LibraryGroup = {
 type Slot = { rank: number; label: string; tier?: number };
 
 /**
- * Les paliers de la tier list, du 5★ au 1★ : les étoiles restent la
- * donnée (PersonalGameNote.rating), le mot dit ce qu'elles veulent dire.
+ * Les paliers historiques de la tier list gardent leur sens ; les notes
+ * individuelles sont affichées sur 10.
  */
 export const RATING_TIERS: Record<number, string> = {
   5: "Mes coups de cœur",
@@ -90,7 +90,7 @@ function slotFor(
     case "note": {
       const r = game.personalNote?.rating ?? null;
       if (r == null) return { rank: 9, label: UNRATED_LABEL };
-      // Demi-étoiles : 4,5 rejoint le palier « 4 ».
+      // 8 et 9/10 appartiennent au même palier « valeurs sûres ».
       const tier = ratingTier(r);
       return { rank: 5 - tier, label: RATING_TIERS[tier], tier };
     }

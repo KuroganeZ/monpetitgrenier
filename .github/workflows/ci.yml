@@ -83,6 +83,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          # La version est le nombre de commits first-parent du build.
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -97,6 +100,11 @@ jobs:
       # relance `migrate deploy`, sans effet sur une base déjà à jour.
       - name: Apply migrations
         run: npx prisma migrate deploy
+
+      - name: Version du build
+        run: |
+          echo "MPG_BUILD_VERSION=v0.$(git rev-list --first-parent --count HEAD)" >> "$GITHUB_ENV"
+          echo "MPG_BUILD_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Build
         run: npm run build

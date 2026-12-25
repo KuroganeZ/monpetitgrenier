@@ -19,6 +19,7 @@ import { signOut } from "@/auth";
 import { Button } from "@/components/ui/button";
 import type { Metadata } from "next";
 import { pageTitle } from "@/lib/page-title";
+import { resolveBuildVersion } from "@/lib/build-version";
 
 export const metadata: Metadata = { title: pageTitle("Plus") };
 
@@ -47,6 +48,10 @@ const GROUPS = [
 ];
 
 export default function MorePage() {
+  const buildVersion = resolveBuildVersion(
+    process.env.MPG_APP_VERSION,
+    process.env.MPG_APP_COMMIT,
+  );
   async function logoutAction() {
     "use server";
     await signOut({ redirectTo: "/login" });
@@ -87,6 +92,11 @@ export default function MorePage() {
           Se déconnecter
         </Button>
       </form>
+      <p data-testid="build-version" className="text-center text-xs text-muted-foreground">
+        {buildVersion
+          ? <span title={buildVersion.commit}>Version {buildVersion.version} · {buildVersion.commit.slice(0, 7)}</span>
+          : "Version non identifiée"}
+      </p>
     </div>
   );
 }

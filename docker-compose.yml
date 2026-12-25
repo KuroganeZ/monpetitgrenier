@@ -131,6 +131,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        MPG_BUILD_VERSION: ${MPG_BUILD_VERSION:-}
+        MPG_BUILD_COMMIT: ${MPG_BUILD_COMMIT:-}
     image: monpetitgrenier:latest
     container_name: monpetitgrenier
     restart: unless-stopped

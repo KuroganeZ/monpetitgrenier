@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createHash } from "node:crypto";
+import { EventEmitter } from "node:events";
+import { Readable } from "node:stream";
+import type { RequestOptions } from "node:https";
+const proxyMocks = vi.hoisted(() => ({ request: vi.fn(), lookup: vi.fn() }));
+vi.mock("node:https", async importOriginal => ({ ...await importOriginal<typeof import("node:https")>(), request: proxyMocks.request }));
+vi.mock("node:dns", async importOriginal => ({ ...await importOriginal<typeof import("node:dns")>(), lookup: proxyMocks.lookup }));
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 const database = vi.hoisted(() => ({
@@ -38,6 +44,7 @@ beforeEach(() => {
   vi.stubEnv("MPG_MCP_OAUTH_SCOPES", "");
   vi.stubEnv("MPG_MCP_OAUTH_RESOURCE", resource);
   vi.stubEnv("MPG_MCP_OAUTH_INTROSPECTION_URL", introspection);
+  vi.stubEnv("MPG_MCP_OAUTH_INTROSPECTION_CONNECT_HOST", "");
   vi.stubEnv("MPG_MCP_OAUTH_INTROSPECTION_CLIENT_ID", "resource-test");
   vi.stubEnv("MPG_MCP_OAUTH_INTROSPECTION_CLIENT_SECRET", "test-secret");
   vi.stubGlobal("fetch", fakeProvider);
@@ -205,4 +212,55 @@ test("le même jeton fonctionne après reprise du fournisseur, puis est refusé 
   expect(revoked.status).toBe(401);
   expect(revoked.headers.get("WWW-Authenticate")).toContain('error="invalid_token"');
   expect(database.game.findMany).toHaveBeenCalledTimes(1);
+});
+
+test("le proxy est résolu par son nom à chaque appel sans changer identité TLS ni origine HTTPS", async () => {
+  vi.stubEnv("MPG_MCP_OAUTH_INTROSPECTION_CONNECT_HOST", "budgetduo-caddy");
+  let nextAddress = "172.20.0.5";
+  proxyMocks.lookup.mockImplementation((_host, _options, callback) => callback(null, nextAddress, 4));
+  const addresses: unknown[] = [];
+  proxyMocks.request.mockImplementation((target: URL, options: RequestOptions, receive) => {
+    expect(target.href).toBe(introspection);
+    expect(options.servername).toBe(new URL(issuer).hostname);
+    expect(options.rejectUnauthorized).toBe(true);
+    expect(options.agent).toBe(false);
+    expect(options.headers).toMatchObject({ Authorization: "Basic " + Buffer.from("resource-test:test-secret").toString("base64") });
+    expect(options.lookup).toBeTypeOf("function");
+    options.lookup!(target.hostname, { family: 4 }, (err, address) => {
+      expect(err).toBeNull();
+      addresses.push(address);
+    });
+    return Object.assign(new EventEmitter(), { end: (body: string) => {
+      expect(new URLSearchParams(body).get("token")).toBe(token);
+      const response = Object.assign(Readable.from([Buffer.from(JSON.stringify(claims()))]), { statusCode: 200 });
+      receive(response);
+    } });
+  });
+  expect((await authenticateOAuth(token))?.scopes).toEqual(["library.read"]);
+  nextAddress = "172.20.0.3";
+  expect((await authenticateOAuth(token))?.scopes).toEqual(["library.read"]);
+  expect(addresses).toEqual(["172.20.0.5", "172.20.0.3"]);
+  expect(proxyMocks.lookup.mock.calls.map(call => call[0])).toEqual(["budgetduo-caddy", "budgetduo-caddy"]);
+  expect(fakeProvider).not.toHaveBeenCalled();
+});
+
+test.each(["https://proxy.example", "proxy.example:443", "user@proxy", "proxy/name"])("rejette un nom de connexion proxy invalide %s", async host => {
+  vi.stubEnv("MPG_MCP_OAUTH_INTROSPECTION_CONNECT_HOST", host);
+  expect(oauthConfig()).toBeNull();
+  const response = await POST(libraryRequest());
+  expect(response.status).toBe(503);
+  expect(proxyMocks.request).not.toHaveBeenCalled();
+});
+
+test("panne du proxy interne : 503 et aucun repli sur la route publique", async () => {
+  vi.stubEnv("MPG_MCP_OAUTH_INTROSPECTION_CONNECT_HOST", "budgetduo-caddy");
+  proxyMocks.request.mockImplementation(() => {
+    const req = new EventEmitter();
+    return Object.assign(req, { end: () => req.emit("error", new Error("unavailable")) });
+  });
+  const result = await POST(libraryRequest());
+  expect(result.status).toBe(503);
+  expect(result.headers.has("WWW-Authenticate")).toBe(false);
+  expect(fakeProvider).not.toHaveBeenCalled();
+  expect(database.game.findMany).not.toHaveBeenCalled();
 });

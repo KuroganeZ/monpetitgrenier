@@ -71,9 +71,9 @@ test("sélection multiple : deux jeux marqués déjà joués d'un coup", async (
     .getByRole("toolbar")
     .getByRole("button", { name: "Noter" })
     .click();
-  await page.getByRole("button", { name: "4 étoiles" }).click();
+  await page.getByRole("button", { name: "8 sur 10" }).click();
   await page.getByRole("button", { name: "Appliquer" }).click();
-  await expect(page.getByText("2 jeux notés 4 sur 5").first()).toBeVisible();
+  await expect(page.getByText("2 jeux notés 8/10").first()).toBeVisible();
 
   // Enfin, suppression confirmée : la recherche ne trouve plus rien.
   await page

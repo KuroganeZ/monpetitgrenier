@@ -13,10 +13,12 @@ type Props = Omit<ComponentPropsWithoutRef<"div">, "onChange"> & {
   onChange: (value: number | null) => void;
   disabled?: boolean;
   size?: "md" | "lg";
+  /** Carte de tri, toujours en papier clair, même avec le thème sombre. */
+  paper?: boolean;
 };
 
 export function ScoreRating({
-  value, onChange, disabled, size = "md", className, ...props
+  value, onChange, disabled, size = "md", paper = false, className, ...props
 }: Props) {
   return (
     <div
@@ -28,8 +30,8 @@ export function ScoreRating({
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
         <span
           className={cn("font-bold tabular-nums", value == null
-            ? "text-sm text-muted-foreground"
-            : "text-lg text-mustard-800 dark:text-mustard-300")}
+            ? cn("text-sm", paper ? "text-paper-muted" : "text-muted-foreground")
+            : cn("text-lg text-mustard-800", !paper && "dark:text-mustard-300"))}
           aria-live="polite"
         >
           {value == null ? "Non noté" : formatRating(value)}
@@ -39,7 +41,7 @@ export function ScoreRating({
             type="button"
             disabled={disabled}
             onClick={() => onChange(null)}
-            className="min-h-11 rounded px-2 text-xs text-muted-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={cn("min-h-11 rounded px-2 text-xs underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", paper ? "text-paper-muted" : "text-muted-foreground")}
           >
             Effacer
           </button>

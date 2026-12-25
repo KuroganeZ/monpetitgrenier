@@ -133,7 +133,7 @@ export function RatingSession({ games, rate }: Props) {
         </div>
         <div className="space-y-1">
           <p className="text-xs font-bold tracking-wider text-paper-muted uppercase">Ta note</p>
-          <ScoreRating value={value} onChange={choose} size="lg" disabled={pending} />
+          <ScoreRating value={value} onChange={choose} size="lg" paper disabled={pending} />
         </div>
         </SwipeableCard>
       </AnimatePresence>

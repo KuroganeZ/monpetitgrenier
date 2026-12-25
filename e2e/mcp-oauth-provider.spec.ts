@@ -4,6 +4,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:https";
 import { request as httpRequest } from "node:http";
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import allScopes from "../src/server/mcp/scopes.json";
@@ -60,7 +61,7 @@ async function exchange(browser: Browser, scopes: string) {
   return await response.json() as { access_token: string; refresh_token?: string; scope: string };
 }
 test("OAuth réel : discovery, consentement, PKCE, portée, lecture/écriture et révocation", async ({ browser }) => {
-  test.setTimeout(150000);
+  test.setTimeout(300000);
   expect(process.env.E2E_DATABASE_URL).toContain("@127.0.0.1:55449/");
   const proxy = createServer({ pfx: readFileSync(process.env.MPG_MCP_TEST_PFX!), passphrase: "testonlypassword" }, (req, res) => {
     const upstream = httpRequest({ hostname: "127.0.0.1", port: 58446, path: req.url, method: req.method,
@@ -115,7 +116,38 @@ test("OAuth réel : discovery, consentement, PKCE, portée, lecture/écriture et
     }
     const reader = await connect(readToken.access_token);
     expect((await reader.listTools()).tools.map(t => t.name)).toEqual(["library_list", "library_get", "game_get"]);
-    const forbiddenWrite = await reader.callTool({ name: "library_set_rating", arguments: { gameId: game.id, rating: 7, version: "0".repeat(64), requestId: randomUUID() } });
+
+    // Arrêt réel du fournisseur isolé, sans supprimer son stockage PostgreSQL.
+    // Ne jamais prendre pour cible un conteneur de production.
+    const container = process.env.MPG_MCP_TEST_KEYCLOAK_CONTAINER ?? "";
+    expect(container).toMatch(/^mpg-oauth-keycloak-[a-f0-9]{8}$/);
+    const label = execFileSync("docker", ["inspect", "--format", '{{index .Config.Labels "mpg.oauth.recipe"}}', container], { encoding: "utf8", timeout: 10000 }).trim();
+    expect(label).toBe(container.slice(-8));
+    expect(readToken.refresh_token).toBeTruthy();
+    execFileSync("docker", ["stop", container], { timeout: 30000 });
+    try {
+      const unavailable = await fetch(resource, { method: "POST", headers: { Authorization: "Bearer " + readToken.access_token } });
+      expect(unavailable.status).toBe(503);
+      expect(unavailable.headers.has("WWW-Authenticate")).toBe(false);
+      expect(unavailable.headers.get("Retry-After")).toBe("60");
+      expect(await db.mcpChange.count({ where: { grantId } })).toBe(0);
+    } finally {
+      execFileSync("docker", ["start", container], { timeout: 30000 });
+    }
+    await expect.poll(async () => {
+      try { return (await fetch(issuer + "/.well-known/openid-configuration", { signal: AbortSignal.timeout(3000) })).status; }
+      catch { return 0; }
+    }, { timeout: 120000, intervals: [1000, 2000, 3000] }).toBe(200);
+    // Pas de nouveau consentement : la session et le refresh token antérieurs à
+    // l'arrêt doivent permettre de récupérer un access token de même portée.
+    const afterRestart = await tokenRequest({ grant_type: "refresh_token", refresh_token: readToken.refresh_token!, resource });
+    expect(afterRestart.status).toBe(200);
+    const recoveredToken = await afterRestart.json() as { access_token: string; scope: string };
+    const recoveredReader = await connect(recoveredToken.access_token);
+    expect((await recoveredReader.listTools()).tools.map(t => t.name)).toEqual(["library_list", "library_get", "game_get"]);
+    expect((await recoveredReader.callTool({ name: "library_list", arguments: {} })).isError).not.toBe(true);
+
+    const forbiddenWrite = await recoveredReader.callTool({ name: "library_set_rating", arguments: { gameId: game.id, rating: 7, version: "0".repeat(64), requestId: randomUUID() } });
     expect(forbiddenWrite.isError).toBe(true);
     const rwToken = await exchange(browser, "openid library.read library.rating.write");
     const writer = await connect(rwToken.access_token);

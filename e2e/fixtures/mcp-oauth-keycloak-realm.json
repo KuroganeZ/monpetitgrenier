@@ -4,6 +4,10 @@
   "sslRequired": "all",
   "registrationAllowed": false,
   "accessTokenLifespan": 120,
+  "ssoSessionIdleTimeout": 86400,
+  "ssoSessionMaxLifespan": 604800,
+  "clientSessionIdleTimeout": 86400,
+  "clientSessionMaxLifespan": 604800,
   "users": [
     {
       "id": "f4db2303-1d00-4ca4-b125-b286aa78ee32",

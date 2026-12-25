@@ -22,5 +22,5 @@ export const storageLocationSchema = z
   .max(120, "Trop long")
   .transform((s) => (s === "" ? null : s));
 
-/** Note perso en lot, en demi-étoiles (1 à 10), ou null pour l'effacer. */
+/** Note perso en lot, sur 10 (1 à 10), ou null pour l'effacer. */
 export const bulkRatingSchema = z.number().int().min(1).max(10).nullable();

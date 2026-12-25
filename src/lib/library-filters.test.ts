@@ -114,6 +114,17 @@ describe("parseLibraryFilters", () => {
     expect(parseLibraryFilters({ players: "" }).players).toBeNull();
   });
 
+  it("conserve l'échelle des anciens liens et écrit les nouveaux sur 10", () => {
+    expect(parseLibraryFilters({ minRating: "4" }).minRating).toBe(8);
+    expect(parseLibraryFilters({ minScore: "4", minRating: "5" }).minRating).toBe(4);
+    expect(parseLibraryFilters({ minScore: "9" }).minRating).toBe(9);
+    expect(libraryHref(parseLibraryFilters({ minRating: "4" }))).toBe("/?minScore=8");
+    for (const value of ["0", "11", "2.5", "abc"]) {
+      expect(parseLibraryFilters({ minScore: value }).minRating).toBeNull();
+    }
+    expect(parseLibraryFilters({ minRating: "6" }).minRating).toBeNull();
+  });
+
   it("découpe les tags par virgule, trim et ignore les vides", () => {
     expect(parseLibraryFilters({ tags: "a, b ,,c" }).typeIds).toEqual([
       "a",
@@ -329,16 +340,18 @@ describe("applyLibraryFilters — note perso", () => {
         rating == null ? null : ({ rating } as GameWithNote["personalNote"]),
     });
 
-  it("garde les jeux dont la note est ≥ au seuil (en étoiles)", () => {
-    // Notes en demi-étoiles : 10 = 5★, 8 = 4★, 7 = 3,5★, 4 = 2★.
+  it("garde les jeux dont la note est ≥ au seuil exact sur 10", () => {
+    // Le seuil distingue 7, 8 et 9, sans arrondis.
     const games = [
       noted(10, "cinq"),
+      noted(9, "neuf"),
       noted(8, "quatre"),
       noted(7, "trois et demi"),
       noted(4, "deux"),
     ];
-    const out = applyLibraryFilters(games, { ...defaults(), minRating: 4 });
-    expect(out.map((g) => g.name)).toEqual(["cinq", "quatre"]);
+    const out = applyLibraryFilters(games, { ...defaults(), minRating: 8 });
+    expect(out.map((g) => g.name)).toEqual(["cinq", "neuf", "quatre"]);
+    expect(applyLibraryFilters(games, { ...defaults(), minRating: 9 }).map((g) => g.name)).toEqual(["cinq", "neuf"]);
   });
 
   it("exclut les jeux non notés (absence = pas de note, pas 0)", () => {
@@ -477,7 +490,7 @@ describe("sortLibraryGames", () => {
       "note",
       plays,
     );
-    // 5★ : Brass (9 parties), Azul (2), Citadelles (0). Puis les non
+    // 10/10 : Brass (9 parties), Azul (2), Citadelles (0). Puis les non
     // notés par nom, même si Zombicide est très joué.
     expect(out.map((g) => g.id)).toEqual([
       "Brass",

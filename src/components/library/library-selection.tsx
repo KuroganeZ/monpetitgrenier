@@ -24,7 +24,7 @@
 
 "use client";
 
-import { formatStars } from "@/lib/rating";
+import { formatRating } from "@/lib/rating";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -394,7 +394,7 @@ export function LibrarySelection({
             (k) =>
               rating == null
                 ? `Note effacée sur ${countGames(k)}`
-                : `${countGames(k)} ${plural(k, "noté")} ${formatStars(rating)} sur 5`,
+                : `${countGames(k)} ${plural(k, "noté")} ${formatRating(rating)}`,
             (k) =>
               `${countGames(k)} ${k > 1 ? "avaient" : "avait"} déjà cette note`,
           )

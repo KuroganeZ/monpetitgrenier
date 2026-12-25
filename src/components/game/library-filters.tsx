@@ -83,7 +83,7 @@ import {
 const PLAYER_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20];
 const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
 const COMPLEXITY_OPTIONS = [1.5, 2, 2.5, 3, 3.5, 4, 5];
-const RATING_OPTIONS = [5, 4, 3, 2, 1];
+const RATING_OPTIONS = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 
 const VIEW_LABELS = {
   grid: "Grille",
@@ -308,7 +308,10 @@ export function LibraryFilters({
     if ("maxDuration" in next) apply("maxDuration", next.maxDuration);
     if ("maxComplexity" in next) apply("maxComplexity", next.maxComplexity);
     if ("minComplexity" in next) apply("minComplexity", next.minComplexity);
-    if ("minRating" in next) apply("minRating", next.minRating);
+    if ("minRating" in next) {
+      sp.delete("minRating"); // ancien lien sur 5
+      apply("minScore", next.minRating);
+    }
     if ("tags" in next) apply("tags", next.tags);
     if ("incomplet" in next) apply("incomplet", next.incomplet);
     // « connus » ne précise que la durée max et la complexité max : sans
@@ -405,7 +408,7 @@ export function LibraryFilters({
   if (initial.minRating != null) {
     chips.push({
       key: "minRating",
-      label: `${"★".repeat(initial.minRating)} et +`,
+      label: `${initial.minRating}/10 et +`,
       section: "rating",
       onRemove: () => pushParams({ minRating: null }),
     });
@@ -670,8 +673,8 @@ export function LibraryFilters({
               defaultOpen={startsOpen("rating", panelStart.minRating != null)}
               value={draft.minRating}
               options={RATING_OPTIONS}
-              format={(n) => `${"★".repeat(n)} et +`}
-              describe={(n) => `${n} étoile${n > 1 ? "s" : ""} et plus`}
+              format={(n) => `${n}/10 et +`}
+              describe={(n) => `${n} sur 10 et plus`}
               onChange={(v) => editDraft({ minRating: v })}
             />
 

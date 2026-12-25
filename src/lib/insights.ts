@@ -26,7 +26,7 @@ export type InsightGame = {
   lastPlayedAt?: Date | null;
   /** Date d'entrée dans la collection. */
   addedAt?: Date;
-  /** Note perso en demi-étoiles (1..10), null si non noté. */
+  /** Note perso sur 10 (1..10), null si non noté. */
   rating?: number | null;
 };
 
@@ -231,21 +231,21 @@ function monthsOrYears(ms: number): string {
 export type PartingCandidate = {
   id: string;
   name: string;
-  /** Pourquoi lui : « Jamais sorti en 14 mois », « Noté 2★, pas sorti depuis 2 ans ». */
+  /** Pourquoi lui : « Jamais sorti en 14 mois », « Noté 4/10, pas sorti depuis 2 ans ». */
   reason: string;
   /** Prix d'achat, si saisi : ce qu'une revente pourrait en partie rendre. */
   priceCents: number | null;
 };
 
-/** En demi-étoiles : à partir de 4★, on ne propose jamais de s'en séparer. */
+/** Sur 10 : à partir de 8/10, on ne propose jamais de s'en séparer. */
 const KEEP_RATING = 8;
-/** En demi-étoiles : 2,5★ et moins, le jeu n'a pas convaincu. */
+/** Sur 10 : 5/10 et moins, le jeu n'a pas convaincu. */
 const LOW_RATING = 5;
 
 /**
  * Les jeux qui pourraient quitter la collection : possédés depuis plus
  * d'un an, et soit jamais sortis, soit pas sortis depuis un an, soit mal
- * notés. Jamais un jeu noté 4★ ou plus : celui-là, on l'aime, même s'il
+ * notés. Jamais un jeu noté 8/10 ou plus : celui-là, on l'aime, même s'il
  * dort. Les plus anciens sommeils d'abord, 8 au plus.
  *
  * Une suggestion, pas un verdict : la décision reste sur la fiche du jeu
@@ -263,7 +263,7 @@ export function partingCandidates(
     .flatMap((g) => {
       const ownedFor = monthsOrYears(now.getTime() - g.addedAt!.getTime());
       const lowRated = g.rating != null && g.rating <= LOW_RATING;
-      const stars = lowRated ? `Noté ${String(g.rating! / 2).replace(".", ",")}★` : null;
+      const score = lowRated ? `Noté ${g.rating}/10` : null;
       const neverOut = !g.lastPlayedAt && g.playCount === 0 && !g.playedBefore;
       let reason: string | null = null;
       // Rang de sommeil : le plus ancien d'abord.
@@ -286,9 +286,9 @@ export function partingCandidates(
           id: g.id,
           name: g.name,
           reason:
-            stars && reason
-              ? `${stars}, ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`
-              : (stars ?? reason!),
+            score && reason
+              ? `${score}, ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`
+              : (score ?? reason!),
           priceCents: g.priceCents,
           since,
         },

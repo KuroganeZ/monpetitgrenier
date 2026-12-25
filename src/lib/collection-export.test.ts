@@ -105,6 +105,7 @@ describe("toCsv", () => {
       "Lien BGG",
       "Ajouté le",
       "Parti le",
+      "Ma note (sur 10)",
     ]);
     expect(row.split(";")).toEqual([
       "Azul",
@@ -131,6 +132,7 @@ describe("toCsv", () => {
       "https://boardgamegeek.com/boardgame/230802",
       "2026-01-15",
       "",
+      "9",
     ]);
   });
 
@@ -188,6 +190,9 @@ describe("toJson", () => {
       players: { min: 2, max: 4 },
       durationMinutes: { min: 30, max: 45 },
       complexity: 1.76,
+      rating: 4.5,
+      ratingOutOf10: 9,
+      bggRating: 7.8,
       tags: ["Abstrait", "Familial"],
       price: 34.9,
       playCount: 12,
@@ -200,13 +205,15 @@ describe("toJson", () => {
   it("marque la collection et laisse null ce qui manque", () => {
     const data = JSON.parse(
       toJson(
-        [game({ priceCents: null, bggId: null })],
+        [game({ priceCents: null, bggId: null, rating: null })],
         new Date(),
       ),
     );
     expect(data.games[0]).toMatchObject({
       status: "collection",
       price: null,
+      rating: null,
+      ratingOutOf10: null,
       bggId: null,
       bggUrl: null,
     });

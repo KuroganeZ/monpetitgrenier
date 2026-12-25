@@ -10,7 +10,7 @@ import {
 } from "./game";
 
 describe("gameRatingSchema", () => {
-  it("accepte une note de 1 à 10 (demi-étoiles)", () => {
+  it("accepte une note de 1 à 10", () => {
     for (const rating of [1, 2, 5, 9, 10]) {
       expect(gameRatingSchema.safeParse({ gameId: "g1", rating }).success).toBe(
         true,

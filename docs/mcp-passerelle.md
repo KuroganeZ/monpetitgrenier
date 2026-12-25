@@ -25,7 +25,7 @@ La commande de création affiche le secret une seule fois. La base conserve son 
 | --- | --- | --- |
 | `library_list` | `library.read` | Page de jeux disponibles (maximum 100). |
 | `library_get` | `library.read` | Jeu, note et version de la note. |
-| `library_set_rating` | `library.read` + `library.rating.write` | Modification en demi-étoiles avec version et UUID de requête. |
+| `library_set_rating` | `library.read` + `library.rating.write` | Modification en points sur 10 (entier 1..10 ou null), avec version et UUID de requête. Le contrat numérique reste inchangé : 8 valait 4 étoiles, il vaut désormais 8/10. |
 | `game_get` | `library.read` | Fiche complète et version. |
 | `game_create`, `game_update` | `library.read` + `library.games.write` | Ajout manuel et correction de fiche. |
 | `game_import_bgg` | `library.read` + `library.games.write` | Import lié à BGG, sans doublon, avec rattachement explicite facultatif. |

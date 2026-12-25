@@ -29,12 +29,12 @@ test("noter un jeu fait passer au suivant, et la note est enregistrée", async (
   const title = page.getByRole("heading", { level: 2 });
   const first = (await title.textContent())!;
 
-  await page.getByRole("button", { name: "4 étoiles", exact: true }).click();
+  await page.getByRole("button", { name: "9 sur 10", exact: true }).click();
   await expect(title).not.toHaveText(first, { timeout: 15_000 });
   await expect(page.getByText("1 noté", { exact: true })).toBeVisible();
 
   const note = await db.personalGameNote.findFirst({
-    where: { game: { name: first }, rating: 8 },
+    where: { game: { name: first }, rating: 9 },
     select: { gameId: true },
   });
   expect(note).not.toBeNull();
@@ -45,4 +45,44 @@ test("noter un jeu fait passer au suivant, et la note est enregistrée", async (
   await page.getByRole("button", { name: /Passer/ }).click();
   await expect(title).not.toHaveText(second);
   await expect(page.getByText("1 noté", { exact: true })).toBeVisible();
+});
+
+
+test("note sur 10 : ancien 4/5, saisie impaire, filtre et effacement sans toucher à BGG", async ({ page }) => {
+  const owner = await db.user.findFirstOrThrow();
+  const game = await db.game.create({ data: {
+    name: `Échelle 10 ${tag}`, slug: `e2e-echelle-10-${tag}`,
+    minPlayers: 2, maxPlayers: 4, bggRating: 7.84,
+    personalNote: { create: { userId: owner.id, rating: 8 } },
+  } });
+  try {
+    await loginAsOwner(page);
+    const url = `/library/${game.id}`;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(url);
+    const rating = page.getByRole("group", { name: "Ma note sur 10" });
+    await expect(rating.getByText("8/10", { exact: true })).toBeVisible();
+    const buttons = rating.getByRole("button", { name: /sur 10$/ });
+    await expect(buttons).toHaveCount(10);
+    expect(await buttons.first().evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    await expect(rating.getByRole("button", { name: "8 sur 10", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await rating.getByRole("button", { name: "9 sur 10", exact: true }).click();
+    await expect.poll(async () => (await db.personalGameNote.findUnique({ where: { gameId: game.id } }))?.rating).toBe(9);
+    await page.reload();
+    await expect(rating.getByText("9/10", { exact: true })).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(rating.getByRole("button", { name: "9 sur 10", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await page.goto(`/?q=${encodeURIComponent(game.name)}&minScore=10`);
+    await expect(page.locator(`a[href^="${url}"]`)).toHaveCount(0);
+    await page.goto(`/?q=${encodeURIComponent(game.name)}&minRating=4`);
+    await expect(page.locator(`a[href^="${url}"]`).first()).toBeVisible();
+    await page.goto(url);
+    await rating.getByRole("button", { name: "Effacer", exact: true }).click();
+    await expect.poll(async () => (await db.personalGameNote.findUnique({ where: { gameId: game.id } }))?.rating).toBeNull();
+    await page.reload();
+    await expect(rating.getByText("Non noté", { exact: true })).toBeVisible();
+    expect((await db.game.findUniqueOrThrow({ where: { id: game.id } })).bggRating).toBe(7.84);
+  } finally {
+    await db.game.delete({ where: { id: game.id } });
+  }
 });

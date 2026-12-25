@@ -3,7 +3,7 @@
 // arrive ; « Passer » laisse un jeu pour plus tard.
 //
 // Pensée pour un moment creux, au téléphone : une boîte, son nom, ses
-// faits, cinq grosses étoiles. La carte se glisse du doigt (Motion) :
+// faits, dix valeurs sur deux lignes. La carte se glisse du doigt (Motion) :
 // lancée à gauche, le jeu est passé ; une fois noté, elle part à droite.
 // Le bouton « Passer » fait la même chose, sans geste.
 
@@ -26,7 +26,7 @@ import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
-import { StarRating } from "@/components/game/star-rating";
+import { ScoreRating } from "@/components/game/score-rating";
 
 export type SessionGame = {
   id: string;
@@ -70,7 +70,7 @@ export function RatingSession({ games, rate }: Props) {
         return;
       }
       setRated((n) => n + 1);
-      // Un temps pour voir ses étoiles se poser, puis le jeu suivant.
+      // Un temps pour voir sa note enregistrée, puis le jeu suivant.
       await new Promise((r) => setTimeout(r, 350));
       next("right");
     });
@@ -133,7 +133,7 @@ export function RatingSession({ games, rate }: Props) {
         </div>
         <div className="space-y-1">
           <p className="text-xs font-bold tracking-wider text-paper-muted uppercase">Ta note</p>
-          <StarRating value={value} onChange={choose} size="lg" disabled={pending} />
+          <ScoreRating value={value} onChange={choose} size="lg" disabled={pending} />
         </div>
         </SwipeableCard>
       </AnimatePresence>

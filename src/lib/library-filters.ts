@@ -69,8 +69,7 @@ export type LibraryFilterValues = {
    */
   minComplexity: number | null;
   /**
-   * Note perso minimale, en étoiles entières (1..5) — match si la note,
-   * stockée en demi-étoiles, vaut au moins N étoiles (rating ≥ 2N).
+   * Note perso minimale, en points entiers sur 10 (1..10).
    */
   minRating: number | null;
   /**
@@ -102,6 +101,19 @@ function readNumberParam(v: string | string[] | undefined): number | null {
   if (typeof v !== "string" || v === "") return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
+}
+
+/** Les anciens liens minRating=4 signifient 4/5, donc 8/10.
+ * Les nouveaux liens utilisent minScore pour éviter toute ambiguïté. */
+function readRatingParam(sp: Record<string, string | string[] | undefined>): number | null {
+  const valid = (n: number | null, max: number): n is number =>
+    n != null && Number.isInteger(n) && n >= 1 && n <= max;
+  if (sp.minScore !== undefined) {
+    const n = readNumberParam(sp.minScore);
+    return valid(n, 10) ? n : null;
+  }
+  const old = readNumberParam(sp.minRating);
+  return valid(old, 5) ? old * 2 : null;
 }
 
 function readStringParam(v: string | string[] | undefined): string {
@@ -148,7 +160,7 @@ export function parseLibraryFilters(
     maxDuration: readNumberParam(sp.maxDuration),
     maxComplexity: readNumberParam(sp.maxComplexity),
     minComplexity: readNumberParam(sp.minComplexity),
-    minRating: readNumberParam(sp.minRating),
+    minRating: readRatingParam(sp),
     typeIds: readStringListParam(sp.tags),
     knownOnly: readBoolParam(sp.connus),
     incomplete: readBoolParam(sp.incomplet),
@@ -239,9 +251,9 @@ export function applyLibraryFilters<G extends FilterableGame>(
     if (f.minRating != null) {
       // Pas de note = exclu quand on filtre par note (contrairement aux
       // filtres de compatibilité où l'absence d'info n'exclut pas) :
-      // demander « mes 4★+ » veut dire « ceux que j'ai notés 4 ou 5 ».
+      // demander « 8/10 et + » exige une note personnelle d'au moins 8.
       const rating = g.personalNote?.rating;
-      if (rating == null || rating < f.minRating * 2) return false;
+      if (rating == null || rating < f.minRating) return false;
     }
     if (f.typeIds.length > 0) {
       // AND : tous les tags requis doivent être présents sur le jeu.
@@ -332,7 +344,7 @@ export function sortLibraryGames(
     }
 
     if (sort === "note") {
-      // Non notés en dernier (-1), pas mélangés aux 1★.
+      // Non notés en dernier (-1), pas mélangés aux 1/10.
       const ra = a.personalNote?.rating ?? null;
       const rb = b.personalNote?.rating ?? null;
       const diff = (rb ?? -1) - (ra ?? -1);
@@ -466,7 +478,7 @@ export function libraryHref(f: LibraryFilterValues): string {
   if (f.maxDuration != null) sp.set("maxDuration", String(f.maxDuration));
   if (f.maxComplexity != null) sp.set("maxComplexity", String(f.maxComplexity));
   if (f.minComplexity != null) sp.set("minComplexity", String(f.minComplexity));
-  if (f.minRating != null) sp.set("minRating", String(f.minRating));
+  if (f.minRating != null) sp.set("minScore", String(f.minRating));
   if (f.typeIds.length > 0) sp.set("tags", f.typeIds.join(","));
   // Sans durée max ni complexité max, « connus » ne change rien : omis.
   if (f.knownOnly && (f.maxDuration != null || f.maxComplexity != null)) {
@@ -534,7 +546,7 @@ export function describeActiveFilters(
   if (f.minRating != null) {
     out.push({
       key: "minRating",
-      label: `${"★".repeat(f.minRating)} et +`,
+      label: `${f.minRating}/10 et +`,
       without: { ...f, minRating: null },
     });
   }

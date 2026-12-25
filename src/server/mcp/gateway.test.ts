@@ -12,12 +12,12 @@ const database = vi.hoisted(() => ({
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db", () => ({ db: database }));
-vi.mock("@/server/games", () => ({ setPersonalRating: vi.fn(), createGame: vi.fn(), listTagsForBgg: vi.fn() }));
+vi.mock("@/server/games", () => ({ setPersonalRating: vi.fn(), createGame: vi.fn(), linkExtensionToGame: vi.fn(), listTagsForBgg: vi.fn() }));
 vi.mock("@/lib/bgg", () => ({ getGameDetails: vi.fn() }));
 
 import { POST } from "@/app/api/mcp/route";
 import { getGameDetails, type BggGameDetails } from "@/lib/bgg";
-import { createGame, listTagsForBgg } from "@/server/games";
+import { createGame, linkExtensionToGame, listTagsForBgg } from "@/server/games";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -156,6 +156,68 @@ test("import BGG via MCP : métadonnées, transaction, rejeu, doublons et révoc
     expect((await client.listTools()).tools.some(t => t.name === "game_import_bgg")).toBe(false);
     expect(traces.size).toBe(1);
     expect(createGame).toHaveBeenCalledTimes(1);
+  } finally {
+    await client.close();
+  }
+});
+
+test("import BGG avec parent explicite : extension, versions, rejeu et droits", async () => {
+  vi.stubEnv("MPG_MCP_ENABLED", "true");
+  const url = new URL("http://localhost/api/mcp");
+  const grant = { id: "grant", ownerId: "owner", scopes: ["library.read", "library.games.write"] };
+  database.mcpGrant.findFirst.mockResolvedValue(grant);
+  database.user.count.mockResolvedValue(1);
+  database.$transaction.mockImplementation(async (run: (tx: typeof database) => Promise<unknown>) => run(database));
+  const traces = new Map<string, Record<string, unknown>>();
+  database.mcpChange.findUnique.mockImplementation(({ where }: { where: { grantId_requestId: { requestId: string } } }) => traces.get(where.grantId_requestId.requestId) ?? null);
+  database.mcpChange.create.mockImplementation(({ data }: { data: Record<string, unknown> }) => {
+    traces.set(String(data.requestId), data);
+    return data;
+  });
+  const parent = { id: "base", name: "Base", parentGameId: null, personalNote: null, types: [] };
+  const extension = { id: "extension", name: "Expansion", parentGameId: null as string | null, personalNote: null, types: [] };
+  database.game.findUnique.mockImplementation(({ where }: { where: { id?: string } }) =>
+    where.id === parent.id ? parent : where.id === extension.id ? extension : null);
+  database.game.findFirst.mockResolvedValue(null);
+  vi.mocked(listTagsForBgg).mockResolvedValue([]);
+  vi.mocked(createGame).mockResolvedValue({ id: extension.id });
+  vi.mocked(linkExtensionToGame).mockImplementation(async (parentId) => {
+    extension.parentGameId = parentId;
+    return { ok: true };
+  });
+  vi.mocked(getGameDetails).mockResolvedValue(bggFixture);
+
+  const client = new Client({ name: "test-import-extension", version: "1" });
+  const transport = new StreamableHTTPClientTransport(url, {
+    requestInit: { headers: { Authorization: `Bearer mpg_${"c".repeat(43)}` } },
+    fetch: async (input, init) => {
+      const request = new Request(input, init);
+      return request.method === "POST" ? POST(request) : new Response(null, { status: 405 });
+    },
+  });
+  const call = (name: string, args: Record<string, unknown>) => client.callTool({ name, arguments: args });
+  try {
+    await client.connect(transport);
+    const tools = await client.listTools();
+    expect(tools.tools.find(t => t.name === "game_link_extension")?.annotations?.readOnlyHint).toBe(false);
+    const read = await call("game_get", { gameId: parent.id });
+    const data = JSON.parse((read.content as { text: string }[])[0].text);
+    const args = { requestId: randomUUID(), source: "12345", parent: { gameId: parent.id, version: data.version } };
+    expect((await call("game_import_bgg", args)).isError).toBe(true);
+    expect(createGame).not.toHaveBeenCalled();
+    vi.mocked(getGameDetails).mockResolvedValue({ ...bggFixture, isExpansion: true });
+    expect((await call("game_import_bgg", { ...args, requestId: randomUUID(), parent: { ...args.parent, version: "0".repeat(64) } })).isError).toBe(true);
+    expect(createGame).not.toHaveBeenCalled();
+    const result = await call("game_import_bgg", args);
+    expect(result.isError).not.toBe(true);
+    expect(linkExtensionToGame).toHaveBeenCalledWith(parent.id, extension.id, database, { refuseReparent: true });
+    expect(JSON.parse((result.content as { text: string }[])[0].text)).toEqual({ after: extension, isExpansion: true });
+    expect((await call("game_import_bgg", args)).content).toEqual(result.content);
+    expect(createGame).toHaveBeenCalledTimes(1);
+    expect(linkExtensionToGame).toHaveBeenCalledTimes(1);
+    expect(traces.size).toBe(1);
+    grant.scopes = ["library.read"];
+    expect((await client.listTools()).tools.some(t => t.name === "game_link_extension" || t.name === "game_import_bgg")).toBe(false);
   } finally {
     await client.close();
   }

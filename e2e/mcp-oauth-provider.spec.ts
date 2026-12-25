@@ -167,7 +167,7 @@ test("OAuth réel : discovery, consentement, PKCE, portée, lecture/écriture et
     const editorToken = await exchange(browser, "openid " + editorScopes.join(" "));
     const editor = await connect(editorToken.access_token);
     const editorTools = (await editor.listTools()).tools.map(t => t.name);
-    for (const name of ["library_list", "library_set_rating", "game_create", "game_import_bgg", "game_update",
+    for (const name of ["library_list", "library_set_rating", "game_create", "game_import_bgg", "game_link_extension", "game_update",
       "guide_get", "guide_save", "night_list", "night_create", "night_set_recap",
       "journal_list", "journal_create", "scores_get", "scores_record_play",
       "player_list", "player_add", "player_rename", "loan_list", "loan_lend", "loan_return"]) {

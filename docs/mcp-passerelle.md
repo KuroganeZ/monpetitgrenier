@@ -28,7 +28,8 @@ La commande de création affiche le secret une seule fois. La base conserve son 
 | `library_set_rating` | `library.read` + `library.rating.write` | Modification en demi-étoiles avec version et UUID de requête. |
 | `game_get` | `library.read` | Fiche complète et version. |
 | `game_create`, `game_update` | `library.read` + `library.games.write` | Ajout manuel et correction de fiche. |
-| `game_import_bgg` | `library.read` + `library.games.write` | Import lié à BGG, sans doublon et sans modifier les fiches existantes. |
+| `game_import_bgg` | `library.read` + `library.games.write` | Import lié à BGG, sans doublon, avec rattachement explicite facultatif. |
+| `game_link_extension` | `library.read` + `library.games.write` | Rattachement versionné d'une extension existante à une boîte de base. |
 | `guide_get` | `guides.read` | Guide et version. |
 | `guide_save` | `guides.read` + `guides.write` | Import validé et remplacement versionné. |
 | `night_list`, `night_get` | `nights.read` | Soirées et propositions, sans code invité. |
@@ -51,9 +52,15 @@ Les outils sont visibles uniquement avec les permissions correspondantes. Le cli
 
 Appeler `game_import_bgg` avec `source` (URL de fiche BGG ou ID sous forme de chaîne) et un UUID `requestId` stable. Les champs facultatifs `name` (titre officiel ou alternatif connu de BGG) et `description` permettent de choisir le titre VF et une description française. Sans description, celle de BGG est conservée ; il n'y a pas de traduction automatique.
 
-L'import réutilise le client BGG serveur (`BGG_TOKEN` déjà configuré), le préremplissage du formulaire, les suggestions de tags existants et le service métier de création. L'ID BGG, la note BGG, les joueurs idéaux et la vignette sont conservés. Les notes personnelles, les durées de mise en place et d'explication restent vides. Les extensions sont identifiées dans la réponse mais jamais liées automatiquement.
+L'import réutilise le client BGG serveur (`BGG_TOKEN` déjà configuré), le préremplissage du formulaire, les suggestions de tags existants et le service métier de création. L'ID BGG, la note BGG, les joueurs idéaux et la vignette sont conservés. Les notes personnelles, les durées de mise en place et d'explication restent vides. Les extensions sont identifiées dans la réponse mais jamais liées automatiquement. Pour créer et rattacher une extension en une seule transaction, fournir `parent: { gameId, version }` (fiche du jeu de base lue via `game_get`). La source BGG doit identifier cette nouvelle fiche comme extension ; une erreur de rattachement annule également sa création.
 
 Même ID BGG, y compris dans les archives, ou nom BGG déjà présent dans la ludothèque : refus sans modification. Une panne BGG ne crée pas de fiche incomplète. Le réseau est utilisé avant la transaction d'écriture ; les droits et le rejeu sont revérifiés dans celle-ci. Une requête réussie répétée avec le même UUID ne recontacte pas BGG. Aucun nouveau scope ni migration.
+
+### Rattacher une extension déjà possédée
+
+Lire les deux fiches via `game_get` puis appeler `game_link_extension` avec `requestId`, `parentId`, `parentVersion`, `extensionId` et `version` (version de l'extension). Le parent doit être choisi explicitement, en vérifiant le jeu et l'édition concernés. Le service vérifie que les deux fiches sont actives, distinctes, que le parent n'est pas lui-même une extension et que l'extension n'a pas d'enfants. Il refuse de déplacer une extension déjà rattachée à un autre parent ; une correction de ce type reste dans l'interface propriétaire. Un rattachement déjà présent est sans changement. Les droits, les versions, l'UUID et la trace d'audit sont vérifiés dans la même transaction sérialisable. Les métadonnées, notes, parties et fiches de règles sont conservées.
+
+Après déploiement, actualiser la liste des outils dans ChatGPT pour découvrir le nouvel outil et le paramètre facultatif de l'import. Les autorisations actuelles suffisent ; aucun changement de scope ni reconnexion n'est nécessaire.
 
 ## Vérification et revue
 

@@ -56,10 +56,19 @@ export function oauthToolMeta(scopes: string[]) {
   return { securitySchemes: [{ type: "oauth2", scopes }] };
 }
 
+/** Échec de vérification côté serveur, distinct d'un jeton explicitement refusé. */
+export class OAuthUnavailableError extends Error {
+  constructor() {
+    super("OAuth verification unavailable");
+    this.name = "OAuthUnavailableError";
+  }
+}
+
 /** RFC 7662 : introspection authentifiée, sans cache pour que la révocation prenne effet. */
 export async function authenticateOAuth(token: string) {
   const config = oauthConfig();
-  if (!config || !token || token.length > 16384 || token.startsWith("mpg_")) return null;
+  if (!token || token.length > 16384 || token.startsWith("mpg_")) return null;
+  if (!config) throw new OAuthUnavailableError();
   try {
     const formEncode = (value: string) => new URLSearchParams({ v: value }).toString().slice(2);
     const credentials = Buffer.from(formEncode(config.clientId) + ":" + formEncode(config.secret)).toString("base64");
@@ -71,8 +80,11 @@ export async function authenticateOAuth(token: string) {
       redirect: "error",
       signal: AbortSignal.timeout(5000),
     });
-    if (!response.ok) return null;
+    // Un refus HTTP de l'IdP concerne notre client d'introspection (ou le service),
+    // pas nécessairement le jeton du propriétaire. Ne pas déclencher de reconnexion.
+    if (!response.ok) throw new OAuthUnavailableError();
     const claims = await response.json() as Record<string, unknown>;
+    if (!claims || typeof claims.active !== "boolean") throw new OAuthUnavailableError();
     const now = Math.floor(Date.now() / 1000);
     if (!claims || claims.active !== true || claims.iss !== config.issuer
       || typeof claims.sub !== "string" || !claims.sub
@@ -95,7 +107,8 @@ export async function authenticateOAuth(token: string) {
     if (!scopes.length) return null;
     return { ...grant, scopes };
   } catch {
-    // Aucun détail de jeton, secret ou fournisseur dans les erreurs publiques.
-    return null;
+    // Timeout, réponse illisible, panne IdP ou base : aucun accès ni détail sensible.
+    // Ne jamais déclarer invalide un jeton que nous n'avons pas pu vérifier.
+    throw new OAuthUnavailableError();
   }
 }

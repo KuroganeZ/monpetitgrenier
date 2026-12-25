@@ -142,7 +142,8 @@ describe("toCsv", () => {
     );
     const cells = row.split(";");
     expect(cells[1]).toBe("Parti");
-    expect(cells.at(-1)).toBe("2026-11-09");
+    expect(cells[23]).toBe("2026-11-09"); // ancienne colonne « Parti le » inchangée
+    expect(cells[24]).toBe("9"); // nouvelle note sur 10
   });
 
   it("écrit un jeu manuel sans lien BGG", () => {

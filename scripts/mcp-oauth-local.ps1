@@ -59,6 +59,7 @@ try {
     $env:MPG_MCP_TEST_KEYCLOAK_CONTAINER = $kc
     $env:MPG_MCP_OAUTH_RESOURCE = 'https://localhost:58444/api/mcp'
     $env:MPG_MCP_OAUTH_INTROSPECTION_URL = $env:MPG_MCP_OAUTH_ISSUER + '/protocol/openid-connect/token/introspect'
+    $env:MPG_MCP_OAUTH_INTROSPECTION_CONNECT_HOST = '127.0.0.1' # boucle locale de recette uniquement ; identité TLS localhost conservée
     $env:MPG_MCP_OAUTH_INTROSPECTION_CLIENT_ID = $env:MPG_MCP_OAUTH_RESOURCE
     $env:MPG_MCP_OAUTH_INTROSPECTION_CLIENT_SECRET = 'mpg-resource-test-secret'
     npx --no-install prisma generate

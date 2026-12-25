@@ -75,7 +75,7 @@ export function createGateway(grant: Grant, oauth = false) {
       }
     });
     server.registerTool("library_get", {
-      description: "Lire un jeu et sa note personnelle (demi-étoiles) avec la version de la note.",
+      description: "Lire un jeu et sa note personnelle sur 10 (entier 1..10, null si non noté) avec la version de la note.",
       inputSchema: z.object({ gameId: gameRatingSchema.shape.gameId }).strict(),
       annotations: { readOnlyHint: true },
       _meta: meta(["library.read"]),
@@ -141,7 +141,7 @@ export function createGateway(grant: Grant, oauth = false) {
       }
     });
   };
-  write("library_set_rating", "Modifier la note personnelle (1 à 10 demi-étoiles, null pour effacer), avec version lue et UUID stable pour chaque intention.", ["library.read", "library.rating.write"], ratingInput, async (tx, input) => {
+  write("library_set_rating", "Modifier la note personnelle (1 à 10 points, entier, null pour effacer), avec version lue et UUID stable pour chaque intention.", ["library.read", "library.rating.write"], ratingInput, async (tx, input) => {
     const before = await readGame(tx, grant.ownerId, input.gameId);
     if (before.version !== input.version) throw new Error("Version périmée. Relire le jeu.");
     await setPersonalRating(input.gameId, input.rating, grant.ownerId, tx);

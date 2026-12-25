@@ -1,29 +1,25 @@
-// Note perso en demi-étoiles.
-//
-// Stockée de 1 à 10 dans PersonalGameNote.rating (entier, pas de
-// flottant) et affichée de 0,5 à 5 étoiles : 9 = « 4,5 ». La note de
-// partie des soirées (NightGame.rating) reste, elle, en étoiles entières.
+// Note personnelle sur 10 : entier nullable, stocké tel quel.
+// La migration 20261103210000 avait déjà converti les notes sur 5 en
+// entiers 1..10 (demi-étoiles). 4,5 anciennes étoiles = 9/10 aujourd'hui.
+// Ne jamais multiplier une deuxième fois. NightGame.rating reste sur 5.
 
-/** Note maximale stockée : 5 étoiles. */
+/** Note maximale personnelle. */
 export const RATING_MAX = 10;
 
-/** 5 étoiles pleines : le coup de cœur (cœur sur la boîte, « Ce soir ? »). */
+/** 10/10 : le coup de cœur (cœur sur la boîte, « Ce soir ? »). */
 export const FAVORITE_RATING = RATING_MAX;
 
-/** 9 → 4.5 étoiles. */
+/** Conversion réservée aux exports de l'ancien format sur 5. */
 export function ratingToStars(rating: number): number {
   return rating / 2;
 }
 
-/** 9 → « 4,5 », 8 → « 4 ». */
-export function formatStars(rating: number): string {
-  return ratingToStars(rating).toLocaleString("fr-FR");
+/** Affichage de la note personnelle, sans conversion. */
+export function formatRating(rating: number): string {
+  return `${rating}/${RATING_MAX}`;
 }
 
-/**
- * Le palier de la tier list (1 à 5) : les demi-étoiles rejoignent le
- * palier du dessous (4,5 → 4), et 0,5 compte comme 1.
- */
+/** Palier historique de la collection, avec des intervalles affichés sur 10. */
 export function ratingTier(rating: number): number {
   return Math.max(1, Math.floor(rating / 2));
 }

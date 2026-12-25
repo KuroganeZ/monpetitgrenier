@@ -1,4 +1,4 @@
-// Ma note sur un jeu, posée d'un toucher : les étoiles se remplissent
+// Ma note sur un jeu, posée d'un toucher : la note s'affiche
 // tout de suite, l'enregistrement suit. Sert dans l'appui long sur une
 // boîte (CoverQuickActions) et dans le bloc « Mes notes » de la fiche.
 //
@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { setRatingAction } from "@/app/(owner)/library/[id]/actions";
-import { StarRating } from "@/components/game/star-rating";
+import { ScoreRating } from "@/components/game/score-rating";
 
 type Props = {
   gameId: string;
@@ -26,7 +26,7 @@ export function GameRatingInput({ gameId, rating }: Props) {
 
   function change(next: number | null) {
     // Un toucher à la fois : deux enregistrements croisés pourraient
-    // arriver dans le désordre. On ne grise pas les étoiles pour autant
+    // arriver dans le désordre. On ne grise pas les contrôles pour autant
     // (elles clignoteraient à chaque note).
     if (isPending) return;
     const previous = value;
@@ -43,6 +43,6 @@ export function GameRatingInput({ gameId, rating }: Props) {
   }
 
   return (
-    <StarRating value={value} onChange={change} size="lg" />
+    <ScoreRating value={value} onChange={change} size="lg" />
   );
 }

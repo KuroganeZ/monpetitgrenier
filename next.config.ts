@@ -1,4 +1,10 @@
 import type { NextConfig } from "next";
+import { resolveBuildVersion } from "./src/lib/build-version";
+
+const buildVersion = resolveBuildVersion(
+  process.env.MPG_BUILD_VERSION,
+  process.env.MPG_BUILD_COMMIT,
+);
 
 const nextConfig: NextConfig = {
   // Génère .next/standalone/ avec un server.js minimal et uniquement les
@@ -13,6 +19,9 @@ const nextConfig: NextConfig = {
   // worker, qui purge les caches du précédent (cf. public/sw.js).
   env: {
     NEXT_PUBLIC_SW_VERSION: Date.now().toString(36),
+    // Figées à la compilation, jamais relues dans l’environnement du NAS.
+    MPG_APP_VERSION: buildVersion?.version ?? "",
+    MPG_APP_COMMIT: buildVersion?.commit ?? "",
   },
 
   // Le service worker et ses règles : toujours revalidés, pour qu'un

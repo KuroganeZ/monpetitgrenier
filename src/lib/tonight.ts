@@ -72,7 +72,7 @@ export type PickReason = {
 };
 
 /** Rang d'un jeu pas encore noté pour « valeur sûre » : entre 2★ et 3★. */
-const UNRATED = 5; // 2,5 étoiles, en demi-étoiles (cf. lib/rating.ts)
+const UNRATED = 5; // 5/10 par défaut pour les jeux non notés (cf. lib/rating.ts)
 
 /** Seuil de dormance : au-delà, on considère que le jeu dort. */
 const DORMANT_DAYS = 90;

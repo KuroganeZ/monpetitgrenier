@@ -111,6 +111,8 @@ type Props = {
   /** « Prêter… » ou « Rendu » pour le menu ⋯ (fiche d'un jeu possédé). */
   loanControl?: React.ReactNode;
   partControl?: React.ReactNode;
+  /** Sélection personnelle à court terme, propriétaire uniquement. */
+  focusControl?: React.ReactNode;
   /** Un message à lire avant le reste (note de retour de prêt). */
   notice?: React.ReactNode;
 };
@@ -141,6 +143,7 @@ export function GameDetailView({
   videosPanel = null,
   loanControl,
   partControl,
+  focusControl,
   notice,
 }: Props) {
   const lastWinner = playHistory[0]?.winner?.name ?? null;
@@ -200,6 +203,8 @@ export function GameDetailView({
           />
         }
       />
+
+      {focusControl && <div className="rounded-xl border bg-card px-3 py-2">{focusControl}</div>}
 
       {game.partedAt ? (
         <p className="rounded-xl border bg-card p-3 text-sm text-muted-foreground">

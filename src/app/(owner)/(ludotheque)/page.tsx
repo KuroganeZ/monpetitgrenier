@@ -10,8 +10,8 @@
 //      cumulent (« À 2 » + « En 30 min » + « Léger »… cf. lib/envies), avec
 //      en tête « Choisis pour moi » : quatre questions, et l'app classe
 //      les jeux pour ce soir (?soir=1…). Les envies filtrent, lui choisit.
-//      Puis le rayon « À ressortir » (les jeux qui dorment), qu'on fait
-//      défiler du pouce ;
+//      Les suggestions de jeux dormants restent accessibles, à part de
+//      la sélection personnelle « À explorer bientôt » ;
 //   4. toute la collection, en cartes, avec recherche et filtres.
 // Les rayons montrent des jeux dès le premier écran : avant, deux
 // intertitres et une barre d'outils les repoussaient sous la ligne de
@@ -23,6 +23,8 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
 import { pageTitle } from "@/lib/page-title";
 import {
   Check,
@@ -46,6 +48,9 @@ import {
   type QuickGame,
 } from "@/components/library/cover-quick-actions";
 import { GameCover } from "@/components/library/game-cover";
+import { GameFocusControls } from "@/components/library/game-focus-controls";
+import { EMPTY_FOCUS } from "@/lib/game-focus";
+import { listGameFocuses } from "@/server/game-focus";
 import {
   FoldAllButton,
   FoldBody,
@@ -55,7 +60,7 @@ import {
 import { LibrarySelection } from "@/components/library/library-selection";
 import { RatingTierLabel } from "@/components/library/rating-tier-label";
 import { NextNightTicket } from "@/components/library/next-night-ticket";
-import { libraryShelves, SHELVES, type ShelfKey } from "@/lib/library-shelves";
+import { isFocusShelf, libraryShelves, SHELVES, type ShelfKey } from "@/lib/library-shelves";
 import { GameTable } from "@/components/library/game-table";
 import { SpotlightCard } from "@/components/library/spotlight-card";
 import { TonightResults } from "@/components/library/tonight-results";
@@ -107,7 +112,7 @@ import { AnimatedList } from "@/components/motion/animated-list";
 
 export const metadata: Metadata = { title: pageTitle(null, "Ma ludothèque") };
 
-/** Cartes du rayon « À ressortir ». */
+/** Cartes de la sélection personnelle en accueil. */
 const SHELF_COUNT = 8;
 
 type Props = {
@@ -115,6 +120,9 @@ type Props = {
 };
 
 export default async function LudothequePage({ searchParams }: Props) {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/login");
+  const ownerId = session.user.id;
   const sp = await searchParams;
   const filters = parseLibraryFilters(sp);
   const tonight = parseTonightParams(sp);
@@ -129,6 +137,7 @@ export default async function LudothequePage({ searchParams }: Props) {
     typicalPlayers,
     tableColumns,
     challenges,
+    focusRows,
   ] = await Promise.all([
     listGames(),
     listGameTypes(),
@@ -141,12 +150,16 @@ export default async function LudothequePage({ searchParams }: Props) {
     getLibraryColumns(),
     // Server Component : rendu par requête, lire l'heure ici est correct.
     getChallenges(new Date()),
+    listGameFocuses(ownerId),
   ]);
   // Le défi le plus proche d'être atteint, en une ligne (cf. /defis).
   const challenge = closestChallenge(challenges);
 
+  const focusByGame = new Map(focusRows.map(g => [g.gameId, { play: g.play, learn: g.learn }]));
+  const focusGuideIds = new Set(focusRows.filter(g => g.game.rulesGuide !== null).map(g => g.gameId));
+  const focusShelf = isFocusShelf(filters.shelf);
   const shelves = libraryShelves(
-    allGames, playContext.playedAtLeastOnceIds, playContext.recentlyPlayedGameIds,
+    allGames, playContext.playedAtLeastOnceIds, playContext.recentlyPlayedGameIds, focusByGame,
   );
   const scope = shelves[filters.shelf ?? "collection"];
   // Une seule recherche dans les descriptions pour tous les compteurs.
@@ -155,7 +168,7 @@ export default async function LudothequePage({ searchParams }: Props) {
   const inScope = (game: (typeof allGames)[number]) =>
     matchingIds.has(game.id) && (!filters.hideExtensions || game.parentGameId == null);
   const filtered = scope.filter(inScope);
-  const individualBoxes = filters.shelf === "extensions" || filters.shelf === "prets";
+  const individualBoxes = focusShelf || filters.shelf === "extensions" || filters.shelf === "prets";
   const shelfCounts = (Object.keys(SHELVES) as ShelfKey[]).map(key => ({
     key,
     count: shelves[key].filter(g => key === "extensions" ? matchingIds.has(g.id) : inScope(g)).length,
@@ -194,15 +207,9 @@ export default async function LudothequePage({ searchParams }: Props) {
   let totalPlays = 0;
   for (const s of playStats.values()) totalPlays += s.playCount;
 
-  // « À ressortir » : le tri « Les oubliés d'abord » de la bibliothèque,
-  // limité aux jeux de base possédés qui ne sont pas sortis récemment.
-  // Une seule définition de « dormant » pour l'étagère et pour le tri.
-  const dormant = sortLibraryGames(
-    shelves.ressortir,
-    "dormance",
-    playStats,
-  );
-  const revive = dormant.slice(0, SHELF_COUNT);
+  // La sélection manuelle remplace le grand rayon automatique.
+  // Les jeux dormants gardent leur accès secondaire dans les suggestions.
+  const upcoming = shelves.bientot.slice(0, SHELF_COUNT);
 
   // Le jeu mis en avant, le billet et les rayons sont de la découverte :
   // ils s'effacent dès qu'on cherche ou qu'on filtre, pour laisser la
@@ -256,7 +263,7 @@ export default async function LudothequePage({ searchParams }: Props) {
   // affichée (appui long). Construit côté serveur : le composant client ne
   // reçoit que ces quelques champs, pas les fiches entières.
   const quickGames: Record<string, QuickGame> = {};
-  for (const g of [...displayGames, ...revive]) {
+  for (const g of [...displayGames, ...upcoming]) {
     const duration = formatDuration(g.durationMin, g.durationMax);
     quickGames[g.id] = {
       id: g.id,
@@ -394,15 +401,19 @@ export default async function LudothequePage({ searchParams }: Props) {
 
           {allGames.length > 0 && (
             <nav aria-label="Rayons de la ludothèque" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-              {shelfCounts.map(({ key, count }) => {
-                const active = filters.shelf === key;
+              {shelfCounts.filter(({ key }) =>
+                key !== "bientot-jouer" && key !== "bientot-apprendre" &&
+                (key !== "ressortir" || filters.shelf === "ressortir"),
+              ).map(({ key, count }) => {
+                const active = filters.shelf === key || (key === "bientot" && focusShelf);
                 return (
                   <Link key={key} prefetch={false}
                     aria-current={active ? "page" : undefined}
                     href={libraryHref({
                       ...filters,
                       shelf: active ? undefined : key,
-                      hideExtensions: key === "extensions" ? false : filters.hideExtensions,
+                      hideExtensions: key === "extensions" || key === "bientot" ? false : filters.hideExtensions,
+                      view: key === "bientot" ? "grid" : filters.view,
                     })}
                     className={cn(
                       "flex min-h-12 items-center justify-between gap-1 rounded-xl border px-3 py-2 text-sm font-semibold motion-safe:transition motion-safe:hover:-translate-y-0.5",
@@ -417,6 +428,48 @@ export default async function LudothequePage({ searchParams }: Props) {
               })}
             </nav>
           )}
+
+
+          {focusShelf && (
+            <nav aria-label="Intentions à explorer" className="flex flex-wrap gap-2">
+              {([
+                ["bientot", "Tout"],
+                ["bientot-jouer", "Jouer"],
+                ["bientot-apprendre", "Apprendre"],
+              ] as const).map(([key, label]) => {
+                const active = filters.shelf === key;
+                const count = shelfCounts.find(s => s.key === key)?.count ?? 0;
+                return (
+                  <Link key={key} href={libraryHref({ ...filters, shelf: key })}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-semibold",
+                      active ? "border-cherry bg-cherry text-white" : "bg-card hover:border-foreground/40",
+                    )}
+                  >{label} <span className="tabular-nums text-xs">{count}</span></Link>
+                );
+              })}
+            </nav>
+          )}
+
+          {discovery && upcoming.length > 0 ? (
+            <Shelf title="À explorer bientôt" count={shelves.bientot.length} href="/?rayon=bientot">
+              <CoverQuickActions
+                games={quickGames}
+                nextNight={quickNight}
+                proposeAction={proposeGameAction}
+                className={SHELF_ROW}
+              >
+                {upcoming.map(g => (
+                  <div key={g.id} className={cn(SHELF_CARD, "flex flex-col gap-1")}>
+                    <GameCover game={g} playCount={playCount(g.id)} neverPlayed={neverPlayed(g.id)} quietNeverPlayed flight={false} className="flex-1" />
+                    <GameFocusControls gameId={g.id} gameName={g.name} focus={focusByGame.get(g.id) ?? EMPTY_FOCUS} compact />
+                    <FocusCardExtras gameId={g.id} gameName={g.name} played={!neverPlayed(g.id)} hasGuide={focusGuideIds.has(g.id)} />
+                  </div>
+                ))}
+              </CoverQuickActions>
+            </Shelf>
+          ) : null}
 
           {useTable && (
             <GameTable
@@ -535,6 +588,11 @@ export default async function LudothequePage({ searchParams }: Props) {
                   </li>
                 ))}
               </ul>
+              {discovery && shelves.ressortir.length > 0 ? (
+                <Link href="/?rayon=ressortir&sort=dormance" className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted-foreground underline underline-offset-4">
+                  Suggestions : {shelves.ressortir.length} jeux à ressortir
+                </Link>
+              ) : null}
               {discovery && incompleteCount > 0 ? (
                 <p className="mt-2 text-xs text-muted-foreground">
                   {incompleteCount} jeu{incompleteCount > 1 ? "x" : ""} sans durée
@@ -585,35 +643,6 @@ export default async function LudothequePage({ searchParams }: Props) {
             </div>
           ) : null}
 
-          {/* « À ressortir » et non « À tester » : le rayon montre les jeux
-              pas sortis récemment, dont beaucoup ont déjà été joués. */}
-          {discovery && revive.length > 0 ? (
-            <Shelf title="À ressortir" count={dormant.length} href="/?rayon=ressortir&sort=dormance">
-              <CoverQuickActions
-                games={quickGames}
-                nextNight={quickNight}
-                proposeAction={proposeGameAction}
-                className={SHELF_ROW}
-              >
-                {revive.map((g) => {
-                  const last = playStats.get(g.id)?.lastPlayedAt ?? null;
-                  return (
-                    <GameCover
-                      key={g.id}
-                      game={g}
-                      playCount={playCount(g.id)}
-                      neverPlayed={neverPlayed(g.id)}
-                      badge={last ? formatSinceShort(last) : null}
-                      className={SHELF_CARD}
-                      // La collection, plus bas, porte le vol.
-                      flight={false}
-                    />
-                  );
-                })}
-              </CoverQuickActions>
-            </Shelf>
-          ) : null}
-
           {allGames.length === 0 ? (
             <EmptyState
               icon={Library}
@@ -640,11 +669,13 @@ export default async function LudothequePage({ searchParams }: Props) {
             <EmptyState
               icon={SearchX}
               mascot="loupe"
-              title="Aucun jeu ne correspond"
+              title={focusShelf && scope.length === 0 ? "Rien de prévu pour le moment" : "Aucun jeu ne correspond"}
               description={
-                activeFilters.length > 0
-                  ? "Retire un filtre pour élargir la recherche :"
-                  : "Aucun jeu dans cette partie de la ludothèque."
+                focusShelf && scope.length === 0
+                  ? "Choisis des jeux dans la collection avec les boutons Jouer ou Apprendre."
+                  : activeFilters.length > 0
+                    ? "Retire un filtre pour élargir la recherche :"
+                    : "Aucun jeu dans cette partie de la ludothèque."
               }
               action={
                 activeFilters.length > 0 ? (
@@ -805,20 +836,18 @@ export default async function LudothequePage({ searchParams }: Props) {
                                 jusqu'à leur nouvelle place (AnimatedList). */}
                             <AnimatedList className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 lg:grid-cols-4 xl:grid-cols-5">
                               {group.games.map((g) => (
-                                <GameCover
-                                  key={g.id}
-                                  game={g}
-                                  href={returnQuery ? `/library/${g.id}?retour=${returnQuery}` : undefined}
-                                  playCount={playCount(g.id)}
-                                  neverPlayed={neverPlayed(g.id)}
-                                  // Dans la collection, c'est le compteur
-                                  // de parties qui marque les jeux déjà
-                                  // sortis : l'autocollant « À jouer », sur
-                                  // presque toutes les boîtes, ne signalait
-                                  // plus rien. Il reste au rayon « À
-                                  // ressortir ».
-                                  quietNeverPlayed
-                                />
+                                <div key={g.id} className="flex h-full min-w-0 flex-col gap-1">
+                                  <GameCover
+                                    game={g}
+                                    href={returnQuery ? `/library/${g.id}?retour=${returnQuery}` : undefined}
+                                    playCount={playCount(g.id)}
+                                    neverPlayed={neverPlayed(g.id)}
+                                    quietNeverPlayed
+                                    className="flex-1"
+                                  />
+                                  <GameFocusControls gameId={g.id} gameName={g.name} focus={focusByGame.get(g.id) ?? EMPTY_FOCUS} compact />
+                                  {focusShelf && <FocusCardExtras gameId={g.id} gameName={g.name} played={!neverPlayed(g.id)} hasGuide={focusGuideIds.has(g.id)} />}
+                                </div>
                               ))}
                             </AnimatedList>
                           </FoldBody>
@@ -833,6 +862,22 @@ export default async function LudothequePage({ searchParams }: Props) {
         </>
       )}
     </div>
+  );
+}
+
+function FocusCardExtras({ gameId, gameName, played, hasGuide }: {
+  gameId: string; gameName: string; played: boolean; hasGuide: boolean;
+}) {
+  return (
+    <>
+      <p className="px-1 text-center text-xs text-muted-foreground">{played ? "Déjà joué" : "Jamais joué"}</p>
+      {hasGuide && (
+        <Link href={`/library/${gameId}/guide`} aria-label={`Guide Griotte : ${gameName}`}
+          className="inline-flex min-h-11 items-center justify-center rounded-xl border bg-card px-2 text-xs font-semibold text-primary underline-offset-4 hover:underline">
+          Guide Griotte
+        </Link>
+      )}
+    </>
   );
 }
 

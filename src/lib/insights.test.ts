@@ -229,7 +229,7 @@ describe("jeux endormis et candidats au départ", () => {
     expect(Object.fromEntries(list.map((c) => [c.name, c.reason]))).toEqual({
       Jamais: "Jamais sorti en 14 mois",
       Endormi: "Pas sorti depuis 2 ans",
-      Déçu: "Noté 2★",
+      Déçu: "Noté 4/10",
       "Avant le journal": "Pas ressorti depuis 20 mois",
     });
     // Les plus anciens sommeils d'abord ; le déçu joué récemment en dernier.
@@ -242,7 +242,7 @@ describe("jeux endormis et candidats au départ", () => {
       [g({ playCount: 1, lastPlayedAt: monthsAgo(15), rating: 5 })],
       NOW,
     );
-    expect(c.reason).toBe("Noté 2,5★, pas sorti depuis 15 mois");
+    expect(c.reason).toBe("Noté 5/10, pas sorti depuis 15 mois");
   });
 
   it("épargne les jeux récents, joués dans l'année, ou qu'on aime", () => {

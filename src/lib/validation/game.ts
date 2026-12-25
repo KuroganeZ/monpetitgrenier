@@ -72,7 +72,7 @@ export const gameFormSchema = z
         "Doit commencer par http:// ou https://",
       ),
 
-    // Demi-étoiles : 1..10 (9 = 4,5 étoiles). Cf. lib/rating.ts.
+    // Note personnelle sur 10, stockée telle quelle. Cf. lib/rating.ts.
     rating: z.number().int().min(1).max(10).nullable(),
     comment: z.string().trim().max(10000, "Trop long"),
     // Prix d'achat en EUROS côté formulaire (converti en centimes pour la
@@ -101,7 +101,7 @@ export type GameFormValues = z.infer<typeof gameFormSchema>;
 // sans passer par le formulaire d'édition. null = effacer la note.
 export const gameRatingSchema = z.object({
   gameId: z.string().min(1),
-  // Demi-étoiles : 1..10 (9 = 4,5 étoiles). Cf. lib/rating.ts.
+  // Note personnelle sur 10, stockée telle quelle. Cf. lib/rating.ts.
   rating: z.number().int().min(1).max(10).nullable(),
 });
 

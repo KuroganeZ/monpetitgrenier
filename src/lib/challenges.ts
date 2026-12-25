@@ -15,7 +15,7 @@
 export type ChallengeGame = {
   id: string;
   name: string;
-  /** Note perso en demi-étoiles (1..10), null si pas notée. */
+  /** Note perso sur 10 (1..10), null si pas notée. */
   rating: number | null;
   /** « J'y ai déjà joué » sans date : n'est plus un jeu jamais joué. */
   playedBefore: boolean;

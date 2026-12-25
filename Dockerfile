@@ -39,7 +39,12 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # injectée au runtime via le .env du docker-compose.
 ENV DATABASE_URL="postgresql://build:build@localhost:5432/build"
 
-RUN npm run build
+# Métadonnées publiques, injectées par deploy.sh/deploy.ps1 au build.
+# Pas de secret ni de valeur par défaut trompeuse ; un build manuel
+# sans ces arguments affiche « Version non identifiée ».
+ARG MPG_BUILD_VERSION=""
+ARG MPG_BUILD_COMMIT=""
+RUN MPG_BUILD_VERSION="$MPG_BUILD_VERSION" MPG_BUILD_COMMIT="$MPG_BUILD_COMMIT" npm run build
 
 # ─── Stage 2 : runner ────────────────────────────────────────────────────
 FROM node:22-alpine AS runner

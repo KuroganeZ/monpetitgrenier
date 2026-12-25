@@ -65,7 +65,7 @@ export function GameDetailHero({
   const coverSrc = game.imageUrl ?? game.thumbnailUrl;
   // Via l'optimiseur : l'original BGG pèse souvent 1 à 3 Mo.
   const coverSizes = "(min-width: 640px) 192px, 112px";
-  // Coup de cœur (5 étoiles) : ma note, donc jamais côté invité.
+  // Coup de cœur (10/10) : ma note, donc jamais côté invité.
   const favorite = showLibraryLinks && isFavorite(game.personalNote?.rating);
 
   return (

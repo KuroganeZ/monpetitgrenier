@@ -5,6 +5,8 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { bggDetailsToFormValues, gameFormSchema } from "@/lib/validation/game";
+import { gameFocusSchema } from "@/lib/validation/game-focus";
+import { getGameFocus, listGameFocuses, setGameFocus } from "@/server/game-focus";
 import { getGameDetails, type BggGameDetails } from "@/lib/bgg";
 import { parseBggIdInput } from "@/lib/bgg-search-rank";
 import { suggestTagIds } from "@/lib/bgg-tags";
@@ -71,6 +73,23 @@ export function registerDomainTools(server: McpServer, ownerId: string, allowed:
     return row;
   };
   read("game_get", "Lire la fiche complète du jeu et sa version.", ["library.read"], z.object({ gameId: id }), async input => stamp(await game(db, input.gameId)));
+  read("game_focus_get", "Lire les intentions Jouer/Apprendre d’un jeu de la collection, avec leur version.", ["library.read"], z.object({ gameId: id }), async ({ gameId }) => stamp(await getGameFocus(ownerId, gameId)));
+  read("game_focus_list", "Lister les jeux que le propriétaire souhaite jouer ou apprendre bientôt, avec leurs intentions et leur version.", ["library.read"], pagination, async ({ after, limit }) => {
+    const rows = (await listGameFocuses(ownerId))
+      .filter(row => !after || row.gameId > after)
+      .sort((a, b) => a.gameId < b.gameId ? -1 : a.gameId > b.gameId ? 1 : 0);
+    const items = rows.slice(0, limit).map(row => ({
+      gameId: row.gameId, name: row.game.name, hasGuide: row.game.rulesGuide !== null,
+      ...stamp({ play: row.play, learn: row.learn }),
+    }));
+    return { items, next: rows.length > limit ? items.at(-1)?.gameId : null };
+  });
+  write("game_focus_set", "Activer ou retirer une seule intention (play = Jouer, learn = Apprendre), sans changer la note ni l’autre intention. Lire la version via game_focus_get ou game_focus_list.", ["library.read", "library.games.write"], gameFocusSchema.extend({ requestId, version }), async (tx, input) => {
+    const before = await getGameFocus(ownerId, input.gameId, tx);
+    checkVersion(before, input.version);
+    const after = await setGameFocus(ownerId, input.gameId, input.intent, input.active, tx);
+    return { gameId: input.gameId, before, after };
+  });
   write("game_create", "Ajouter une fiche de jeu manuelle.", ["library.read", "library.games.write"], z.object({ requestId, game: gameFormSchema }), async (tx, input) => {
     if (await tx.game.findFirst({ where: { name: { equals: input.game.name, mode: "insensitive" }, partedAt: null }, select: { id: true } })) throw new Error("Un jeu de ce nom existe déjà.");
     const created = await createGame(input.game, ownerId, undefined, tx);

@@ -36,7 +36,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { StarRating } from "@/components/game/star-rating";
+import { ScoreRating } from "@/components/game/score-rating";
 import { cn } from "@/lib/utils";
 import { typeColorClasses } from "@/lib/type-colors";
 import {
@@ -669,9 +669,9 @@ export function GameForm({
       name="rating"
       render={({ field }) => (
         <FormItem>
-          <FormLabel>Ma note</FormLabel>
+          <FormLabel>Ma note sur 10</FormLabel>
           <FormControl>
-            <StarRating
+            <ScoreRating
               value={field.value}
               onChange={field.onChange}
               disabled={isPending}

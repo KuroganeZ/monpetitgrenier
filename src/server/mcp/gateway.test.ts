@@ -46,7 +46,7 @@ test("transport MCP : désactivation, permissions et révocation", async () => {
   try {
     await client.connect(transport);
     const tools = await client.listTools();
-    expect(tools.tools.map(tool => tool.name)).toEqual(["library_list", "library_get", "game_get"]);
+    expect(tools.tools.map(tool => tool.name)).toEqual(["library_list", "library_get", "game_get", "game_focus_get", "game_focus_list"]);
     const result = await client.callTool({ name: "library_list", arguments: {} });
     expect(result.isError).not.toBe(true);
     expect(result.content).toEqual([{ type: "text", text: JSON.stringify({ items: [{ id: "game", name: "Test" }], next: null }) }]);

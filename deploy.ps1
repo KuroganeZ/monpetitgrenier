@@ -192,7 +192,13 @@ git fetch --quiet origin main
 if ($LASTEXITCODE) { Die "impossible de joindre GitHub (git fetch)." }
 $target = (git rev-parse origin/main).Trim()
 $short  = $target.Substring(0, 7)
-Info "main = $(git log -1 --format='%h %s' $target)"
+# Numéro stable sur la première branche de l’historique de main.
+$shallow = git rev-parse --is-shallow-repository
+if ($LASTEXITCODE -or $shallow -ne 'false') { Die "historique git incomplet : git fetch --unshallow avant de déployer." }
+$revision = git rev-list --first-parent --count $target
+if ($LASTEXITCODE -or $revision -notmatch '^[1-9][0-9]*$') { Die "numéro de version invalide." }
+$version = "v0.$revision"
+Info "main = $(git log -1 --format='%h %s' $target) ($version)"
 Wait-MainCi $target
 
 # --- 3) Version en service sur le NAS, et ce qui change --------------------
@@ -313,7 +319,7 @@ mkdir -p rulebooks && chmod 777 rulebooks
 # configuration a changé (la sauvegarde, par exemple) est recréé. Postgres,
 # inchangé, n'est pas touché.
 echo "-> Reconstruction de l'image et redémarrage (quelques minutes)..."
-$Docker compose up -d --build
+MPG_BUILD_VERSION="$version" MPG_BUILD_COMMIT="`$GOT" $Docker compose up -d --build
 echo "-> Attente du feu vert de l'app (migrations comprises)..."
 i=0
 while [ `$i -lt 60 ]; do

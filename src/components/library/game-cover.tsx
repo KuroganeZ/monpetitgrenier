@@ -14,7 +14,7 @@
 // Server Component : un simple lien, aucun JavaScript.
 
 import type { GameTypeCategory } from "@prisma/client";
-import { formatStars } from "@/lib/rating";
+import { formatRating } from "@/lib/rating";
 import Link from "next/link";
 import {
   Check,
@@ -23,7 +23,6 @@ import {
   Handshake,
   Hourglass,
   Puzzle,
-  Star,
   Users,
 } from "lucide-react";
 import { CoverFlight } from "@/components/game/cover-flight";
@@ -52,7 +51,7 @@ export type CoverGame = {
   extensions: { id: string }[];
   /** Prêt en cours (0 ou 1 élément) : la boîte n'est pas sur l'étagère. */
   loans?: { player: { name: string } }[];
-  /** Ma note (1 à 10) : affichée en étoiles sur un jeton de papier. */
+  /** Ma note (1 à 10) : affichée sur 10 sur un jeton de papier. */
   personalNote?: { rating: number | null } | null;
   /** Les tags du jeu : le premier s'affiche en pied de carte. */
   types?: {
@@ -230,18 +229,14 @@ export function GameCover({
           ) : null}
 
           {/* Ma note, sur un jeton de papier, en bas à droite : le haut à
-              droite est la case de la sélection multiple. Une étoile
-              moutarde et le chiffre, sans contour : le jeton cerné de
+              droite est la case de la sélection multiple. La note
+              sur 10, sans contour : le jeton cerné de
               noir pesait autant que la couverture. */}
           {!hideRating && rating != null ? (
             <span className="absolute right-1.5 bottom-1.5 flex h-6 items-center gap-1 rounded-full bg-paper px-2 text-xs font-bold text-paper-foreground shadow-sm tabular-nums">
-              <Star
-                aria-hidden
-                className="size-3 fill-mustard-400 text-mustard-500"
-              />
-              <span aria-hidden>{formatStars(rating)}</span>
+              <span aria-hidden>{formatRating(rating)}</span>
               <span className="sr-only">
-                Ma note : {formatStars(rating)} sur 5
+                Ma note : {rating} sur 10
               </span>
             </span>
           ) : null}

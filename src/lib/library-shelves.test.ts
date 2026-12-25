@@ -34,3 +34,24 @@ it("retrouve les titres sans accents avec apostrophe droite et ligature", () => 
   }];
   expect(applyLibraryFilters(games, parseLibraryFilters({ q: "L'ILE au coeur" }))).toEqual(games);
 });
+
+it("isole les intentions de la dormance, les conserve cumulables et ignore les absents", () => {
+  const games = ["jeu", "étude", "les deux", "dormant", "extension", "nul"].map(id => ({
+    id, parentGameId: id === "extension" ? "jeu" : null, loans: [],
+  }));
+  const focus = new Map([
+    ["jeu", { play: true, learn: false }],
+    ["étude", { play: false, learn: true }],
+    ["les deux", { play: true, learn: true }],
+    ["extension", { play: true, learn: true }],
+    ["nul", { play: false, learn: false }],
+    ["parti", { play: true, learn: true }],
+  ]);
+  const result = libraryShelves(games, new Set(["dormant"]), new Set(), focus);
+  expect(result.bientot.map(g => g.id)).toEqual(["jeu", "étude", "les deux", "extension"]);
+  expect(result["bientot-jouer"].map(g => g.id)).toEqual(["jeu", "les deux", "extension"]);
+  expect(result["bientot-apprendre"].map(g => g.id)).toEqual(["étude", "les deux", "extension"]);
+  expect(result.ressortir.map(g => g.id)).toEqual(["dormant"]);
+  expect(libraryHref(parseLibraryFilters({ rayon: "bientot-apprendre", q: "île" })))
+    .toBe("/?rayon=bientot-apprendre&q=%C3%AEle");
+});

@@ -10,7 +10,7 @@ const database = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db", () => ({ db: database }));
 vi.mock("@/server/games", () => ({ setPersonalRating: vi.fn() }));
-import { authenticateOAuth, oauthConfig } from "./oauth";
+import { authenticateOAuth, oauthConfig, OAuthUnavailableError } from "./oauth";
 import { POST, GET } from "@/app/api/mcp/route";
 import { GET as metadata } from "@/app/.well-known/oauth-protected-resource/api/mcp/route";
 const issuer = "https://identity.example/realms/mpg";
@@ -83,7 +83,7 @@ test("croise les scopes et ne met pas en cache les jetons", async () => {
   expect(await authenticateOAuth(token)).toBeNull();
   expect(fakeProvider).toHaveBeenCalledTimes(3);
   fakeProvider.mockRejectedValue(new Error("provider unavailable"));
-  expect(await authenticateOAuth(token)).toBeNull();
+  await expect(authenticateOAuth(token)).rejects.toBeInstanceOf(OAuthUnavailableError);
 });
 test("un jeton OAuth autorisé découvre uniquement les outils permis, avec les métadonnées par outil", async () => {
   const client = new Client({ name: "oauth-test", version: "1" });
@@ -143,5 +143,66 @@ test("le périmètre de déploiement borne aussi les scopes accordés", async ()
   vi.stubEnv("MPG_MCP_OAUTH_SCOPES", "library.read unknown.write");
   expect(oauthConfig()).toBeNull();
   expect(metadata().status).toBe(404);
-  expect(await authenticateOAuth(token)).toBeNull();
+  await expect(authenticateOAuth(token)).rejects.toBeInstanceOf(OAuthUnavailableError);
+});
+
+function libraryRequest() {
+  return new Request(url, {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": "2025-03-26",
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "library_list", arguments: {} } }),
+  });
+}
+
+test.each([401, 403, 429, 500, 502, 503])("une indisponibilité HTTP %i du fournisseur n'invalide pas le jeton", async status => {
+  fakeProvider.mockResolvedValue(new Response(null, { status }));
+  const response = await POST(libraryRequest());
+  expect(response.status).toBe(503);
+  expect(response.headers.has("WWW-Authenticate")).toBe(false);
+  expect(response.headers.get("Retry-After")).toBe("60");
+  expect(response.headers.get("Cache-Control")).toBe("no-store");
+  expect(database.mcpGrant.findFirst).not.toHaveBeenCalled();
+  expect(database.game.findMany).not.toHaveBeenCalled();
+});
+
+test.each([
+  () => Promise.reject(new Error("network unavailable")),
+  () => Promise.reject(new DOMException("timeout", "TimeoutError")),
+  () => Promise.resolve(new Response("not JSON", { status: 200 })),
+  () => Promise.resolve(Response.json({})),
+])("panne ou réponse illisible : refus temporaire sans challenge", async failure => {
+  fakeProvider.mockImplementation(failure);
+  const response = await POST(libraryRequest());
+  expect(response.status).toBe(503);
+  expect(response.headers.has("WWW-Authenticate")).toBe(false);
+  expect(database.game.findMany).not.toHaveBeenCalled();
+});
+
+test("l'indisponibilité de la base ne prouve pas une révocation", async () => {
+  database.mcpGrant.findFirst.mockRejectedValueOnce(new Error("db unavailable"));
+  const response = await POST(libraryRequest());
+  expect(response.status).toBe(503);
+  expect(response.headers.has("WWW-Authenticate")).toBe(false);
+  expect(database.game.findMany).not.toHaveBeenCalled();
+});
+
+test("le même jeton fonctionne après reprise du fournisseur, puis est refusé si révoqué", async () => {
+  fakeProvider.mockRejectedValueOnce(new Error("provider unavailable"));
+  expect((await POST(libraryRequest())).status).toBe(503);
+  expect(database.game.findMany).not.toHaveBeenCalled();
+  introspect();
+  const recovered = await POST(libraryRequest());
+  expect(recovered.status).toBe(200);
+  expect((await recovered.json()).result.isError).not.toBe(true);
+  expect(database.game.findMany).toHaveBeenCalledTimes(1);
+  introspect({ active: false });
+  const revoked = await POST(libraryRequest());
+  expect(revoked.status).toBe(401);
+  expect(revoked.headers.get("WWW-Authenticate")).toContain('error="invalid_token"');
+  expect(database.game.findMany).toHaveBeenCalledTimes(1);
 });

@@ -126,7 +126,7 @@ export function ScoreRating({
             onClick={confirmPrecise}
             className="min-h-11 rounded-lg border border-input bg-card px-3 text-sm font-semibold text-card-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
           >
-            OK
+            Valider
           </button>
         </div>
         {invalid ? (

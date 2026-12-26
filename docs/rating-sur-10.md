@@ -22,7 +22,7 @@ En v0.278 la colonne `PersonalGameNote.rating` contenait **déjà des entiers 1 
 
 À partir de la migration `20261226091000_personal_rating_half_points`, la colonne personnelle est de type PostgreSQL `DOUBLE PRECISION` (`Float?` Prisma). Les entiers et demi-entiers sont exactement représentables : **la conversion conserve chaque valeur, y compris NULL, sans multiplication, arrondi ni changement des dates**. Le minimum reste 1, le maximum 10 et le CHECK vérifié exige un pas de 0,5. Si un historique non conforme existe, la transaction échoue sans modification ; ne pas corriger les notes silencieusement.
 
-- Interface : les dix boutons entiers sont conservés ; la saisie précise accepte `8,5` ou `8.5`, refuse les valeurs hors bornes/pas, validation explicite par OK ou Entrée. Effacer est distinct de 0.
+- Interface : les dix boutons entiers sont conservés ; la saisie précise accepte `8,5` ou `8.5`, refuse les valeurs hors bornes/pas, validation explicite par Valider ou Entrée. Effacer est distinct de 0.
 - MCP : `rating` reste un nombre JSON nullable, désormais avec pas de 0,5 ; envoyer `8.5`, non une chaîne. Les versions, scopes et UUID/idempotence ne changent pas.
 - Export : la colonne `Ma note (sur 10)` de CSV donne `8,5`, l'ancienne colonne /5 donne exactement `4,25` (sans arrondir). JSON `ratingOutOf10: 8.5`, `rating: 4.25`. Les notes entières gardent le même export, BGG et parties sont inchangés. Il n'existe pas d'import CSV de collection dans MPG ; l'import BGG ne modifie pas une note personnelle existante.
 - Filtre : `minScore=8.5` (ou `8,5` en entrée), seuil exact ; ancien `minRating=4` garde 8/10.

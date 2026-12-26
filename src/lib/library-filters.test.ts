@@ -118,8 +118,11 @@ describe("parseLibraryFilters", () => {
     expect(parseLibraryFilters({ minRating: "4" }).minRating).toBe(8);
     expect(parseLibraryFilters({ minScore: "4", minRating: "5" }).minRating).toBe(4);
     expect(parseLibraryFilters({ minScore: "9" }).minRating).toBe(9);
+    expect(parseLibraryFilters({ minScore: "8.5" }).minRating).toBe(8.5);
+    expect(parseLibraryFilters({ minScore: "8,5" }).minRating).toBe(8.5);
+    expect(libraryHref(parseLibraryFilters({ minScore: "8,5" }))).toBe("/?minScore=8.5");
     expect(libraryHref(parseLibraryFilters({ minRating: "4" }))).toBe("/?minScore=8");
-    for (const value of ["0", "11", "2.5", "abc"]) {
+    for (const value of ["0", "0.5", "11", "10.5", "2.25", "8,", "abc"]) {
       expect(parseLibraryFilters({ minScore: value }).minRating).toBeNull();
     }
     expect(parseLibraryFilters({ minRating: "6" }).minRating).toBeNull();
@@ -345,13 +348,15 @@ describe("applyLibraryFilters — note perso", () => {
     const games = [
       noted(10, "cinq"),
       noted(9, "neuf"),
+      noted(8.5, "huit et demi"),
       noted(8, "quatre"),
       noted(7, "trois et demi"),
       noted(4, "deux"),
     ];
     const out = applyLibraryFilters(games, { ...defaults(), minRating: 8 });
-    expect(out.map((g) => g.name)).toEqual(["cinq", "neuf", "quatre"]);
+    expect(out.map((g) => g.name)).toEqual(["cinq", "neuf", "huit et demi", "quatre"]);
     expect(applyLibraryFilters(games, { ...defaults(), minRating: 9 }).map((g) => g.name)).toEqual(["cinq", "neuf"]);
+    expect(applyLibraryFilters(games, { ...defaults(), minRating: 8.5 }).map((g) => g.name)).toEqual(["cinq", "neuf", "huit et demi"]);
   });
 
   it("exclut les jeux non notés (absence = pas de note, pas 0)", () => {
@@ -459,11 +464,11 @@ describe("sortLibraryGames", () => {
           rating == null ? null : ({ rating } as GameWithNote["personalNote"]),
       });
     const out = sortLibraryGames(
-      [n("x", "X", null), n("y", "Y", 3), n("z", "Z", 5)],
+      [n("x", "X", null), n("y", "Y", 3), n("z", "Z", 5), n("half", "Demi", 4.5)],
       "note",
       new Map(),
     );
-    expect(out.map((g) => g.id)).toEqual(["z", "y", "x"]);
+    expect(out.map((g) => g.id)).toEqual(["z", "half", "y", "x"]);
   });
 
   it("note : à note égale, le plus joué d'abord ; non notés par nom", () => {

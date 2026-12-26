@@ -29,12 +29,13 @@ test("noter un jeu fait passer au suivant, et la note est enregistrée", async (
   const title = page.getByRole("heading", { level: 2 });
   const first = (await title.textContent())!;
 
-  await page.getByRole("button", { name: "9 sur 10", exact: true }).click();
+  await page.getByRole("textbox", { name: /Note précise/ }).fill("9,5");
+  await page.getByRole("button", { name: "Valider la note précise" }).click();
   await expect(title).not.toHaveText(first, { timeout: 15_000 });
   await expect(page.getByText("1 noté", { exact: true })).toBeVisible();
 
   const note = await db.personalGameNote.findFirst({
-    where: { game: { name: first }, rating: 9 },
+    where: { game: { name: first }, rating: 9.5 },
     select: { gameId: true },
   });
   expect(note).not.toBeNull();
@@ -48,7 +49,7 @@ test("noter un jeu fait passer au suivant, et la note est enregistrée", async (
 });
 
 
-test("note sur 10 : ancien 4/5, saisie impaire, filtre et effacement sans toucher à BGG", async ({ page }) => {
+test("note sur 10 : ancien 4/5, demi-points, filtre et effacement sans toucher à BGG", async ({ page }) => {
   const owner = await db.user.findFirstOrThrow();
   const game = await db.game.create({ data: {
     name: `Échelle 10 ${tag}`, slug: `e2e-echelle-10-${tag}`,
@@ -66,13 +67,31 @@ test("note sur 10 : ancien 4/5, saisie impaire, filtre et effacement sans touche
     await expect(buttons).toHaveCount(10);
     expect(await buttons.first().evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     await expect(rating.getByRole("button", { name: "8 sur 10", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await rating.getByRole("button", { name: "9 sur 10", exact: true }).click();
-    await expect.poll(async () => (await db.personalGameNote.findUnique({ where: { gameId: game.id } }))?.rating).toBe(9);
+    const precise = rating.getByRole("textbox", { name: /Note précise/ });
+    await precise.fill("8,25");
+    await rating.getByRole("button", { name: "Valider la note précise" }).click();
+    await expect(precise).toHaveAttribute("aria-invalid", "true");
+    expect((await db.personalGameNote.findUniqueOrThrow({ where: { gameId: game.id } })).rating).toBe(8);
+    await precise.fill("8,5");
+    await precise.press("Enter");
+    await expect.poll(async () => (await db.personalGameNote.findUnique({ where: { gameId: game.id } }))?.rating).toBe(8.5);
     await page.reload();
-    await expect(rating.getByText("9/10", { exact: true })).toBeVisible();
+    await expect(rating.getByText("8,5/10", { exact: true })).toBeVisible();
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(rating.getByRole("button", { name: "9 sur 10", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await precise.fill("9.5");
+    await rating.getByRole("button", { name: "Valider la note précise" }).click();
+    await expect.poll(async () => (await db.personalGameNote.findUnique({ where: { gameId: game.id } }))?.rating).toBe(9.5);
     await page.goto(`/?q=${encodeURIComponent(game.name)}&minScore=10`);
+    await expect(page.locator(`a[href^="${url}"]`)).toHaveCount(0);
+    await page.goto(`/?q=${encodeURIComponent(game.name)}&minScore=9,5`);
+    await expect(page.locator(`a[href^="${url}"]`).first()).toBeVisible();
+    await expect(page.locator(`a[href^="${url}"]`).first()).toContainText("9,5");
+    // Le filtre précis propose les demi-points sans doubler les boutons.
+    await page.getByRole("button", { name: /^Filtres/ }).click();
+    await expect(page.getByRole("combobox", { name: "Ma note minimale" })).toHaveValue("9.5");
+    await page.getByRole("combobox", { name: "Ma note minimale" }).selectOption("10");
+    await page.getByRole("button", { name: /^(Voir \d+ jeux?|Aucun jeu)$/ }).click();
+    await page.waitForURL(/minScore=10/);
     await expect(page.locator(`a[href^="${url}"]`)).toHaveCount(0);
     await page.goto(`/?q=${encodeURIComponent(game.name)}&minRating=4`);
     await expect(page.locator(`a[href^="${url}"]`).first()).toBeVisible();

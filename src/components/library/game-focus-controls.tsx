@@ -52,7 +52,7 @@ export function GameFocusControls({ gameId, gameName, focus, compact = false, gu
         title={`À explorer bientôt · ${stateLabel}${guideHref ? " · Guide Griotte disponible" : ""}`}
         className={cn(
           "pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          compact ? "min-w-11 justify-end p-0.5" : "border border-input bg-card px-3 text-sm hover:bg-muted",
+          compact ? "min-w-11 justify-end p-0.5" : "w-full min-w-0 justify-start border border-input bg-card px-3 py-1.5 text-sm hover:bg-muted sm:w-auto",
         )}
       >
         {/* Un marqueur de couverture, pas une deuxième rangée de boutons.
@@ -73,9 +73,11 @@ export function GameFocusControls({ gameId, gameName, focus, compact = false, gu
         </span>
         {!compact && (
           <>
-            <span>À explorer bientôt</span>
-            {state !== "none" && <span className="text-xs text-muted-foreground">· {stateLabel}</span>}
-            <ChevronDown className="size-4 shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1 text-left sm:flex-none">
+              <span>À explorer bientôt</span>
+              {state !== "none" && <span className="block text-xs text-muted-foreground min-[430px]:inline sm:inline"><span className="hidden min-[430px]:inline"> · </span>{stateLabel}</span>}
+            </span>
+            <ChevronDown className="ml-auto size-4 shrink-0 sm:ml-0" aria-hidden />
           </>
         )}
       </Popover.Trigger>

@@ -132,7 +132,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: focus-layout-previews
-          path: test-results/**/focus-layout-*.png
+          path: |
+            test-results/**/focus-layout-*.png
+            test-results/**/detail-layout-*.png
           if-no-files-found: ignore
           retention-days: 7
 

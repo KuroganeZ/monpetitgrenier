@@ -178,13 +178,13 @@ export function GameDetailView({
           <>
           {activeTab !== "regles" && (
             <Link href={href("regles") + "#contenu-fiche"}
-              className="inline-flex min-h-11 items-center rounded-xl bg-cherry px-4 text-sm font-semibold text-white motion-safe:transition-transform motion-safe:hover:-translate-y-0.5">
+              className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-xl bg-cherry px-2 text-center text-sm font-semibold text-white sm:flex-none sm:px-4 motion-safe:transition-transform motion-safe:hover:-translate-y-0.5">
               Préparer la partie
             </Link>
           )}
           <Link
             href={`/parties/nouvelle?jeu=${game.id}`}
-            className={buttonVariants({ variant: "outline" })}
+            className={cn(buttonVariants({ variant: "outline" }), "h-auto min-h-11 min-w-0 flex-1 px-2 text-center whitespace-normal sm:h-10 sm:flex-none sm:px-3 sm:whitespace-nowrap")}
           >
             <Dices />
             Noter une partie

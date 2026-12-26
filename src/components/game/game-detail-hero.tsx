@@ -72,11 +72,11 @@ export function GameDetailHero({
     // Arrivée sur la fiche : la boîte se pose (animate-cover-in), puis
     // l'identité monte juste après. Le reste de la fiche suit en cascade
     // (cf. GameDetailView).
-    <section className="relative rounded-3xl border bg-card p-4 shadow-sm sm:p-7">
+    <section data-game-detail-hero className="relative min-w-0 rounded-3xl border bg-card p-4 shadow-sm sm:p-7">
       {actionsSlot}
       <div className="flex items-start gap-3 sm:items-center sm:gap-6">
         {/* La boîte entière, sans rogner l'image, dans le cadre papier. */}
-        <CoverArrival gameId={game.id} className="relative w-28 shrink-0 sm:w-48">
+        <CoverArrival gameId={game.id} className="relative w-24 shrink-0 min-[360px]:w-28 sm:w-48">
           <div className="rounded-2xl border border-paper-edge bg-paper p-2 shadow-[0_4px_0_var(--paper-shadow)]">
             <div className="relative aspect-square overflow-hidden rounded-xl bg-paper-tint">
               <PlayedStamp gameId={game.id} gameName={game.name} totalPlayed={totalPlayed} />
@@ -107,11 +107,11 @@ export function GameDetailHero({
         </CoverArrival>
         {/* Identité */}
         <div className="animate-arrive min-w-0 flex-1 space-y-2 [animation-delay:180ms]">
-          <div className="space-y-1 pr-12 sm:pr-14">
-            <h1 className="font-heading text-2xl leading-tight font-extrabold break-words sm:text-4xl lg:text-5xl">{game.name}</h1>
+          <div className={actionsSlot ? "space-y-1 sm:pr-14" : "space-y-1"}>
+            <h1 className={`font-heading text-[22px] leading-tight font-extrabold [overflow-wrap:anywhere] min-[360px]:text-2xl sm:text-4xl lg:text-5xl ${actionsSlot ? "min-h-11 before:float-right before:h-11 before:w-12 before:content-[''] sm:min-h-0 sm:before:hidden" : ""}`}>{game.name}</h1>
             {game.description && <p className="line-clamp-3 text-sm leading-relaxed">{game.description}</p>}
             {game.publisher || game.designer ? (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
                 {game.designer ? <>de {game.designer}</> : null}
                 {game.designer && game.publisher ? " · " : null}
                 {game.publisher ? <>{game.publisher}</> : null}
@@ -123,7 +123,7 @@ export function GameDetailHero({
           neverPlayed ||
           game.parentGame ||
           game.extensions.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 [&_[data-slot=badge]]:h-auto [&_[data-slot=badge]]:max-w-full [&_[data-slot=badge]]:whitespace-normal [&_[data-slot=badge]]:[overflow-wrap:anywhere]">
               {loan ? (
                 <Badge variant="lent">
                   <Handshake aria-hidden />
@@ -199,13 +199,13 @@ export function GameDetailHero({
           ) : null}
         </div>
       </div>
-      <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-1">
+      <div className="mt-4 flex min-w-0 flex-wrap items-start gap-2 sm:mt-2 sm:gap-x-3 sm:gap-y-1">
         {primaryActions}
         {/* Types et liens vers la ludothèque filtrée. */}
-        <details className="group min-w-0 flex-1">
+        <details className="group w-full min-w-0 border-t pt-1 sm:w-auto sm:min-w-44 sm:flex-1 sm:border-0 sm:pt-0">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-            Types et jeux similaires
-            <ChevronDown className="size-4 shrink-0 transition group-open:rotate-180" aria-hidden />
+            <span>Types et jeux similaires</span>
+            <ChevronDown className="ml-auto size-4 shrink-0 transition sm:ml-0 group-open:rotate-180" aria-hidden />
           </summary>
           <div className="flex flex-wrap items-center gap-2 pb-2">
             {game.types.map((t) =>
@@ -214,12 +214,12 @@ export function GameDetailHero({
                   key={t.id}
                   href={`/?tags=${t.id}`}
                   title={`Voir les jeux « ${t.name} »`}
-                  className="rounded-full transition hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-w-0 max-w-full rounded-full transition hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <TagBadge tag={t} size="sm" />
+                  <TagBadge tag={t} size="sm" className="max-w-full" />
                 </Link>
               ) : (
-                <TagBadge key={t.id} tag={t} size="sm" />
+                <TagBadge key={t.id} tag={t} size="sm" className="max-w-full" />
               ),
             )}
             {showLibraryLinks ? (

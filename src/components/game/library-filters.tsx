@@ -72,6 +72,7 @@ import {
   CATEGORY_ORDER,
 } from "@/lib/default-game-types";
 import { cn } from "@/lib/utils";
+import { formatRating, RATING_VALUES } from "@/lib/rating";
 import {
   createLibrarySearch,
   editLibrarySearch,
@@ -91,7 +92,7 @@ import {
 const PLAYER_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20];
 const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
 const COMPLEXITY_OPTIONS = [1.5, 2, 2.5, 3, 3.5, 4, 5];
-const RATING_OPTIONS = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+const RATING_OPTIONS = [...RATING_VALUES].reverse();
 
 const VIEW_LABELS = {
   grid: "Grille",
@@ -427,7 +428,7 @@ export function LibraryFilters({
   if (initial.minRating != null) {
     chips.push({
       key: "minRating",
-      label: `${initial.minRating}/10 et +`,
+      label: `${formatRating(initial.minRating)} et +`,
       section: "rating",
       onRemove: () => pushParams({ minRating: null }),
     });
@@ -685,17 +686,26 @@ export function LibraryFilters({
               format={(n) => `≤ ${formatComplexity(n)}`}
               onChange={(v) => editDraft({ maxComplexity: v })}
             />
-            <NumberChoice
+            <FilterSection
               id="filtre-rating"
               title="Ma note"
-              legend="Ma note minimale"
               defaultOpen={startsOpen("rating", panelStart.minRating != null)}
-              value={draft.minRating}
-              options={RATING_OPTIONS}
-              format={(n) => `${n}/10 et +`}
-              describe={(n) => `${n} sur 10 et plus`}
-              onChange={(v) => editDraft({ minRating: v })}
-            />
+              value={draft.minRating == null ? null : `${formatRating(draft.minRating)} et +`}
+            >
+              <select
+                aria-label="Ma note minimale"
+                value={draft.minRating ?? ""}
+                onChange={(event) => editDraft({
+                  minRating: event.target.value === "" ? null : Number(event.target.value),
+                })}
+                className="min-h-11 w-full rounded-lg border border-input bg-card px-3 text-base text-card-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="">Tous</option>
+                {RATING_OPTIONS.map((n) => (
+                  <option key={n} value={n}>{formatRating(n)} et +</option>
+                ))}
+              </select>
+            </FilterSection>
 
             {/* Tags groupés par catégorie, chacune repliable à son tour :
                 ouverte d'office si elle a un tag coché. */}

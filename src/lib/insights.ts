@@ -12,6 +12,8 @@
 //   - Pas de doublon avec ce que l'app montre déjà ailleurs (les
 //     extensions orphelines sont traitées par lib/extensions.ts).
 
+import { formatRating } from "./rating";
+
 export type InsightGame = {
   id: string;
   name: string;
@@ -263,7 +265,7 @@ export function partingCandidates(
     .flatMap((g) => {
       const ownedFor = monthsOrYears(now.getTime() - g.addedAt!.getTime());
       const lowRated = g.rating != null && g.rating <= LOW_RATING;
-      const score = lowRated ? `Noté ${g.rating}/10` : null;
+      const score = lowRated ? `Noté ${formatRating(g.rating!)}` : null;
       const neverOut = !g.lastPlayedAt && g.playCount === 0 && !g.playedBefore;
       let reason: string | null = null;
       // Rang de sommeil : le plus ancien d'abord.

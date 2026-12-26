@@ -25,7 +25,7 @@ La commande de création affiche le secret une seule fois. La base conserve son 
 | --- | --- | --- |
 | `library_list` | `library.read` | Page de jeux disponibles (maximum 100). |
 | `library_get` | `library.read` | Jeu, note et version de la note. |
-| `library_set_rating` | `library.read` + `library.rating.write` | Modification en points sur 10 (entier 1..10 ou null), avec version et UUID de requête. Le contrat numérique reste inchangé : 8 valait 4 étoiles, il vaut désormais 8/10. |
+| `library_set_rating` | `library.read` + `library.rating.write` | Modification en points sur 10 (nombre JSON 1..10 par pas de 0,5, ou null), avec version et UUID de requête. Les notes entières gardent leur valeur ; 8.5 est accepté. Les permissions ne changent pas. |
 | `game_get` | `library.read` | Fiche complète et version. |
 | `game_focus_get`, `game_focus_list` | `library.read` | Intentions personnelles à court terme et leur version. |
 | `game_focus_set` | `library.read` + `library.games.write` | Activer ou retirer une intention, version et UUID requis. |

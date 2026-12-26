@@ -12,7 +12,7 @@
 // Server Component : seuls la ligne (clic), le bouton « Colonnes » et le
 // repli des sections (cf. library-fold) sont des composants client.
 
-import { formatRating } from "@/lib/rating";
+import { formatRating, formatRatingValue } from "@/lib/rating";
 import Link from "next/link";
 import {
   ArrowDown,
@@ -391,7 +391,7 @@ function Cell({
       return rating ? (
         <span
           className="inline-flex items-center gap-0.5 text-mustard-600"
-          aria-label={`Note perso ${rating} sur 10`}
+          aria-label={`Note perso ${formatRatingValue(rating)} sur 10`}
         >
           {/* Moutarde foncé : le 600 restait sous 4,5:1 sur la carte. */}
           <span className="text-xs font-medium tabular-nums whitespace-nowrap text-mustard-800 dark:text-mustard-300">

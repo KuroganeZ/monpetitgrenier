@@ -1,6 +1,7 @@
 // Validation des opérations en lot de la ludothèque (sélection multiple).
 
 import { z } from "zod";
+import { personalRatingSchema } from "./rating";
 
 /** Plus que toute une collection : une borne contre un envoi aberrant. */
 export const BULK_MAX = 500;
@@ -22,5 +23,5 @@ export const storageLocationSchema = z
   .max(120, "Trop long")
   .transform((s) => (s === "" ? null : s));
 
-/** Note perso en lot, sur 10 (1 à 10), ou null pour l'effacer. */
-export const bulkRatingSchema = z.number().int().min(1).max(10).nullable();
+/** Note perso en lot, sur 10 (1 à 10 par pas de 0,5), ou null pour l'effacer. */
+export const bulkRatingSchema = personalRatingSchema;

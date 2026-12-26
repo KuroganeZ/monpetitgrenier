@@ -14,7 +14,7 @@
 // Server Component : un simple lien, aucun JavaScript.
 
 import type { GameTypeCategory } from "@prisma/client";
-import { formatRating } from "@/lib/rating";
+import { formatRating, formatRatingValue } from "@/lib/rating";
 import Link from "next/link";
 import {
   Check,
@@ -236,7 +236,7 @@ export function GameCover({
             <span className="absolute right-1.5 bottom-1.5 flex h-6 items-center gap-1 rounded-full bg-paper px-2 text-xs font-bold text-paper-foreground shadow-sm tabular-nums">
               <span aria-hidden>{formatRating(rating)}</span>
               <span className="sr-only">
-                Ma note : {rating} sur 10
+                Ma note : {formatRatingValue(rating)} sur 10
               </span>
             </span>
           ) : null}

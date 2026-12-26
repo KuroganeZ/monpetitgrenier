@@ -9,6 +9,7 @@
 // 200 jeux donc inutile de passer par Prisma where qui complique vite.
 
 import { isShelf, SHELVES, type ShelfKey } from "./library-shelves";
+import { formatRating, parseRating } from "./rating";
 import type { GameWithNote } from "@/server/games";
 
 /**
@@ -69,7 +70,7 @@ export type LibraryFilterValues = {
    */
   minComplexity: number | null;
   /**
-   * Note perso minimale, en points entiers sur 10 (1..10).
+   * Note perso minimale, en points sur 10 (1..10 par pas de 0,5).
    */
   minRating: number | null;
   /**
@@ -109,8 +110,7 @@ function readRatingParam(sp: Record<string, string | string[] | undefined>): num
   const valid = (n: number | null, max: number): n is number =>
     n != null && Number.isInteger(n) && n >= 1 && n <= max;
   if (sp.minScore !== undefined) {
-    const n = readNumberParam(sp.minScore);
-    return valid(n, 10) ? n : null;
+    return typeof sp.minScore === "string" ? parseRating(sp.minScore) : null;
   }
   const old = readNumberParam(sp.minRating);
   return valid(old, 5) ? old * 2 : null;
@@ -546,7 +546,7 @@ export function describeActiveFilters(
   if (f.minRating != null) {
     out.push({
       key: "minRating",
-      label: `${f.minRating}/10 et +`,
+      label: `${formatRating(f.minRating)} et +`,
       without: { ...f, minRating: null },
     });
   }

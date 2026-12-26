@@ -4,10 +4,10 @@ import type { MascotMood } from "@/lib/mascot";
 // Même regroupement que ratingTier, avec les intervalles en points sur 10.
 const tiers: Record<number, { mood: MascotMood; range: string }> = {
   5: { mood: "amour", range: "10/10" },
-  4: { mood: "cool", range: "8–9/10" },
-  3: { mood: "joie", range: "6–7/10" },
-  2: { mood: "reflexion", range: "4–5/10" },
-  1: { mood: "dodo", range: "1–3/10" },
+  4: { mood: "cool", range: "8–9,5/10" },
+  3: { mood: "joie", range: "6–7,5/10" },
+  2: { mood: "reflexion", range: "4–5,5/10" },
+  1: { mood: "dodo", range: "1–3,5/10" },
   0: { mood: "loupe", range: "" },
 };
 

@@ -189,6 +189,7 @@ export function GameDetailView({
             <Dices />
             Noter une partie
           </Link>
+          {focusControl}
           </>
         }
         actionsSlot={
@@ -203,8 +204,6 @@ export function GameDetailView({
           />
         }
       />
-
-      {focusControl && <div className="rounded-xl border bg-card px-3 py-2">{focusControl}</div>}
 
       {game.partedAt ? (
         <p className="rounded-xl border bg-card p-3 text-sm text-muted-foreground">

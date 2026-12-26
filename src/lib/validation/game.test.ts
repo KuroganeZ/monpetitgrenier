@@ -7,11 +7,13 @@ import {
   bggDetailsToFormValues,
   gameFormSchema,
   gameRatingSchema,
+  defaultGameFormValues,
 } from "./game";
+import { bulkRatingSchema } from "./bulk";
 
 describe("gameRatingSchema", () => {
-  it("accepte une note de 1 à 10", () => {
-    for (const rating of [1, 2, 5, 9, 10]) {
+  it("accepte une note de 1 à 10 par pas de 0,5", () => {
+    for (const rating of [1, 1.5, 2, 5, 8.5, 9, 9.5, 10]) {
       expect(gameRatingSchema.safeParse({ gameId: "g1", rating }).success).toBe(
         true,
       );
@@ -24,11 +26,22 @@ describe("gameRatingSchema", () => {
     ).toBe(true);
   });
 
-  it("rejette 0, 11 et les décimales", () => {
-    for (const rating of [0, 11, 3.5]) {
+  it("rejette les valeurs hors bornes et hors demi-point", () => {
+    for (const rating of [0, 0.5, 11, 10.5, 3.25, 8.49, NaN, Infinity, "8,5"]) {
       expect(gameRatingSchema.safeParse({ gameId: "g1", rating }).success).toBe(
         false,
       );
+    }
+  });
+
+  it("applique le même contrat au formulaire et à la sélection multiple", () => {
+    for (const value of [1, 8.5, 10, null]) {
+      expect(gameFormSchema.safeParse({ ...defaultGameFormValues, name: "Test", rating: value }).success).toBe(true);
+      expect(bulkRatingSchema.safeParse(value).success).toBe(true);
+    }
+    for (const value of [0.5, 8.25, 10.5, "8,5"]) {
+      expect(gameFormSchema.safeParse({ ...defaultGameFormValues, name: "Test", rating: value }).success).toBe(false);
+      expect(bulkRatingSchema.safeParse(value).success).toBe(false);
     }
   });
 

@@ -136,6 +136,19 @@ describe("toCsv", () => {
     ]);
   });
 
+  it("conserve un demi-point sur 10 et son équivalent historique sans arrondi", () => {
+    const [, row] = lines(toCsv([game({ rating: 8.5 })]));
+    const cells = row.split(";");
+    expect(cells[9]).toBe("4,25"); // legacy /5
+    expect(cells[11]).toBe("7,8"); // BGG non modifié
+    expect(cells[24]).toBe("8,5");
+    expect(JSON.parse(toJson([game({ rating: 8.5 })], new Date())).games[0]).toMatchObject({
+      rating: 4.25,
+      ratingOutOf10: 8.5,
+      bggRating: 7.8,
+    });
+  });
+
   it("dit qu'un jeu est parti, et quand", () => {
     const [, row] = lines(
       toCsv([game({ partedAt: new Date("2026-11-09T18:00:00Z") })]),

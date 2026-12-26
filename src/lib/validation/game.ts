@@ -8,6 +8,7 @@
 // Cela garde le type d'entrée et de sortie identiques, ce qui simplifie RHF.
 
 import { z } from "zod";
+import { personalRatingSchema } from "./rating";
 import type { BggGameDetails } from "@/lib/bgg-parse";
 
 // Sans Zod, à part : « Ce soir ? » s'en sert dans le navigateur.
@@ -72,8 +73,8 @@ export const gameFormSchema = z
         "Doit commencer par http:// ou https://",
       ),
 
-    // Note personnelle sur 10, stockée telle quelle. Cf. lib/rating.ts.
-    rating: z.number().int().min(1).max(10).nullable(),
+    // Note personnelle sur 10, par pas de 0,5, stockée telle quelle. Cf. lib/rating.ts.
+    rating: personalRatingSchema,
     comment: z.string().trim().max(10000, "Trop long"),
     // Prix d'achat en EUROS côté formulaire (converti en centimes pour la
     // DB par normalizeForDb). Décimales autorisées (34,90 €).
@@ -101,8 +102,8 @@ export type GameFormValues = z.infer<typeof gameFormSchema>;
 // sans passer par le formulaire d'édition. null = effacer la note.
 export const gameRatingSchema = z.object({
   gameId: z.string().min(1),
-  // Note personnelle sur 10, stockée telle quelle. Cf. lib/rating.ts.
-  rating: z.number().int().min(1).max(10).nullable(),
+  // Note personnelle sur 10, par pas de 0,5, stockée telle quelle. Cf. lib/rating.ts.
+  rating: personalRatingSchema,
 });
 
 // Jeu de base passé aux actions d'ajout (?extensionOf=) : le jeu créé

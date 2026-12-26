@@ -183,7 +183,7 @@ export function LibrarySelection({
   const marks = selected.filter((id) => SAFE_ID.test(id));
   const selectionCss = [
     // En mode sélection, chaque boîte montre sa pastille, vide.
-    selecting ? "[data-selection-root] [data-select-mark]{display:flex}" : "",
+    selecting ? "[data-selection-root] [data-select-mark]{display:flex}[data-selection-root] [data-cover-action]{visibility:hidden}" : "",
     ...marks.map(
       (id) =>
         `[data-selection-root] [data-cover-id="${id}"] [data-select-mark]{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground)}` +

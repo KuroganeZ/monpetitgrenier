@@ -329,7 +329,7 @@ export default async function LudothequePage({ searchParams }: Props) {
   const showPressHint = !owned.some((g) => g.personalNote?.rating != null);
 
   return (
-    <div className="flex flex-col gap-5 py-4 lg:py-6">
+    <div data-library-page className="flex min-w-0 flex-col gap-5 py-4 lg:py-6">
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
           {/* La question d'abord, tant qu'on ne cherche rien : c'est elle
@@ -452,6 +452,8 @@ export default async function LudothequePage({ searchParams }: Props) {
             </nav>
           )}
 
+          {(discovery && upcoming.length > 0 || useTable) && (
+            <div data-library-discovery className={cn("grid min-w-0 gap-5", discovery && upcoming.length > 0 && upcoming.length <= 2 && useTable && "2xl:grid-cols-[minmax(0,30%)_minmax(0,1fr)] 2xl:items-start")}>
           {discovery && upcoming.length > 0 ? (
             <Shelf title="À explorer bientôt" count={shelves.bientot.length} href="/?rayon=bientot">
               <CoverQuickActions
@@ -461,11 +463,9 @@ export default async function LudothequePage({ searchParams }: Props) {
                 className={SHELF_ROW}
               >
                 {upcoming.map(g => (
-                  <div key={g.id} className={cn(SHELF_CARD, "flex flex-col gap-1")}>
-                    <GameCover game={g} playCount={playCount(g.id)} neverPlayed={neverPlayed(g.id)} quietNeverPlayed flight={false} className="flex-1" />
-                    <GameFocusControls gameId={g.id} gameName={g.name} focus={focusByGame.get(g.id) ?? EMPTY_FOCUS} compact />
-                    <FocusCardExtras gameId={g.id} gameName={g.name} played={!neverPlayed(g.id)} hasGuide={focusGuideIds.has(g.id)} />
-                  </div>
+                  <GameCover key={g.id} game={g} playCount={playCount(g.id)} neverPlayed={neverPlayed(g.id)} quietNeverPlayed showPlayedStatus flight={false} className={SHELF_CARD}
+                    cornerAction={<GameFocusControls gameId={g.id} gameName={g.name} focus={focusByGame.get(g.id) ?? EMPTY_FOCUS} guideHref={focusGuideIds.has(g.id) ? `/library/${g.id}/guide` : undefined} compact />}
+                  />
                 ))}
               </CoverQuickActions>
             </Shelf>
@@ -491,6 +491,9 @@ export default async function LudothequePage({ searchParams }: Props) {
                 rating: g.personalNote?.rating ?? null,
               }))}
             />
+          )}
+
+            </div>
           )}
 
           {/* Le jeu mis en avant, puis le billet de la prochaine soirée.
@@ -834,20 +837,19 @@ export default async function LudothequePage({ searchParams }: Props) {
                                 place d'écrire « 2 à 4 joueurs » en entier. */}
                             {/* Filtrer, trier, chercher : les cartes glissent
                                 jusqu'à leur nouvelle place (AnimatedList). */}
-                            <AnimatedList className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 lg:grid-cols-4 xl:grid-cols-5">
+                            <AnimatedList className="library-grid grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 lg:grid-cols-4 xl:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]">
                               {group.games.map((g) => (
-                                <div key={g.id} className="flex h-full min-w-0 flex-col gap-1">
-                                  <GameCover
-                                    game={g}
-                                    href={returnQuery ? `/library/${g.id}?retour=${returnQuery}` : undefined}
-                                    playCount={playCount(g.id)}
-                                    neverPlayed={neverPlayed(g.id)}
-                                    quietNeverPlayed
-                                    className="flex-1"
-                                  />
-                                  <GameFocusControls gameId={g.id} gameName={g.name} focus={focusByGame.get(g.id) ?? EMPTY_FOCUS} compact />
-                                  {focusShelf && <FocusCardExtras gameId={g.id} gameName={g.name} played={!neverPlayed(g.id)} hasGuide={focusGuideIds.has(g.id)} />}
-                                </div>
+                                <GameCover
+                                  key={g.id}
+                                  game={g}
+                                  href={returnQuery ? `/library/${g.id}?retour=${returnQuery}` : undefined}
+                                  playCount={playCount(g.id)}
+                                  neverPlayed={neverPlayed(g.id)}
+                                  quietNeverPlayed
+                                  showPlayedStatus={focusShelf}
+                                  className="h-full"
+                                  cornerAction={<GameFocusControls gameId={g.id} gameName={g.name} focus={focusByGame.get(g.id) ?? EMPTY_FOCUS} guideHref={focusGuideIds.has(g.id) ? `/library/${g.id}/guide` : undefined} compact />}
+                                />
                               ))}
                             </AnimatedList>
                           </FoldBody>
@@ -865,27 +867,11 @@ export default async function LudothequePage({ searchParams }: Props) {
   );
 }
 
-function FocusCardExtras({ gameId, gameName, played, hasGuide }: {
-  gameId: string; gameName: string; played: boolean; hasGuide: boolean;
-}) {
-  return (
-    <>
-      <p className="px-1 text-center text-xs text-muted-foreground">{played ? "Déjà joué" : "Jamais joué"}</p>
-      {hasGuide && (
-        <Link href={`/library/${gameId}/guide`} aria-label={`Guide Griotte : ${gameName}`}
-          className="inline-flex min-h-11 items-center justify-center rounded-xl border bg-card px-2 text-xs font-semibold text-primary underline-offset-4 hover:underline">
-          Guide Griotte
-        </Link>
-      )}
-    </>
-  );
-}
-
 /** Rangée horizontale d'un rayon, bord à bord : on la fait défiler du
     pouce comme on parcourt une rangée de boîtes. */
 const SHELF_ROW =
   "-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pt-1 pb-2 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden";
-const SHELF_CARD = "w-36 shrink-0 snap-start sm:w-40";
+const SHELF_CARD = "w-36 shrink-0 snap-start sm:w-40 xl:w-48";
 
 /** Pourquoi ce jeu est mis en avant, en quelques mots. */
 function spotlightReason(
@@ -911,7 +897,7 @@ function Shelf({
   children: React.ReactNode;
 }) {
   return (
-    <section aria-label={title}>
+    <section aria-label={title} className="min-w-0">
       <div className="flex items-baseline gap-2">
         <h2 className="font-heading text-xl font-extrabold">{title}</h2>
         <span className="text-xs text-muted-foreground tabular-nums">

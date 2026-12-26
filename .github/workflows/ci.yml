@@ -125,6 +125,17 @@ jobs:
       - name: E2E
         run: npm run test:e2e
 
+      # Captures du nouveau parcours, sur données de test uniquement.
+      # Elles permettent la relecture visuelle même sans poste local.
+      - name: Aperçus de la ludothèque
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: focus-layout-previews
+          path: test-results/**/focus-layout-*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
       # Uniquement en cas d'échec : la trace se rejoue dans
       # https://trace.playwright.dev, sans rien installer.
       - name: Upload report

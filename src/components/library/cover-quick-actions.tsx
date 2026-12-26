@@ -43,7 +43,7 @@ export type QuickGame = {
   /** « 2–4 joueurs · 45 min » */
   meta: string;
   href: string;
-  /** Ma note (1..5), null = pas encore noté. */
+  /** Ma note (1..10 par pas de 0,5), null = pas encore noté. */
   rating: number | null;
 };
 

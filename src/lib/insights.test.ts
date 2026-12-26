@@ -239,10 +239,10 @@ describe("jeux endormis et candidats au départ", () => {
 
   it("cumule la note et le sommeil", () => {
     const [c] = partingCandidates(
-      [g({ playCount: 1, lastPlayedAt: monthsAgo(15), rating: 5 })],
+      [g({ playCount: 1, lastPlayedAt: monthsAgo(15), rating: 4.5 })],
       NOW,
     );
-    expect(c.reason).toBe("Noté 5/10, pas sorti depuis 15 mois");
+    expect(c.reason).toBe("Noté 4,5/10, pas sorti depuis 15 mois");
   });
 
   it("épargne les jeux récents, joués dans l'année, ou qu'on aime", () => {

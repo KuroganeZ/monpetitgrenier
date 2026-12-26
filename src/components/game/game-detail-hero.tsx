@@ -108,7 +108,7 @@ export function GameDetailHero({
         {/* Identité */}
         <div className="animate-arrive min-w-0 flex-1 space-y-2 [animation-delay:180ms]">
           <div className={actionsSlot ? "space-y-1 sm:pr-14" : "space-y-1"}>
-            <h1 className={`font-heading text-2xl leading-tight font-extrabold [overflow-wrap:anywhere] sm:text-4xl lg:text-5xl ${actionsSlot ? "min-h-11 before:float-right before:h-11 before:w-12 before:content-[''] sm:min-h-0 sm:before:hidden" : ""}`}>{game.name}</h1>
+            <h1 className={`font-heading text-[22px] leading-tight font-extrabold [overflow-wrap:anywhere] min-[360px]:text-2xl sm:text-4xl lg:text-5xl ${actionsSlot ? "min-h-11 before:float-right before:h-11 before:w-12 before:content-[''] sm:min-h-0 sm:before:hidden" : ""}`}>{game.name}</h1>
             {game.description && <p className="line-clamp-3 text-sm leading-relaxed">{game.description}</p>}
             {game.publisher || game.designer ? (
               <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">

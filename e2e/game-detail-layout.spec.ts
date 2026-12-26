@@ -84,7 +84,7 @@ test.describe("fiche jeu : actions et types sans débordement", () => {
             await expect(hero.getByRole("link", { name: "Autres en 45 min max" })).toHaveAttribute("href", "/?maxDuration=45");
             if (state === "both") await page.screenshot({ path: testInfo.outputPath(`detail-layout-types-${width}.png`), animations: "disabled" });
             await click(similar);
-            if (state === "both") await page.screenshot({ path: testInfo.outputPath(`detail-layout-${width}.png`), animations: "disabled" });
+            if (state === "both" || (state === "learn" && width === 390)) await page.screenshot({ path: testInfo.outputPath(`detail-layout-${state === "learn" ? "learn-" : ""}${width}.png`), animations: "disabled" });
           }
           await expect(trigger).toHaveAttribute("data-focus-state", "both");
           expect(await db.personalGameNote.findUnique({ where: { gameId: game.id } })).toMatchObject({ rating: 7, comment: "Préserver" });

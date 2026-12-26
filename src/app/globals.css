@@ -1321,3 +1321,14 @@ html:has(.mpg-actions[open]) {
     animation: mpg-nod 230ms ease-out;
   }
 }
+
+/* La ludothèque peut afficher davantage de boîtes côte à côte sur un grand
+   écran. Le marqueur appartient à la route : les fiches et les autres
+   parcours conservent leur largeur de lecture. En-tête et contenu alignés. */
+@media (min-width: 1280px) {
+  .mpg-owner:has([data-library-page]) > #contenu,
+  .mpg-owner:has([data-library-page]) > header > div {
+    max-width: min(115rem, 100%);
+    padding-inline: clamp(2rem, 3vw, 3.5rem);
+  }
+}

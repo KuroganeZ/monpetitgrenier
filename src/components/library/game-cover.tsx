@@ -92,6 +92,10 @@ type Props = {
    * jeu de la collection.
    */
   flight?: boolean;
+  /** Commande propriétaire dans le coin de la couverture, sœur du lien. */
+  cornerAction?: React.ReactNode;
+  /** Dans un rayon de préparation, le statut partage la carte, pas une ligne extérieure. */
+  showPlayedStatus?: boolean;
   className?: string;
 };
 
@@ -104,6 +108,8 @@ export function GameCover({
   hideRating = false,
   href: hrefOverride,
   flight = true,
+  cornerAction,
+  showPlayedStatus = false,
   className,
 }: Props) {
   const href =
@@ -140,7 +146,7 @@ export function GameCover({
       <GamePlaceholder name={game.name} className="size-full" />
     );
 
-  return (
+  const link = (
     <Link
       href={href}
       // Repère pour l'appui long (cf. CoverQuickActions), qui écoute la
@@ -152,7 +158,7 @@ export function GameCover({
         // Pas de menu « aperçu du lien » d'iOS ni de sélection de texte
         // sous le doigt : l'appui long ouvre nos actions rapides.
         "group block min-w-0 select-none rounded-xl outline-offset-4 [-webkit-touch-callout:none]",
-        className,
+        cornerAction ? "h-full" : className,
       )}
     >
       {/* La carte : papier clair, liseré discret, ombre nette et pâle.
@@ -205,7 +211,7 @@ export function GameCover({
               {badge}
             </Badge>
           ) : neverPlayed && quietNeverPlayed ? (
-            <span className="sr-only">Jamais sorti</span>
+            showPlayedStatus ? null : <span className="sr-only">Jamais sorti</span>
           ) : neverPlayed ? (
             // Jamais sorti de sa boîte : l'étiquette moutarde se repère d'un
             // coup d'œil. « À jouer » tient sur une boîte de téléphone ; le
@@ -246,7 +252,7 @@ export function GameCover({
             lettres. Le niveau et le nombre de parties ferment la carte,
             alignés d'une carte à l'autre (mt-auto). */}
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 px-1">
-          <p className="line-clamp-2 text-base leading-tight font-bold tracking-tight text-balance [overflow-wrap:anywhere] sm:text-lg">
+          <p className={cn("line-clamp-2 text-base leading-tight font-bold tracking-tight text-balance [overflow-wrap:anywhere] sm:text-lg", cornerAction && "min-h-[2.5em]")}>
             {game.name}
           </p>
           <ul className="space-y-0.5 text-xs leading-4 font-medium">
@@ -256,20 +262,27 @@ export function GameCover({
                 {formatPlayersLong(game.minPlayers, game.maxPlayers)}
               </span>
             </li>
-            {duration ? (
+            {duration || cornerAction ? (
               <li className="flex items-center gap-1.5">
                 <Clock aria-hidden className="size-3.5 shrink-0 text-paper-accent" />
-                <span className="truncate">{duration}</span>
+                <span className={cn("truncate", !duration && "text-paper-muted")}>{duration ?? "Durée à renseigner"}</span>
               </li>
             ) : null}
           </ul>
           {/* Un seul tag, court : celui de la première catégorie (le type
               de jeu), puis « +N ». La teinte dit la catégorie. */}
-          {game.types && game.types.length > 0 ? (
+          {cornerAction ? (
+            <div className="min-h-6">
+              {game.types && game.types.length > 0 && <TagList tags={game.types} max={1} size="sm" nowrap />}
+            </div>
+          ) : game.types && game.types.length > 0 ? (
             <TagList tags={game.types} max={1} size="sm" nowrap />
           ) : null}
-          {level || playCount > 0 ? (
-            <p className="mt-auto flex items-center justify-between gap-1 pt-0.5 text-[11px] leading-4 font-bold">
+          {showPlayedStatus && (
+            <p className="text-xs leading-4 text-paper-muted">{neverPlayed ? "Jamais joué" : "Déjà joué"}</p>
+          )}
+          {level || playCount > 0 || cornerAction ? (
+            <p className={cn("mt-auto flex items-center justify-between gap-1 pt-0.5 text-[11px] leading-4 font-bold", cornerAction && "min-h-7")}>
               {level ? (
                 <span className="rounded-full bg-[#edeafa] px-2 py-1 text-[#403470]">
                   {level}
@@ -292,5 +305,18 @@ export function GameCover({
         </div>
       </div>
     </Link>
+  );
+
+  // Le lien reste le geste par défaut. La commande est visuellement dans
+  // la boîte, mais sœur du lien : aucun bouton imbriqué, ni navigation
+  // ou appui long déclenchés lorsqu'on modifie ses intentions.
+  if (!cornerAction) return link;
+  return (
+    <div data-game-card={game.id} className={cn("group relative min-w-0", className)}>
+      {link}
+      <div data-cover-action className="pointer-events-none absolute right-2 top-2 z-10 transition-transform sm:right-3.5 sm:top-3.5 md:motion-safe:group-hover:-translate-y-1 motion-safe:group-active:translate-y-[3px]">
+        {cornerAction}
+      </div>
+    </div>
   );
 }

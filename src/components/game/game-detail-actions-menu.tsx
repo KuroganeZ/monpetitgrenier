@@ -44,14 +44,14 @@ export function GameDetailActionsMenu({
   partControl,
 }: Props) {
   return (
-    <DismissibleDetails className="absolute right-0 top-0 z-20">
+    <DismissibleDetails className="absolute right-4 top-4 z-20 sm:right-7 sm:top-7">
       <summary
         aria-label="Plus d'actions"
         className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full border bg-background transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
       >
         <MoreHorizontal className="size-4" />
       </summary>
-      <div className="animate-fade-up absolute right-0 mt-2 flex w-56 flex-col items-stretch gap-1.5 rounded-xl bg-card p-2 shadow-lg">
+      <div className="animate-fade-up absolute right-0 mt-2 flex w-56 max-w-[calc(100vw-4rem)] flex-col items-stretch gap-1.5 rounded-xl bg-card p-2 shadow-lg">
         {loanControl}
         <Link
           href={`/library/${gameId}/edit`}

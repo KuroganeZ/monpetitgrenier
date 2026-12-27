@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import styles from "./game-detail.module.css";
 import { tableTime, type TableGame } from "@/lib/game-table";
 
 type Timing = Pick<TableGame, "durationMin" | "durationMax" | "setupMinutes" | "explainMinutes">;
@@ -19,7 +20,7 @@ export function GameSessionTime({ timing, compact = false }: { timing: Timing; c
   return (
     <section aria-label="Temps à prévoir"
       className={cn("flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2",
-        compact ? "border-t border-paper-tint pt-3 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-3" : "mt-4 border-t border-paper-tint pt-4")}>
+        compact ? styles.compactTime : "mt-4 border-t border-paper-tint pt-4")}>
       <div aria-live="polite" className="min-w-0 flex-1 basis-36">
         <p className="text-[11px] font-bold tracking-wider text-paper-muted uppercase">Temps à prévoir</p>
         <p className="mt-1 text-[15px] font-semibold tabular-nums">

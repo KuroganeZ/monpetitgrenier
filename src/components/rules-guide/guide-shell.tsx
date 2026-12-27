@@ -87,7 +87,7 @@ export function GuideShell({
   const activeSection = inPlay ? "partie" : guided ? "decouvrir" : section === "fiche" ? "accueil" : section;
   // Les vues à colonnes B exploitent la largeur utile du shell propriétaire.
   // La recherche active et les écrans de lecture conservent une mesure plus courte.
-  const wide = !query && !guided && (section === "accueil" || section === "partie" || section === "decouvrir");
+  const wide = section === "fiche" || (!query && !guided && (section === "accueil" || section === "partie" || section === "decouvrir"));
   return (
     <div data-guide-shell={section} className={cn("mx-auto flex w-full min-w-0 flex-col gap-3 py-3 lg:gap-4 lg:py-5", wide ? "max-w-7xl" : "max-w-5xl")}>
       <header className="flex min-w-0 items-start gap-2">

@@ -116,7 +116,7 @@ export function GuideFicheView({
   const references = <GuideSourceNote guide={guide} refs={fiche.refs} base={links.base} article={article} />;
 
   return (
-    <article className="mx-auto flex min-w-0 w-full max-w-3xl flex-col gap-3">
+    <article className="flex min-w-0 w-full max-w-[52rem] flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <Link
           href={back.href}

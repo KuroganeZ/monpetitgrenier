@@ -227,6 +227,8 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
       if (!fiche) notFound();
       section = "fiche";
       content = (
+        <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+          <div className="min-w-0 lg:col-start-2 lg:row-start-1">
         <GuideFicheView
           guide={guide}
           fiche={fiche}
@@ -237,6 +239,9 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
           hasBottomNav={frame.hasBottomNav ?? false}
           context={context}
         />
+          </div>
+          <aside className="min-w-0 lg:col-start-1 lg:row-start-1"><GuideQuickAccess guide={guide} base={links.base} botHref={frame.botHref} inPlay={false} /></aside>
+        </div>
       );
       break;
     }

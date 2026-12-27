@@ -148,6 +148,27 @@ test("guide v2 : vue d'ensemble, blocs, spoiler, contexte, épingles, comparer, 
   await expect(page).toHaveURL((url) => url.searchParams.get("q") === "Amarrer" && url.searchParams.get("depuis") === "partie");
   await page.getByRole("link", { name: /Amarrer un navire/ }).first().click();
   await expect(page).toHaveURL(/depuis=partie/);
+  // Lecture alignée à la grille du guide, même en provenance d'une recherche.
+  for (const [width, height] of [[320, 671], [2048, 1035]]) {
+    await page.setViewportSize({ width, height });
+    const article = page.getByRole("article");
+    const rail = page.getByRole("region", { name: "Accès rapides", exact: true });
+    const shell = page.locator("[data-guide-shell=fiche]");
+    const ab = await article.boundingBox(), rb = await rail.boundingBox(), sb = await shell.boundingBox();
+    expect(ab && rb && sb).toBeTruthy();
+    expect(ab!.width).toBeLessThanOrEqual(832);
+    if (width > 1000) {
+      expect(rb!.x).toBeCloseTo(sb!.x, 0);
+      expect(ab!.x).toBeGreaterThanOrEqual(rb!.x + rb!.width);
+      expect(ab!.y).toBeCloseTo(rb!.y, 0);
+    } else {
+      expect(ab!.x).toBeCloseTo(sb!.x, 0);
+      expect(rb!.y).toBeGreaterThanOrEqual(ab!.y + ab!.height);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({path: `test-results/fiche-regle-${width}.png`, animations: "disabled"});
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("link", { name: "Retour aux résultats" }).click();
   await expect(page).toHaveURL((url) => url.searchParams.get("q") === "Amarrer" && url.searchParams.get("depuis") === "partie");
 

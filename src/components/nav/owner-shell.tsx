@@ -19,6 +19,7 @@ export function OwnerShell({ brand, children }: { brand: ReactNode; children: Re
   const active = currentSection(path, usage);
   const [rail, setRail] = useState(true);
   const collection = path === "/" || path === "/library";
+  const gameDetail = path !== "/library/new" && /^\/library\/[^/]+\/?$/.test(path);
   useEffect(() => {
     const id = guideIdFromPath(path);
     if (!id) return;
@@ -28,12 +29,12 @@ export function OwnerShell({ brand, children }: { brand: ReactNode; children: Re
     } catch { /* Stockage privé désactivé : le catalogue reste fonctionnel. */ }
   }, [path]);
   return (
-    <div data-desktop-nav={rail ? "rail" : "top"} className="mpg-owner min-h-dvh bg-ground text-foreground">
+    <div data-desktop-nav={rail ? "rail" : "top"} className={cn("mpg-owner min-h-dvh bg-ground text-foreground", rail && "lg:flex lg:flex-col")}>
       <a href="#contenu"
         className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:left-3 focus-visible:top-[calc(0.75rem+env(safe-area-inset-top))] focus-visible:z-[60] focus-visible:rounded-lg focus-visible:bg-primary focus-visible:px-4 focus-visible:py-2 focus-visible:text-sm focus-visible:font-semibold focus-visible:text-primary-foreground focus-visible:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
         Aller au contenu
       </a>
-      <header className="border-b bg-card">
+      <header className="shrink-0 border-b bg-card">
         <div className="mx-auto flex min-h-14 max-w-[144rem] items-center justify-between gap-2 px-4 py-2 lg:px-8">
           {brand}
           <div className="flex shrink-0 items-center gap-2">
@@ -52,35 +53,38 @@ export function OwnerShell({ brand, children }: { brand: ReactNode; children: Re
       </header>
 
       <div className={cn("mx-auto max-w-[144rem] md:px-4 lg:px-8",
-        rail && "lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[14rem_minmax(0,1fr)]")}>
+        rail && "lg:grid lg:w-full lg:flex-1 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-6 lg:pl-0 xl:grid-cols-[14rem_minmax(0,1fr)]")}>
         <aside className={cn("hidden min-w-0 border-b md:block md:py-2",
-          rail && "lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto lg:border-b-0 lg:py-5")}>
-          {rail && <p className="mb-2 hidden px-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase lg:block">Activité</p>}
-          <PrimaryLinks active={active} rail={rail} />
-          {rail && <div className="mt-4 hidden border-t pt-4 lg:block"><MenuLink rail /></div>}
+          rail && "lg:self-stretch lg:border-b-0 lg:border-r lg:border-border lg:bg-card lg:py-0")} data-owner-rail={rail ? "true" : undefined}>
+          <div className={cn(rail && "lg:sticky lg:top-0 lg:max-h-dvh lg:overflow-y-auto lg:px-3 lg:py-5")}>
+            {rail && <p className="mb-2 hidden px-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase lg:block">Activité</p>}
+            <PrimaryLinks active={active} rail={rail} />
+            {rail && <div className="mt-4 hidden border-t pt-4 lg:block"><MenuLink rail /></div>}
 
-          {rail && contextLinks[active].length > 0 && (
-            <nav aria-label="Navigation contextuelle" className="mt-4 hidden border-t pt-4 lg:block">
-              <p className="mb-2 px-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Dans {active === "/more" ? "le menu" : active === "/" ? "la ludothèque" : active === "/jouer" ? "Jouer" : "le journal"}</p>
-              {contextLinks[active].map(item => (
-                <Link href={item.href} key={item.href}
-                  className={cn("flex min-h-11 items-center rounded-lg px-3 py-1 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
-                    ((!item.href.includes("?") && !item.href.includes("#") && path === item.href)
-                    || (item.href === "/tonight" && usage === "ce-soir")
-                    || (item.href === "/oublies" && usage === "oublies")) && "font-bold text-foreground underline underline-offset-4")}>
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
-          )}
-          {!rail && active === "/" && <nav aria-label="Navigation contextuelle" className="mt-2 hidden flex-wrap items-center gap-2 border-t pt-2 lg:flex">
-            {contextLinks["/"].map(item => <Link className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground" href={item.href} key={item.href}>{item.label}</Link>)}
-          </nav>}
+            {rail && contextLinks[active].length > 0 && (
+              <nav aria-label="Navigation contextuelle" className="mt-4 hidden border-t pt-4 lg:block">
+                <p className="mb-2 px-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Dans {active === "/more" ? "le menu" : active === "/" ? "la ludothèque" : active === "/jouer" ? "Jouer" : "le journal"}</p>
+                {contextLinks[active].map(item => (
+                  <Link href={item.href} key={item.href}
+                    className={cn("flex min-h-11 items-center rounded-lg px-3 py-1 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
+                      ((!item.href.includes("?") && !item.href.includes("#") && path === item.href)
+                      || (item.href === "/tonight" && usage === "ce-soir")
+                      || (item.href === "/oublies" && usage === "oublies")) && "font-bold text-foreground underline underline-offset-4")}>
+                    {item.label}
+                  </Link>
+                ))}
+              </nav>
+            )}
+            {!rail && active === "/" && <nav aria-label="Navigation contextuelle" className="mt-2 hidden flex-wrap items-center gap-2 border-t pt-2 lg:flex">
+              {contextLinks["/"].map(item => <Link className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground" href={item.href} key={item.href}>{item.label}</Link>)}
+            </nav>}
+          </div>
         </aside>
 
         <main id="contenu" tabIndex={-1}
           className={cn("min-w-0 mx-auto w-full max-w-7xl px-4 pt-1 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none md:py-6 lg:px-0",
-            collection && "max-w-none")}>
+            collection && "max-w-none",
+            gameDetail && "max-w-[90rem] min-[1920px]:max-w-[100rem]")}>
           {children}
         </main>
       </div>

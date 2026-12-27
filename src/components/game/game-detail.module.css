@@ -71,3 +71,56 @@
   .identity.longTitle h1.title { font-size: 36px; }
   .title { font-size: 42px; }
 }
+
+/* La largeur réellement disponible, rail ou barre haute, décide si le
+   ticket juxtapose le guide et les temps. On évite d'étirer les CTA et
+   on garde l'ordre mobile ; le cadre de couverture reste borné. */
+.ticket { container: game-ticket / inline-size; }
+.ticketBody {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+.ticketFacts { container: game-timings / inline-size; }
+.preparationGrid {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+.compactTime {
+  border-top: 1px solid var(--paper-tint);
+  padding-top: 12px;
+}
+@container game-ticket (min-width: 60rem) {
+  .ticketBody {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
+@container game-timings (min-width: 32rem) {
+  .preparationGrid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+  .compactTime {
+    border-top: 0;
+    border-left: 1px solid var(--paper-tint);
+    padding-top: 0;
+    padding-left: 12px;
+  }
+}
+
+/* Grand écran uniquement : la note occupe la colonne de gauche, le
+   lancement et la sélection partagent celle de droite. L'ordre des
+   contrôles du DOM et la disposition plus étroite restent inchangés. */
+.detailRight { container: game-detail-right / inline-size; }
+@container game-detail-right (min-width: 60rem) {
+  .management:has([data-detail-selection]) > [data-detail-rating] {
+    grid-row: 1 / span 2;
+  }
+  .management:has([data-detail-selection]) > [data-detail-record] {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+  }
+}

@@ -22,6 +22,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, BookOpen, TriangleAlert, BookCheck, Check, X } from "lucide-react";
 import { Mascot } from "@/components/shared/mascot";
 import { TapMascot } from "@/components/motion/tap-mascot";
+import { MOTION_MS, prefersReducedMotion } from "@/components/motion/timing";
 import { MASCOT_NAME } from "@/lib/mascot";
 import type { PathCard, PathChapter } from "@/lib/rules-guide/path";
 import { cn } from "@/lib/utils";
@@ -40,11 +41,7 @@ const SWIPE = 70;
 const FLICK_MIN = 24;
 const FLICK_VELOCITY = 0.5;
 /** Durée de la sortie d'une carte (cf. chemin-card-out). */
-const CARD_OUT_MS = 280;
-
-function reducedMotion(): boolean {
-  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
+const CARD_OUT_MS = MOTION_MS.panel;
 
 /** Un gros bouton à tranche, qui s'enfonce sous le doigt. */
 function chunky(tone: "primary" | "ink" | "paper" | "teal" | "teal-dark") {
@@ -52,12 +49,12 @@ function chunky(tone: "primary" | "ink" | "paper" | "teal" | "teal-dark") {
     primary: "bg-primary text-primary-foreground [--edge:color-mix(in_oklab,var(--primary)_62%,black)]",
     ink: "bg-ink text-ink-foreground [--edge:black]",
     paper: "bg-paper text-paper-foreground [--edge:color-mix(in_oklab,var(--paper)_80%,black)]",
-    teal: "bg-teal text-white [--edge:color-mix(in_oklab,var(--teal)_65%,black)]",
-    "teal-dark": "bg-[color-mix(in_oklab,var(--teal)_75%,black)] text-white [--edge:color-mix(in_oklab,var(--teal)_45%,black)]",
+    teal: "bg-teal text-teal-foreground [--edge:color-mix(in_oklab,var(--teal)_65%,black)]",
+    "teal-dark": "bg-[color-mix(in_srgb,var(--club57-light-success)_75%,black)] text-white [--edge:color-mix(in_oklab,var(--teal)_45%,black)]",
   };
   return cn(
-    "rounded-2xl font-extrabold shadow-[0_5px_0_var(--edge)] transition-[transform,box-shadow] duration-75",
-    "active:translate-y-[5px] active:shadow-[0_0_0_var(--edge)]",
+    "rounded-2xl font-extrabold shadow-[0_5px_0_var(--edge)] transition-[transform,box-shadow] duration-[var(--motion-press)] motion-reduce:transition-none",
+    "motion-safe:active:translate-y-[5px] active:shadow-[0_0_0_var(--edge)]",
     "focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-mustard-300 focus-visible:ring-offset-2",
     "disabled:opacity-35 disabled:active:translate-y-0 disabled:active:shadow-[0_5px_0_var(--edge)]",
     tones[tone],
@@ -144,7 +141,7 @@ export function GuideChapter({
   const advance = () => {
     if (leaving) return;
     setHop((h) => h + 1);
-    if (notebook || reducedMotion()) {
+    if (notebook || prefersReducedMotion()) {
       goTo(index + 1);
       return;
     }
@@ -195,9 +192,9 @@ export function GuideChapter({
       aria-modal="true"
       aria-label={`${MASCOT_NAME} — ${chapter.titre}`}
       className={cn(
-        "fixed inset-0 z-[70] flex flex-col overflow-x-hidden overflow-y-auto pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] transition-colors duration-300",
+        "fixed inset-0 z-[70] flex flex-col overflow-x-hidden overflow-y-auto pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] transition-colors duration-[var(--motion-panel)] motion-reduce:transition-none",
         phase === "cartes" && "bg-ink text-ink-foreground",
-        phase === "questions" && "bg-teal text-white",
+        phase === "questions" && "bg-teal text-teal-foreground",
         (phase === "intro" || phase === "fin") && "bg-background text-foreground",
       )}
     >
@@ -342,7 +339,7 @@ function ProgressBar({ index, total }: { index: number; total: number }) {
     <div role="img" aria-label={`Carte ${index + 1} sur ${total}`} className="relative pt-5">
       <span
         aria-hidden
-        className="absolute top-0 transition-[left] duration-500 ease-spring motion-reduce:transition-none"
+        className="absolute top-0 transition-[left] duration-[var(--motion-menu)] ease-spring motion-reduce:transition-none"
         style={{ left: `calc(${((current + 0.5) / count) * 100}% - 11px)` }}
       >
         <span key={index} className="chemin-hop inline-flex">
@@ -425,7 +422,7 @@ function Intro({
             <li
               key={f.id}
               className="animate-fade-up flex items-center gap-3 rounded-xl bg-card p-3 shadow-paper"
-              style={{ animationDelay: `${450 + i * 80}ms` }}
+              style={{ animationDelay: `${Math.min(i * 15, 60)}ms` }}
             >
               <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-mustard-100 font-heading text-base font-extrabold text-mustard-900 dark:bg-mustard-900/50 dark:text-mustard-100">
                 {i + 1}
@@ -496,6 +493,7 @@ function SwipeCard({
   // Le geste en cours, et ses deux derniers points : de quoi mesurer l'élan
   // au moment où on lâche (un lancer rapide passe la carte, même court).
   const start = useRef<{
+    pointerId: number;
     x: number;
     y: number;
     horizontal: boolean | null;
@@ -504,15 +502,27 @@ function SwipeCard({
   } | null>(null);
   const warn = card.kind === "attention";
 
+  const resetSwipe = () => {
+    start.current = null;
+    setDragging(false);
+    setDx(0);
+  };
+
   const onPointerDown = (e: React.PointerEvent) => {
-    if (!leaving) {
+    // Un deuxième doigt annule le balayage, même si le navigateur n'a
+    // pas encore envoyé pointercancel pour le geste de pincement.
+    if (!e.isPrimary) {
+      resetSwipe();
+      return;
+    }
+    if (!leaving && e.button === 0) {
       const p = { x: e.clientX, t: e.timeStamp };
-      start.current = { x: e.clientX, y: e.clientY, horizontal: null, last: p, prev: p };
+      start.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, horizontal: null, last: p, prev: p };
     }
   };
   const onPointerMove = (e: React.PointerEvent) => {
     const s = start.current;
-    if (!s) return;
+    if (!s || s.pointerId !== e.pointerId) return;
     const mx = e.clientX - s.x;
     const my = e.clientY - s.y;
     // On décide une fois le sens du geste : vertical = on fait défiler.
@@ -524,14 +534,15 @@ function SwipeCard({
     s.last = { x: e.clientX, t: e.timeStamp };
     if (s.horizontal) setDx(isFirst && mx > 0 ? mx / 3 : mx);
   };
-  const onPointerEnd = () => {
-    const moved = dx;
+  const onPointerEnd = (e: React.PointerEvent) => {
     const s = start.current;
+    if (!s || s.pointerId !== e.pointerId) return;
+    const moved = dx;
     start.current = null;
     setDragging(false);
     // L'élan au lâcher, en px/ms : un lancer franc compte comme un glisser long.
-    const dt = s ? s.last.t - s.prev.t : 0;
-    const velocity = s && dt > 0 ? (s.last.x - s.prev.x) / dt : 0;
+    const dt = s.last.t - s.prev.t;
+    const velocity = dt > 0 ? (s.last.x - s.prev.x) / dt : 0;
     const flick = Math.abs(moved) > FLICK_MIN && Math.abs(velocity) > FLICK_VELOCITY;
     if (moved < -SWIPE || (flick && velocity < 0)) onNext();
     else {
@@ -556,7 +567,7 @@ function SwipeCard({
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
-      onPointerCancel={onPointerEnd}
+      onPointerCancel={resetSwipe}
       onKeyDown={(e) => {
         if (e.key === "ArrowRight") onNext();
         if (e.key === "ArrowLeft" && !isFirst) onPrev();
@@ -567,12 +578,13 @@ function SwipeCard({
           transform: dx && !leaving ? `translateX(${dx}px) rotate(${dx / 25}deg)` : undefined,
           // Lâchée trop tôt, la carte revient en place avec un rebond
           // (pendant le geste, elle colle au doigt).
-          transition: dragging || leaving ? undefined : "transform 420ms var(--ease-spring)",
-          touchAction: "pan-y",
+          transition: dragging || leaving ? undefined : "transform var(--motion-panel) var(--ease-glide)",
+          touchAction: "pan-y pinch-zoom",
           "--dx": `${dx}px`,
           "--rot": `${dx / 25}deg`,
         } as React.CSSProperties
       }
+      data-reading-paper={warn ? "warning" : "card"}
       className={cn(
         "relative flex min-h-[28rem] flex-1 flex-col gap-4 rounded-3xl p-6 shadow-[0_14px_28px_-12px_rgb(0_0_0/0.5)] outline-none select-none",
         leaving ? "chemin-card-out" : warn ? "chemin-card-in-warn" : "chemin-card-in",
@@ -590,7 +602,7 @@ function SwipeCard({
       ) : <header className="flex items-center gap-2.5">
         {card.kind === "texte" ? <Mascot mood="loupe" size={44} /> : null}
         <div className="min-w-0">
-          <p className={cn("text-xs font-extrabold tracking-wide uppercase", warn ? "text-mustard-900" : "text-primary")}>
+          <p className={cn("text-xs font-extrabold tracking-wide uppercase", warn ? "text-mustard-900" : "text-paper-accent")}>
             Fiche {card.fiche.position} sur {card.fiche.count}
             {warn ? ` · ${card.fiche.titre}` : null}
           </p>
@@ -683,7 +695,7 @@ function CardBody({ card, links }: { card: PathCard; links: GuideLinks }) {
                   <span
                     className={cn(
                       "flex items-center justify-center rounded-full font-heading font-extrabold",
-                      n < card.index && "size-8 bg-teal text-white",
+                      n < card.index && "size-8 bg-teal text-teal-foreground",
                       n === card.index && "animate-pop size-11 bg-primary text-xl text-primary-foreground ring-[5px] ring-primary/20",
                       n > card.index && "size-8 border-[3px] border-paper-edge text-paper-muted",
                     )}
@@ -725,7 +737,7 @@ function CardBody({ card, links }: { card: PathCard; links: GuideLinks }) {
     case "exemple":
       return (
         <>
-          <p className="text-xs font-extrabold tracking-wide text-teal uppercase">
+          <p className="text-xs font-extrabold tracking-wide text-paper-success uppercase">
             {card.fromRulebook ? "Exemple du livret" : "Exemple"}
           </p>
           {card.paragraphs.map((p, i) => (
@@ -822,9 +834,10 @@ function Question({
         <div key={qIndex} data-flipped={revealed} className="chemin-flip animate-pop relative min-h-[26rem] flex-1">
           <article
             aria-hidden={revealed}
+            data-reading-paper="card"
             className="chemin-face absolute inset-0 flex flex-col gap-4 rounded-3xl bg-paper p-6 text-paper-foreground shadow-[0_14px_28px_-12px_rgb(0_0_0/0.45)]"
           >
-            <p className="text-xs font-extrabold tracking-wide text-teal uppercase">La question</p>
+            <p className="text-xs font-extrabold tracking-wide text-paper-success uppercase">La question</p>
             <p className="text-2xl leading-snug font-bold select-text">{q.question}</p>
             <div className="mt-auto flex flex-col items-center gap-2">
               <Mascot mood="reflexion" size={104} />
@@ -833,6 +846,7 @@ function Question({
           </article>
           <article
             aria-hidden={!revealed}
+            data-reading-paper="card"
             className="chemin-face chemin-face-back absolute inset-0 flex flex-col gap-4 overflow-y-auto rounded-3xl bg-paper p-6 text-paper-foreground shadow-[0_14px_28px_-12px_rgb(0_0_0/0.45)]"
           >
             {/* Le dos n'est rempli qu'une fois retourné : la réponse n'est pas
@@ -840,8 +854,8 @@ function Question({
             {revealed ? (
               <>
             <p className="text-base leading-snug text-paper-muted">{q.question}</p>
-            <div aria-live="polite" className="flex flex-col gap-2 rounded-2xl bg-teal/12 p-4 select-text">
-              <p className="text-xs font-extrabold tracking-wide text-teal uppercase">La réponse</p>
+            <div aria-live="polite" className="flex flex-col gap-2 rounded-2xl bg-paper-success/12 p-4 select-text">
+              <p className="text-xs font-extrabold tracking-wide text-paper-success uppercase">La réponse</p>
               <p className="text-2xl leading-tight font-extrabold">{q.reponse}</p>
               {q.explication ? <p className="text-base leading-relaxed">{q.explication}</p> : null}
             </div>
@@ -859,12 +873,12 @@ function Question({
 
       <div className="px-4 pt-4 pb-6">
         {!revealed ? (
-          <button type="button" onClick={onReveal} className={cn(chunky("paper"), "flex min-h-14 w-full items-center justify-center text-lg text-teal")}>
+          <button type="button" onClick={onReveal} className={cn(chunky("paper"), "flex min-h-14 w-full items-center justify-center text-lg text-paper-success")}>
             Retourner la carte
           </button>
         ) : (
           <div className="animate-pop grid grid-cols-2 gap-2.5 [animation-delay:450ms]">
-            <button type="button" onClick={() => onAnswer(true)} disabled={verdict !== null} className={cn(chunky("paper"), "min-h-16 text-teal")}>
+            <button type="button" onClick={() => onAnswer(true)} disabled={verdict !== null} className={cn(chunky("paper"), "min-h-16 text-paper-success")}>
               Oui, j&apos;avais bon
             </button>
             <button type="button" onClick={() => onAnswer(false)} disabled={verdict !== null} className={cn(chunky("teal-dark"), "min-h-16")}>
@@ -881,11 +895,11 @@ function Question({
             role="status"
             className={cn(
               "chemin-sheet fixed inset-x-0 bottom-0 z-[72] mx-auto flex max-w-lg flex-col gap-3.5 rounded-t-[26px] px-5 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]",
-              verdict === "ok" ? "bg-teal text-white" : "bg-mustard-300 text-ink",
+              verdict === "ok" ? "bg-teal text-teal-foreground" : "bg-mustard-300 text-ink",
             )}
           >
             {combo ? (
-              <div className="chemin-combo flex items-center gap-2 self-center rounded-full bg-paper px-4 py-2 text-primary shadow-box">
+              <div className="chemin-combo flex items-center gap-2 self-center rounded-full bg-paper px-4 py-2 text-paper-accent shadow-box">
                 <Flame className="chemin-flame size-6 text-[#d9772b]" />
                 <span className="font-heading text-xl font-extrabold uppercase">{streak} d&apos;affilée !</span>
               </div>
@@ -911,7 +925,7 @@ function Question({
               type="button"
               autoFocus
               onClick={onContinue}
-              className={cn(chunky(verdict === "ok" ? "paper" : "ink"), "min-h-14 text-lg", verdict === "ok" && "text-teal")}
+              className={cn(chunky(verdict === "ok" ? "paper" : "ink"), "min-h-14 text-lg", verdict === "ok" && "text-paper-success")}
             >
               {isLast ? "Terminer le chapitre" : "Question suivante"}
             </button>
@@ -931,26 +945,10 @@ const CONFETTI = Array.from({ length: 16 }, (_, k) => {
     dx: `${Math.round(Math.cos(angle) * dist)}px`,
     dy: `${Math.round(Math.sin(angle) * dist - 40)}px`,
     r: `${(k % 2 ? 1 : -1) * (180 + k * 25)}deg`,
-    delay: `${120 + (k % 5) * 30}ms`,
+    delay: `${(k % 5) * 15}ms`,
     round: k % 3 === 0,
   };
 });
-
-/** Un nombre qui défile de 0 à sa valeur, après un délai. */
-function useCountUp(target: number, delayMs: number, stepMs: number): number {
-  const [value, setValue] = useState(0);
-  useEffect(() => {
-    if (reducedMotion()) {
-      const t = setTimeout(() => setValue(target), 0);
-      return () => clearTimeout(t);
-    }
-    const timers = Array.from({ length: target }, (_, i) =>
-      setTimeout(() => setValue(i + 1), delayMs + (i + 1) * stepMs),
-    );
-    return () => timers.forEach(clearTimeout);
-  }, [target, delayMs, stepMs]);
-  return value;
-}
 
 /**
  * Invité d'une soirée, au bout du chemin : le dire à l'hôte coche « Je
@@ -1019,8 +1017,8 @@ function End({
   knownRules: KnownRules | null;
 }) {
   const asked = chapter.questions.length;
-  const cards = useCountUp(chapter.cards.length, 850, 90);
-  const good = useCountUp(right, 850 + chapter.cards.length * 90 + 150, 160);
+  const cards = chapter.cards.length;
+  const good = right;
   return (
     <div className="relative flex flex-1 flex-col overflow-hidden px-5 pt-7 pb-6">
       <div aria-hidden className="pointer-events-none absolute inset-0">
@@ -1044,20 +1042,20 @@ function End({
         <span className="chemin-jump inline-flex">
           <Mascot mood={asked === 0 || right === asked ? "fete" : "joie"} size={160} />
         </span>
-        <p className="animate-pop font-heading text-base font-extrabold tracking-wide text-teal uppercase [animation-delay:500ms]">
+        <p className="animate-pop font-heading text-base font-extrabold tracking-wide text-teal uppercase">
           {chapter.main ? `Chapitre ${chapter.number} terminé` : `${kicker} · terminé`}
         </p>
-        <h2 className="animate-pop font-heading text-6xl leading-[0.9] font-black uppercase [font-stretch:62.5%] [animation-delay:620ms]">
+        <h2 className="animate-pop font-heading text-6xl leading-[0.9] font-black uppercase [font-stretch:62.5%]">
           Bravo&nbsp;!
         </h2>
-        <p className="animate-fade-up text-muted-foreground [animation-delay:700ms]">Un chapitre de plus sur le chemin.</p>
+        <p className="animate-fade-up text-muted-foreground">Un chapitre de plus sur le chemin.</p>
         <div className={cn("mt-1 grid w-full gap-2", asked ? "grid-cols-2" : "grid-cols-1")}>
-          <div className="animate-pop rounded-xl bg-card p-2.5 shadow-paper [animation-delay:800ms]">
+          <div className="animate-pop rounded-xl bg-card p-2.5 shadow-paper">
             <p className="font-heading text-3xl font-extrabold tabular-nums">{cards}</p>
             <p className="text-xs text-muted-foreground">cartes lues</p>
           </div>
           {asked ? (
-            <div className="animate-pop rounded-xl bg-card p-2.5 shadow-paper [animation-delay:950ms]">
+            <div className="animate-pop rounded-xl bg-card p-2.5 shadow-paper">
               <p className="font-heading text-3xl font-extrabold text-teal tabular-nums">
                 {good}/{asked}
               </p>
@@ -1066,7 +1064,7 @@ function End({
           ) : null}
         </div>
         {next ? (
-          <div className="animate-fade-up mt-1 w-full rounded-2xl bg-card p-3 text-left shadow-box [animation-delay:1100ms]">
+          <div className="animate-fade-up mt-1 w-full rounded-2xl bg-card p-3 text-left shadow-box">
             <p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">Ensuite</p>
             <p className="font-extrabold">{next.titre}</p>
             <p className="text-xs text-muted-foreground">

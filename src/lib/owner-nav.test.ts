@@ -1,16 +1,30 @@
 import { expect, it } from "vitest";
-import { currentSection, sections } from "./owner-nav";
+import { contextLinks, currentSection, menuSection, sections } from "./owner-nav";
 
-it("conserve un seul repère sur les pages imbriquées", () => {
+it("conserve quatre destinations et regroupe le menu à part", () => {
+  expect(sections.map(s => s.label)).toEqual(["Ludothèque", "Jouer", "Griotte", "Journal"]);
+  expect(menuSection.label).toBe("Menu");
   for (const item of sections) {
     for (const root of item.roots) {
-      expect(currentSection(root + "/exemple", false)).toBe(item.href);
-      expect(currentSection(root + "/exemple", true)).toBe("mobile" in item ? item.href : "/more");
+      expect(currentSection(root + "/exemple")).toBe(item.href);
+    }
+    for (const link of contextLinks[item.href]) {
+      expect(currentSection(link.href.split(/[?#]/)[0])).toBe(item.href);
     }
   }
+  for (const link of contextLinks[menuSection.href]) {
+    expect(currentSection(link.href.split(/[?#]/)[0])).toBe(menuSection.href);
+  }
 });
-it("distingue l'accueil, la partie et les préfixes similaires", () => {
-  expect(currentSection("/", true)).toBe("/");
-  expect(currentSection("/parties/en-cours", false)).toBe("/parties/nouvelle");
-  expect(currentSection("/amis-autres", true)).toBe("/more");
+it("distingue la fiche de la consultation d'un guide, et les préfixes similaires", () => {
+  expect(currentSection("/")).toBe("/");
+  expect(currentSection("/library/new/bgg")).toBe("/");
+  expect(currentSection("/library/abc/edit")).toBe("/");
+  expect(currentSection("/library/abc/guide/fiche/x")).toBe("/griotte");
+  expect(currentSection("/library/abc/bot")).toBe("/griotte");
+  expect(currentSection("/library/abc/livrets")).toBe("/griotte");
+  expect(currentSection("/library/abc/guide-autre")).toBe("/");
+  expect(currentSection("/parties/en-cours")).toBe("/jouer");
+  expect(currentSection("/nights/abc/bilan")).toBe("/jouer");
+  expect(currentSection("/amis-autres")).toBe("/more");
 });

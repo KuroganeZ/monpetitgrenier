@@ -35,7 +35,8 @@ import { MarkdownContent } from "@/components/shared/markdown-content";
 import { Mascot } from "@/components/shared/mascot";
 import { TapMascot } from "@/components/motion/tap-mascot";
 import * as m from "motion/react-m";
-import { POP_SPRING } from "@/components/motion/springs";
+import { useReducedMotion } from "motion/react";
+import { INSTANT, POP_SPRING } from "@/components/motion/springs";
 import { botAnswerMood, MASCOT_NAME } from "@/lib/mascot";
 import {
   BOT_MAX_QUESTION,
@@ -74,6 +75,7 @@ export function RulesBot({
   usage,
 }: Props) {
   const router = useRouter();
+  const reduce = useReducedMotion();
   const hasRulebook = rulebooks.length > 0;
   const hasVideo = videoUrl !== null;
   const [turns, setTurns] = useState<BotTurn[]>([]);
@@ -248,9 +250,9 @@ export function RulesBot({
                     // Elle saute quand la réponse arrive (l'humeur change).
                     <m.span
                       key={writing && i === turns.length - 1 ? "loupe" : botAnswerMood(t.text)}
-                      initial={{ y: -12, scale: 0.85 }}
+                      initial={reduce ? false : { y: -4, scale: 0.95 }}
                       animate={{ y: 0, scale: 1 }}
-                      transition={POP_SPRING}
+                      transition={reduce ? INSTANT : POP_SPRING}
                       className="shrink-0"
                     >
                       <Mascot

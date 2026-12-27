@@ -10,6 +10,7 @@
 
 "use client";
 
+import { MOTION_MS } from "@/components/motion/timing";
 import { useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
@@ -86,7 +87,7 @@ function switchTheme(
           ],
         },
         {
-          duration: 500,
+          duration: MOTION_MS.panel,
           easing: "cubic-bezier(0.16, 1, 0.3, 1)", // --ease-glide
           pseudoElement: "::view-transition-new(root)",
         },

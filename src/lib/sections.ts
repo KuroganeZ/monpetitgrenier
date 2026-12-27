@@ -18,6 +18,8 @@ export const SECTIONS = [
   { key: "ajout", label: "Ajouter un jeu" },
   { key: "edition", label: "Modifier un jeu" },
   { key: "partie", label: "Une partie" },
+  { key: "jouer", label: "Jouer" },
+  { key: "griotte", label: "Griotte" },
   { key: "soirees", label: "Soirées" },
   { key: "soiree", label: "Une soirée" },
   { key: "ce-soir", label: "Ce soir" },
@@ -30,7 +32,7 @@ export const SECTIONS = [
   { key: "oublies", label: "Jeux oubliés" },
   { key: "tri", label: "Tri de la collection" },
   { key: "historique", label: "Historique" },
-  { key: "plus", label: "Menu Plus" },
+  { key: "plus", label: "Menu" },
   { key: "parametres", label: "Paramètres" },
 ] as const;
 
@@ -46,6 +48,8 @@ export function isSectionKey(value: string): value is SectionKey {
 const TOP_LEVEL: Record<string, SectionKey> = {
   library: "ludotheque",
   parties: "partie",
+  jouer: "jouer",
+  griotte: "griotte",
   tonight: "ce-soir",
   amis: "amis",
   leaderboard: "classements",

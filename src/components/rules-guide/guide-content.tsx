@@ -46,7 +46,7 @@ export function GuideText({ text, links }: { text: string; links: GuideLinks }) 
           ) : (
             <Link
               href={ficheHref(links, seg.id)}
-              className="font-medium text-mustard-800 underline decoration-mustard-400 underline-offset-2 hover:decoration-2 dark:text-mustard-300"
+              className="font-medium text-[color:var(--guide-link)] underline decoration-current underline-offset-2 hover:decoration-2"
             >
               {seg.label ?? links.titles[seg.id] ?? seg.id}
             </Link>
@@ -57,7 +57,7 @@ export function GuideText({ text, links }: { text: string; links: GuideLinks }) 
         return seg.mark ? (
           <mark
             key={i}
-            className="rounded-sm bg-mustard-200 px-0.5 text-inherit [box-decoration-break:clone] dark:bg-mustard-700/60"
+            className="rounded-sm bg-[var(--guide-highlight)] px-0.5 text-inherit [box-decoration-break:clone]"
           >
             {inner}
           </mark>
@@ -463,7 +463,7 @@ function DecisionTreeBlock({
             </p>
             <ArrowRight className="hidden size-4 text-muted-foreground sm:block" aria-hidden />
             <p>
-              <span className="mr-1 rounded bg-teal px-1.5 py-0.5 text-xs font-extrabold tracking-wide text-white uppercase dark:text-ink">
+              <span className="mr-1 rounded bg-teal px-1.5 py-0.5 text-xs font-extrabold tracking-wide text-teal-foreground uppercase">
                 Alors
               </span>
               <GuideText text={branch.resultat} links={links} />

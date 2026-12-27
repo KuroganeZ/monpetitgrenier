@@ -22,9 +22,10 @@ test("un homonyme hors collection ne modifie pas la boîte possédée", async ({
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/history");
     await page.waitForLoadState("networkidle");
+    await page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Jouer" }).click();
     await page.getByRole("button", { name: "Actions rapides" }).click();
     const sheet = page.getByRole("dialog", { name: "Actions rapides" });
-    await expect(sheet.getByText("Une partie à retrouver ?")).toBeVisible();
+    await expect(sheet.getByText("On enchaîne ?")).toBeVisible();
     await sheet.getByRole("link", { name: "Jeu hors collection" }).click();
     await page.getByLabel("Nom du jeu").fill(title);
     await page.getByRole("button", { name: "Continuer" }).click();

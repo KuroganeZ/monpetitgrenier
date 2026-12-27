@@ -1,30 +1,29 @@
-/* Carnet des Sous-Bois. Les autres jeux gardent les jetons MPG. */
+/* Carnet des Sous-Bois : la forêt garde ses accents verts et son
+   illustration, mais partage surfaces, encre, champs et focus Club 57.
+   Aucun forçage du clair : dark et system héritent du thème sur <html>.
+   Les alias sont redéclarés ici car primary/paper changent localement. */
 [data-forest], :is([data-guest-guide],[data-guide-host]):has([data-forest]) {
-  color-scheme:light;
-  --ground:#fbfaf5;
-  --background:var(--ground);
-  --card:var(--ground);
-  --foreground:#242d27;
-  --muted-foreground:#555c52;
-  --primary:#214d3d;
-  --primary-foreground:white;
-  --muted:#e6ebe2;
-  --border:#c3c6b8;
-  --ring:#8a4224;
-  --ink:var(--primary);
-  --teal:var(--primary);
-  --paper:var(--ground);
+  --primary:var(--teal);
+  --primary-foreground:var(--teal-foreground);
+  --paper:var(--card);
   --paper-muted:var(--muted-foreground);
   --paper-foreground:var(--foreground);
-  --card-foreground:var(--foreground);
-  --popover:var(--ground);
-  --popover-foreground:var(--foreground);
+  --paper-tint:var(--secondary);
+  --paper-accent:var(--primary);
+  --paper-success:var(--teal);
+  --paper-edge:var(--border);
+  --guide-link:var(--primary);
+  --guide-highlight:var(--accent);
   --gutter:24px;
   --title:30px;
   background:var(--ground);
   color:var(--foreground);
   font-family:var(--font-sans),sans-serif;
   overflow-wrap:anywhere;
+}
+[data-forest] [data-reading-paper] {
+  --guide-link:var(--primary);
+  --guide-highlight:var(--accent);
 }
 [data-forest] {font-size:17px;line-height:1.53;gap:16px;padding-top:0}
 [data-forest] :is(button,a,summary) {touch-action:manipulation;white-space:normal}
@@ -67,7 +66,7 @@
 [data-forest=lexique] {padding-top:16px}
 [data-forest] dialog {font-size:16px;border-radius:16px 16px 0 0;background:var(--ground);color:var(--foreground)}
 [data-forest] dialog header {padding:24px 48px 24px 16px}
-[data-forest] dialog label {border-color:#788274;border-radius:8px}
+[data-forest] dialog label {border-color:var(--field);border-radius:8px}
 [data-forest] dialog label:has(:checked) {background:var(--muted);border-color:var(--primary)}
 [data-forest] dialog button {box-shadow:none;border-radius:8px}
 [data-forest] dialog [aria-label=Fermer] {color:var(--primary);z-index:1}
@@ -89,7 +88,7 @@
   padding:8px 16px;font-size:16px;font-weight:700;color:var(--primary);
   border-radius:8px;border:1px solid var(--primary)
 }
-.woodland-paths a:first-child,.forest-example button[aria-pressed=true] {background:var(--primary);color:white}
+.woodland-paths a:first-child,.forest-example button[aria-pressed=true] {background:var(--primary);color:var(--primary-foreground)}
 .woodland-basics > a {display:flex;align-items:center;min-height:48px;border-bottom:1px solid var(--border);color:var(--primary);font-weight:700}
 [data-forest=welcome] :is(ol,ul) > li {border-radius:0;background:transparent;box-shadow:none;border:0;border-bottom:1px solid var(--border)}
 .forest-opening {display:grid;gap:32px;margin-block:16px}
@@ -98,7 +97,7 @@
 .forest-example li + li {border-left:1px solid var(--border)}
 /* Consultation */
 [data-forest] form[role=search] {position:static;background:var(--ground);z-index:auto;padding:0}
-[data-forest] form[role=search] > div:first-of-type {border:1px solid #75867d;border-radius:8px;background:white;padding:8px;align-items:center}
+[data-forest] form[role=search] > div:first-of-type {border:1px solid var(--field);border-radius:8px;background:var(--card);color:var(--foreground);padding:8px;align-items:center}
 [data-forest] .notebook-query {display:block;resize:vertical;min-height:48px;max-height:40dvh;width:100%;padding:12px 0 12px 36px;font-size:16px;line-height:1.45}
 [data-forest] form[role=search] button {width:48px;height:48px;box-shadow:none;border-radius:6px;flex-shrink:0}
 [data-forest] .forest-answer {display:grid;align-content:start;gap:16px;padding-block:8px 16px;color:var(--foreground)}
@@ -172,7 +171,7 @@
 .lesson-index p + p {margin-top:8px}
 .lesson-index .woodcut {display:none}
 .lesson-meter {display:flex;gap:4px;margin-top:16px}
-.lesson-meter span {flex:1;height:4px;border:1px solid #6b796e}
+.lesson-meter span {flex:1;height:4px;border:1px solid var(--field)}
 .lesson-meter [data-read=true] {background:var(--primary);border-color:var(--primary)}
 [data-lesson] :is(.chemin-under,.chemin-veil,.chemin-face[aria-hidden=true]) {display:none}
 [data-lesson] :is(.lesson-body,article,.chemin-flip-scene,.chemin-flip,.lesson-prose) {
@@ -181,7 +180,7 @@
 }
 [data-lesson] :is(.chemin-flip,.chemin-face) {transform:none;transition:none;backface-visibility:visible}
 [data-lesson] :is(.animate-pop,.animate-fade-up,.chemin-hop,.chemin-tilt) {animation:none;opacity:1}
-[data-lesson] button {min-height:48px;box-shadow:none;border:1px solid var(--primary);background:var(--primary);color:white;border-radius:8px;font-size:16px;padding:8px 16px}
+[data-lesson] button {min-height:48px;box-shadow:none;border:1px solid var(--primary);background:var(--primary);color:var(--primary-foreground);border-radius:8px;font-size:16px;padding:8px 16px}
 [data-lesson] button[aria-label="Carte précédente"] {background:transparent;color:var(--primary);width:48px;height:48px;font-size:24px;padding:0}
 [data-lesson] article {gap:24px}
 .lesson-byline,.lesson-alert,.lesson-body article a[href]:not(.lesson-prose a) {display:flex;align-items:center;gap:8px}

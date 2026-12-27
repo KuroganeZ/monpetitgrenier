@@ -3,7 +3,7 @@
 
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 
 export type DeleteNightAction = (
@@ -31,6 +32,7 @@ type Props = {
 export function DeleteNightDialog({ nightId, nightTitle, action }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const cancel = useRef<HTMLButtonElement>(null);
   const [isPending, startTransition] = useTransition();
 
   function handleConfirm() {
@@ -49,47 +51,47 @@ export function DeleteNightDialog({ nightId, nightTitle, action }: Props) {
   }
 
   return (
-    <>
+    <Dialog open={open} onOpenChange={setOpen}>
       {/* Dans le menu « ⋯ » de la soirée : libellé toujours visible. */}
-      <Button
-        variant="destructive"
-        onClick={() => setOpen(true)}
+      <DialogTrigger
+        render={<Button type="button" variant="destructive" />}
         disabled={isPending}
       >
         <Trash2 />
         Supprimer la soirée
-      </Button>
+      </DialogTrigger>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Supprimer cette soirée ?</DialogTitle>
-            <DialogDescription>
-              Tu vas supprimer{" "}
-              <span className="font-medium text-foreground">{nightTitle}</span>.
-              Les participants, les jeux proposés et les votes seront aussi
-              supprimés. Cette action est irréversible.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setOpen(false)}
-              disabled={isPending}
-            >
-              Annuler
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleConfirm}
-              disabled={isPending}
-            >
-              {isPending ? <Loader2 className="animate-spin" /> : null}
-              {isPending ? "Suppression..." : "Oui, supprimer"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+      <DialogContent initialFocus={cancel}>
+        <DialogHeader>
+          <DialogTitle>Supprimer cette soirée ?</DialogTitle>
+          <DialogDescription>
+            Tu vas supprimer{" "}
+            <span className="font-medium text-foreground">{nightTitle}</span>.
+            Les participants, les jeux proposés et les votes seront aussi
+            supprimés. Cette action est irréversible.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button
+            ref={cancel}
+            type="button"
+            variant="outline"
+            onClick={() => setOpen(false)}
+            disabled={isPending}
+          >
+            Annuler
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={handleConfirm}
+            disabled={isPending}
+          >
+            {isPending ? <Loader2 className="animate-spin" /> : null}
+            {isPending ? "Suppression..." : "Oui, supprimer"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

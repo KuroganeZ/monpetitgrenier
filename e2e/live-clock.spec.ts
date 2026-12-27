@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { loginAsOwner } from "./helpers";
+import { dragLeft } from "./swipe-helpers";
 
 test("chrono en pause, reprise et récapitulatif de la partie", async ({ page }) => {
   const url = process.env.E2E_DATABASE_URL;
@@ -21,6 +22,15 @@ test("chrono en pause, reprise et récapitulatif de la partie", async ({ page })
     await names.nth(1).fill("Nino");
     await button("C'est parti").click();
     const turn = page.getByRole("region", { name: "Tour de jeu" });
+    await expect(turn).toContainText("Mila");
+    // Un geste de zoom interrompu ne doit pas changer le joueur actif.
+    for (const end of ["pointercancel", "second-touch"] as const) {
+      await dragLeft(turn, end);
+      await expect(turn).toContainText("Mila");
+    }
+    await dragLeft(turn, "pointerup");
+    await expect(turn).toContainText("Nino");
+    await button("Précédent").click();
     await expect(turn).toContainText("Mila");
     await button("Suivant").click();
     await expect(turn).toContainText("Nino");

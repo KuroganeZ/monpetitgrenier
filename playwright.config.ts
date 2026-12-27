@@ -85,6 +85,9 @@ export default defineConfig({
       PORT: String(port),
       HOSTNAME: "localhost",
       DATABASE_URL: e2eDb,
+      E2E_DATABASE_URL: e2eDb,
+      // Catalogue de recette R08 : inaccessible sauf opt-in explicite sur cette base dédiée.
+      MPG_COMPONENT_RECIPE: process.env.MPG_COMPONENT_RECIPE === "1" ? "1" : "",
       AUTH_SECRET: "e2e-secret-not-for-production",
       AUTH_TRUST_HOST: "true",
       MPG_MCP_ENABLED: "true",

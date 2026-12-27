@@ -130,3 +130,24 @@ export async function listGameIdsWithScoreSheet(): Promise<Set<string>> {
   `;
   return new Set(rows.map((r) => r.gameId));
 }
+
+/** Catalogue propriétaire : uniquement les boîtes conservées et les guides
+ * toujours lisibles par le schéma. L'ordre est la date de mise à jour, pas
+ * une prétendue date de consultation. Aucun contenu de règles au client. */
+export async function listOwnerGuideCatalog() {
+  const rows = await db.rulesGuide.findMany({
+    where: { game: { partedAt: null } },
+    orderBy: [{ updatedAt: "desc" }, { gameId: "asc" }],
+    select: {
+      gameId: true, content: true, updatedAt: true,
+      game: { select: { name: true, imageUrl: true, thumbnailUrl: true } },
+    },
+  });
+  return rows.flatMap(row => {
+    const stored = parseStoredGuide(row.gameId, row);
+    return stored ? [{
+      id: row.gameId, ...row.game,
+      updatedAt: stored.updatedAt.toISOString(),
+    }] : [];
+  });
+}

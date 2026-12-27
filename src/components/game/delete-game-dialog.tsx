@@ -1,12 +1,11 @@
 // Bouton "Supprimer" + dialog de confirmation pour un jeu.
 //
-// Dialog contrôlé en state (open / setOpen). Pas de DialogTrigger : on
-// utilise le Button directement pour ouvrir, ce qui évite la gymnastique
-// asChild / render du composant Trigger.
+// Dialog contrôlé et déclencheur Base UI : après Annuler ou Échap,
+// le focus revient à l’action d’origine ; à l’ouverture, focus sur Annuler.
 
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -19,6 +18,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 
 export type DeleteGameAction = (
@@ -43,6 +43,7 @@ export function DeleteGameDialog({
 }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const cancel = useRef<HTMLButtonElement>(null);
   const [isPending, startTransition] = useTransition();
 
   function handleConfirm() {
@@ -61,45 +62,45 @@ export function DeleteGameDialog({
   }
 
   return (
-    <>
-      <Button
-        variant="destructive"
-        onClick={() => setOpen(true)}
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger
+        render={<Button type="button" variant="destructive" />}
         disabled={isPending}
       >
         <Trash2 />
         Supprimer
-      </Button>
+      </DialogTrigger>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Supprimer ce jeu ?</DialogTitle>
-            <DialogDescription>
-              Tu vas supprimer{" "}
-              <span className="font-medium text-foreground">{gameName}</span> de
-              ta ludothèque. Cette action est irréversible.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setOpen(false)}
-              disabled={isPending}
-            >
-              Annuler
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleConfirm}
-              disabled={isPending}
-            >
-              {isPending ? <Loader2 className="animate-spin" /> : null}
-              {isPending ? "Suppression..." : "Oui, supprimer"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+      <DialogContent initialFocus={cancel}>
+        <DialogHeader>
+          <DialogTitle>Supprimer ce jeu ?</DialogTitle>
+          <DialogDescription>
+            Tu vas supprimer{" "}
+            <span className="font-medium text-foreground">{gameName}</span> de
+            ta ludothèque. Cette action est irréversible.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button
+            ref={cancel}
+            type="button"
+            variant="outline"
+            onClick={() => setOpen(false)}
+            disabled={isPending}
+          >
+            Annuler
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={handleConfirm}
+            disabled={isPending}
+          >
+            {isPending ? <Loader2 className="animate-spin" /> : null}
+            {isPending ? "Suppression..." : "Oui, supprimer"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

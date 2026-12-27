@@ -426,7 +426,7 @@ export default async function GuestNightPage({ params }: Props) {
                   <li key={ng.id}>
                     <Link
                       href={`/n/${shareCode}/jeux/${ng.game.id}/guide/decouvrir`}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-teal px-4 text-sm font-semibold text-white dark:text-ink"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-teal px-4 text-sm font-semibold text-teal-foreground"
                     >
                       Apprendre {ng.game.name}
                     </Link>

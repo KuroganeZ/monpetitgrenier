@@ -138,7 +138,7 @@ export function GuideChemin({
                 className={cn(
                   "relative flex size-10 shrink-0 items-center justify-center rounded-full font-heading text-lg font-extrabold",
                   lit && "chemin-light",
-                  done && "bg-teal text-white",
+                  done && "bg-teal text-teal-foreground",
                   isCurrent && "bg-primary text-primary-foreground ring-[5px] ring-primary/20",
                   !done && !isCurrent && "border-[3px] border-border bg-background text-muted-foreground",
                 )}

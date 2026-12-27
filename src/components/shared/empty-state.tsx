@@ -17,6 +17,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Mascot } from "@/components/shared/mascot";
 import type { MascotMood } from "@/lib/mascot";
+import { cn } from "@/lib/utils";
 
 type Props = {
   icon: LucideIcon;
@@ -29,6 +30,7 @@ type Props = {
   title: string;
   description?: string;
   action?: ReactNode;
+  className?: string;
 };
 
 /**
@@ -42,9 +44,9 @@ const MASCOT_MOTION: Partial<Record<MascotMood, string>> = {
   reflexion: "mpg-look",
 };
 
-export function EmptyState({ icon: Icon, mascot, title, description, action }: Props) {
+export function EmptyState({ icon: Icon, mascot, title, description, action, className }: Props) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border bg-card px-5 py-8 text-center shadow-xs">
+    <div className={cn("flex flex-col items-center justify-center rounded-xl border border-border bg-card px-5 py-8 text-center", className)}>
       {mascot ? (
         <span className="relative mb-4 inline-flex">
           <Mascot

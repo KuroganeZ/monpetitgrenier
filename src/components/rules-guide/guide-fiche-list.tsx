@@ -262,7 +262,7 @@ function OriginButton({
         "inline-flex min-h-9 guest-touch:min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         pressed
-          ? "border-teal bg-teal text-white"
+          ? "border-teal bg-teal text-teal-foreground"
           : "border-teal/30 bg-card text-teal hover:bg-teal/10",
       )}
     >

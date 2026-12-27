@@ -17,12 +17,13 @@
 
 "use client";
 
-import { domMax, LazyMotion, MotionConfig } from "motion/react";
+import { domMax, LazyMotion, MotionConfig, useReducedMotion } from "motion/react";
 
 export function MotionProvider({ children }: { children: React.ReactNode }) {
+  const reduce = useReducedMotion();
   return (
     <LazyMotion features={domMax} strict>
-      <MotionConfig reducedMotion="user">{children}</MotionConfig>
+      <MotionConfig reducedMotion="user" transition={reduce ? { duration: 0, delay: 0 } : undefined}>{children}</MotionConfig>
     </LazyMotion>
   );
 }

@@ -1,11 +1,12 @@
 # Mon Petit Grenier · Décisions produit v1
-23 décembre 2026 · Pilote Root
+23 décembre 2026 · Pilote Root · Navigation B validée le 26 décembre 2026 (portage J2 autorisé le 27 décembre)
 
 ## À qui sert le produit ?
 Le propriétaire retrouve et gère ses boîtes, prépare une soirée et consigne une partie. Les invités choisissent un jeu et apprennent assez pour agir sans attendre l’explication de l’hôte.
 
 ## Parcours cible
-- Ludothèque, Soirées, Parties, Amis structurent la navigation. La prochaine soirée est un raccourci daté quand elle existe. Parties réunit journal et saisie.
+- **Navigation B par usages (Club 57)** : quatre destinations fixes sur mobile et desktop : Ludothèque, Jouer, Griotte, Journal. Menu séparé pour entourage, partage, paramètres et compte. Le rail sur grand écran est une hypothèse (variante barre haute à recetter avant choix final), pas une décision de mise en production.
+- Ludothèque : collection, listes, acquisitions, note, rangement ; Jouer : lancer, reprendre sur cet appareil, saisir un résultat, jeu hors collection, organiser et consulter les soirées ; Griotte : catalogue réel des guides, recherche par jeu, dernières consultations locales ; Journal : parties, bilan, classements, défis, rétrospective. La prochaine soirée reste un raccourci daté lorsqu'elle existe (ou date à choisir si sondage). Conserver les liens historiques et les accès invités, y compris les liens directs aux fiches de guide ; aucune migration de données/permissions pour ce regroupement.
 - Fiche jeu dans cet ordre : couverture, pitch, joueurs, durée, difficulté, extensions possédées, Apprendre et Trouver une règle, puis détails. Une extension possédée peut rester dans la boîte.
 - L’hôte choisit édition, mode et modules joués. Distinguer tous les modules, base seule et sélection explicite. Pour Arcs, isoler la campagne Les Confins dévastés du jeu de base. Pour Voidfall, conserver les étapes tutoriel choisies par l’hôte. Ne jamais élargir les droits d’un lien pour faciliter une recherche.
 - Guide commun, couleurs propres au jeu. Objectif et principes, exemple jouable, décision avec retour, thèmes. Griotte reste facultative. Une animation doit expliquer une transformation et fournir une lecture immobile.

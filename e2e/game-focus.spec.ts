@@ -154,8 +154,10 @@ test.describe("largeur de bureau et points de rupture", () => {
       expect(scroll).toBeLessThanOrEqual(client);
       if (width >= 1920) {
         expect(mainRect!.width).toBeGreaterThan(1600);
-        expect(Math.abs(mainRect!.x - headerRect!.x)).toBeLessThan(2);
-        expect(Math.abs(mainRect!.width - headerRect!.width)).toBeLessThan(2);
+        // Le rail prend une colonne dédiée : le bloc contenu ne commence
+        // plus au bord de l'en-tête global, mais son bord droit reste aligné.
+        expect(mainRect!.x).toBeGreaterThan(headerRect!.x + 180);
+        expect(Math.abs(mainRect!.x + mainRect!.width - (headerRect!.x + headerRect!.width - 32))).toBeLessThan(4);
         expect(tableRect!.x).toBeGreaterThan(shelfRect!.x + shelfRect!.width);
         expect(Math.abs(tableRect!.y - shelfRect!.y)).toBeLessThan(4);
         expect(tableRect!.width).toBeGreaterThan(900);

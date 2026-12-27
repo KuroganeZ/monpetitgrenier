@@ -44,6 +44,11 @@
   --color-ink: var(--ink);
   --color-ink-foreground: var(--ink-foreground);
   --color-teal: var(--teal);
+  --color-teal-foreground: var(--teal-foreground);
+  --color-success: var(--teal);
+  --color-success-foreground: var(--teal-foreground);
+  --color-ticket: var(--secondary);
+  --color-selected: var(--accent);
   /* Le « papier » : la carte de jeu. Claire dans les deux thèmes, comme
      une vraie carte posée sur la table : son texte est donc toujours
      sombre. À ne pas confondre avec `card`, qui s'assombrit la nuit. */
@@ -52,6 +57,7 @@
   --color-paper-muted: var(--paper-muted);
   --color-paper-tint: var(--paper-tint);
   --color-paper-accent: var(--paper-accent);
+  --color-paper-success: var(--paper-success);
   --color-paper-edge: var(--paper-edge);
   /* Gamme « moutarde » : remplace l'ambre de Tailwind, écrit à la main
      dans une cinquantaine de fichiers. Elle sert aux surlignages, aux
@@ -127,8 +133,9 @@
   --font-sans: var(--font-sans);
   /* Police du système : seuls quelques bouts de code en ligne l'utilisent. */
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  /* Archivo : tous les titres, en capitales étroites (voir h1 et
-     .font-heading plus bas). */
+  /* Barlow Condensed pour les titres d'affiche ; Archivo reste lisible
+     aux petites tailles, sur les cartes et leurs données. */
+  --font-display: var(--font-barlow);
   --font-heading: var(--font-archivo);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -160,151 +167,152 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-sm: var(--club57-radius-small);
+  --radius-md: var(--club57-radius-control);
+  --radius-lg: var(--club57-radius-control);
+  --radius-xl: var(--club57-radius-panel);
+  --radius-2xl: var(--club57-radius-panel);
+  --radius-3xl: 1rem;
+  --radius-4xl: 1.5rem;
 }
 
 :root {
-  /* ── Palette « Grenier éclairé » ────────────────────────────────────
-     Papier, kraft, encre : le grenier à la lumière du jour. Elle prolonge
-     la palette « Affiche » (mêmes rôles, mêmes noms de variables) en
-     plus calme : le fond est désaturé pour que les jaquettes portent
-     seules la couleur de l'écran.
+  /* Club 57 — source de vérité des deux palettes (catalogue J2 validé).
+     Les noms de thème sont immuables : l'aperçu des paramètres peut
+     montrer simultanément les deux variantes, indépendamment du thème
+     choisi. Les alias sémantiques suivent le thème de <html>. */
+  --club57-light-bg: #f8edda;
+  --club57-light-card: #fff9ed;
+  --club57-light-text: #29231e;
+  --club57-light-muted: #625349;
+  --club57-light-border: #d3bd9e;
+  --club57-light-control: #8c765f;
+  --club57-light-action: #ab382a;
+  --club57-light-action-ink: var(--club57-light-card);
+  --club57-light-success: #215e55;
+  --club57-light-danger: #84213c;
+  --club57-light-ticket: #efdfbb;
+  --club57-light-selected: #f0d8b9;
+  --club57-light-focus: #245f9a;
 
-     Contrastes vérifiés (WCAG) : encre/papier 14,6:1, texte secondaire
-     /papier 5,6:1 (5,1:1 sur le kraft), crème/vermillon 5,4:1,
-     vermillon/papier 5,1:1. */
-  --background: #fbf6ec;
-  /* Le sol des pages : le kraft. Les cartes, plus claires, s'en
-     détachent sans contour. */
-  --ground: #f3ebdb;
-  --foreground: #2a211b;
-  --card: #fffdf8;
-  --card-foreground: #2a211b;
-  --popover: #fffdf8;
-  --popover-foreground: #2a211b;
-  /* Vermillon : la couleur de marque, sur les actions principales. Plus
-     sourd que la tomate des personnages (#E05A47) pour que le texte
-     crème posé dessus reste lisible. */
-  --primary: #b8402f;
-  --primary-foreground: #fffdf8;
-  --tomato: #e05a47;
-  --ink: #2a211b;
-  --ink-foreground: #f3ebdb;
-  --teal: #267a75;
-  /* Carte de jeu : fond, texte, texte secondaire, aplat pâle (pastille de
-     niveau), accent (icônes) et liseré. Texte secondaire/papier 5,9:1. */
-  --paper: #fffdf8;
-  --paper-foreground: #2a211b;
-  --paper-muted: #6e6157;
-  --paper-tint: #efe5d3;
-  --paper-accent: #b8402f;
-  --paper-edge: rgb(42 33 27 / 0.16);
-  /* Ombre nette sous la carte : l'encre, très diluée. */
-  --paper-shadow: rgb(42 33 27 / 0.14);
-  --secondary: #efe5d3;
-  --secondary-foreground: #2a211b;
-  --muted: #efe5d3;
-  --muted-foreground: #6e6157;
-  --accent: #f3e8d2;
-  --accent-foreground: #2a211b;
-  /* Rouge d'erreur, distinct du vermillon de marque : 5,6:1 sur #FDE8E5. */
-  --destructive: #b42318;
-  --border: #e6dac6;
-  /* Sert aussi de fond (bg-input/50 des champs désactivés) : on le garde
-     clair. Le contour des champs a son propre token, --field. */
-  --input: #d6c8b1;
-  /* Contour des champs de saisie et des cases à cocher : WCAG demande
-     3:1 pour qu'on voie où taper. 3,2:1 sur le papier, 3,4:1 sur la carte. */
-  --field: #9a8770;
-  /* Focus clavier = vermillon : 5,1:1 sur le papier (WCAG demande 3:1). */
-  --ring: #b8402f;
-  --chart-1: #e05a47;
+  --club57-dark-bg: #221b18;
+  --club57-dark-card: #30251f;
+  --club57-dark-text: #fff3de;
+  --club57-dark-muted: #d8c8b2;
+  --club57-dark-border: #77604e;
+  --club57-dark-control: #a68b71;
+  --club57-dark-action: #ff9b80;
+  --club57-dark-action-ink: var(--club57-dark-card);
+  --club57-dark-success: #b6dcc1;
+  --club57-dark-danger: #ffa9bb;
+  --club57-dark-ticket: #403127;
+  --club57-dark-selected: #50382d;
+  --club57-dark-focus: #a8c7f8;
+
+  /* Les espacements Tailwind existants 1/2/3/4/6/8/12 suivent la grille
+     de 4 px proposée (4,8,12,16,24,32,48). Les dimensions sont en rem. */
+  --club57-radius-small: 0.25rem;
+  --club57-radius-control: 0.375rem;
+  --club57-radius-panel: 0.75rem;
+  --club57-touch: 2.75rem;
+  --radius: var(--club57-radius-control);
+
+  --background: var(--club57-light-bg);
+  --ground: var(--background);
+  --foreground: var(--club57-light-text);
+  --card: var(--club57-light-card);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: var(--club57-light-action);
+  --primary-foreground: var(--club57-light-action-ink);
+  --tomato: var(--primary);
+  /* L'encre (fond ou texte des objets clairs) reste une couleur foncée,
+     même la nuit ; elle ne se confond pas avec le texte thématique. */
+  --ink: var(--club57-light-text);
+  --ink-foreground: var(--club57-dark-text);
+  --teal: var(--club57-light-success);
+  --teal-foreground: var(--club57-light-card);
+  --griotte: #ee4836;
+
+  /* Les vraies boîtes, jetons et cartes pédagogiques restent beiges,
+     comme sur une table éclairée. Leurs couleurs de texte sont fixes. */
+  --paper: var(--club57-light-card);
+  --paper-foreground: var(--club57-light-text);
+  --paper-muted: var(--club57-light-muted);
+  --paper-tint: var(--club57-light-ticket);
+  --paper-accent: var(--club57-light-action);
+  --paper-success: var(--club57-light-success);
+  --paper-edge: var(--club57-light-border);
+  --paper-shadow: rgb(41 35 30 / 0.14);
+  --secondary: var(--club57-light-ticket);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --muted-foreground: var(--club57-light-muted);
+  --accent: var(--club57-light-selected);
+  --accent-foreground: var(--foreground);
+  --destructive: var(--club57-light-danger);
+  --border: var(--club57-light-border);
+  /* Séparer la bordure de contrôle (3:1) du fond des champs désactivés. */
+  --input: var(--secondary);
+  --field: var(--club57-light-control);
+  --ring: var(--club57-light-focus);
+  --chart-1: var(--club57-light-action);
   --chart-2: #e3a82b;
-  --chart-3: #2f6b57;
-  --chart-4: #8c3b5e;
-  --chart-5: #2f5577;
-  /* 10 px : sm 6 (badges), md 8 (jaquettes), lg 10 (boutons, champs),
-     xl 14 (cartes, fenêtres). */
-  --radius: 0.625rem;
-  --sidebar: #f3ebdb;
-  --sidebar-foreground: #2a211b;
-  --sidebar-primary: #b8402f;
-  --sidebar-primary-foreground: #fffdf8;
-  --sidebar-accent: #efe5d3;
-  --sidebar-accent-foreground: #2a211b;
-  --sidebar-border: #e6dac6;
-  --sidebar-ring: #b8402f;
-  /* Sélection de texte à la marque plutôt que le bleu système. */
-  --selection: --theme(--color-mustard-200);
-  --selection-foreground: --theme(--color-mustard-950);
+  --chart-3: var(--club57-light-success);
+  --chart-4: var(--club57-light-danger);
+  --chart-5: var(--club57-light-focus);
+  --sidebar: var(--background);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --selection: var(--club57-light-selected);
+  --selection-foreground: var(--club57-light-text);
+  --guide-link: var(--primary);
+  --guide-highlight: var(--accent);
 }
 
 :root {
   @variant dark {
-    /* Le grenier la nuit, version « Ardoise » : un bleu ardoise sourd
-       (la gamme ardoise de l'app) plutôt qu'un noir, la moutarde en
-       couleur d'action. Les surfaces (cartes, champs, pastilles) sont
-       plus sombres que le sol, en creux : sur une carte plus claire, les
-       textes de couleur (vermillon, erreur) passaient sous 4,5:1.
-       Contrastes : texte/sol 8,1:1, texte/carte 9,6:1, moutarde/sol
-       6,1:1, encre/moutarde 10:1, texte secondaire/carte 7,7:1. */
-    --background: #264865;
-    --ground: #264865;
-    --foreground: #f3ebdb;
-    --card: #1f3c57;
-    --card-foreground: #f3ebdb;
-    --popover: #1f3c57;
-    --popover-foreground: #f3ebdb;
-    --primary: #fbc65e;
-    --primary-foreground: #2a211b;
-    --tomato: #f07563;
-    --ink: #0e2132;
-    --ink-foreground: #f3ebdb;
-    --teal: #6fcfc7;
-    /* La carte de jeu reste claire : seuls l'accent, l'aplat et l'ombre
-       passent au bleu. */
-    --paper-tint: #e3eef9;
-    --paper-accent: #2f5577;
-    --paper-edge: transparent;
-    --paper-shadow: #0e2132;
-    --secondary: #1a344c;
-    --secondary-foreground: #f3ebdb;
-    --muted: #1a344c;
-    --muted-foreground: #c9d8e6;
-    /* Survol et élément actif : le seul aplat plus clair que le sol. */
-    --accent: #2f5577;
-    --accent-foreground: #f3ebdb;
-    /* Rouge d'erreur très clair : sur l'ardoise, un rouge plus soutenu
-       passait sous 4,5:1 dès qu'il portait son propre aplat (boutons). */
-    --destructive: #ffc2b8;
-    --border: #416789;
-    --input: #477095;
-    /* 4,6:1 sur la carte. */
-    --field: #82a9cd;
-    /* Focus en moutarde : 7,3:1 sur les cartes. */
-    --ring: #fbc65e;
-    --chart-1: #f07563;
+    --background: var(--club57-dark-bg);
+    --foreground: var(--club57-dark-text);
+    --card: var(--club57-dark-card);
+    --primary: var(--club57-dark-action);
+    --primary-foreground: var(--club57-dark-action-ink);
+    --teal: var(--club57-dark-success);
+    --teal-foreground: var(--club57-dark-card);
+    --griotte: var(--primary);
+    --paper-shadow: rgb(0 0 0 / 0.48);
+    --secondary: var(--club57-dark-ticket);
+    --muted-foreground: var(--club57-dark-muted);
+    --accent: var(--club57-dark-selected);
+    --destructive: var(--club57-dark-danger);
+    --border: var(--club57-dark-border);
+    --field: var(--club57-dark-control);
+    --ring: var(--club57-dark-focus);
+    --chart-1: var(--club57-dark-action);
     --chart-2: #f2c14e;
-    --chart-3: #7cc9ac;
-    --chart-4: #e3a3bf;
-    --chart-5: #a9c8e8;
-    --sidebar: #264865;
-    --sidebar-foreground: #f3ebdb;
-    --sidebar-primary: #fbc65e;
-    --sidebar-primary-foreground: #2a211b;
-    --sidebar-accent: #1a344c;
-    --sidebar-accent-foreground: #f3ebdb;
-    --sidebar-border: #416789;
-    --sidebar-ring: #fbc65e;
-    --selection: --theme(--color-mustard-800);
-    --selection-foreground: --theme(--color-mustard-50);
+    --chart-3: var(--club57-dark-success);
+    --chart-4: var(--club57-dark-danger);
+    --chart-5: var(--club57-dark-focus);
+    --selection: var(--club57-dark-selected);
+    --selection-foreground: var(--club57-dark-text);
   }
+}
+
+/* Les liens de lecture doivent contraster avec leur surface réelle, et
+   non avec le fond général de la page. */
+[data-reading-paper] {
+  --guide-link: var(--paper-accent);
+  --guide-highlight: var(--paper-tint);
+}
+[data-reading-paper="warning"] {
+  --guide-link: var(--color-mustard-950);
+  --guide-highlight: var(--club57-light-selected);
 }
 
 @layer base {
@@ -313,6 +321,7 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-variant-numeric: tabular-nums;
   }
   html {
     @apply font-sans;
@@ -331,9 +340,9 @@
   /* Au doigt, l'app se tient comme une app installée, pas comme une page :
      - pas d'effet élastique ni de « tirer pour rafraîchir » qui fait
        glisser toute la fenêtre hors de l'écran (overscroll-behavior) ;
-     - pas de zoom par double-tape ni par pincement (touch-action, plus
-       NoPinchZoom pour iOS). Les livrets PDF s'ouvrent dans
-       la visionneuse du téléphone, hors de l'app : le zoom y reste ;
+     - le pincement doit rester disponible partout, notamment sur iOS.
+       `manipulation` autorise pan-x, pan-y et pinch-zoom, mais pas le
+       zoom par double-tape : les appuis rapides restent utilisables ;
      - un appui long sur un bouton, un lien ou une image n'ouvre plus le
        menu du système et ne sélectionne pas son libellé. Le texte (règles,
        réponses de Griotte, champs de saisie) reste sélectionnable. */
@@ -341,7 +350,7 @@
     html,
     body {
       overscroll-behavior: none;
-      touch-action: pan-x pan-y;
+      touch-action: manipulation;
     }
     body {
       -webkit-touch-callout: none;
@@ -382,13 +391,14 @@
     background-color: var(--selection);
     color: var(--selection-foreground);
   }
-  /* Titres de page en Archivo : capitales très étroites et grasses,
-     comme une affiche de vidéoclub. */
+  /* Titre d'affiche Club 57. Les petits intertitres gardent Archivo ;
+     les textes de lecture ne sont pas forcés en capitales. */
   h1 {
-    @apply font-heading;
-    font-stretch: 62.5%;
-    font-weight: 900;
+    @apply font-display;
+    font-stretch: normal;
+    font-weight: 700;
     text-transform: uppercase;
+    overflow-wrap: anywhere;
     /* Un titre sur deux lignes se coupe en deux moitiés équilibrées
        plutôt qu'en une ligne pleine + un mot orphelin. */
     text-wrap: balance;
@@ -399,7 +409,7 @@
      (`normal-case`, `font-stretch-*`) passe toujours devant. */
   .font-heading {
     font-stretch: 75%;
-    text-transform: uppercase;
+    text-transform: none;
   }
   /* Ancres (#aide, #historique) : défilement doux. */
   html {
@@ -407,25 +417,25 @@
   }
 }
 
-/* ─── Échelle de mouvement ────────────────────────────────────────────
-   Trois courbes, pas une de plus. Déclarées dans @theme, Tailwind en
-   fait des classes : `ease-glide`, `ease-spring`, `animate-pop`…
-
-   Avant, chaque animation portait sa courbe en dur (cubic-bezier copiés
-   ici et là) et aucune ne rebondissait : les actions qui méritent un
-   retour franc (marquer un point, voter) étaient aussi plates qu'un
-   survol.
-
-   Quand utiliser quoi :
-   - transition par défaut de Tailwind (150 ms) : survol, couleurs, états
-     pressés — le quotidien, qui doit rester instantané ;
-   - ease-glide : entrées en scène (sections qui apparaissent) ;
-   - ease-spring : un retour tactile qui « rebondit » — seulement pour
-     une action de l'utilisateur, jamais en boucle ni au chargement.
-
-   Les trois animations ci-dessous sont coupées par
-   prefers-reduced-motion (bloc en fin de fichier) ; les transformations
-   au toucher passent par la variante `motion-safe:`. */
+/* ─── Club 57 · échelle de mouvement ────────────────────────────────
+   Les quatre durées sont communes au catalogue et à l'application.
+   Changement d'état et retour de saisie immédiats : pas de mouvement
+   du layout lors d'une recherche, pas d'entrée animée du contenu RSC.
+   Seul un geste explicite peut déclencher une brève célébration. */
+:root {
+  --motion-press: 100ms;
+  --motion-menu: 170ms;
+  --motion-panel: 220ms;
+  --motion-confirm: 300ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-press: 0ms;
+    --motion-menu: 0ms;
+    --motion-panel: 0ms;
+    --motion-confirm: 0ms;
+  }
+}
 @theme {
   /* ─── Titre de page fluide ───
      Classe `text-title`. Méthode utopia.fyi : 38 px à 360 px de large
@@ -467,31 +477,18 @@
     0.997 69.8%, 1.003 76.9%, 1
   );
 
-  /* Entrée de section : fade + légère montée. Décalages en cascade via
-     [animation-delay:60ms], etc. */
-  --animate-fade-up: fade-up 500ms var(--ease-glide) both;
-  /* Apparition qui claque : l'élément naît petit et rebondit à sa taille
-     (cœur du vote, trophée du meneur). Le pic du rebond arrive vers
-     100 ms : le retour est perçu immédiatement, le reste est l'atterrissage. */
-  --animate-pop: pop 320ms var(--ease-spring);
-  /* Petit « toc » sur une valeur qui change souvent (score) : part
-     légèrement plus gros et se pose. Plus doux que pop, car on tape vite
-     et souvent sur +/− ; un retour trop marqué fatiguerait. */
-  --animate-bump: bump 260ms var(--ease-spring);
-  /* Arrivée sur une fiche jeu : la boîte « se pose » sur la table —
-     un peu plus petite, légèrement de travers, puis à plat avec un léger
-     rebond. Le reste de la fiche suit en cascade (animate-arrive, plus
-     lent que fade-up, avec des délais croissants). Volontairement long :
-     à 600 ms, sur téléphone, l'animation passait inaperçue. L'ampleur du
-     mouvement vient des variables --cover-in-* (plus marquée sur mobile,
-     voir plus bas). */
-  --animate-cover-in: cover-in 1000ms var(--ease-spring) both;
-  --animate-arrive: fade-up 850ms var(--ease-glide) both;
+  /* Les entrées décoratives de pages sont statiques : la lecture ne
+     doit pas attendre une cascade. Les rebonds ponctuels restent courts. */
+  --animate-fade-up: fade-up var(--motion-menu) var(--ease-glide) both;
+  --animate-pop: pop var(--motion-confirm) var(--ease-spring);
+  --animate-bump: bump var(--motion-press) var(--ease-glide);
+  --animate-cover-in: none;
+  --animate-arrive: none;
 
   @keyframes fade-up {
     from {
-      opacity: 0;
-      transform: translateY(10px);
+      opacity: 0.9;
+      transform: translateY(4px);
     }
   }
   @keyframes pop {
@@ -578,15 +575,15 @@ html[data-theme-switching]::view-transition-new(root) {
    - chemin-draw / chemin-grow / chemin-light / chemin-ring /
      chemin-rise : le chemin avance après un chapitre terminé. */
 .chemin-card-in {
-  animation: chemin-card-in 380ms var(--ease-spring) both;
+  animation: chemin-card-in var(--motion-panel) var(--ease-spring) both;
 }
 .chemin-card-in-warn {
   animation:
-    chemin-card-in 380ms var(--ease-spring) both,
-    chemin-wobble 480ms 380ms ease-in-out both;
+    chemin-card-in var(--motion-panel) var(--ease-spring) both,
+    chemin-wobble var(--motion-press) ease-in-out both;
 }
 .chemin-card-out {
-  animation: chemin-card-out 280ms cubic-bezier(0.5, 0, 0.75, 0) forwards;
+  animation: chemin-card-out var(--motion-panel) cubic-bezier(0.5, 0, 0.75, 0) forwards;
 }
 @keyframes chemin-card-in {
   from { transform: translateY(14px) scale(0.96); }
@@ -604,7 +601,7 @@ html[data-theme-switching]::view-transition-new(root) {
 }
 .chemin-under {
   transform: translateY(14px) scale(0.94);
-  transition: transform 280ms var(--ease-spring);
+  transition: transform var(--motion-panel) var(--ease-spring);
 }
 .chemin-under[data-rise="true"] {
   transform: none;
@@ -612,14 +609,14 @@ html[data-theme-switching]::view-transition-new(root) {
 
 .chemin-seg-fill > span {
   transform-origin: left;
-  animation: chemin-fill 520ms var(--ease-spring) both;
+  animation: chemin-fill var(--motion-menu) var(--ease-spring) both;
 }
 .chemin-seg-fill::after {
   content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.9), transparent);
-  animation: chemin-shine 650ms 250ms ease-out both;
+  animation: chemin-shine var(--motion-confirm) ease-out both;
 }
 @keyframes chemin-fill {
   from { transform: scaleX(0); }
@@ -632,7 +629,7 @@ html[data-theme-switching]::view-transition-new(root) {
 
 .chemin-hop {
   transform-origin: 50% 100%;
-  animation: chemin-hop 560ms ease-out;
+  animation: chemin-hop var(--motion-confirm) ease-out;
 }
 @keyframes chemin-hop {
   0% { transform: none; }
@@ -644,7 +641,7 @@ html[data-theme-switching]::view-transition-new(root) {
 .chemin-tilt {
   transform-origin: 50% 100%;
   transform: rotate(-14deg);
-  transition: transform 300ms var(--ease-spring);
+  transition: transform var(--motion-confirm) var(--ease-spring);
 }
 
 .chemin-flip-scene {
@@ -652,7 +649,7 @@ html[data-theme-switching]::view-transition-new(root) {
 }
 .chemin-flip {
   transform-style: preserve-3d;
-  transition: transform 650ms var(--ease-spring);
+  transition: transform var(--motion-panel) var(--ease-spring);
 }
 .chemin-flip[data-flipped="true"] {
   transform: rotateY(180deg);
@@ -666,10 +663,10 @@ html[data-theme-switching]::view-transition-new(root) {
 }
 
 .chemin-sheet {
-  animation: chemin-sheet 460ms var(--ease-spring) both;
+  animation: chemin-sheet var(--motion-panel) var(--ease-spring) both;
 }
 .chemin-veil {
-  animation: chemin-veil 300ms ease-out both;
+  animation: chemin-veil var(--motion-menu) ease-out both;
 }
 @keyframes chemin-sheet {
   from { transform: translateY(105%); }
@@ -680,7 +677,7 @@ html[data-theme-switching]::view-transition-new(root) {
   to { opacity: 1; }
 }
 .chemin-combo {
-  animation: chemin-combo 620ms 250ms var(--ease-spring) both;
+  animation: chemin-combo var(--motion-confirm) var(--ease-spring) both;
 }
 @keyframes chemin-combo {
   0% { transform: scale(0) rotate(-20deg); opacity: 0; }
@@ -688,7 +685,7 @@ html[data-theme-switching]::view-transition-new(root) {
   100% { transform: none; }
 }
 .chemin-flame {
-  animation: chemin-flame 900ms 700ms ease-in-out infinite alternate;
+  animation: chemin-flame var(--motion-confirm) ease-out;
 }
 @keyframes chemin-flame {
   from { transform: scale(1) rotate(-4deg); }
@@ -701,7 +698,7 @@ html[data-theme-switching]::view-transition-new(root) {
   top: 7.5rem;
   width: 10px;
   height: 16px;
-  animation: chemin-burst 1200ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  animation: chemin-burst var(--motion-confirm) cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
 @keyframes chemin-burst {
   0% { transform: translate(-50%, 0) scale(0.3) rotate(0); opacity: 1; }
@@ -712,7 +709,7 @@ html[data-theme-switching]::view-transition-new(root) {
   }
 }
 .chemin-jump {
-  animation: chemin-jump 900ms 150ms var(--ease-spring) both;
+  animation: chemin-jump var(--motion-confirm) var(--ease-spring) both;
 }
 @keyframes chemin-jump {
   0% { transform: scale(0.4) translateY(30px); opacity: 0; }
@@ -723,7 +720,7 @@ html[data-theme-switching]::view-transition-new(root) {
 .chemin-draw {
   stroke-dasharray: 32;
   stroke-dashoffset: 32;
-  animation: chemin-draw 420ms 250ms ease-out forwards;
+  animation: chemin-draw var(--motion-panel) ease-out forwards;
 }
 @keyframes chemin-draw {
   to { stroke-dashoffset: 0; }
@@ -731,13 +728,13 @@ html[data-theme-switching]::view-transition-new(root) {
 .chemin-grow {
   transform-origin: top;
   transform: scaleY(0);
-  animation: chemin-grow 520ms 650ms ease-in-out forwards;
+  animation: chemin-grow var(--motion-panel) ease-in-out forwards;
 }
 @keyframes chemin-grow {
   to { transform: scaleY(1); }
 }
 .chemin-light {
-  animation: chemin-light 520ms 1150ms var(--ease-spring) both;
+  animation: chemin-light var(--motion-confirm) var(--ease-spring) both;
 }
 @keyframes chemin-light {
   0% { transform: scale(0.9); opacity: 0.4; }
@@ -745,14 +742,14 @@ html[data-theme-switching]::view-transition-new(root) {
   100% { transform: none; opacity: 1; }
 }
 .chemin-ring {
-  animation: chemin-ring 900ms 1250ms ease-out both;
+  animation: chemin-ring var(--motion-confirm) ease-out both;
 }
 @keyframes chemin-ring {
   from { transform: scale(1); opacity: 0.8; }
   to { transform: scale(2.1); opacity: 0; }
 }
 .chemin-rise {
-  animation: chemin-rise 520ms 1350ms var(--ease-glide) both;
+  animation: chemin-rise var(--motion-menu) var(--ease-glide) both;
 }
 @keyframes chemin-rise {
   from { transform: translateY(14px); opacity: 0; }
@@ -812,7 +809,7 @@ html[data-theme-switching]::view-transition-new(root) {
   width: var(--burst-w, 7px);
   height: var(--burst-h, 11px);
   pointer-events: none;
-  animation: mpg-burst var(--burst-ms, 700ms) cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  animation: mpg-burst var(--motion-confirm) cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
 @keyframes mpg-burst {
   0% { transform: translate(-50%, -50%) scale(0.3); opacity: 1; }
@@ -824,7 +821,7 @@ html[data-theme-switching]::view-transition-new(root) {
 }
 .mpg-hop-in {
   transform-origin: 50% 100%;
-  animation: mpg-hop-in 700ms var(--ease-spring) both;
+  animation: mpg-hop-in var(--motion-confirm) var(--ease-spring) both;
 }
 @keyframes mpg-hop-in {
   0% { transform: scale(0.5) translateY(14px); opacity: 0; }
@@ -833,7 +830,7 @@ html[data-theme-switching]::view-transition-new(root) {
   100% { transform: none; }
 }
 .mpg-bubble-in {
-  animation: mpg-bubble-in 520ms 120ms var(--ease-spring) both;
+  animation: mpg-bubble-in var(--motion-panel) var(--ease-spring) both;
 }
 @keyframes mpg-bubble-in {
   from { transform: translateY(10px) scale(0.9); opacity: 0; }
@@ -848,7 +845,7 @@ html[data-theme-switching]::view-transition-new(root) {
   to { transform: translateY(-8px) rotate(4deg); }
 }
 .mpg-shake {
-  animation: mpg-shake 900ms ease-in-out both;
+  animation: mpg-shake var(--motion-confirm) ease-in-out both;
 }
 @keyframes mpg-shake {
   0%, 100% { transform: none; }
@@ -860,7 +857,7 @@ html[data-theme-switching]::view-transition-new(root) {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%) rotate(-12deg);
-  animation: mpg-stamp 520ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+  animation: mpg-stamp var(--motion-confirm) cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
 }
 @keyframes mpg-stamp {
   0% { transform: translate(-50%, -50%) scale(2.6) rotate(-4deg); opacity: 0; }
@@ -868,7 +865,7 @@ html[data-theme-switching]::view-transition-new(root) {
   100% { transform: translate(-50%, -50%) rotate(-12deg); opacity: 1; }
 }
 .mpg-thud {
-  animation: mpg-thud 420ms 250ms ease-out both;
+  animation: mpg-thud var(--motion-confirm) ease-out both;
 }
 @keyframes mpg-thud {
   0%, 100% { transform: none; }
@@ -876,7 +873,7 @@ html[data-theme-switching]::view-transition-new(root) {
   55% { transform: translateY(-2px); }
 }
 .mpg-splat {
-  animation: mpg-splat 620ms 280ms ease-out both;
+  animation: mpg-splat var(--motion-confirm) ease-out both;
 }
 @keyframes mpg-splat {
   from { box-shadow: 0 0 0 0 rgb(184 64 47 / 0.45); }
@@ -890,11 +887,11 @@ html[data-theme-switching]::view-transition-new(root) {
 }
 .mpg-odo > span {
   display: block;
-  transition: transform 520ms var(--ease-spring);
+  transition: transform var(--motion-menu) var(--ease-spring);
 }
 .mpg-breathe {
   transform-origin: 50% 100%;
-  animation: mpg-breathe 3.2s ease-in-out infinite;
+  animation: none;
 }
 @keyframes mpg-breathe {
   0%, 100% { transform: scale(1); }
@@ -903,7 +900,7 @@ html[data-theme-switching]::view-transition-new(root) {
 .mpg-zz {
   position: absolute;
   opacity: 0;
-  animation: mpg-zz 3s ease-out infinite;
+  animation: none;
 }
 @keyframes mpg-zz {
   0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
@@ -912,7 +909,7 @@ html[data-theme-switching]::view-transition-new(root) {
 }
 .mpg-look {
   transform-origin: 50% 100%;
-  animation: mpg-look 3.6s ease-in-out infinite;
+  animation: none;
 }
 @keyframes mpg-look {
   0%, 20%, 100% { transform: none; }
@@ -945,7 +942,7 @@ html[data-theme-switching]::view-transition-new(root) {
    vol un peu plus long que le fondu par défaut, avec un léger flou à
    mi-course qui masque la mise à l'échelle de l'image. */
 ::view-transition-group(.cover-flight) {
-  animation-duration: 420ms;
+  animation-duration: var(--motion-panel);
   animation-timing-function: cubic-bezier(0.2, 0.85, 0.25, 1.05);
 }
 ::view-transition-image-pair(.cover-flight) {
@@ -961,32 +958,32 @@ html[data-theme-switching]::view-transition-new(root) {
    le panneau sort d'un côté et arrive de l'autre, dans le sens de
    l'onglet choisi (GameDetailTabs, GameDetailView). */
 ::view-transition-group(.tab-pill) {
-  animation-duration: 360ms;
+  animation-duration: var(--motion-menu);
   animation-timing-function: cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 ::view-transition-old(.tab-slide-next) {
-  animation: 180ms ease-in both mpg-tab-out-left;
+  animation: var(--motion-menu) ease-in both mpg-tab-out-left;
 }
 ::view-transition-new(.tab-slide-next) {
-  animation: 320ms cubic-bezier(0.16, 1, 0.3, 1) both mpg-tab-in-right;
+  animation: var(--motion-menu) cubic-bezier(0.16, 1, 0.3, 1) both mpg-tab-in-right;
 }
 ::view-transition-old(.tab-slide-prev) {
-  animation: 180ms ease-in both mpg-tab-out-right;
+  animation: var(--motion-menu) ease-in both mpg-tab-out-right;
 }
 ::view-transition-new(.tab-slide-prev) {
-  animation: 320ms cubic-bezier(0.16, 1, 0.3, 1) both mpg-tab-in-left;
+  animation: var(--motion-menu) cubic-bezier(0.16, 1, 0.3, 1) both mpg-tab-in-left;
 }
 @keyframes mpg-tab-out-left {
-  to { transform: translateX(-40px); opacity: 0; }
+  to { transform: translateX(-12px); opacity: 0; }
 }
 @keyframes mpg-tab-out-right {
-  to { transform: translateX(40px); opacity: 0; }
+  to { transform: translateX(12px); opacity: 0; }
 }
 @keyframes mpg-tab-in-right {
-  from { transform: translateX(40px); opacity: 0; }
+  from { transform: translateX(12px); opacity: 0; }
 }
 @keyframes mpg-tab-in-left {
-  from { transform: translateX(-40px); opacity: 0; }
+  from { transform: translateX(-12px); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
@@ -998,7 +995,7 @@ html[data-theme-switching]::view-transition-new(root) {
 
 /* La boîte tirée au sort se pose avec un halo doré (TonightRandom). */
 .mpg-landed {
-  animation: mpg-landed 620ms var(--ease-spring) both, mpg-glow 900ms ease-out both;
+  animation: mpg-landed var(--motion-confirm) var(--ease-spring) both, mpg-glow var(--motion-confirm) ease-out both;
 }
 @keyframes mpg-landed {
   40% { transform: scale(1.1); }
@@ -1017,13 +1014,13 @@ html[data-theme-switching]::view-transition-new(root) {
    jetons tombent dessus, la couronne se pose sur le vainqueur. */
 .mpg-step {
   transform-origin: bottom;
-  animation: mpg-step 620ms cubic-bezier(0.34, 1.3, 0.64, 1) both;
+  animation: mpg-step var(--motion-confirm) cubic-bezier(0.34, 1.3, 0.64, 1) both;
 }
 @keyframes mpg-step {
   from { transform: scaleY(0); }
 }
 .mpg-drop {
-  animation: mpg-drop 620ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+  animation: mpg-drop var(--motion-confirm) cubic-bezier(0.34, 1.4, 0.64, 1) both;
 }
 @keyframes mpg-drop {
   0% { transform: translateY(-90px); opacity: 0; }
@@ -1031,7 +1028,7 @@ html[data-theme-switching]::view-transition-new(root) {
   100% { transform: none; }
 }
 .mpg-crown {
-  animation: mpg-crown 700ms var(--ease-spring) both;
+  animation: mpg-crown var(--motion-confirm) var(--ease-spring) both;
 }
 @keyframes mpg-crown {
   0% { transform: translateY(-140px) rotate(-30deg); opacity: 0; }
@@ -1050,7 +1047,7 @@ html[data-theme-switching]::view-transition-new(root) {
    (ChallengeBar) : elle repart de l'ancienne valeur, rebondit, et un
    reflet la traverse. */
 .mpg-bar-grow {
-  animation: mpg-bar-grow 700ms 200ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+  animation: mpg-bar-grow var(--motion-confirm) cubic-bezier(0.34, 1.4, 0.64, 1) both;
 }
 @keyframes mpg-bar-grow {
   from { width: var(--from); }
@@ -1060,11 +1057,11 @@ html[data-theme-switching]::view-transition-new(root) {
   position: absolute;
   inset: 0;
   background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.85), transparent);
-  animation: chemin-shine 700ms 500ms ease-out both;
+  animation: chemin-shine var(--motion-confirm) ease-out both;
 }
 /* Défi réussi : la médaille s'imprime (ChallengeMedal). */
 .mpg-medal {
-  animation: mpg-medal 760ms 250ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+  animation: mpg-medal var(--motion-confirm) cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
 }
 @keyframes mpg-medal {
   0% { transform: scale(2.4) rotate(-40deg); opacity: 0; }
@@ -1098,7 +1095,7 @@ html[data-theme-switching]::view-transition-new(root) {
 /* Les jeux proposés glissent à leur nouvelle place quand un vote change
    le classement (page invité). */
 ::view-transition-group(.vote-move) {
-  animation-duration: 520ms;
+  animation-duration: var(--motion-panel);
   animation-timing-function: cubic-bezier(0.34, 1.3, 0.64, 1);
 }
 
@@ -1115,21 +1112,16 @@ html[data-theme-switching]::view-transition-new(root) {
   to { width: 100%; }
 }
 .mpg-story-card {
-  animation: mpg-story-card 520ms var(--ease-spring) both;
+  animation: mpg-story-card var(--motion-panel) var(--ease-spring) both;
 }
 @keyframes mpg-story-card {
   from { transform: scale(0.94); opacity: 0; }
 }
 .mpg-story-card [data-retro] {
-  animation: fade-up 560ms var(--ease-glide) both;
+  animation: fade-up var(--motion-menu) var(--ease-glide) both;
 }
-.mpg-story-card [data-retro="kicker"] { animation-delay: 120ms; }
-.mpg-story-card [data-retro="title"] { animation-delay: 520ms; }
-.mpg-story-card [data-retro="sentence"] { animation-delay: 650ms; }
-.mpg-story-card [data-retro="stats"] { animation-delay: 300ms; }
-.mpg-story-card [data-retro="podium"] { animation-delay: 800ms; }
 .mpg-story-card [data-retro="cover"] {
-  animation: mpg-story-cover 760ms 200ms var(--ease-spring) both;
+  animation: mpg-story-cover var(--motion-panel) var(--ease-spring) both;
 }
 @keyframes mpg-story-cover {
   from { opacity: 0; transform: scale(0.4) rotate(-10deg); }
@@ -1138,15 +1130,8 @@ html[data-theme-switching]::view-transition-new(root) {
   animation: none;
 }
 .mpg-story-card [data-retro="faces"] > * {
-  animation: pop 520ms var(--ease-spring) both;
+  animation: pop var(--motion-confirm) var(--ease-spring) both;
 }
-.mpg-story-card [data-retro="faces"] > :nth-child(2) { animation-delay: 140ms; }
-.mpg-story-card [data-retro="faces"] > :nth-child(3) { animation-delay: 280ms; }
-.mpg-story-card [data-retro="faces"] > :nth-child(4) { animation-delay: 420ms; }
-.mpg-story-card [data-retro="faces"] > :nth-child(5) { animation-delay: 560ms; }
-.mpg-story-card [data-retro="faces"] > :nth-child(6) { animation-delay: 700ms; }
-.mpg-story-card [data-retro="faces"] > :nth-child(7) { animation-delay: 840ms; }
-.mpg-story-card [data-retro="faces"] > :nth-child(n + 8) { animation-delay: 980ms; }
 @media (prefers-reduced-motion: reduce) {
   .mpg-story-fill,
   .mpg-story-card,
@@ -1178,82 +1163,60 @@ html[data-theme-switching]::view-transition-new(root) {
   box-shadow: none;
 }
 
-/* Les notifications (sonner, richColors) aux couleurs de l'app plutôt que
-   celles de la bibliothèque : son vert par défaut tombait à 4,25:1. Tous
-   les couples ci-dessous dépassent 5,5:1. Sélecteur plus précis que celui
-   de sonner (le préfixe html), qui pose ses styles à l'exécution. */
+/* Notifications richColors : mêmes rôles que le catalogue.
+   Coloration du fond discrète ; texte et icône conservent leur contraste. */
 html [data-sonner-toaster][data-sonner-theme="light"] {
-  --success-bg: #eef6f1;
-  --success-border: #b9d9c8;
-  --success-text: #2f6b57;
-  --error-bg: #fbeeea;
-  --error-border: #f0c4ba;
-  --error-text: #9e3526;
-  --warning-bg: #fdf5e1;
-  --warning-border: #f1dca6;
+  --success-bg: color-mix(in srgb, var(--club57-light-success) 8%, var(--club57-light-card));
+  --success-border: var(--club57-light-success);
+  --success-text: var(--club57-light-success);
+  --error-bg: color-mix(in srgb, var(--club57-light-danger) 8%, var(--club57-light-card));
+  --error-border: var(--club57-light-danger);
+  --error-text: var(--club57-light-danger);
+  --warning-bg: var(--club57-light-ticket);
+  --warning-border: var(--club57-light-control);
   --warning-text: #6e4a10;
-  --info-bg: #edf2f8;
-  --info-border: #c3d3e4;
-  --info-text: #2f5577;
+  --info-bg: color-mix(in srgb, var(--club57-light-focus) 8%, var(--club57-light-card));
+  --info-border: var(--club57-light-focus);
+  --info-text: var(--club57-light-focus);
 }
 html [data-sonner-toaster][data-sonner-theme="dark"] {
-  --success-bg: #1d3d35;
-  --success-border: #2f5e52;
-  --success-text: #bfe6d2;
-  --error-bg: #4a2620;
-  --error-border: #7a3a30;
-  --error-text: #f6c4ba;
-  --warning-bg: #45391b;
-  --warning-border: #7a6327;
+  --success-bg: color-mix(in srgb, var(--club57-dark-success) 12%, var(--club57-dark-card));
+  --success-border: var(--club57-dark-success);
+  --success-text: var(--club57-dark-success);
+  --error-bg: color-mix(in srgb, var(--club57-dark-danger) 12%, var(--club57-dark-card));
+  --error-border: var(--club57-dark-danger);
+  --error-text: var(--club57-dark-danger);
+  --warning-bg: var(--club57-dark-ticket);
+  --warning-border: var(--club57-dark-control);
   --warning-text: #f6dc9c;
-  --info-bg: #1c3a56;
-  --info-border: #3c6489;
-  --info-text: #c9ddf1;
+  --info-bg: color-mix(in srgb, var(--club57-dark-focus) 12%, var(--club57-dark-card));
+  --info-border: var(--club57-dark-focus);
+  --info-text: var(--club57-dark-focus);
 }
 
-/* Griotte crème */
+/* Une seule palette, propriétaire et invités. Les titres d'affiche
+   portent Barlow Condensed ; le reste reste en casse normale. Le carnet
+   Root garde son identité de lecture, sans écrasement par ce sélecteur. */
 .mpg-owner {
-  --background: #fff8ea;
-  --ground: var(--background);
-  --foreground: #271d19;
-  --card: #fffdf8;
-  --card-foreground: var(--foreground);
-  --primary: #ac3022;
-  --primary-foreground: #fff;
-  --griotte: #ee4836;
-  --ring: var(--primary);
-  --field: #987866;
-  --muted-foreground: #6d5549;
-  --accent: #f6e3b9;
-  --accent-foreground: var(--foreground);
-  --muted: #f5ebdb;
-  --border: #e2d2bd;
-  --paper-accent: #98271b;
   font-family: var(--font-sans), sans-serif;
-
-  @variant dark {
-    --background: #231b18;
-    --foreground: #fff1d8;
-    --card: #322521;
-    --primary: #ff937a;
-    --primary-foreground: #231b18;
-    --griotte: #ff937a;
-    --field: #b59587;
-    --muted-foreground: #ddc5b7;
-    --accent: #51332a;
-    --muted: #412e28;
-    --border: #65483d;
-  }
 }
-.mpg-owner :is(h1, .font-heading, .font-serif, .text-title) {
+.mpg-owner :is(.font-heading, .font-serif):not([data-forest] *) {
   font-family: var(--font-archivo), sans-serif;
   font-stretch: normal;
-  font-weight: 900;
-  letter-spacing: -.025em;
+  font-weight: 700;
+  letter-spacing: -.015em;
   text-transform: none;
   overflow-wrap: anywhere;
 }
-.mpg-owner h1 { line-height: 1.1; }
+.mpg-owner :is(h1, .text-title, .text-display):not([data-forest] *) {
+  font-family: var(--font-barlow), var(--font-archivo), sans-serif;
+  font-stretch: normal;
+  font-weight: 700;
+  letter-spacing: normal;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.mpg-owner h1:not([data-forest] *) { line-height: 1.1; }
 .rating-band {
   background: var(--accent);
   color: var(--foreground);
@@ -1271,21 +1234,22 @@ html [data-sonner-toaster][data-sonner-theme="dark"] {
   color: inherit;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .rating-band button img { transition: transform 180ms ease-out; }
+  .rating-band button img { transition: transform var(--motion-menu) ease-out; }
   .rating-band button:is(:hover, :focus-visible) img { transform: rotate(-7deg); }
 }
 .mpg-owner :where(a, button, input, select, textarea, summary):focus-visible {
-  outline: 2px solid currentColor;
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  @keyframes mpg-page-enter {
-    from { opacity: 0.4; }
-    to { opacity: 1; }
-  }
-  :where(.mpg-owner #contenu > :first-child:not([aria-busy="true"])) {
-    animation: mpg-page-enter 170ms ease-out;
-  }
+/* Les liens pleine largeur peuvent se trouver dans une carte qui rogne
+   le contour. Conserver le contour intérieur dans le shell propriétaire. */
+.mpg-owner :where(li > a, li > button):focus-visible {
+  outline-offset: -2px;
+}
+/* Pas de fondu sur le contenu RSC au premier affichage ni à la frappe. */
+@keyframes mpg-page-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 html:has(.mpg-actions[open]) {
@@ -1293,8 +1257,10 @@ html:has(.mpg-actions[open]) {
 }
 
 @media (width < 48rem) {
-  .mpg-owner #contenu :is(input, textarea, select, button, a) {
-    scroll-margin-bottom: calc(5rem + env(safe-area-inset-bottom));
+  /* Laisser aussi les commandes focalisées au clavier hors du dock.
+     Les 6 rem correspondent à la marge du contenu (safe-area comprise). */
+  .mpg-owner #contenu :is(input, textarea, select, button, a, summary, [tabindex]) {
+    scroll-margin-bottom: calc(6rem + env(safe-area-inset-bottom));
   }
 }
 
@@ -1308,27 +1274,56 @@ html:has(.mpg-actions[open]) {
     100% { transform: none; }
   }
   .mpg-actions[open] {
-    animation: mpg-sheet-in 210ms cubic-bezier(.2,.8,.2,1);
+    animation: mpg-sheet-in var(--motion-panel) cubic-bezier(.2,.8,.2,1);
   }
   .mpg-actions[open]::backdrop {
-    animation: mpg-page-enter 170ms ease-out;
+    animation: mpg-page-enter var(--motion-menu) ease-out;
   }
   .mpg-actions[open] .mpg-greeting {
-    animation: mpg-nod 320ms 90ms ease-out backwards;
+    animation: mpg-nod var(--motion-confirm) ease-out backwards;
     transform-origin: bottom center;
   }
   .mpg-dock [aria-current="page"] svg {
-    animation: mpg-nod 230ms ease-out;
+    animation: mpg-nod var(--motion-menu) ease-out;
   }
 }
 
-/* La ludothèque peut afficher davantage de boîtes côte à côte sur un grand
-   écran. Le marqueur appartient à la route : les fiches et les autres
-   parcours conservent leur largeur de lecture. En-tête et contenu alignés. */
-@media (min-width: 1280px) {
-  .mpg-owner:has([data-library-page]) > #contenu,
-  .mpg-owner:has([data-library-page]) > header > div {
-    max-width: min(115rem, 100%);
-    padding-inline: clamp(2rem, 3vw, 3.5rem);
+/* La largeur de la ludothèque et du shell est déterminée par la route
+   dans OwnerShell (y compris lors du chargement), pas par :has() sur
+   un marqueur qui apparaît seulement après arrivée des données. */
+
+/* Noms historiques conservés durant la migration. Les titres, listes et
+   chiffres ne sont jamais cachés en attendant l'animation d'une section. */
+.animate-arrive, .animate-cover-in, .animate-fade-up {
+  animation: none;
+}
+/* Un loader immobile conserve son pictogramme, et le texte/le statut
+   aria indique toujours son état. Les positions nécessaires au layout
+   (panneaux, verso de carte) restent intactes. */
+@media (prefers-reduced-motion: reduce) {
+  /* Couvre aussi les anciennes transitions utilitaires des écrans qui
+     seront migrés plus tard. Ni délai ni interpolation ; on ne supprime
+     pas les transformations statiques nécessaires à la disposition. */
+  :where(body *, body *::before, body *::after) {
+    animation-duration: 0ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
   }
+  .animate-spin, .animate-pulse, .animate-bounce, .animate-ping,
+  [data-sonner-toast], [data-sonner-toast] *,
+  [data-sonner-toaster] {
+    animation: none !important;
+    transition: none !important;
+  }
+  [data-slot="dialog-overlay"], [data-slot="dialog-content"],
+  [data-slot="select-content"] {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+[data-sonner-toast] {
+  transition-duration: var(--motion-panel) !important;
 }

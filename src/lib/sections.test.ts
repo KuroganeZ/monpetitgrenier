@@ -26,6 +26,8 @@ describe("sectionOf", () => {
 
   it("reconnaît les pages de premier niveau", () => {
     expect(sectionOf("/parties/nouvelle")).toBe("partie");
+    expect(sectionOf("/jouer")).toBe("jouer");
+    expect(sectionOf("/griotte")).toBe("griotte");
     expect(sectionOf("/amis/p1")).toBe("amis");
     expect(sectionOf("/retro/2026")).toBe("retro");
     expect(sectionOf("/settings")).toBe("parametres");

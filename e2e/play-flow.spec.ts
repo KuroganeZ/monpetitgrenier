@@ -50,6 +50,9 @@ test("l'owner saisit une partie et retrouve les joueurs dans le carnet", async (
   // Deux scores : le podium d'abord, le vainqueur sur la première marche.
   const podium = page.getByRole("dialog", { name: /Résultat de la partie/ });
   await expect(podium).toBeVisible();
+  // Le résultat exact n’attend plus une suite de compteurs/animations.
+  expect(await podium.getByText("12 pts", { exact: true }).isVisible()).toBe(true);
+  expect(await podium.getByText("8 pts", { exact: true }).isVisible()).toBe(true);
   await expect(podium.getByText(winner).first()).toBeVisible();
   await podium.getByRole("button", { name: "Voir le carnet" }).click();
 

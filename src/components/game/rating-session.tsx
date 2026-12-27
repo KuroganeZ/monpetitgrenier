@@ -17,9 +17,12 @@ import {
   type PanInfo,
   type Variants,
   useIsPresent,
+  useReducedMotion,
 } from "motion/react";
 import * as m from "motion/react-m";
-import { SNAP_SPRING } from "@/components/motion/springs";
+import { INSTANT, PILL_SPRING, SNAP_SPRING } from "@/components/motion/springs";
+import { useSwipeRelease } from "@/components/motion/use-swipe-release";
+import { MOTION_SECONDS } from "@/components/motion/timing";
 import Link from "next/link";
 import { Check, SkipForward } from "lucide-react";
 import { toast } from "sonner";
@@ -154,7 +157,7 @@ const CARD_VARIANTS: Variants = {
     x: direction === "left" ? -420 : 420,
     rotate: direction === "left" ? -18 : 18,
     opacity: 0,
-    transition: { duration: 0.32, ease: [0.4, 0, 1, 1] },
+    transition: { duration: MOTION_SECONDS.panel, ease: [0.4, 0, 1, 1] },
   }),
 };
 
@@ -177,11 +180,14 @@ function SwipeableCard({
   disabled: boolean;
   onSkip: () => void;
 }) {
+  const reduce = useReducedMotion();
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-240, 0, 240], [-14, 0, 14]);
   // La carte qui s'en va n'est plus là que pour l'œil.
   const present = useIsPresent();
-  const onDragEnd = (_: unknown, info: PanInfo) => {
+  const { onPointerDownCapture, canCommitSwipe } = useSwipeRelease();
+  const onDragEnd = (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    if (!canCommitSwipe(event)) return;
     if (info.offset.x < -SWIPE_DISTANCE || info.velocity.x < -SWIPE_VELOCITY) onSkip();
   };
   return (
@@ -192,17 +198,18 @@ function SwipeableCard({
       drag={disabled ? false : "x"}
       dragSnapToOrigin
       dragElastic={0.6}
-      dragTransition={SNAP_SPRING}
+      dragTransition={reduce ? { stiffness: 1000, damping: 90, bounceStiffness: 1000, bounceDamping: 90 } : SNAP_SPRING}
+      onPointerDownCapture={onPointerDownCapture}
       onDragEnd={onDragEnd}
-      style={{ x, rotate, touchAction: "pan-y" }}
+      style={{ x, rotate }}
       // Le sens de sortie vient d'AnimatePresence (custom) : celui du
       // dernier geste, connu seulement quand la carte s'en va.
       variants={CARD_VARIANTS}
-      initial="enter"
+      initial={reduce ? false : "enter"}
       animate="shown"
-      exit="leave"
-      transition={SNAP_SPRING}
-      className="flex cursor-grab flex-col items-center gap-4 rounded-2xl border border-paper-edge bg-paper p-4 text-center text-paper-foreground shadow-[0_4px_0_var(--paper-shadow)] active:cursor-grabbing"
+      exit={reduce ? { opacity: 0, transition: INSTANT } : "leave"}
+      transition={reduce ? INSTANT : PILL_SPRING}
+      className="[touch-action:pan-y_pinch-zoom]! flex cursor-grab flex-col items-center gap-4 rounded-2xl border border-paper-edge bg-paper p-4 text-center text-paper-foreground shadow-[0_4px_0_var(--paper-shadow)] active:cursor-grabbing"
     >
       {children}
     </m.article>

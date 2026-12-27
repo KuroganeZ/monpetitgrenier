@@ -16,7 +16,9 @@
 
 import { useEffect, useRef } from "react";
 
-const OPEN_DIALOG = '[role="dialog"], [role="alertdialog"]';
+// Les modales natives et Base UI doivent pouvoir fermer seules. Une modale
+// Base UI peut rester montée pendant son animation de sortie.
+const OPEN_DIALOG = 'dialog[open], [role="dialog"]:not([data-closed]):not([hidden]), [role="alertdialog"]:not([data-closed]):not([hidden])';
 
 export function DismissibleDetails({
   className,
@@ -36,7 +38,8 @@ export function DismissibleDetails({
     }
 
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape" || !details!.open) return;
+      if (event.defaultPrevented || event.key !== "Escape" || !details!.open) return;
+      if (document.querySelector(OPEN_DIALOG)) return;
       if (!details!.contains(document.activeElement)) return;
       details!.open = false;
       details!.querySelector("summary")?.focus();

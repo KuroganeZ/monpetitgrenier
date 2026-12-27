@@ -17,15 +17,15 @@
 // Server Component à chaque change → applyLibraryFilters côté serveur.
 //
 // Sauf DANS le panneau : on y coche dans un brouillon local, qui réagit
-// tout de suite, et l'URL n'est mise à jour qu'une fois, à la fermeture.
+// tout de suite, et l'URL n'est mise à jour qu'une fois, sur validation.
 // Avant, chaque case relançait tout l'accueil côté serveur (9 requêtes)
 // et ne paraissait cochée qu'au retour : le panneau semblait lent.
 //
 // Choix design :
 //   - Panneau en Dialog (Base UI) : piège le focus, se ferme à Échap et
 //     au toucher du fond — ce qu'un <details> ne faisait pas.
-//   - Les choix du panneau s'appliquent à sa fermeture (bouton, Échap ou
-//     toucher du fond) ; les pastilles, elles, retirent un filtre aussitôt.
+//   - « Voir les jeux » valide le brouillon. Annuler, Échap, la croix et
+//     le fond ferment sans appliquer ; les pastilles retirent aussitôt.
 //   - Le bouton du panneau compte les jeux en direct (« Voir 23 jeux ») :
 //     le serveur envoie des FilterFacet, et le même applyLibraryFilters
 //     que côté serveur tourne sur le brouillon.
@@ -39,7 +39,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowDownWideNarrow,
@@ -52,6 +52,7 @@ import {
 } from "lucide-react";
 import type { GameTypeCategory } from "@prisma/client";
 import { Input } from "@/components/ui/input";
+import { LIBRARY_TOOLBAR } from "@/components/library/library-layout";
 import {
   Select,
   SelectContent,
@@ -63,6 +64,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -84,6 +86,7 @@ import {
 import {
   applyLibraryFilters,
   DEFAULT_LIBRARY_SORT,
+  parseLibraryFilters,
   type FilterFacet,
   type LibraryFilterValues,
   type LibrarySort,
@@ -123,7 +126,7 @@ type AvailableType = {
 
 /** Sections du panneau qu'une pastille peut ouvrir directement. */
 type PanelSection =
-  "players" | "duration" | "complexity" | "rating" | "tags" | "sort";
+  "players" | "duration" | "complexity" | "rating" | "tags" | "type" | "sort";
 
 /** Complexité BGG à la française : 2,5 et non 2.5. */
 function formatComplexity(n: number): string {
@@ -185,16 +188,27 @@ type Props = {
    * lisent les filtres : le panneau les compte en direct.
    */
   facets: FilterFacet[];
+  /** Résultats confirmés par le serveur, sous le champ et non dans le titre. */
+  statusLabel: string;
 };
 
 export function LibraryFilters({
   initial,
   availableTypes,
   facets,
+  statusLabel,
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const queryString = searchParams.toString();
+  // Même file de confirmations que pour la saisie, mais pour l'URL entière.
+  // Si le filtre F est en vol quand l'utilisateur tape Q, le replace de Q
+  // doit partir de F (pas de l'ancienne URL encore affichée par le serveur).
+  const [paramsState, setParamsState] = useState(() => createLibrarySearch(queryString));
+  const currentParams = reconcileLibrarySearch(paramsState, queryString);
+  if (currentParams !== paramsState) setParamsState(currentParams);
+  const requestedParams = librarySearchTarget(currentParams);
 
   // Le serveur peut livrer une recherche intermédiaire après une nouvelle
   // frappe. Un retour de notre propre navigation confirme les résultats,
@@ -213,13 +227,17 @@ export function LibraryFilters({
   // identique à une requête qui était encore en vol.
   useEffect(() => {
     function restoreHistory() {
-      const query = new URLSearchParams(window.location.search).get("q") ?? "";
+      const params = new URLSearchParams(window.location.search);
+      setParamsState((state) => restoreLibrarySearch(state, params.toString()));
+      const query = params.get("q") ?? "";
       setSearch((state) => restoreLibrarySearch(state, query));
     }
     window.addEventListener("popstate", restoreHistory);
     return () => window.removeEventListener("popstate", restoreHistory);
   }, []);
   const [panelOpen, setPanelOpen] = useState(false);
+  const filterTrigger = useRef<HTMLButtonElement>(null);
+  const panelTrigger = useRef<HTMLButtonElement | null>(null);
   // Section vers laquelle défiler à l'ouverture (pastille touchée).
   const [focusSection, setFocusSection] = useState<PanelSection | null>(null);
   // Réglage à l'ouverture du panneau : décide des sections dépliées. Le
@@ -228,10 +246,11 @@ export function LibraryFilters({
   const [panelStart, setPanelStart] = useState<PanelDraft>(() =>
     draftFrom(initial),
   );
-  // Brouillon du panneau : copié depuis l'URL à l'ouverture, appliqué à la
-  // fermeture (cf. en-tête).
+  // Brouillon du panneau : copié depuis l'URL à l'ouverture, appliqué
+  // uniquement par l'action explicite de validation.
   const [draft, setDraft] = useState<PanelDraft>(() => draftFrom(initial));
-  const draftChanged = !sameDraft(draft, draftFrom(initial));
+  const draftChanged = !sameDraft(draft, panelStart);
+  const searchPending = q !== initial.q || requestedParams !== queryString;
   // Le compte du bouton suit le brouillon. La recherche est déjà
   // appliquée aux facettes : on la neutralise ici.
   const draftCount = applyLibraryFilters(facets, {
@@ -240,9 +259,14 @@ export function LibraryFilters({
     q: "",
   }).length;
 
-  function openPanel(section: PanelSection | null = null) {
-    setDraft(draftFrom(initial));
-    setPanelStart(draftFrom(initial));
+  function openPanel(section: PanelSection | null = null, trigger: HTMLButtonElement | null = null) {
+    // Une confirmation de filtre peut encore être en vol : réouvrir son
+    // brouillon à la dernière demande, pas à l'ancienne URL serveur.
+    const current = new URLSearchParams(requestedParams);
+    const values = draftFrom(parseLibraryFilters(Object.fromEntries(current)));
+    panelTrigger.current = trigger ?? filterTrigger.current;
+    setDraft(values);
+    setPanelStart(values);
     setFocusSection(section);
     setPanelOpen(true);
   }
@@ -265,9 +289,16 @@ export function LibraryFilters({
     section.querySelector("summary")?.focus({ preventScroll: true });
   }
 
-  function closePanel() {
+  function cancelPanel() {
+    setPanelOpen(false);
+  }
+
+  function applyPanel() {
     setPanelOpen(false);
     if (draftChanged) {
+      // Une pastille peut disparaître quand les nouveaux filtres arrivent.
+      // Le bouton Filtres est toujours là : aucun focus perdu dans ce cas.
+      panelTrigger.current = filterTrigger.current;
       pushParams({
         sort: draft.sort,
         players: draft.players,
@@ -303,7 +334,7 @@ export function LibraryFilters({
       sort: LibrarySort;
     }>,
   ) => {
-    const sp = new URLSearchParams(searchParams.toString());
+    const sp = new URLSearchParams(requestedParams);
     const apply = (
       key: string,
       value: string | number | boolean | string[] | null | undefined,
@@ -350,9 +381,10 @@ export function LibraryFilters({
     // grille = défaut → on omet le param ; le tableau est explicite.
     if ("view" in next) apply("view", next.view === "grid" ? null : next.view);
     const qs = sp.toString();
+    setParamsState((state) => submitLibrarySearch(state, qs));
     setSearch((state) => submitLibrarySearch(state, query));
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  }, [pathname, q, router, searchParams]);
+  }, [pathname, q, requestedParams, router]);
 
   // Le délai suit la dernière frappe et les params courants. Comparer à
   // la dernière recherche demandée (et non seulement au serveur) permet
@@ -453,7 +485,7 @@ export function LibraryFilters({
     chips.push({
       key: "hideExt",
       label: "Sans extensions",
-      section: null,
+      section: "type",
       onRemove: () => pushParams({ hideExt: false }),
     });
   }
@@ -472,8 +504,9 @@ export function LibraryFilters({
     // statut et le tri, eux, figurent dans les pastilles : les effacer
     // avec le reste est ce qu'on attend.
     const sp = new URLSearchParams();
-    if (initial.view === "table") sp.set("view", "table");
+    if (new URLSearchParams(requestedParams).get("view") === "table") sp.set("view", "table");
     const qs = sp.toString();
+    setParamsState((state) => submitLibrarySearch(state, qs));
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   }
 
@@ -513,7 +546,7 @@ export function LibraryFilters({
     // ce qui défile dessous rendait le défilement saccadé.
     <div
       data-library-toolbar
-      className="sticky top-0 z-20 -mx-4 space-y-3 bg-ground px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2"
+      className={LIBRARY_TOOLBAR}
     >
       {/* Ligne 1 : tout tient sur une ligne. Avant, recherche, pastilles,
           statut et vues faisaient trois lignes avant le premier jeu. */}
@@ -532,21 +565,26 @@ export function LibraryFilters({
 
         <button
           type="button"
-          onClick={() => openPanel()}
+          ref={filterTrigger}
+          aria-haspopup="dialog"
+          aria-expanded={panelOpen}
+          onClick={(event) => openPanel(null, event.currentTarget)}
           className={cn(
             CHIP,
-            "h-11 rounded-lg border-field bg-card font-semibold hover:bg-muted md:h-9",
+            "h-11 rounded-lg border-field bg-card px-2 font-semibold hover:bg-muted md:h-10",
           )}
         >
           <SlidersHorizontal className="size-4" aria-hidden />
           Filtres
-          {filterCount > 0 ? (
-            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums">
-              {filterCount}
-              {/* Lu « Filtres 2 actifs » : le texte visible, complété. */}
-              <span className="sr-only">{filterCount > 1 ? " actifs" : " actif"}</span>
-            </span>
-          ) : null}
+          {/* Réserver la place du nombre, même à zéro : la recherche ne
+              rétrécit pas quand le dernier filtre arrive ou est retiré. */}
+          <span aria-hidden={filterCount === 0} className={cn(
+            "inline-flex min-w-6 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground tabular-nums",
+            filterCount === 0 && "invisible",
+          )}>
+            {filterCount}
+            <span className="sr-only">{filterCount > 1 ? " actifs" : " actif"}</span>
+          </span>
         </button>
 
         {/* Dès la tablette, le tri reste à portée de clic : on change
@@ -569,7 +607,7 @@ export function LibraryFilters({
           <SelectTrigger
             aria-label={`Vue : ${VIEW_LABELS[initial.view]}`}
             title="Changer de vue"
-            className="h-11 shrink-0 px-2.5 md:h-9"
+            className="h-11 shrink-0 px-2.5 md:h-10"
           >
             {initial.view === "table" ? (
               <Rows3 className="size-4" aria-hidden />
@@ -605,7 +643,7 @@ export function LibraryFilters({
             >
               <button
                 type="button"
-                onClick={() => openPanel(chip.section)}
+                onClick={(event) => openPanel(chip.section, event.currentTarget)}
                 className="h-full rounded-l-full pl-3 pr-1.5"
               >
                 {chip.label}
@@ -633,19 +671,28 @@ export function LibraryFilters({
         </div>
       ) : null}
 
+      <p data-library-search-status role="status" className="min-h-5 text-sm leading-5 text-muted-foreground tabular-nums">
+        {searchPending ? "Recherche en cours…" : statusLabel}
+      </p>
+
       <Dialog
         open={panelOpen}
-        onOpenChange={(open) => (open ? openPanel() : closePanel())}
+        onOpenChange={(open) => (open ? openPanel() : cancelPanel())}
         onOpenChangeComplete={showFocusSection}
       >
         {/* Sur téléphone, le panneau monte du bas de l'écran, sous le
             pouce ; dès sm, il redevient une fenêtre centrée. */}
-        <DialogContent sheet>
-          <DialogHeader className="border-b px-4 py-3">
+        <DialogContent
+          sheet
+          className="h-[min(32rem,85dvh)]"
+          finalFocus={() => panelTrigger.current?.isConnected ? panelTrigger.current : filterTrigger.current}
+        >
+          <DialogHeader className="shrink-0 border-b px-4 py-3">
             <DialogTitle>Filtres</DialogTitle>
+            <DialogDescription className="sr-only">Modifie les critères puis valide pour voir les jeux. Annuler conserve les filtres actuels.</DialogDescription>
           </DialogHeader>
 
-          <div className="divide-y overflow-y-auto px-4">
+          <div className="min-h-0 flex-1 divide-y overflow-y-auto overscroll-contain px-4">
             {/* Ensuite, ce qu'on règle le plus souvent (combien on est,
                 combien de temps). */}
             <NumberChoice
@@ -749,7 +796,7 @@ export function LibraryFilters({
                             </span>
                           ) : null}
                           <ChevronDown
-                            className="ml-auto size-4 shrink-0 text-muted-foreground transition group-open/cat:rotate-180"
+                            className="ml-auto size-4 shrink-0 text-muted-foreground motion-safe:transition-transform group-open/cat:rotate-180"
                             aria-hidden
                           />
                         </summary>
@@ -787,9 +834,10 @@ export function LibraryFilters({
             {/* Section "Type" : extensions ou non. Au futur on pourra y ajouter
                 d'autres flags binaires. */}
             <FilterSection
+              id="filtre-type"
               title="Type"
               value={draft.hideExtensions ? "Sans extensions" : null}
-              defaultOpen={panelStart.hideExtensions}
+              defaultOpen={startsOpen("type", panelStart.hideExtensions)}
             >
               <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
                 <input
@@ -822,22 +870,29 @@ export function LibraryFilters({
             </FilterSection>
           </div>
 
-          <div className="flex items-center justify-between gap-2 border-t px-4 py-3">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setDraft(EMPTY_DRAFT)}
-              disabled={sameDraft(draft, EMPTY_DRAFT)}
-              className="text-muted-foreground"
-            >
-              Tout effacer
-            </Button>
-            {/* Compté en direct sur le brouillon : on sait avant de
-                fermer si le réglage laisse encore des jeux. */}
-            <Button type="button" onClick={closePanel} aria-live="polite">
-              {draftCount === 0
-                ? "Aucun jeu"
-                : `Voir ${draftCount} jeu${draftCount > 1 ? "x" : ""}`}
+          <div className="shrink-0 border-t px-4 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setDraft(EMPTY_DRAFT)}
+                disabled={sameDraft(draft, EMPTY_DRAFT)}
+                className="text-muted-foreground"
+              >
+                Tout effacer
+              </Button>
+              <Button type="button" variant="ghost" onClick={cancelPanel}>
+                Annuler
+              </Button>
+            </div>
+            {/* Les facettes suivent la dernière recherche confirmée. Ne
+                pas annoncer un nombre périmé pendant une requête en vol. */}
+            <Button className="mt-2 w-full" type="button" onClick={applyPanel} aria-live="polite">
+              {searchPending
+                ? "Appliquer les filtres"
+                : draftCount === 0
+                  ? "Aucun jeu"
+                  : `Voir ${draftCount} jeu${draftCount > 1 ? "x" : ""}`}
             </Button>
           </div>
         </DialogContent>
@@ -856,7 +911,7 @@ const SUMMARY =
 
 /** Une option du panneau (nombre ou tag) : 40 px de haut, pour le pouce. */
 const OPTION =
-  "min-h-10 min-w-11 rounded-lg border px-3 text-sm tabular-nums transition motion-safe:active:scale-97";
+  "min-h-11 min-w-11 rounded-lg border px-3 text-sm tabular-nums transition motion-safe:active:scale-97";
 const OPTION_ON =
   "border-foreground bg-foreground font-semibold text-background";
 const OPTION_OFF = "border-input bg-card hover:bg-muted";
@@ -899,7 +954,7 @@ function FilterSection({
           </span>
         ) : null}
         <ChevronDown
-          className="ml-auto size-4 shrink-0 text-muted-foreground transition group-open/section:rotate-180"
+          className="ml-auto size-4 shrink-0 text-muted-foreground motion-safe:transition-transform group-open/section:rotate-180"
           aria-hidden
         />
       </summary>

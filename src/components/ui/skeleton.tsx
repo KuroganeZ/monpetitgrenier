@@ -10,6 +10,8 @@ export function Skeleton({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
+      data-slot="skeleton"
+      aria-hidden="true"
       className={cn("motion-safe:animate-pulse rounded-xl bg-muted", className)}
       {...props}
     />

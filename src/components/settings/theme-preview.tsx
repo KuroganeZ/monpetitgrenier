@@ -1,36 +1,28 @@
 // Miniature d'un thème, posée dans son bouton du choix Auto / Clair /
 // Sombre : un sol, une carte, une ligne de texte et une pastille vermillon.
 //
-// Les couleurs sont RECOPIÉES de globals.css (--ground, --card,
-// --foreground, --muted-foreground, --primary des deux palettes) : les
-// variables du thème ne sont définies que sur <html>, on ne peut donc pas
-// montrer un bout de thème sombre dans une page claire en les réutilisant.
-// À retoucher ici si la palette change.
+// Les deux palettes Club 57 sont toujours disponibles sur <html>.
+// Les miniatures consomment les mêmes variables que l'interface, même
+// lorsque la miniature et l'interface affichent des thèmes différents.
 
 import type { Theme } from "@/lib/validation/theme";
 
-const PALETTES = {
-  light: {
-    ground: "#f3ebdb",
-    card: "#fffdf8",
-    text: "#2a211b",
-    muted: "#6e6157",
-    primary: "#b8402f",
-  },
-  dark: {
-    ground: "#264865",
-    card: "#1f3c57",
-    text: "#f3ebdb",
-    muted: "#c9d8e6",
-    primary: "#fbc65e",
-  },
-};
+const paletteFor = (theme: "light" | "dark") => ({
+  ground: `var(--club57-${theme}-bg)`,
+  card: `var(--club57-${theme}-card)`,
+  text: `var(--club57-${theme}-text)`,
+  muted: `var(--club57-${theme}-muted)`,
+  primary: `var(--club57-${theme}-action)`,
+});
+const PALETTES = { light: paletteFor("light"), dark: paletteFor("dark") };
 
 // Des <span> plutôt que des <div> : la miniature vit dans un <button>,
 // qui n'accepte que du contenu « en ligne ».
-function Scene({ palette }: { palette: (typeof PALETTES)["light"] }) {
+function Scene({ theme }: { theme: "light" | "dark" }) {
+  const palette = PALETTES[theme];
   return (
     <span
+      data-theme-preview={theme}
       className="absolute inset-0 p-1.5"
       style={{ backgroundColor: palette.ground }}
     >
@@ -64,9 +56,9 @@ export function ThemePreview({ theme }: { theme: Theme }) {
       className="relative block aspect-[4/3] w-full overflow-hidden rounded-md ring-1 ring-foreground/15"
     >
       {theme === "dark" ? (
-        <Scene palette={PALETTES.dark} />
+        <Scene theme="dark" />
       ) : (
-        <Scene palette={PALETTES.light} />
+        <Scene theme="light" />
       )}
       {/* Auto : moitié claire, moitié sombre, coupées en diagonale. */}
       {theme === "system" && (
@@ -74,7 +66,7 @@ export function ThemePreview({ theme }: { theme: Theme }) {
           className="absolute inset-0"
           style={{ clipPath: "polygon(100% 0, 100% 100%, 0 100%)" }}
         >
-          <Scene palette={PALETTES.dark} />
+          <Scene theme="dark" />
         </span>
       )}
     </span>

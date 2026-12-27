@@ -24,7 +24,7 @@ export function Burst({
   spread?: number;
   /** Hauteur du point de départ dans le parent. */
   top?: string;
-  /** Confettis (plus gros, plus lents) plutôt qu'étincelles. */
+  /** Confettis plus gros plutôt qu'étincelles. */
   big?: boolean;
   /** Attente avant le jaillissement, en millisecondes. */
   delay?: number;
@@ -42,11 +42,10 @@ export function Burst({
             style={
               {
                 backgroundColor: COLORS[k % COLORS.length],
-                animationDelay: `${delay + (k % 5) * 30}ms`,
+                animationDelay: `${Math.min(delay, 30) + (k % 5) * 15}ms`,
                 "--burst-y": top,
                 "--burst-w": big ? "10px" : "7px",
                 "--burst-h": big ? "16px" : "11px",
-                "--burst-ms": big ? "1300ms" : "700ms",
                 "--dx": `${Math.round(Math.cos(angle) * dist)}px`,
                 "--dy": `${Math.round(Math.sin(angle) * dist * (big ? 1 : 0.7) - (big ? 50 : 0))}px`,
                 "--r": `${(k % 2 ? 1 : -1) * (180 + k * 25)}deg`,

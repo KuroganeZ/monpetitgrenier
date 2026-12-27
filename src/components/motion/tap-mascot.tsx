@@ -7,6 +7,7 @@
 
 import { useState } from "react";
 import { useAnimate, useReducedMotion } from "motion/react";
+import { MOTION_SECONDS } from "./timing";
 import { Mascot } from "@/components/shared/mascot";
 import type { MascotMood } from "@/lib/mascot";
 
@@ -34,7 +35,7 @@ export function TapMascot({
           void animate(
             scope.current,
             { rotate: [0, -12, 10, -6, 0], y: [0, -10, 0, -3, 0] },
-            { duration: 0.55, ease: "easeOut" },
+            { duration: MOTION_SECONDS.confirm, ease: "easeOut" },
           );
         }
       }}

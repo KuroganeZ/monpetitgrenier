@@ -1,6 +1,6 @@
 import { timeLabel } from "@/lib/live-turn";
 import Link from "next/link";
-import { ArrowRight, Plus, Trophy } from "lucide-react";
+import { Plus, Trophy } from "lucide-react";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { DeletePlayButton } from "@/components/game/game-play-controls";
@@ -8,8 +8,9 @@ import { deletePlayAction } from "../library/[id]/actions";
 import { dayOfMonth, groupPlaysByMonth, journalStats } from "@/lib/play-journal";
 import { journalTimeline } from "@/server/history";
 import { pageTitle } from "@/lib/page-title";
+import { contextLinks } from "@/lib/owner-nav";
 
-export const metadata = { title: pageTitle("Historique") };
+export const metadata = { title: pageTitle("Journal") };
 
 const contexts = { SOLO: "Solo", MAISON: "À la maison", SOIREE: "Soirée", EXTERIEUR: "Ailleurs" };
 const filters = [["", "Toutes"], ["hors", "Hors collection"], ["soirees", "Soirées"], ["notes", "Avec souvenir"]];
@@ -44,7 +45,6 @@ export default async function HistoryPage({ searchParams }: Props) {
       <header className="space-y-5 rounded-3xl bg-cherry p-5 text-[#fff9ed] sm:p-7">
         <div className="flex items-center justify-between gap-2 text-sm">
           <span className="font-bold tracking-wider text-cream uppercase">Historique</span>
-          <Link href="/bilan" className="inline-flex items-center gap-1">Mon bilan <ArrowRight className="size-4" /></Link>
         </div>
         <h1 className="font-serif text-4xl wrap-anywhere">{jeu && plays.length ? plays[0].gameName : "Le journal"}</h1>
         <dl className="grid grid-cols-3 gap-3">
@@ -58,6 +58,11 @@ export default async function HistoryPage({ searchParams }: Props) {
           <Link href="/parties/nouvelle?hors=1" className="inline-flex min-h-11 items-center rounded-xl border border-white/40 px-4">Jeu hors collection</Link>
         </div>
       </header>
+      <section aria-label="Suivre mes jeux" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {contextLinks["/history"].map(item => (
+          <Link key={item.href} href={item.href} className="flex min-h-14 items-center justify-center rounded-xl border bg-card px-3 py-2 text-center text-sm font-semibold hover:bg-muted">{item.label}</Link>
+        ))}
+      </section>
       <nav aria-label="Filtrer les parties" className="flex flex-wrap gap-2">
         {filters.map(([id,label]) => <Link key={id} href={id ? "/history?filtre=" + id : "/history"}
           aria-current={!jeu && scope === id ? "page" : undefined}

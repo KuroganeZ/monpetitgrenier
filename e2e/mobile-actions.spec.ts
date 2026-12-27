@@ -4,7 +4,7 @@ import { loginAsOwner } from "./helpers";
 test("raccourcis mobiles, clavier et jeu chez des amis", async ({ page }) => {
   await loginAsOwner(page);
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto("/more");
+  await page.goto("/jouer");
   await page.waitForLoadState("networkidle");
   const trigger = page.getByRole("button", { name: "Actions rapides" });
   const sheet = page.getByRole("dialog", { name: "Actions rapides" });
@@ -21,6 +21,7 @@ test("raccourcis mobiles, clavier et jeu chez des amis", async ({ page }) => {
   await expect(page).toHaveURL(/parties\/nouvelle\?hors=1/);
   await expect(sheet).toBeHidden();
   await expect(page.getByRole("heading", { name: "Jeu hors collection" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Navigation principale" }).getByRole("link", { name: "Jouer" }).click();
   await trigger.click();
   await expect(sheet.getByText("On enchaîne ?")).toBeVisible();
   await page.setViewportSize({ width: 900, height: 560 });

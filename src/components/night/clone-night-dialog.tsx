@@ -20,6 +20,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { dateToLocalInput } from "@/lib/format-date";
@@ -99,65 +100,60 @@ export function CloneNightDialog({
   }
 
   return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => handleOpen(true)}
+    <Dialog open={open} onOpenChange={handleOpen}>
+      <DialogTrigger
+        render={<Button type="button" variant="outline" />}
         disabled={isPending}
         title="Refaire cette soirée"
       >
         <Copy />
         Refaire
-      </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Refaire « {sourceTitle} »</DialogTitle>
+          <DialogDescription>
+            On copie le titre, le lieu, la description et les jeux
+            proposés. Les invités, votes et notes restent attachés à la
+            soirée d&apos;origine — chacun re-RSVP sur la nouvelle.
+          </DialogDescription>
+        </DialogHeader>
 
-      <Dialog open={open} onOpenChange={handleOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Refaire « {sourceTitle} »</DialogTitle>
-            <DialogDescription>
-              On copie le titre, le lieu, la description et les jeux
-              proposés. Les invités, votes et notes restent attachés à la
-              soirée d&apos;origine — chacun re-RSVP sur la nouvelle.
-            </DialogDescription>
-          </DialogHeader>
+        <div className="space-y-2">
+          <label
+            htmlFor="clone-date"
+            className="text-sm font-medium"
+          >
+            Date de la nouvelle soirée
+          </label>
+          <Input
+            id="clone-date"
+            type="datetime-local"
+            value={dateValue}
+            onChange={(e) => setDateValue(e.target.value)}
+            disabled={isPending}
+          />
+        </div>
 
-          <div className="space-y-2">
-            <label
-              htmlFor="clone-date"
-              className="text-sm font-medium"
-            >
-              Date de la nouvelle soirée
-            </label>
-            <Input
-              id="clone-date"
-              type="datetime-local"
-              value={dateValue}
-              onChange={(e) => setDateValue(e.target.value)}
-              disabled={isPending}
-            />
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOpen(false)}
-              disabled={isPending}
-            >
-              Annuler
-            </Button>
-            <Button
-              type="button"
-              onClick={handleSubmit}
-              disabled={isPending || !dateValue}
-            >
-              {isPending ? <Loader2 className="animate-spin" /> : <Copy />}
-              {isPending ? "Clonage..." : "Cloner la soirée"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </>
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setOpen(false)}
+            disabled={isPending}
+          >
+            Annuler
+          </Button>
+          <Button
+            type="button"
+            onClick={handleSubmit}
+            disabled={isPending || !dateValue}
+          >
+            {isPending ? <Loader2 className="animate-spin" /> : <Copy />}
+            {isPending ? "Clonage..." : "Cloner la soirée"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

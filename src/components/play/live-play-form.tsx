@@ -74,7 +74,9 @@ import {
 import { PlayRulesButton, type PlayRules } from "./play-rules";
 import { useWakeLock } from "./use-wake-lock";
 import * as m from "motion/react-m";
-import { SNAP_SPRING } from "@/components/motion/springs";
+import { useReducedMotion } from "motion/react";
+import { INSTANT, PILL_SPRING } from "@/components/motion/springs";
+import { useSwipeRelease } from "@/components/motion/use-swipe-release";
 import { PlayerNameOptions, PlayerPicker } from "./player-picker";
 import { addName, tableLines } from "@/lib/player-picks";
 import type { PlayerPicks } from "@/server/players";
@@ -226,6 +228,8 @@ export function LivePlayForm({
   rules = null,
 }: Props) {
   const router = useRouter();
+  const reduce = useReducedMotion();
+  const { onPointerDownCapture, canCommitSwipe } = useSwipeRelease();
   const [pending, startTransition] = useTransition();
   const [started, setStarted] = useState(false);
   const [sheet, setSheet] = useState<SheetValues>({});
@@ -613,13 +617,14 @@ export function LivePlayForm({
           dragSnapToOrigin
           dragElastic={{ left: 0.5, right: 0.15 }}
           dragConstraints={{ left: 0, right: 0 }}
-          onDragEnd={(_, info) => {
+          onPointerDownCapture={onPointerDownCapture}
+          onDragEnd={(event, info) => {
+            if (!canCommitSwipe(event)) return;
             if (info.offset.x < -60 || info.velocity.x < -400) {
               setTurn((t) => (t ? nextTurn(t, named.length) : t));
             }
           }}
-          style={{ touchAction: "pan-y" }}
-          className="flex flex-col gap-3 overflow-hidden rounded-3xl bg-cherry p-4 text-[#fff9ed] shadow-box"
+          className="[touch-action:pan-y_pinch-zoom]! flex flex-col gap-3 overflow-hidden rounded-3xl bg-cherry p-4 text-[#fff9ed] shadow-box"
         >
           <div className="flex items-center gap-3">
             <PlayerAvatar name={named[turn.index].name} size={44} />
@@ -632,9 +637,9 @@ export function LivePlayForm({
               <div aria-live="polite" className="overflow-hidden">
                 <m.p
                   key={`${turn.round}-${turn.index}`}
-                  initial={{ x: 48, opacity: 0 }}
+                  initial={reduce ? false : { x: 12, opacity: 1 }}
                   animate={{ x: 0, opacity: 1 }}
-                  transition={SNAP_SPRING}
+                  transition={reduce ? INSTANT : PILL_SPRING}
                   className="truncate font-heading text-xl font-extrabold"
                 >
                   C&apos;est à {named[turn.index].name}

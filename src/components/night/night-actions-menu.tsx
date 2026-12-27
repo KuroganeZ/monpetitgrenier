@@ -40,7 +40,7 @@ export function NightActionsMenu({
     <DismissibleDetails className="absolute right-3 top-3 z-20">
       <summary
         aria-label="Plus d'actions sur la soirée"
-        className="flex size-9 cursor-pointer list-none items-center justify-center rounded-full border border-ink/20 bg-background/80 text-foreground backdrop-blur transition hover:bg-background [&::-webkit-details-marker]:hidden"
+        className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-ink/20 bg-background/80 text-foreground backdrop-blur transition hover:bg-background [&::-webkit-details-marker]:hidden"
       >
         <MoreHorizontal className="size-4" />
       </summary>

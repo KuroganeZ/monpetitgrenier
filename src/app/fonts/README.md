@@ -7,13 +7,22 @@ besoin de joindre Google Fonts.
 | Fichier | Famille | Usage | Licence |
 |---|---|---|---|
 | `figtree-latin-wght-normal.woff2` | Figtree, variable (graisse 300 → 900) | interface (`--font-sans`) | `OFL-figtree.txt` |
-| `archivo-latin-wdth-normal.woff2` | Archivo, variable (graisse 100 → 900, largeur 62 → 125 %) | tous les titres, en capitales étroites (`--font-heading`) | `OFL-archivo.txt` |
+| `barlow-condensed-latin-700-normal.woff` | Barlow Condensed Bold (700), fixe | titres d’affiche (`--font-display`) | `OFL-barlow.txt` |
+| `archivo-latin-wdth-normal.woff2` | Archivo, variable (graisse 100 → 900, largeur 62 → 125 %) | petits titres et cartes (`--font-heading`) | `OFL-archivo.txt` |
 
-Les deux sont sous licence SIL Open Font License 1.1 : on peut les
+Les trois sont sous licence SIL Open Font License 1.1 : on peut les
 redistribuer avec l'app, à condition de joindre la licence (fichiers
 `OFL-*.txt`) et de ne pas les vendre seules.
 
 ## Provenance
+
+Barlow Condensed Bold provient du WOFF latin incorporé au catalogue Club 57
+validé en recette (déploiement v3, 26/12/2026). Le bloc a été extrait sans
+modification ; ses métadonnées indiquent Copyright 2017 The Barlow Project
+Authors (https://github.com/jpt/barlow). Licence officielle de
+[Google Fonts](https://github.com/google/fonts/blob/main/ofl/barlowcondensed/OFL.txt).
+Le fichier contient bien les caractères français (œ Œ É « » ’ € inclus).
+Aucun chargement réseau, aucune nouvelle dépendance.
 
 Paquets npm Fontsource `@fontsource-variable/figtree` 5.3.0 (Figtree v9), récupéré avec
 `@fontsource-variable/fraunces` 5.3.0 (Fraunces v38), récupérés avec

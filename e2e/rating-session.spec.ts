@@ -4,6 +4,7 @@
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { loginAsOwner } from "./helpers";
+import { dragLeft } from "./swipe-helpers";
 
 const db = new PrismaClient({ datasources: { db: { url: process.env.E2E_DATABASE_URL } } });
 const tag = Date.now().toString(36).slice(-5);
@@ -28,6 +29,13 @@ test("noter un jeu fait passer au suivant, et la note est enregistrée", async (
   await page.goto("/tri");
   const title = page.getByRole("heading", { level: 2 });
   const first = (await title.textContent())!;
+  const swipeCard = page.locator("article").filter({ has: title });
+  // Annuler un balayage (ou commencer à pincer) ne doit pas sauter le jeu.
+  for (const end of ["pointercancel", "second-touch"] as const) {
+    await dragLeft(swipeCard, end);
+    await expect(title).toHaveText(first);
+    await expect(page.getByText("0 noté", { exact: true })).toBeVisible();
+  }
 
   await page.getByRole("textbox", { name: /Note précise/ }).fill("9,5");
   await page.getByRole("button", { name: "Valider la note précise" }).click();

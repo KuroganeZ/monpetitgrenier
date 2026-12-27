@@ -7,15 +7,14 @@
 // restent rendus par le serveur ; seul l'emballage est un Client Component.
 //
 // Au premier affichage, rien ne bouge (initial={false}) : seuls les
-// changements s'animent. Moins d'animations demandé : MotionConfig
-// (motion-provider.tsx) ne garde que les fondus.
+// changements s'animent. En mouvement réduit, aucune sortie visuelle différée.
 
 "use client";
 
 import { Children, isValidElement } from "react";
-import { AnimatePresence, useIsPresent } from "motion/react";
+import { AnimatePresence, useIsPresent, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
-import { LAYOUT_SPRING } from "./springs";
+import { INSTANT, LAYOUT_SPRING } from "./springs";
 
 type Props = {
   children: React.ReactNode;
@@ -29,13 +28,14 @@ type Props = {
 };
 
 export function AnimatedList({ children, className, as = "div", itemClassName, collapse = false }: Props) {
+  const reduce = useReducedMotion();
   const Container = as === "div" ? m.div : as === "ul" ? m.ul : m.ol;
   return (
     <Container className={className}>
       <AnimatePresence initial={false} mode="popLayout">
         {Children.map(children, (child) =>
           isValidElement(child) ? (
-            <Item key={child.key ?? undefined} li={as !== "div"} className={itemClassName} collapse={collapse}>
+            <Item key={child.key ?? undefined} li={as !== "div"} className={itemClassName} collapse={collapse} reduce={!!reduce}>
               {child}
             </Item>
           ) : null,
@@ -49,11 +49,13 @@ function Item({
   li,
   className,
   collapse,
+  reduce,
   children,
 }: {
   li: boolean;
   className?: string;
   collapse: boolean;
+  reduce: boolean;
   children: React.ReactNode;
 }) {
   // Pendant qu'il part, l'élément n'est plus là pour personne : ni le
@@ -62,14 +64,14 @@ function Item({
   const Tag = li ? m.li : m.div;
   return (
     <Tag
-      layout="position"
+      layout={reduce ? false : "position"}
       className={className}
       aria-hidden={present ? undefined : true}
       inert={!present}
-      initial={collapse ? { opacity: 0, height: 0 } : { opacity: 0, scale: 0.88 }}
+      initial={reduce ? false : collapse ? { opacity: 0, height: 0 } : { opacity: 0, scale: 0.88 }}
       animate={collapse ? { opacity: 1, height: "auto" } : { opacity: 1, scale: 1 }}
-      exit={collapse ? { opacity: 0, height: 0 } : { opacity: 0, scale: 0.88 }}
-      transition={LAYOUT_SPRING}
+      exit={reduce ? { opacity: 0, transition: INSTANT } : collapse ? { opacity: 0, height: 0 } : { opacity: 0, scale: 0.88 }}
+      transition={reduce ? INSTANT : LAYOUT_SPRING}
     >
       {children}
     </Tag>

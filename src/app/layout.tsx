@@ -1,9 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { CoverFlightTracker } from "@/components/game/cover-flight-tracker";
-import { NoPinchZoom } from "@/components/shared/no-pinch-zoom";
 import { Toaster } from "@/components/ui/sonner";
-import { IPHONE_SCREENS, splashFile, type SplashTheme } from "@/lib/pwa-art";
+import { IPHONE_SCREENS, PWA_COLORS, splashFile, type SplashTheme } from "@/lib/pwa-art";
 import { getTheme } from "@/lib/theme-cookie";
 import "./globals.css";
 import { MotionProvider } from "@/components/motion/motion-provider";
@@ -33,6 +32,15 @@ const archivo = localFont({
   variable: "--font-archivo",
   weight: "100 900",
   declarations: [{ prop: "font-stretch", value: "62% 125%" }],
+});
+
+// Titre d'affiche Club 57 : la même police que le catalogue de recette,
+// versionnée sous OFL. Archivo reste utilisé par les petits titres.
+const barlow = localFont({
+  src: "./fonts/barlow-condensed-latin-700-normal.woff",
+  variable: "--font-barlow",
+  weight: "700",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -71,16 +79,15 @@ export const viewport: Viewport = {
   // à encoche ou à Dynamic Island, l'app passait alors sous la zone de
   // l'indicateur, et les libellés de la barre étaient rognés.
   viewportFit: "cover",
-  // Pas de `maximum-scale` ni `user-scalable=no` ici, même si l'app bloque
-  // le zoom au doigt : axe (e2e/a11y.spec.ts) les refuse. Le zoom est coupé
-  // par `touch-action` (globals.css, « Au doigt ») et, sur iOS, NoPinchZoom.
+  // Laisser le navigateur gérer le zoom (notamment le pincement iOS).
+  // Ni maximumScale ni userScalable:false : le grossissement reste libre.
   themeColor: [
     // La barre d'adresse du navigateur prend cette couleur. Adaptative
     // light / dark selon la préférence système (la classe sur <html>
     // pilote le rendu interne mais ne change pas la color-scheme du browser).
-    // = --background de la palette « Grenier éclairé » (papier / ardoise).
-    { media: "(prefers-color-scheme: light)", color: "#fbf6ec" },
-    { media: "(prefers-color-scheme: dark)", color: "#264865" },
+    // = --background de la palette Club 57, en cohérence avec la PWA.
+    { media: "(prefers-color-scheme: light)", color: PWA_COLORS.paper },
+    { media: "(prefers-color-scheme: dark)", color: PWA_COLORS.ink },
   ],
 };
 
@@ -98,11 +105,10 @@ export default async function RootLayout({
       // Le défilement doux (globals.css) est déclaré à Next : il le coupe
       // le temps d'un changement de page, pour arriver directement en haut.
       data-scroll-behavior="smooth"
-      className={`${figtree.variable} ${archivo.variable} h-full antialiased ${theme}`}
+      className={`${figtree.variable} ${archivo.variable} ${barlow.variable} h-full antialiased ${theme}`}
     >
       <body className="min-h-full flex flex-col">
         <MotionProvider>{children}</MotionProvider>
-        <NoPinchZoom />
         <CoverFlightTracker />
         <Toaster richColors theme={theme} />
       </body>

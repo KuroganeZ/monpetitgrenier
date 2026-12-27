@@ -9,16 +9,18 @@
 // app/n/[shareCode]/opengraph-image.tsx ; la palette aussi par
 // app/global-error.tsx (qui n'a pas globals.css).
 
-/** Les couleurs de globals.css, en clair pour satori (pas de variables). */
+/** Les couleurs Club 57 pour satori, le manifeste et les métadonnées :
+ * ces rendus ne peuvent pas résoudre les variables CSS. Le test
+ * club57-tokens vérifie leur égalité aux jetons de globals.css. */
 export const PWA_COLORS = {
-  paper: "#fbf6ec", // --background clair
-  card: "#fffdf8", // --card clair, --primary-foreground
-  accent: "#f3e8d2", // --accent clair
-  text: "#2a211b", // --foreground clair
-  muted: "#6e6157", // --muted-foreground clair
-  ink: "#264865", // --background sombre
-  vermillon: "#b8402f", // --primary clair
-  vermillonDark: "#f07563", // --tomato sombre
+  paper: "#f8edda", // --background clair
+  card: "#fff9ed", // --card clair, --primary-foreground
+  accent: "#f0d8b9", // --accent clair
+  text: "#29231e", // --foreground clair
+  muted: "#625349", // --muted-foreground clair
+  ink: "#221b18", // --background sombre
+  vermillon: "#ab382a", // --primary clair
+  vermillonDark: "#ff9b80", // --primary sombre
 } as const;
 
 // Les cinq points du dé, en fraction de son côté.

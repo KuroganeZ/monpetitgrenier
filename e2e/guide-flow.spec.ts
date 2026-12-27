@@ -10,6 +10,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { E2E_NIGHT_SHARECODE, E2E_OWNER } from "./global-setup";
 import { chooseGuideFile } from "./helpers";
+import { dragLeft } from "./swipe-helpers";
 
 const FIXTURE = path.resolve("e2e/fixtures/guide-exemple.json");
 
@@ -99,6 +100,13 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
   await expect(guestPage.getByRole("heading", { name: "Le but" })).toBeVisible();
   await guestPage.getByRole("button", { name: "C'est parti !" }).click();
   await expect(guestPage.getByText(/On gagne avec le plus/)).toBeVisible();
+  const swipeCard = guestPage.locator("article[data-reading-paper]");
+  // Pincement/annulation ne doivent jamais terminer le chapitre.
+  for (const end of ["pointercancel", "second-touch"] as const) {
+    await dragLeft(swipeCard, end);
+    await expect(guestPage.getByText(/On gagne avec le plus/)).toBeVisible();
+    await expect(guestPage.getByRole("button", { name: "Terminer le chapitre" })).toBeVisible();
+  }
   await guestPage.getByRole("button", { name: "Terminer le chapitre" }).click();
   await expect(guestPage.getByRole("heading", { name: /Bravo/ })).toBeVisible();
 
@@ -115,7 +123,7 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
   await guestPage.getByRole("navigation", { name: "Autres sections du guide" }).getByRole("link", { name: "Apprendre" }).click();
   await guestPage.getByRole("link", { name: "Commencer le chapitre" }).click();
   await guestPage.getByRole("button", { name: "C'est parti !" }).click();
-  await guestPage.getByRole("button", { name: "J'ai compris" }).click();
+  await dragLeft(swipeCard, "pointerup");
   await guestPage.getByRole("button", { name: "Noté !" }).click();
   await guestPage.getByRole("button", { name: "Étape suivante" }).click();
   await guestPage.getByRole("button", { name: "Noté ! À la question" }).click();

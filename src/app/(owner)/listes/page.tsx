@@ -75,6 +75,12 @@ export default async function ListsPage({ searchParams }: Props) {
         {older > 0 && <Link className="block text-cream underline" href="/listes">Prêts de plus de 30 jours ({older})</Link>}
       </header>
 
+      <section aria-label="Organiser ma collection" className="flex flex-wrap gap-2">
+        <Link href="/tri" className="inline-flex min-h-11 items-center rounded-xl border bg-card px-3 font-semibold hover:bg-muted">Noter mes jeux</Link>
+        <Link href="/?sort=rangement&view=grid&status=owned" className="inline-flex min-h-11 items-center rounded-xl border bg-card px-3 font-semibold hover:bg-muted">Où sont mes jeux ?</Link>
+        <Link href="/oublies" className="inline-flex min-h-11 items-center rounded-xl border bg-card px-3 font-semibold hover:bg-muted">À ressortir</Link>
+        <Link href="/tonight" className="inline-flex min-h-11 items-center rounded-xl border bg-card px-3 font-semibold hover:bg-muted">Ce soir, on joue quoi ?</Link>
+      </section>
       <nav aria-label="Listes" className="rounded-xl border bg-card p-1">
         <ul className="flex flex-wrap gap-1">
           {LIST_KEYS.filter(key => key !== "envies").map((key) => {

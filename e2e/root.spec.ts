@@ -43,6 +43,17 @@ for (const width of [320, 390, 1440]) test("Root · de la première décision à
     await expect(guest.getByText("La course aux 30 points")).toBeVisible();
     await expect(guest.getByText("Remplacer le guide")).toHaveCount(0);
     await capture("entree");
+    // Root n'impose plus le clair : le même guide suit Auto à chaud.
+    if (width === 390) {
+      const carnet = guest.locator("[data-forest]").first();
+      await guest.emulateMedia({ colorScheme: "dark" });
+      await expect(carnet).toHaveCSS("color-scheme", "dark");
+      await expect(carnet).toHaveCSS("background-color", "rgb(34, 27, 24)");
+      await capture("entree-nuit");
+      await guest.emulateMedia({ colorScheme: "light" });
+      await expect(carnet).toHaveCSS("color-scheme", "light");
+      await expect(carnet).toHaveCSS("background-color", "rgb(248, 237, 218)");
+    }
     const choice = guest.getByRole("button", { name: "Construire", exact: true });
     if (width === 390) await choice.tap();
     else await choice.press("Enter");

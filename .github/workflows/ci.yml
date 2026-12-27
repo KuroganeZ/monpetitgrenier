@@ -80,6 +80,7 @@ jobs:
       DATABASE_URL: postgresql://postgres:e2e@localhost:5432/postgres
       AUTH_SECRET: e2e-secret-not-for-production
       AUTH_TRUST_HOST: "true"
+      MPG_COMPONENT_RECIPE: "1" # Catalogue uniquement sur la base de CI jetable.
 
     steps:
       - uses: actions/checkout@v4
@@ -135,6 +136,7 @@ jobs:
           path: |
             test-results/**/focus-layout-*.png
             test-results/**/detail-layout-*.png
+            test-results/**/club57-r08-*.png
           if-no-files-found: ignore
           retention-days: 7
 

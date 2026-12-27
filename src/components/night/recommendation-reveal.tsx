@@ -15,6 +15,7 @@ import { Mascot } from "@/components/shared/mascot";
 import { Burst } from "@/components/shared/burst";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { MOTION_MS } from "@/components/motion/timing";
 
 const STORAGE_KEY = "mpg-revealed";
 const EVENT = "mpg-revealed";
@@ -98,7 +99,7 @@ export function RecommendationReveal({
       return;
     }
     setPhase("drum");
-    timer.current = setTimeout(done, 1100);
+    timer.current = setTimeout(done, MOTION_MS.confirm);
   };
 
   const shown = current === "shown";

@@ -47,7 +47,7 @@ export default async function RetroPage({ params }: Props) {
     <div className="h-dvh overflow-hidden bg-ground">
       <header className="fixed inset-x-0 top-0 z-20 bg-ground/85 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="mx-auto flex h-14 max-w-xl items-center gap-1 px-2">
-          <Link href="/more" className={ICON_LINK} aria-label="Fermer la rétrospective">
+          <Link href="/history" className={ICON_LINK} aria-label="Fermer la rétrospective">
             <X />
           </Link>
           <h1 className="flex-1 text-center font-heading text-xl font-extrabold tracking-wide uppercase [font-stretch:62.5%]">

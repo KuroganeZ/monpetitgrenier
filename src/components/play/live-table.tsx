@@ -15,14 +15,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Mascot } from "@/components/shared/mascot";
 import { PlayerAvatar } from "@/components/player/player-avatar";
-import { PILL_SPRING, POP_SPRING } from "@/components/motion/springs";
+import { INSTANT, PILL_SPRING, POP_SPRING } from "@/components/motion/springs";
 import { cn } from "@/lib/utils";
 
 export type TableLine = { key: string; name: string; score: number };
@@ -53,6 +53,7 @@ export function LiveTable({
   /** Un total tapé à la main. */
   onSet: (key: string, value: number) => void;
 }) {
+  const reduce = useReducedMotion();
   const [editing, setEditing] = useState<string | null>(null);
 
   // Griotte annonce un changement de tête — pas le premier meneur venu au
@@ -79,10 +80,10 @@ export function LiveTable({
           {cheerName ? (
             <m.p
               key={cheer}
-              initial={{ opacity: 0, y: -8, scale: 0.9 }}
+              initial={reduce ? false : { opacity: 1, y: -4, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={POP_SPRING}
+              exit={reduce ? { opacity: 0, transition: INSTANT } : { opacity: 0, y: -4 }}
+              transition={reduce ? INSTANT : POP_SPRING}
               className="flex items-center gap-2 rounded-2xl border border-paper-edge bg-paper px-3 py-1.5 font-heading font-bold text-paper-foreground shadow-paper"
             >
               <Mascot mood="surprise" size={36} />
@@ -111,8 +112,8 @@ export function LiveTable({
                 // Une seule couronne pour toute la table : layoutId la fait
                 // glisser jusqu'au nouveau meneur.
                 <m.span
-                  layoutId="live-crown"
-                  transition={PILL_SPRING}
+                  layoutId={reduce ? undefined : "live-crown"}
+                  transition={reduce ? INSTANT : PILL_SPRING}
                   className="absolute -top-3 right-3"
                   role="img"
                   aria-label="En tête"

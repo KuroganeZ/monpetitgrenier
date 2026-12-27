@@ -25,8 +25,8 @@ test("ouvrir la rétro de l'année et récupérer une carte en image", async ({
     expect(anonymous.status()).toBe(401);
 
     await loginAsOwner(page);
-    await page.goto("/more");
-    await page.getByRole("link", { name: "Rétrospective de l'année" }).click();
+    await page.goto("/history");
+    await page.locator("main").getByRole("link", { name: "Rétrospective de l'année" }).click();
     await page.waitForURL(/\/retro\/\d{4}$/);
 
     await page.goto(`/retro/${year}`);

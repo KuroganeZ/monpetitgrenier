@@ -16,7 +16,7 @@ const actions = [
 function greeting(path: string) {
   if (path.startsWith("/nights")) return { mood: "fete", text: "On réunit la bande ?" } as const;
   if (path.startsWith("/history")) return { mood: "loupe", text: "Une partie à retrouver ?" } as const;
-  if (path.startsWith("/parties")) return { mood: "course", text: "On enchaîne ?" } as const;
+  if (path.startsWith("/parties") || path.startsWith("/jouer")) return { mood: "course", text: "On enchaîne ?" } as const;
   return { mood: "joie", text: "On joue ?" } as const;
 }
 

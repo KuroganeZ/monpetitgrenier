@@ -11,15 +11,17 @@
 "use client";
 
 import * as m from "motion/react-m";
+import { useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
-import { PILL_SPRING } from "./springs";
+import { INSTANT, PILL_SPRING } from "./springs";
 
 export function ActivePill({ id, className }: { id: string; className?: string }) {
+  const reduce = useReducedMotion();
   return (
     <m.span
       aria-hidden
-      layoutId={id}
-      transition={PILL_SPRING}
+      layoutId={reduce ? undefined : id}
+      transition={reduce ? INSTANT : PILL_SPRING}
       className={cn("absolute inset-0 -z-10 rounded-lg", className)}
     />
   );

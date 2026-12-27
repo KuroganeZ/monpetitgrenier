@@ -30,7 +30,6 @@ import {
   Check,
   Download,
   Library,
-  PackagePlus,
   Search,
   SearchX,
   TriangleAlert,
@@ -39,6 +38,8 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LibraryFilters } from "@/components/game/library-filters";
+import { LibraryHeading } from "@/components/library/library-heading";
+import { LIBRARY_GRID, LIBRARY_PAGE } from "@/components/library/library-layout";
 import { LibraryColumnsPicker } from "@/components/game/library-columns-picker";
 import { LibraryTable } from "@/components/game/library-table";
 import { getLibraryColumns } from "@/lib/library-columns-cookie";
@@ -108,7 +109,6 @@ import {
 import { getPlayAggregates, getTypicalPlayersCount } from "@/server/plays";
 import { getRecommendationContext } from "@/server/recommendation-context";
 import { cn } from "@/lib/utils";
-import { AnimatedList } from "@/components/motion/animated-list";
 
 export const metadata: Metadata = { title: pageTitle(null, "Ma ludothèque") };
 
@@ -329,51 +329,8 @@ export default async function LudothequePage({ searchParams }: Props) {
   const showPressHint = !owned.some((g) => g.personalNote?.rating != null);
 
   return (
-    <div data-library-page className="flex min-w-0 flex-col gap-5 py-4 lg:py-6">
-      <div className="flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          {/* La question d'abord, tant qu'on ne cherche rien : c'est elle
-              qu'on se pose en ouvrant l'app. */}
-          <p className="mb-1 text-xs font-bold tracking-widest text-muted-foreground uppercase">
-            {filters.shelf ? "Ma ludothèque" : "Mon Petit Grenier"}
-          </p>
-          <h1 className="font-serif text-3xl leading-tight font-bold tracking-tight sm:text-5xl">
-            {filters.shelf ? SHELVES[filters.shelf] : (
-            discovery && (useTable || spotlight) ? (
-              <>
-                Ce soir, on sort <span className="text-primary">quoi ?</span>
-              </>
-            ) : (
-              "Ma ludothèque"
-            ))}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground tabular-nums">
-            {hasAnyFilter
-              ? `${filtered.length} sur ${allGames.length} jeu${allGames.length > 1 ? "x" : ""}`
-              : `${owned.length} jeu${owned.length > 1 ? "x" : ""} · ${totalPlays} partie${totalPlays > 1 ? "s" : ""}`}
-          </p>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          {/* Sur téléphone, une boîte « + » seule : le titre tient sur une
-              ligne, et l'icône ne se confond pas avec le « + » de la barre
-              du bas, qui enregistre une partie. */}
-          <Link
-            href="/library/new"
-            aria-label="Ajouter un jeu"
-            className={cn(buttonVariants({ size: "icon" }), "md:hidden")}
-          >
-            <PackagePlus />
-          </Link>
-          <Link
-            href="/library/new"
-            className={cn(buttonVariants(), "hidden md:inline-flex")}
-          >
-            <PackagePlus />
-            Ajouter un jeu
-          </Link>
-        </div>
-      </div>
+    <div data-library-page className={LIBRARY_PAGE}>
+      <LibraryHeading />
 
       {tonight.query ? (
         <TonightResults
@@ -385,22 +342,29 @@ export default async function LudothequePage({ searchParams }: Props) {
         />
       ) : (
         <>
-          {/* Une soirée récente attend son bilan : avant tout le reste,
-              c'est ce qui remplit le journal et les classements. */}
-          {discovery && awaitingRecap[0] ? (
-            <RecapPrompt nightId={awaitingRecap[0].id} title={awaitingRecap[0].title} />
-          ) : null}
-
           {allGames.length > 0 ? (
             <LibraryFilters
               initial={filters}
               availableTypes={allTypes}
               facets={filterFacets}
+              statusLabel={hasAnyFilter
+                ? `${filtered.length} sur ${allGames.length} jeu${allGames.length > 1 ? "x" : ""}`
+                : `${owned.length} jeu${owned.length > 1 ? "x" : ""} · ${totalPlays} partie${totalPlays > 1 ? "s" : ""}`}
             />
           ) : null}
 
+          {/* La recherche et les résultats restent au-dessus de tous les
+              blocs de découverte, y compris le rappel de bilan. */}
+          {discovery && awaitingRecap[0] ? (
+            <RecapPrompt nightId={awaitingRecap[0].id} title={awaitingRecap[0].title} />
+          ) : null}
+
           {allGames.length > 0 && (
-            <nav aria-label="Rayons de la ludothèque" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            <nav aria-label="Rayons de la ludothèque" className={cn(
+              discovery
+                ? "grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
+                : "-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0",
+            )}>
               {shelfCounts.filter(({ key }) =>
                 key !== "bientot-jouer" && key !== "bientot-apprendre" &&
                 (key !== "ressortir" || filters.shelf === "ressortir"),
@@ -416,13 +380,14 @@ export default async function LudothequePage({ searchParams }: Props) {
                       view: key === "bientot" ? "grid" : filters.view,
                     })}
                     className={cn(
-                      "flex min-h-12 items-center justify-between gap-1 rounded-xl border px-3 py-2 text-sm font-semibold motion-safe:transition motion-safe:hover:-translate-y-0.5",
+                      "flex items-center justify-between gap-1 rounded-xl border px-3 py-2 text-sm font-semibold",
+                      discovery ? "min-h-12" : "min-h-11 shrink-0 whitespace-nowrap",
                       active ? "border-transparent bg-cherry text-white" : "bg-card hover:border-foreground/40",
                     )}
                   >
                     <span>{SHELVES[key]}</span>
-                    <span className={cn("rounded-md px-1.5 py-0.5 text-xs tabular-nums",
-                      active ? "bg-griotte text-griotte-foreground" : "bg-muted text-foreground")}>{count}</span>
+                    {discovery ? <span className={cn("rounded-md px-1.5 py-0.5 text-xs tabular-nums",
+                      active ? "bg-griotte text-griotte-foreground" : "bg-muted text-foreground")}>{count}</span> : null}
                   </Link>
                 );
               })}
@@ -446,7 +411,7 @@ export default async function LudothequePage({ searchParams }: Props) {
                       "inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-semibold",
                       active ? "border-cherry bg-cherry text-white" : "bg-card hover:border-foreground/40",
                     )}
-                  >{label} <span className="tabular-nums text-xs">{count}</span></Link>
+                  >{label} {filters.q === "" ? <span className="tabular-nums text-xs">{count}</span> : null}</Link>
                 );
               })}
             </nav>
@@ -528,7 +493,7 @@ export default async function LudothequePage({ searchParams }: Props) {
               elles se cumulent. En tête, « Choisis pour moi » : les envies
               filtrent, lui classe les jeux pour ce soir. Elles défilent du
               pouce au téléphone, s'enroulent dès la tablette. */}
-          {owned.length > 0 && (discovery || envies.length > 0) ? (
+          {owned.length > 0 && filtered.length > 0 && filters.q === "" && (discovery || envies.length > 0) ? (
             <nav aria-label="Une envie ?">
               <h2 className="font-heading text-xl font-extrabold">Une envie ?</h2>
               <p className="mt-0.5 text-sm text-muted-foreground">
@@ -620,7 +585,7 @@ export default async function LudothequePage({ searchParams }: Props) {
             <ChallengeTeaser challenge={challenge} />
           ) : null}
 
-          {orphans.length > 0 ? (
+          {discovery && orphans.length > 0 ? (
             <div className="flex items-start gap-2.5 rounded-xl border border-mustard-300 bg-mustard-50 p-3 text-sm dark:border-mustard-300/35 dark:bg-mustard-300/10">
               <TriangleAlert className="mt-0.5 size-4 shrink-0 text-mustard-600 dark:text-mustard-400" />
               <div className="text-mustard-900 dark:text-mustard-200">
@@ -671,7 +636,6 @@ export default async function LudothequePage({ searchParams }: Props) {
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={SearchX}
-              mascot="loupe"
               title={focusShelf && scope.length === 0 ? "Rien de prévu pour le moment" : "Aucun jeu ne correspond"}
               description={
                 focusShelf && scope.length === 0
@@ -689,7 +653,7 @@ export default async function LudothequePage({ searchParams }: Props) {
                         href={libraryHref(a.without)}
                         scroll={false}
                         aria-label={`Retirer le filtre ${a.label}`}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-foreground bg-foreground px-3 text-sm font-medium text-background transition motion-safe:active:scale-97"
+                        className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-foreground bg-foreground px-3 text-sm font-medium text-background [overflow-wrap:anywhere]"
                       >
                         {a.label}
                         <X className="size-3.5" aria-hidden />
@@ -835,9 +799,9 @@ export default async function LudothequePage({ searchParams }: Props) {
                           <FoldBody groupKey={group.key}>
                             {/* Deux cartes par ligne au téléphone : il faut la
                                 place d'écrire « 2 à 4 joueurs » en entier. */}
-                            {/* Filtrer, trier, chercher : les cartes glissent
-                                jusqu'à leur nouvelle place (AnimatedList). */}
-                            <AnimatedList className="library-grid grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5 lg:grid-cols-4 xl:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]">
+                            {/* Une recherche doit confirmer les résultats sans
+                                avatars fantômes ni réorganisation animée. */}
+                            <div className={LIBRARY_GRID}>
                               {group.games.map((g) => (
                                 <GameCover
                                   key={g.id}
@@ -851,7 +815,7 @@ export default async function LudothequePage({ searchParams }: Props) {
                                   cornerAction={<GameFocusControls gameId={g.id} gameName={g.name} focus={focusByGame.get(g.id) ?? EMPTY_FOCUS} guideHref={focusGuideIds.has(g.id) ? `/library/${g.id}/guide` : undefined} compact />}
                                 />
                               ))}
-                            </AnimatedList>
+                            </div>
                           </FoldBody>
                         </section>
                       ))}

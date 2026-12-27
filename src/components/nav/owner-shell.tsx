@@ -35,7 +35,8 @@ export function OwnerShell({ brand, children }: { brand: ReactNode; children: Re
         Aller au contenu
       </a>
       <header className="shrink-0 border-b bg-card">
-        <div className="mx-auto flex min-h-14 max-w-[144rem] items-center justify-between gap-2 px-4 py-2 lg:px-8">
+        <div className={cn("mx-auto flex min-h-14 max-w-[144rem] items-center justify-between gap-2 px-4 py-2 lg:px-8",
+          rail && "lg:w-full lg:max-w-none")}>
           {brand}
           <div className="flex shrink-0 items-center gap-2">
             {collection && <Link href="/listes" title="Mes listes" className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg px-2 text-sm font-semibold text-muted-foreground hover:bg-muted whitespace-nowrap max-sm:size-11 max-sm:p-0 lg:hidden">
@@ -53,7 +54,9 @@ export function OwnerShell({ brand, children }: { brand: ReactNode; children: Re
       </header>
 
       <div className={cn("mx-auto max-w-[144rem] md:px-4 lg:px-8",
-        rail && "lg:grid lg:w-full lg:flex-1 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-6 lg:pl-0 xl:grid-cols-[14rem_minmax(0,1fr)]",
+        // Le rail et son en-tête partent du bord de la fenêtre, même en ultralarge.
+        // Les limites de lecture de chaque route restent portées par main.
+        rail && "lg:grid lg:w-full lg:max-w-none lg:flex-1 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-6 lg:pl-0 xl:grid-cols-[14rem_minmax(0,1fr)]",
         // Sans rail, les marges du catalogue laissent au bureau une piste
         // de plus sans réduire la taille minimale des boîtes.
         !rail && collection && "lg:px-6")}>

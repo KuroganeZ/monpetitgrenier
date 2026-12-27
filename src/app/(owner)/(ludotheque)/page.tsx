@@ -1,25 +1,7 @@
-// Ma ludothèque — l'accueil de l'app.
-//
-// L'app s'ouvrait sur un tableau de bord, et la collection était rangée
-// derrière un onglet, en tableau sans image. C'est l'inverse désormais :
-// on ouvre l'app sur ses boîtes de jeux, et ce que disait le tableau de
-// bord vient se poser dessus, seulement quand il a quelque chose à dire :
-//   1. « Ce soir, on sort quoi ? » et un jeu mis en avant (lib/spotlight) ;
-//   2. la prochaine soirée, en billet (s'il y en a une) ;
-//   3. « Une envie ? » : des pastilles qui filtrent la collection et se
-//      cumulent (« À 2 » + « En 30 min » + « Léger »… cf. lib/envies), avec
-//      en tête « Choisis pour moi » : quatre questions, et l'app classe
-//      les jeux pour ce soir (?soir=1…). Les envies filtrent, lui choisit.
-//      Les suggestions de jeux dormants restent accessibles, à part de
-//      la sélection personnelle « À explorer bientôt » ;
-//   4. toute la collection, en cartes, avec recherche et filtres.
-// Les rayons montrent des jeux dès le premier écran : avant, deux
-// intertitres et une barre d'outils les repoussaient sous la ligne de
-// flottaison.
-//
-// Les filtres vivent dans l'URL (parseLibraryFilters) et
-// s'appliquent côté serveur après chargement : moins de 200 jeux, inutile
-// de compliquer la requête Prisma.
+// Catalogue A (Club 57) : chercher et parcourir les boîtes d'abord. La
+// sélection personnelle est un contexte latéral sur PC et un accès compact
+// sur mobile. Les filtres, tris, chemins historiques et actions métier
+// restent ceux de la ludothèque ; la table Ce soir vit dans Jouer.
 
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -39,7 +21,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LibraryFilters } from "@/components/game/library-filters";
 import { LibraryHeading } from "@/components/library/library-heading";
-import { LIBRARY_GRID, LIBRARY_GROUP, LIBRARY_GROUP_HEADING, LIBRARY_PAGE } from "@/components/library/library-layout";
+import { LIBRARY_CATALOGUE, LIBRARY_GRID, LIBRARY_GROUP, LIBRARY_GROUP_HEADING, LIBRARY_PAGE } from "@/components/library/library-layout";
 import { LibraryColumnsPicker } from "@/components/game/library-columns-picker";
 import { LibraryTable } from "@/components/game/library-table";
 import { getLibraryColumns } from "@/lib/library-columns-cookie";
@@ -62,7 +44,8 @@ import { LibrarySelection } from "@/components/library/library-selection";
 import { RatingTierLabel } from "@/components/library/rating-tier-label";
 import { NextNightTicket } from "@/components/library/next-night-ticket";
 import { isFocusShelf, libraryShelves, SHELVES, type ShelfKey } from "@/lib/library-shelves";
-import { GameTable } from "@/components/library/game-table";
+import { LibraryExplorePanel, LibraryExploreSummary } from "@/components/library/library-explore-panel";
+import { LibraryReturnPosition } from "@/components/library/library-back-link";
 import { SpotlightCard } from "@/components/library/spotlight-card";
 import { TonightResults } from "@/components/library/tonight-results";
 import { TonightSheet } from "@/components/library/tonight-sheet";
@@ -75,6 +58,7 @@ import {
   foldExtensionsUnderParents,
   hasActiveFilters,
   libraryHref,
+  libraryGameHref,
   parseLibraryFilters,
   sortLibraryGames,
   toFilterFacets,
@@ -173,7 +157,7 @@ export default async function LudothequePage({ searchParams }: Props) {
     key,
     count: shelves[key].filter(g => key === "extensions" ? matchingIds.has(g.id) : inScope(g)).length,
   }));
-  const returnQuery = filters.shelf ? encodeURIComponent(libraryHref(filters).slice(2)) : null;
+  const detailHref = (id: string) => libraryGameHref(id, filters);
   // Ce que le panneau « Filtres » compte en direct : les jeux qui passent
   // la recherche et le segment, réduits aux champs que lisent ses filtres.
   const filterFacets = toFilterFacets(
@@ -230,8 +214,8 @@ export default async function LudothequePage({ searchParams }: Props) {
   // Le jeu mis en avant : un des mieux notés parmi ceux qui ne sont pas
   // sortis récemment. Server Component : rendu par requête, lire l'heure
   // ici est correct.
-  const useTable = discovery && onShelf.length > 0 && sp.accueil !== "classique";
-  const spotlight = discovery && !useTable
+  const classic = discovery && sp.accueil === "classique";
+  const spotlight = classic
     ? pickSpotlight(
         onShelf
           .filter((g) => !playContext.recentlyPlayedGameIds.has(g.id))
@@ -263,7 +247,7 @@ export default async function LudothequePage({ searchParams }: Props) {
   // affichée (appui long). Construit côté serveur : le composant client ne
   // reçoit que ces quelques champs, pas les fiches entières.
   const quickGames: Record<string, QuickGame> = {};
-  for (const g of [...displayGames, ...upcoming]) {
+  for (const g of displayGames) {
     const duration = formatDuration(g.durationMin, g.durationMax);
     quickGames[g.id] = {
       id: g.id,
@@ -272,7 +256,7 @@ export default async function LudothequePage({ searchParams }: Props) {
       meta: [formatPlayersLong(g.minPlayers, g.maxPlayers), duration]
         .filter(Boolean)
         .join(" · "),
-      href: `/library/${g.id}`,
+      href: detailHref(g.id),
       rating: g.personalNote?.rating ?? null,
     };
   }
@@ -331,6 +315,7 @@ export default async function LudothequePage({ searchParams }: Props) {
   return (
     <div data-library-page className={LIBRARY_PAGE}>
       <LibraryHeading />
+      <LibraryReturnPosition />
 
       {tonight.query ? (
         <TonightResults
@@ -359,50 +344,11 @@ export default async function LudothequePage({ searchParams }: Props) {
             <RecapPrompt nightId={awaitingRecap[0].id} title={awaitingRecap[0].title} />
           ) : null}
 
-          {allGames.length > 0 && (
-            <nav aria-label="Rayons de la ludothèque" className={cn(
-              discovery
-                ? "grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
-                : "-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0",
-            )}>
-              {shelfCounts.filter(({ key }) =>
-                key !== "bientot-jouer" && key !== "bientot-apprendre" &&
-                (key !== "ressortir" || filters.shelf === "ressortir"),
-              ).map(({ key, count }) => {
-                const active = filters.shelf === key || (key === "bientot" && focusShelf);
-                return (
-                  <Link key={key} prefetch={false}
-                    aria-current={active ? "page" : undefined}
-                    href={libraryHref({
-                      ...filters,
-                      shelf: active ? undefined : key,
-                      hideExtensions: key === "extensions" || key === "bientot" ? false : filters.hideExtensions,
-                      view: key === "bientot" ? "grid" : filters.view,
-                    })}
-                    className={cn(
-                      "flex items-center justify-between gap-1 rounded-xl border px-3 py-2 text-sm font-semibold",
-                      discovery ? "min-h-12" : "min-h-11 shrink-0 whitespace-nowrap",
-                      active ? "border-transparent bg-cherry text-white" : "bg-card hover:border-foreground/40",
-                    )}
-                  >
-                    <span>{SHELVES[key]}</span>
-                    {discovery ? <span className={cn("rounded-md px-1.5 py-0.5 text-xs tabular-nums",
-                      active ? "bg-griotte text-griotte-foreground" : "bg-muted text-foreground")}>{count}</span> : null}
-                  </Link>
-                );
-              })}
-            </nav>
-          )}
+          {/* Le favori historique /?soir=1 garde son questionnaire, sans
+              imposer un grand bloc de recommandations au catalogue. */}
+          {tonight.open && <TonightSheet initial={null} defaultPlayers={typicalPlayers} defaultOpen variant="pill" />}
 
-
-          {/* À portée du pouce même sans jeu actuellement dormant. Sur PC
-              le même accès est dans la navigation contextuelle, sans
-              reconstituer le grand rayon des jeux à ressortir. */}
-          {discovery && !tonight.open && (
-            <Link href="/oublies" className="inline-flex min-h-11 self-start items-center text-sm font-medium text-muted-foreground underline underline-offset-4 lg:hidden">
-              Jeux oubliés
-            </Link>
-          )}
+          {discovery && !tonight.open && <LibraryExploreSummary count={shelves.bientot.length} />}
 
           {focusShelf && (
             <nav aria-label="Intentions à explorer" className="flex flex-wrap gap-2">
@@ -426,101 +372,21 @@ export default async function LudothequePage({ searchParams }: Props) {
             </nav>
           )}
 
-          {(discovery && upcoming.length > 0 || useTable) && (
-            <div data-library-discovery className={cn("grid min-w-0 gap-5", discovery && upcoming.length > 0 && upcoming.length <= 2 && useTable && "2xl:grid-cols-[minmax(0,30%)_minmax(0,1fr)] 2xl:items-start")}>
-          {discovery && upcoming.length > 0 ? (
-            <Shelf title="À explorer bientôt" count={shelves.bientot.length} href="/?rayon=bientot">
-              <CoverQuickActions
-                games={quickGames}
-                nextNight={quickNight}
-                proposeAction={proposeGameAction}
-                className={SHELF_ROW}
-              >
-                {upcoming.map(g => (
-                  <GameCover key={g.id} game={g} playCount={playCount(g.id)} neverPlayed={neverPlayed(g.id)} quietNeverPlayed showPlayedStatus flight={false} className={SHELF_CARD}
-                    cornerAction={<GameFocusControls gameId={g.id} gameName={g.name} focus={focusByGame.get(g.id) ?? EMPTY_FOCUS} guideHref={focusGuideIds.has(g.id) ? `/library/${g.id}/guide` : undefined} compact />}
-                  />
-                ))}
-              </CoverQuickActions>
-            </Shelf>
-          ) : null}
-
-          {useTable && (
-            <GameTable
-              key={soonNight?.id ?? "libre"}
-              typicalPlayers={typicalPlayers}
-              night={soonNight}
-              games={onShelf.map(g => ({
-                id: g.id,
-                name: g.name,
-                imageUrl: g.imageUrl ?? g.thumbnailUrl,
-                minPlayers: g.minPlayers,
-                maxPlayers: g.maxPlayers,
-                durationMin: g.durationMin,
-                durationMax: g.durationMax,
-                setupMinutes: g.setupMinutes,
-                explainMinutes: g.explainMinutes,
-                recent: playContext.recentlyPlayedGameIds.has(g.id),
-                unplayed: neverPlayed(g.id),
-                rating: g.personalNote?.rating ?? null,
-              }))}
-            />
-          )}
-
-            </div>
-          )}
-
-          {/* Le jeu mis en avant, puis le billet de la prochaine soirée.
-              Empilés au téléphone, côte à côte à l'ordinateur. */}
-          {!useTable && discovery && (spotlight || soonNight) ? (
-            <div className="grid gap-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-              {spotlight ? (
-                <SpotlightCard
-                  game={spotlight.game}
-                  reason={spotlightReason(
-                    playCount(spotlight.id),
-                    spotlight.lastPlayedAt,
-                    neverPlayed(spotlight.id),
-                  )}
-                />
-              ) : null}
-              {soonNight ? <NextNightTicket night={soonNight} /> : null}
-            </div>
-          ) : null}
-
-          {/* En décembre et janvier : la rétrospective de l'année. */}
-          {discovery ? <RetroBanner /> : null}
-
-          {discovery && onShelf.length > 0 && (
-            <Link href={useTable ? "/?accueil=classique" : "/"}
-              className="self-end text-sm text-muted-foreground underline underline-offset-4">
-              {useTable ? "Accueil classique" : "Découvrir la table"}
-            </Link>
-          )}
-
           {/* Les envies : un toucher en pose une, un second la retire, et
               elles se cumulent. En tête, « Choisis pour moi » : les envies
               filtrent, lui classe les jeux pour ce soir. Elles défilent du
               pouce au téléphone, s'enroulent dès la tablette. */}
           {owned.length > 0 && filtered.length > 0 && filters.q === "" && (discovery || envies.length > 0) ? (
-            <nav aria-label="Une envie ?">
-              <h2 className="font-heading text-xl font-extrabold">Une envie ?</h2>
-              <p className="mt-0.5 text-sm text-muted-foreground">
-                Combine les envies, ou laisse l&apos;app choisir.
-              </p>
+            <nav aria-label="Une envie ?" className="min-w-0">
+              <details open={envies.some(e => e.active)} className="group/envies rounded-lg border bg-card px-3">
+              <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-semibold">
+                <span>Filtres rapides · Une envie ?</span>
+                <span className="text-xs text-muted-foreground group-open/envies:hidden">Ouvrir</span>
+                <span className="hidden text-xs text-muted-foreground group-open/envies:inline">Replier</span>
+              </summary>
               {/* Au téléphone la rangée défile : le fondu à droite le dit
                   (un masque, pour ne pas dépendre de la couleur du fond). */}
               <ul className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pr-12 pb-1 [mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)] [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 md:[mask-image:none] [&::-webkit-scrollbar]:hidden">
-                {discovery ? (
-                  <li className="shrink-0">
-                    <TonightSheet
-                      initial={null}
-                      defaultPlayers={typicalPlayers}
-                      defaultOpen={tonight.open}
-                      variant="pill"
-                    />
-                  </li>
-                ) : null}
                 {envies.map((e) => (
                   <li key={e.key} className="shrink-0">
                     <Link
@@ -587,11 +453,8 @@ export default async function LudothequePage({ searchParams }: Props) {
                   </Link>
                 </p>
               ) : null}
+              </details>
             </nav>
-          ) : null}
-
-          {discovery && owned.length > 0 && challenge ? (
-            <ChallengeTeaser challenge={challenge} />
           ) : null}
 
           {discovery && orphans.length > 0 ? (
@@ -620,6 +483,8 @@ export default async function LudothequePage({ searchParams }: Props) {
             </div>
           ) : null}
 
+          <div className={discovery && !tonight.open ? LIBRARY_CATALOGUE : "min-w-0"}>
+          <div className="min-w-0" data-library-catalogue>
           {allGames.length === 0 ? (
             <EmptyState
               icon={Library}
@@ -717,12 +582,10 @@ export default async function LudothequePage({ searchParams }: Props) {
                   // Le titre partage la ligne des outils : avant, il
                   // occupait la sienne, au-dessus d'une barre presque vide.
                   toolbarStart={
-                    <div className="flex items-center gap-1">
-                      {discovery ? (
-                        <h2 className="font-heading text-xl font-extrabold">
-                          La collection
-                        </h2>
-                      ) : null}
+                    <div className="flex min-w-0 flex-wrap items-center gap-1">
+                      <h2 className="min-w-0 font-heading text-xl font-extrabold wrap-anywhere">
+                        {filters.shelf ? SHELVES[filters.shelf] : "Collection"}
+                      </h2>
                       <FoldAllButton />
                     </div>
                   }
@@ -749,6 +612,7 @@ export default async function LudothequePage({ searchParams }: Props) {
                 >
                   {filters.view === "table" ? (
                     <LibraryTable
+                      detailHref={detailHref}
                       groups={groups}
                       columns={tableColumns}
                       playStats={playStats}
@@ -815,7 +679,8 @@ export default async function LudothequePage({ searchParams }: Props) {
                                 <GameCover
                                   key={g.id}
                                   game={g}
-                                  href={returnQuery ? `/library/${g.id}?retour=${returnQuery}` : undefined}
+                                  href={detailHref(g.id)}
+                                  catalogue
                                   playCount={playCount(g.id)}
                                   neverPlayed={neverPlayed(g.id)}
                                   quietNeverPlayed
@@ -834,57 +699,30 @@ export default async function LudothequePage({ searchParams }: Props) {
               </LibraryFold>
             </section>
           )}
+          </div>
+          {discovery && !tonight.open && (
+            <aside aria-label="Contexte du catalogue" className="min-w-0 space-y-3">
+              <div className="hidden lg:block">
+                <LibraryExplorePanel count={shelves.bientot.length} items={upcoming.map(game => ({ game, href: detailHref(game.id), focus: focusByGame.get(game.id) ?? EMPTY_FOCUS,
+                  guideHref: focusGuideIds.has(game.id) ? `/library/${game.id}/guide` : undefined,
+                }))} />
+              </div>
+              {classic && spotlight && <SpotlightCard game={spotlight.game} reason={spotlightReason(playCount(spotlight.id), playStats.get(spotlight.id)?.lastPlayedAt ?? null, neverPlayed(spotlight.id))} />}
+              {classic && soonNight && <NextNightTicket night={soonNight} />}
+              <RetroBanner />
+              {owned.length > 0 && challenge && <ChallengeTeaser challenge={challenge} />}
+            </aside>
+          )}
+          </div>
         </>
       )}
     </div>
   );
 }
 
-/** Rangée horizontale d'un rayon, bord à bord : on la fait défiler du
-    pouce comme on parcourt une rangée de boîtes. */
-const SHELF_ROW =
-  "-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pt-1 pb-2 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden";
-const SHELF_CARD = "w-36 shrink-0 snap-start sm:w-40 xl:w-48";
-
-/** Pourquoi ce jeu est mis en avant, en quelques mots. */
-function spotlightReason(
-  playCount: number,
-  lastPlayedAt: Date | null,
-  neverPlayed: boolean,
-): string {
+/** Pourquoi ce jeu est mis en avant, en quelques mots (accès classique historique). */
+function spotlightReason(playCount: number, lastPlayedAt: Date | null, neverPlayed: boolean): string {
   if (playCount === 1) return "Joué 1 seule fois";
   if (lastPlayedAt) return `Pas sorti depuis ${formatSinceShort(lastPlayedAt)}`;
   return neverPlayed ? "Jamais sorti" : "À ressortir";
-}
-
-/** Un rayon : son titre, le nombre de jeux, « Tout voir », puis ses cartes. */
-function Shelf({
-  title,
-  count,
-  href,
-  children,
-}: {
-  title: string;
-  count: number;
-  href: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section aria-label={title} className="min-w-0">
-      <div className="flex items-baseline gap-2">
-        <h2 className="font-heading text-xl font-extrabold">{title}</h2>
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {count}
-        </span>
-        <Link
-          href={href}
-          aria-label={`Tout voir : ${title}`}
-          className="ml-auto py-2 text-sm font-medium underline underline-offset-4"
-        >
-          Tout voir
-        </Link>
-      </div>
-      {children}
-    </section>
-  );
 }

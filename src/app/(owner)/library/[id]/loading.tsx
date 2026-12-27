@@ -8,5 +8,5 @@ import { GameDetailSkeleton } from "@/components/game/game-detail-skeleton";
 
 export default function GameDetailLoading() {
   const { id } = useParams<{ id: string }>();
-  return <GameDetailSkeleton gameId={id} />;
+  return <GameDetailSkeleton gameId={id} owner />;
 }

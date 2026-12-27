@@ -72,6 +72,13 @@ test("note sur 10 : ancien 4/5, demi-points, filtre et effacement sans toucher √
     const url = `/library/${game.id}`;
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(url);
+    const summary = page.locator("[data-rating-summary]");
+    const openRating = async () => {
+      await page.getByRole("button", { name: "Modifier ma note", exact: true }).click();
+      await expect(page.getByRole("group", { name: "Ma note sur 10" })).toBeVisible();
+    };
+    await expect(summary).toHaveText("8/10");
+    await openRating();
     const rating = page.getByRole("group", { name: "Ma note sur 10" });
     await expect(rating.getByText("8/10", { exact: true })).toBeVisible();
     const buttons = rating.getByRole("button", { name: /sur 10$/ });
@@ -87,6 +94,8 @@ test("note sur 10 : ancien 4/5, demi-points, filtre et effacement sans toucher √
     await precise.press("Enter");
     await expect.poll(async () => (await db.personalGameNote.findUnique({ where: { gameId: game.id } }))?.rating).toBe(8.5);
     await page.reload();
+    await expect(summary).toHaveText("8,5/10");
+    await openRating();
     await expect(rating.getByText("8,5/10", { exact: true })).toBeVisible();
     await page.setViewportSize({ width: 1440, height: 900 });
     await precise.fill("9.5");
@@ -107,10 +116,11 @@ test("note sur 10 : ancien 4/5, demi-points, filtre et effacement sans toucher √
     await page.goto(`/?q=${encodeURIComponent(game.name)}&minRating=4`);
     await expect(page.locator(`a[href^="${url}"]`).first()).toBeVisible();
     await page.goto(url);
+    await openRating();
     await rating.getByRole("button", { name: "Effacer", exact: true }).click();
     await expect.poll(async () => (await db.personalGameNote.findUnique({ where: { gameId: game.id } }))?.rating).toBeNull();
     await page.reload();
-    await expect(rating.getByText("Non not√©", { exact: true })).toBeVisible();
+    await expect(summary).toHaveText("Non not√©");
     expect((await db.game.findUniqueOrThrow({ where: { id: game.id } })).bggRating).toBe(7.84);
   } finally {
     await db.game.delete({ where: { id: game.id } });

@@ -32,10 +32,10 @@ test("une envie se pose, compte juste, puis se retire", async ({ page }) => {
   // L'ancien rayon a disparu.
   await expect(page.getByText(/Vite fait/)).toHaveCount(0);
 
-  // « Choisis pour moi » ouvre les questions de ce soir.
-  await envies.getByRole("button", { name: "Choisis pour moi" }).click();
-  await expect(page.getByRole("dialog", { name: "Choisis pour moi" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  // Le questionnaire vit dans Jouer ; les critères rapides du catalogue
+  // restent combinables dans leur panneau compact.
+  await expect(envies.getByRole("button", { name: "Choisis pour moi" })).toHaveCount(0);
+  await envies.locator("summary").click();
 
   await envies.getByRole("link", { name: /À 2/ }).click();
   await page.waitForURL((u) => u.searchParams.get("players") === "2");

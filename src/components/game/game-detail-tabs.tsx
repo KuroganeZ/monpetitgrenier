@@ -37,7 +37,7 @@ type Props = {
   searchParams: Record<string, string | string[] | undefined>;
   /** Nombre de parties : badge sur l'onglet « Nos parties ». */
   playCount?: number;
-  /** Un guide ou un livret existe : pastille sur « Règles ». */
+  /** Une source de règles existe : pastille sur « Règles ». */
   hasRulesBadge?: boolean;
   /** Classes en plus (animation d'arrivée de la fiche). */
   className?: string;
@@ -106,7 +106,7 @@ export function GameDetailTabs({
                   </ViewTransition>
                 ) : null}
                 <Icon className="hidden size-4 shrink-0 sm:block" aria-hidden />
-                <span className="truncate">{GAME_TAB_LABELS[key]}</span>
+                <span className="min-w-0 text-center leading-tight whitespace-normal">{GAME_TAB_LABELS[key]}</span>
 
                 {/* Badge de parties : masqué à 0 (un « 0 » décourage sans
                     informer) et sur les très petits écrans, où le libellé
@@ -114,7 +114,7 @@ export function GameDetailTabs({
                 {key === "parties" && playCount > 0 ? (
                   <span
                     className={cn(
-                      "hidden shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums min-[360px]:inline-block",
+                      "hidden shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums min-[430px]:inline-block",
                       isActive
                         ? "bg-mustard-200 text-mustard-900 dark:bg-mustard-300/25 dark:text-mustard-50"
                         : "bg-muted text-muted-foreground",

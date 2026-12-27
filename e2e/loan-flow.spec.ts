@@ -42,7 +42,12 @@ test("un retour de prêt avec une note", async ({ page }) => {
 
   await expect(page.getByText("Manque 2 cartes")).toBeVisible();
   await expect(page.getByText(/Revenu de chez Sacha/)).toBeVisible();
-
+  // Le menu d'actions change après le retour et ne doit pas rester
+  // au-dessus de la note qui vient d'apparaître.
+  const menu = page.getByLabel("Plus d'actions");
+  await expect(menu.locator("..")).not.toHaveAttribute("open", "");
+  await expect(menu).toBeFocused();
+  await page.getByRole("button", { name: "C'est réglé" }).click({ trial: true });
   await page.getByRole("button", { name: "C'est réglé" }).click();
   await expect(page.getByText("Manque 2 cartes")).toHaveCount(0);
 });

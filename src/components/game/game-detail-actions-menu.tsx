@@ -32,6 +32,7 @@ type Props = {
   loanControl?: React.ReactNode;
   /** « Je m'en suis séparé » ou « Il est revenu », préparé par la page. */
   partControl?: React.ReactNode;
+  closeToken: string;
 };
 
 export function GameDetailActionsMenu({
@@ -42,16 +43,17 @@ export function GameDetailActionsMenu({
   redirectAfterDelete,
   loanControl,
   partControl,
+  closeToken,
 }: Props) {
   return (
-    <DismissibleDetails className="absolute right-4 top-4 z-20 sm:right-7 sm:top-7">
+    <DismissibleDetails closeToken={closeToken} className="relative z-40 shrink-0">
       <summary
         aria-label="Plus d'actions"
         className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full border bg-background transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
       >
         <MoreHorizontal className="size-4" />
       </summary>
-      <div className="animate-fade-up absolute right-0 mt-2 flex w-56 max-w-[calc(100vw-4rem)] flex-col items-stretch gap-1.5 rounded-xl bg-card p-2 shadow-lg">
+      <div className="animate-fade-up absolute right-0 mt-2 flex w-64 max-w-[calc(100vw-2rem)] flex-col items-stretch gap-1 rounded-xl border bg-card p-2 shadow-lg [&>a]:justify-start [&>a]:shadow-none [&>a]:border-transparent [&>button]:min-h-11 [&>button]:justify-start [&>button]:whitespace-normal [&>button]:shadow-none [&>button]:border-transparent [&>button]:bg-transparent [&>button:hover]:bg-muted">
         {loanControl}
         <Link
           href={`/library/${gameId}/edit`}
@@ -72,12 +74,14 @@ export function GameDetailActionsMenu({
           </a>
         ) : null}
         {partControl}
-        <DeleteGameDialog
-          gameId={gameId}
-          gameName={gameName}
-          action={deleteAction}
-          redirectAfterDelete={redirectAfterDelete}
-        />
+        <div className="mt-1 border-t pt-2 [&>button]:w-full [&>button]:justify-start [&>button]:shadow-none">
+          <DeleteGameDialog
+            gameId={gameId}
+            gameName={gameName}
+            action={deleteAction}
+            redirectAfterDelete={redirectAfterDelete}
+          />
+        </div>
       </div>
     </DismissibleDetails>
   );

@@ -493,6 +493,13 @@ export function libraryHref(f: LibraryFilterValues): string {
   return qs ? `/?${qs}` : "/";
 }
 
+/** Le détail rend le même catalogue (y compris les recherches sans rayon,
+ * la vue, les tris et les caractères spéciaux), sans double décodage. */
+export function libraryGameHref(id: string, filters: LibraryFilterValues): string {
+  const query = libraryHref(filters).slice(2);
+  return `/library/${id}${query ? `?${new URLSearchParams({ retour: query })}` : ""}`;
+}
+
 /** Un filtre actif, son libellé, et les filtres une fois retiré. */
 export type ActiveFilter = {
   key: string;

@@ -142,7 +142,7 @@ export function ExtensionsSection({
   // gérer les extensions sur la fiche.
 
   return (
-    <section className="space-y-3">
+    <section className="min-w-0 space-y-3">
       <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
         <Puzzle className="size-4" />
         {isExtension ? "Jeu de base" : "Extensions"}
@@ -158,7 +158,7 @@ export function ExtensionsSection({
         <div className="rounded-xl bg-card shadow-xs p-4">
           <div className="flex flex-wrap items-center gap-3">
             <LinkIcon className="size-4 shrink-0 text-muted-foreground" />
-            <p className="flex-1 text-sm">
+            <p className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
               Extension de{" "}
               <Link
                 href={`/library/${parentGame.id}`}
@@ -167,7 +167,7 @@ export function ExtensionsSection({
                 {parentGame.name}
               </Link>
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 variant="outline"

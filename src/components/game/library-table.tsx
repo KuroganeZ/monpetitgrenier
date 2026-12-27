@@ -60,6 +60,7 @@ type Props = {
   reverse: boolean;
   /** L'adresse de la ludothèque triée ainsi (un second clic inverse). */
   sortHref: (sort: LibrarySort) => string;
+  detailHref: (gameId: string) => string;
 };
 
 /** Le sens naturel de chaque tri, pour aria-sort. */
@@ -124,6 +125,7 @@ export function LibraryTable({
   sort,
   reverse,
   sortHref,
+  detailHref,
 }: Props) {
   const shown = LIBRARY_COLUMNS.filter((c) => columns.includes(c.id));
   const minWidth = `${libraryTableMinWidthRem(columns)}rem`;
@@ -232,6 +234,7 @@ export function LibraryTable({
                   <GameRow
                     key={g.id}
                     game={g}
+                    detailHref={detailHref(g.id)}
                     columns={shown.map((c) => c.id)}
                     stats={playStats.get(g.id) ?? null}
                   />
@@ -248,13 +251,13 @@ function GameRow({
   game,
   columns,
   stats,
+  detailHref,
 }: {
   game: GameWithNote;
+  detailHref: string;
   columns: LibraryColumn[];
   stats: PlayStats | null;
 }) {
-  const detailHref = `/library/${game.id}`;
-
   return (
     <LibraryTableRow
       href={detailHref}

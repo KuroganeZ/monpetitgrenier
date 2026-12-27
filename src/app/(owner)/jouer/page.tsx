@@ -8,13 +8,19 @@ import { listGames } from "@/server/games";
 import { pageTitle } from "@/lib/page-title";
 import { getNextNightSummary } from "@/server/home";
 import { formatTicketDate } from "@/lib/format-date";
+import { GameTable } from "@/components/library/game-table";
+import { getRecommendationContext } from "@/server/recommendation-context";
+import { getTypicalPlayersCount } from "@/server/plays";
+import { isNightSoon } from "@/lib/night-window";
 
 export const metadata = { title: pageTitle("Jouer") };
 
 export default async function JouerPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
-  const [games, nextNight] = await Promise.all([listGames(), getNextNightSummary()]);
+  const [games, nextNight, context, typicalPlayers] = await Promise.all([listGames(), getNextNightSummary(), getRecommendationContext(), getTypicalPlayersCount()]);
+  const available = games.filter(game => game.parentGameId == null && game.loans.length === 0);
+  const soonNight = nextNight && !nextNight.datePending && isNightSoon(nextNight.date, new Date()) ? nextNight : null;
   const ticketDate = nextNight && formatTicketDate(nextNight.date);
   const drafts = Object.fromEntries(games.map(game => [game.id, {
     name: game.name, imageUrl: game.imageUrl, thumbnailUrl: game.thumbnailUrl,
@@ -45,6 +51,19 @@ export default async function JouerPage() {
         <Sparkles className="size-6 shrink-0 text-primary" aria-hidden />
         <span><strong className="block text-lg">Ce soir, on joue quoi ?</strong><span className="text-muted-foreground">Choisis pour moi selon le nombre de joueurs, le temps et l&apos;envie.</span></span>
       </Link>
+
+      {available.length > 0 && <section id="table" className="space-y-2 scroll-mt-4">
+        <h2 className="font-heading text-2xl">La table</h2>
+        <GameTable key={soonNight?.id ?? "libre"} typicalPlayers={typicalPlayers} night={soonNight}
+          games={available.map(game => ({
+            id: game.id, name: game.name, imageUrl: game.imageUrl ?? game.thumbnailUrl,
+            minPlayers: game.minPlayers, maxPlayers: game.maxPlayers, durationMin: game.durationMin,
+            durationMax: game.durationMax, setupMinutes: game.setupMinutes, explainMinutes: game.explainMinutes,
+            recent: context.recentlyPlayedGameIds.has(game.id), unplayed: !context.playedAtLeastOnceIds.has(game.id),
+            rating: game.personalNote?.rating ?? null,
+          }))} />
+        <Link href="/?accueil=classique" className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4">Suggestion classique dans la ludothèque</Link>
+      </section>}
 
       <section className="space-y-3">
         <h2 className="font-heading text-2xl">Reprendre</h2>

@@ -21,6 +21,10 @@ type Props = {
   /** La partie réglée, en clair (« 2 joueurs · Compétitif »), ou null. */
   partySummary?: string | null;
   setupHref?: string | null;
+  /** Carte intégrée au ticket propriétaire (sans second cadre ni pictogramme). */
+  embedded?: boolean;
+  /** Lien vers les autres sources depuis le ticket de la fiche. */
+  rulesHref?: string | null;
 };
 
 const HIGHLIGHT =
@@ -33,6 +37,8 @@ export function RulesGuideCard({
   partySetup = false,
   partySummary = null,
   setupHref = null,
+  embedded = false,
+  rulesHref = null,
 }: Props) {
   if (!base) {
     return importHref ? (
@@ -60,23 +66,23 @@ export function RulesGuideCard({
   }
 
   return (
-    <section aria-labelledby="guide-regles-titre" className={`${HIGHLIGHT} flex flex-col gap-2.5`}>
+    <section aria-labelledby="guide-regles-titre" className={cn("flex min-w-0 flex-col gap-2", !embedded && HIGHLIGHT)}>
       <div className="flex items-start gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-mustard-600 text-white shadow-sm">
+        {!embedded && <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-mustard-600 text-white shadow-sm">
           <BookOpenText className="size-5" aria-hidden />
-        </span>
+        </span>}
         <div className="min-w-0">
-          <h2 id="guide-regles-titre" className="font-heading text-lg font-semibold">
+          <h2 id="guide-regles-titre" className={cn("font-heading font-semibold", embedded ? "sr-only" : "text-lg")}>
             Guide des règles
           </h2>
           <p className="text-sm text-muted-foreground">
-            {summary ? `${summary.fiches} fiches` : "Fiches thématiques"}
+            {embedded ? "Guide Griotte disponible · " : null}{summary ? `${summary.fiches} fiches` : "Fiches thématiques"}
             {summary?.draft ? " · brouillon" : null}
             {summary?.partial ? " · partiel" : null}
           </p>
         </div>
       </div>
-      <div className="grid gap-2 min-[380px]:grid-cols-2">
+      <div className={cn("grid gap-2 min-[380px]:grid-cols-2", embedded && "grid-cols-2 [&>a]:px-2 [&>a]:text-xs [&>a]:sm:text-sm")}>
         <Link href={base} className={cn(buttonVariants({ size: "lg" }), "h-auto min-h-11 min-w-0 w-full whitespace-normal text-center leading-tight")}>
           <Compass aria-hidden />
           Apprendre
@@ -97,6 +103,12 @@ export function RulesGuideCard({
           Mise en place
         </Link>
       ) : null}
+      {rulesHref && (
+        <Link href={rulesHref} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <BookOpenText className="size-4" aria-hidden />
+          Toutes les règles
+        </Link>
+      )}
       </div>
       {partySetup ? (
         <Link

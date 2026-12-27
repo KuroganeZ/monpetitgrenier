@@ -194,6 +194,7 @@ export function FoldAllButton() {
       type="button"
       variant="ghost"
       size="sm"
+      className="min-h-11 min-w-11"
       onClick={() => fold.setAll(!fold.allFolded)}
     >
       <Icon />

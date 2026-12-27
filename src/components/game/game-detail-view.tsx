@@ -4,13 +4,12 @@
 // fichiers (hero, menu d'actions, carte prêt-à-jouer, bandeau stats,
 // panneau « Le jeu ») et laisse chacune porter son propre balisage.
 //
-// Découpage préparatoire aux onglets : les sections sont déjà isolées,
-// mais la page reste rendue d'un seul tenant — le DOM est identique à
-// l'avant-refonte. Le branchement des onglets vient ensuite.
+// Rayons : identité autonome, ticket de préparation et gestion personnelle
+// au-dessus des onglets. L'ordre du DOM privilégie les règles sur mobile.
 
 import Link from "next/link";
 import { ViewTransition } from "react";
-import { ArrowLeft, Coins, Dices } from "lucide-react";
+import { ArrowLeft, BookOpen, Coins, Dices, Play } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import {
   type DeleteGameAction,
@@ -22,11 +21,14 @@ import {
   type UnlinkExtensionAction,
 } from "@/components/game/extensions-section";
 import { GameDetailActionsMenu } from "@/components/game/game-detail-actions-menu";
-import { GameDetailHero } from "@/components/game/game-detail-hero";
+import { GameDetailHero, GameSimilarLinks } from "@/components/game/game-detail-hero";
 import { GamePlayHistory } from "@/components/game/game-play-history";
-import { GameReadyToPlayCard } from "@/components/game/game-ready-to-play-card";
-import { GameStatsBand, StatItem } from "@/components/game/game-stats-band";
+import { GameCollectionFacts, GamePreparationFacts, StatItem } from "@/components/game/game-stats-band";
 import { GameTabOverview } from "@/components/game/game-tab-overview";
+import { LibraryBackLink } from "@/components/library/library-back-link";
+import { GameRatingInput } from "@/components/game/game-rating-input";
+import { Mascot } from "@/components/shared/mascot";
+import styles from "./game-detail.module.css";
 import { GameDetailTabs } from "@/components/game/game-detail-tabs";
 import { formatFullDate, formatRelativeTime } from "@/lib/format-date";
 import { computeCostPerPlay } from "@/lib/format-game";
@@ -80,15 +82,15 @@ type Props = {
   linkExtensionAction: LinkExtensionAction;
   unlinkExtensionAction: UnlinkExtensionAction;
   /**
-   * Encart « Prêt à jouer ? » : la fiche « mise en place » du guide des
-   * règles et/ou la vidéo de règles. null (ou les deux absents) = pas
-   * d'encart.
+   * Sources de préparation : fiche « mise en place » du guide et/ou
+   * vidéo. Le guide gère déjà ses raccourcis ; en son absence, seule
+   * une vidéo effectivement renseignée peut devenir le raccourci direct.
    */
   readyToPlay?: { setupHref: string | null; videoUrl: string | null } | null;
   /**
-   * Le guide réunit les liens de lecture et de préparation au-dessus des
-   * onglets. Sans guide, l'encart vidéo prend sa place et l'import reste
-   * dans l'onglet Règles (guidePanel).
+   * Liens de lecture et de préparation, intégrés dans le ticket.
+   * Sans guide, le ticket annonce les seules sources présentes et
+   * l'import reste dans l'onglet Règles (guidePanel).
    */
   guideCard?: React.ReactNode;
   /** Onglet actif, lu depuis ?onglet= par la page hôte. */
@@ -160,40 +162,20 @@ export function GameDetailView({
 
   return (
     <div className="flex flex-col gap-4 py-3 lg:gap-5 lg:py-5">
-      <Link
-        href={backHref}
-        className="inline-flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
-        {backLabel}
-      </Link>
-
-      <GameDetailHero
-        game={game}
-        totalPlayed={playStats.totalPlayed}
-        lastPlayedAgo={lastPlayedAgo}
-        lastWinner={lastWinner}
-        historyHref={href("parties")}
-        primaryActions={
-          <>
-          {activeTab !== "regles" && (
-            <Link href={href("regles") + "#contenu-fiche"}
-              className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-xl bg-cherry px-2 text-center text-sm font-semibold text-white sm:flex-none sm:px-4 motion-safe:transition-transform motion-safe:hover:-translate-y-0.5">
-              Préparer la partie
-            </Link>
-          )}
-          <Link
-            href={`/parties/nouvelle?jeu=${game.id}`}
-            className={cn(buttonVariants({ variant: "outline" }), "h-auto min-h-11 min-w-0 flex-1 px-2 text-center whitespace-normal sm:h-10 sm:flex-none sm:px-3 sm:whitespace-nowrap")}
+      <section data-game-detail-hero aria-label="En bref" className="flex min-w-0 flex-col gap-3 sm:gap-4">
+        <div className="relative flex min-w-0 items-center justify-between gap-3">
+          <LibraryBackLink
+            href={backHref}
+            className="inline-flex min-h-11 min-w-0 items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
           >
-            <Dices />
-            Noter une partie
-          </Link>
-          {focusControl}
-          </>
-        }
-        actionsSlot={
+            <ArrowLeft className="size-4 shrink-0" aria-hidden />
+            {backLabel}
+          </LibraryBackLink>
           <GameDetailActionsMenu
+            // Un prêt rendu ou une séparation réussie change ses actions.
+            // Fermer l'ancien menu après ce changement : il ne doit pas
+            // recouvrir la note de retour qui apparaît juste en dessous.
+            closeToken={`${game.id}:${game.loans[0]?.id ?? "free"}:${game.partedAt ? "parted" : "owned"}`}
             gameId={game.id}
             bggId={game.bggId}
             gameName={game.name}
@@ -202,43 +184,87 @@ export function GameDetailView({
             loanControl={loanControl}
             partControl={partControl}
           />
-        }
-      />
+        </div>
 
-      {game.partedAt ? (
-        <p className="rounded-xl border bg-card p-3 text-sm text-muted-foreground">
-          <span className="font-medium text-foreground">
-            Parti le {formatFullDate(game.partedAt)}.
-          </span>{" "}
-          Il n&apos;est plus dans ta ludothèque, ses parties restent.
-        </p>
-      ) : null}
+        {game.partedAt ? (
+          <p className="rounded-xl border bg-card p-3 text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">
+              Parti le {formatFullDate(game.partedAt)}.
+            </span>{" "}
+            Il n&apos;est plus dans ta ludothèque, ses parties restent.
+          </p>
+        ) : null}
+        {notice}
 
-      {notice}
+        <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,36%)_minmax(0,1fr)] lg:gap-5">
+          <GameDetailHero
+            game={game}
+            totalPlayed={playStats.totalPlayed}
+            lastPlayedAgo={lastPlayedAgo}
+            lastWinner={lastWinner}
+            historyHref={href("parties")}
+          />
 
-      {/* La fiche d'abord : « on est 5, ça rentre ? » est la première
-          question qu'on vient poser ici. */}
-      <div id="contenu-fiche" className={cn("scroll-mt-5 flex flex-col gap-4", (guideCard || readyToPlay?.setupHref || readyToPlay?.videoUrl) && "lg:grid lg:grid-cols-2 lg:items-start")}>
-      <div className="animate-arrive min-w-0 [animation-delay:150ms]">
-        <GameStatsBand game={game} />
-        {game.extensions.length > 0 && (
-          <p className="mt-2 text-sm"><strong>Extensions disponibles</strong> · {game.extensions.map(e => e.name).join(" · ")}</p>
-        )}
-      </div>
-      {/* Avec un guide, c'est lui qu'on vient chercher ici ; sinon, le
-          raccourci vers la mise en place (ou la vidéo). */}
-      {guideCard ? (
-        <div className="animate-arrive [animation-delay:200ms]">{guideCard}</div>
-      ) : readyToPlay ? (
-        <GameReadyToPlayCard
-          explainMinutes={game.explainMinutes}
-          setupHref={readyToPlay.setupHref}
-          videoUrl={readyToPlay.videoUrl}
-          rulesHref={href("regles")}
-        />
-      ) : null}
+          {/* Le ticket précède les actions de gestion dans le DOM : à table,
+              sur un petit écran ou au clavier, le guide reste prioritaire. */}
+          <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
+            <section data-detail-preparation aria-labelledby="detail-preparation-title" className={cn(styles.themedFacts, "min-w-0 rounded-xl border bg-secondary p-3 sm:p-4 lg:p-5")}>
+              <div className="mb-3 flex items-center justify-between gap-2 border-b border-dashed border-border pb-2.5">
+                <h2 id="detail-preparation-title" className={styles.ticketTitle}>Préparer la partie</h2>
+                <Mascot mood="loupe" size={38} plate />
+              </div>
 
-      </div>
+              {guideCard ? guideCard : (
+                <div className="space-y-2.5">
+                  <p className="text-sm text-muted-foreground">
+                    {readyToPlay?.videoUrl ? "Vidéo de règles disponible." : rulesBadge ? "Livret de règles disponible." : "Pas encore de guide, de livret ou de vidéo pour ce jeu."}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {readyToPlay?.videoUrl ? (
+                      <a href={readyToPlay.videoUrl} target="_blank" rel="noreferrer" className={cn(buttonVariants(), "min-h-11 flex-1 whitespace-normal")}>
+                        <Play aria-hidden /> Voir la vidéo
+                      </a>
+                    ) : null}
+                    <Link
+                      href={href("regles") + "#contenu-fiche"}
+                      className={cn(buttonVariants({ variant: readyToPlay?.videoUrl ? "outline" : "default" }), "min-h-11 flex-1 whitespace-normal text-center")}
+                    >
+                      <BookOpen aria-hidden />
+                      {rulesBadge ? "Préparer la partie" : "Ajouter les règles"}
+                    </Link>
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-3 rounded-lg border bg-card p-3">
+                <GamePreparationFacts game={game} />
+              </div>
+            </section>
+
+            <section aria-label="Ma collection" className="grid min-w-0 gap-2.5 sm:grid-cols-2 lg:gap-3">
+              {focusControl && (
+                <div data-detail-selection className="min-w-0 self-start sm:col-start-2 sm:row-start-1 [&_[data-focus-trigger]]:w-full">
+                  {focusControl}
+                </div>
+              )}
+              <div data-detail-rating className={cn(styles.themedFacts, "min-w-0 space-y-3 rounded-xl border bg-card p-3 sm:col-start-1 sm:row-start-1", !focusControl && "sm:col-span-2")}>
+                <GameRatingInput key={game.id} gameId={game.id} rating={game.personalNote?.rating ?? null} compact />
+                <GameCollectionFacts game={game} />
+              </div>
+              <Link
+                href={`/parties/nouvelle?jeu=${game.id}`}
+                className={cn(buttonVariants({ variant: "outline" }), "h-auto min-h-11 w-full min-w-0 justify-center whitespace-normal text-center sm:col-span-2")}
+              >
+                <Dices aria-hidden />
+                Noter une partie
+              </Link>
+              <div className="min-w-0 sm:col-span-2">
+                <GameSimilarLinks game={game} />
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
 
       {/* Fin de la cascade d'arrivée (classe posée sur la barre elle-même :
           un div autour casserait son « sticky »). Pas de délai sur le
@@ -265,9 +291,10 @@ export function GameDetailView({
         update={{ "tab-next": "tab-slide-next", "tab-prev": "tab-slide-prev", default: "none" }}
         default="none"
       >
-      <div className="animate-fade-up flex flex-col gap-6">
+      <div id="contenu-fiche" className="animate-fade-up scroll-mt-20 flex min-w-0 flex-col gap-6">
         {activeTab === "jeu" ? (
           <>
+            <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
             <GameTabOverview game={game} />
             <ExtensionsSection
               gameId={game.id}
@@ -282,6 +309,7 @@ export function GameDetailView({
               linkAction={linkExtensionAction}
               unlinkAction={unlinkExtensionAction}
             />
+            </div>
           </>
         ) : null}
 

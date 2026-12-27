@@ -67,7 +67,7 @@ export async function disableGuestGuideShare(gameId: string): Promise<void> {
  */
 export async function getGuideByGuestCode(
   code: string,
-): Promise<(StoredRulesGuide & { gameName: string; etapes: string[] }) | null> {
+): Promise<(StoredRulesGuide & { gameId: string; gameName: string; etapes: string[] }) | null> {
   const row = await db.rulesGuide.findFirst({
     where: { guestShareCode: code, game: { partedAt: null } },
     select: {
@@ -80,5 +80,5 @@ export async function getGuideByGuestCode(
   });
   if (!row) return null;
   const stored = parseStoredGuide(row.gameId, row);
-  return stored ? { ...stored, gameName: row.game.name, etapes: row.guestEtapes } : null;
+  return stored ? { ...stored, gameId: row.gameId, gameName: row.game.name, etapes: row.guestEtapes } : null;
 }

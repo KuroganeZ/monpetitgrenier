@@ -18,9 +18,7 @@
 //   - « Épingler » ajoute la fiche à « Mes fiches de table ».
 
 import Link from "next/link";
-import { GuideLookup } from "./guide-lookup";
-import type { Shortcut } from "@/lib/rules-guide/lookup";
-import { ArrowLeft, ArrowRight, BookMarked, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { discoveryPosition, moduleOfFiche } from "@/lib/rules-guide/navigation";
@@ -32,11 +30,11 @@ import type { GuideFiche, RulesGuide } from "@/lib/validation/rules-guide";
 import { ficheMismatch, NO_CONTEXT, type GuideContext } from "@/lib/rules-guide/context";
 import { GuideBlocks, OffContextBadge } from "./guide-content";
 import { searchGuide } from "@/lib/rules-guide/search";
-import { GuidePinButton } from "./guide-pins";
 import { GuideSpoiler } from "./guide-spoiler";
 import { ficheHref, searchHref, themeHref, type FicheTab, type GuideLinks } from "./guide-links";
 import { OriginPill } from "./guide-origin";
 import { GuidePointNote } from "./guide-point";
+import { GuideSourceNote } from "./guide-source-note";
 
 type Props = {
   guide: RulesGuide;
@@ -47,7 +45,6 @@ type Props = {
   searchQuery?: string;
   /** La barre de l'app occupe le bas de l'écran (mobile, propriétaire). */
   hasBottomNav: boolean;
-  tools?: { contextBar: React.ReactNode; shortcuts: Shortcut[]; name: string };
   /** La partie décrite dans la barre de contexte. */
   context?: GuideContext;
 };
@@ -66,7 +63,6 @@ export function GuideFicheView({
   tab,
   searchQuery,
   hasBottomNav,
-  tools,
   context = NO_CONTEXT,
 }: Props) {
   const offContext = ficheMismatch(guide, fiche, context);
@@ -79,7 +75,6 @@ export function GuideFicheView({
     ? searchGuide(guide, searchQuery, context).filter(r => r.entry.kind === "fiche")
     : [];
   const match = results.find(r => r.entry.id === fiche.id);
-  const focused = match?.detailOnly && (match.ruling || match.confident);
   const article = match?.ruling?.find(p => p.id === fiche.id)?.article
     ?? match?.passages?.find(p => p.id === fiche.id)?.article;
   const ids = results.length > 1 && results.some(r => r.entry.id === fiche.id)
@@ -93,7 +88,6 @@ export function GuideFicheView({
     parcours: !!discovery,
     detail: results.find(r => r.entry.id === id)?.detailOnly,
   });
-  const sourceOf = (id: string) => guide.sources.find((s) => s.id === id);
   // Les points à vérifier qui concernent la fiche : ceux qu'elle cite
   // (fiche.pv) et ceux qui la citent (point.fiches). Un point lié à plus de
   // 4 fiches s'affiche une fois en tête de catégorie, pas ici.
@@ -119,52 +113,10 @@ export function GuideFicheView({
     : discovery ? { href: `${links.base}/decouvrir`, label: "Retour au parcours" }
     : { href: category ? themeHref(links, category.id) : `${links.base}#consulter`, label: category?.titre ?? "Toutes les règles" };
 
-  const references = fiche.refs.length > 0 ? (
-    <section aria-labelledby="refs" className="text-sm text-muted-foreground">
-      <h2 id="refs" className="mb-1 flex items-center gap-1.5 font-semibold text-foreground">
-        <BookMarked className="size-4" aria-hidden />
-        Références
-      </h2>
-      <ul className="list-disc space-y-0.5 pl-5">
-        {fiche.refs.map((r, i) => {
-          const src = sourceOf(r.doc);
-          return (
-            <li key={i}>
-              {src?.label ?? src?.titre ?? r.doc} — {article ? "§ " + article : r.section}
-              {r.pages?.length ? ` (p. ${r.pages.join(", ")})` : null}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  ) : null;
+  const references = <GuideSourceNote guide={guide} refs={fiche.refs} base={links.base} article={article} />;
 
   return (
     <article className="mx-auto flex min-w-0 w-full max-w-3xl flex-col gap-3">
-      {tools ? (
-        <>
-          <nav className="reading-bar" aria-label="Sections du guide">
-            <Link href={back.href} aria-label={back.label} title={back.label}>
-              <ArrowLeft size={20} aria-hidden />{searchQuery && <span>Résultats</span>}
-            </Link>
-            <Link href={links.base} className="reading-game">{tools.name}</Link>
-            <details>
-              <summary aria-label="Rechercher dans le guide"><Search size={20} aria-hidden /></summary>
-              <GuideLookup notebook key={fiche.id} base={links.base} items={tools.shortcuts} query={searchQuery ?? ""} inPlay={inPlay} />
-            </details>
-            {tools.contextBar}
-            <Link href={links.base + "/partie"}>En partie</Link>
-          </nav>
-          <div className="folio-label reading-folio">
-            Fiche {position && `· ${position.index + 1} / ${position.total}`}
-          </div>
-          <header className="reading-title">
-            <h1>{fiche.titre}</h1>
-            <GuidePinButton base={links.base} ficheId={fiche.id} compact />
-          </header>
-        </>
-      ) : (
-      <>
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <Link
           href={back.href}
@@ -179,9 +131,6 @@ export function GuideFicheView({
         {discovery && category ? (
           <span className="rounded-full bg-muted px-2 py-0.5">{category.titre}</span>
         ) : null}
-        <div className="ml-auto">
-          <GuidePinButton base={links.base} ficheId={fiche.id} compact />
-        </div>
       </div>
 
       <header>
@@ -189,13 +138,11 @@ export function GuideFicheView({
             dans quel thème du guide on se trouve. */}
         <div
           className={cn(
-            "flex items-center gap-2 rounded-xl px-3 py-2.5",
-            !tile && "bg-card shadow-paper",
+            "flex items-center gap-2 rounded-xl border bg-card px-3 py-2.5",
           )}
-          style={tile ? { backgroundColor: tile.color.bg, color: tile.color.fg } : undefined}
         >
           {tile ? (
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-black/10 dark:bg-black/15">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg" style={{ backgroundColor: tile.color.bg, color: tile.color.fg }}>
               <GuideIcon name={tile.icon} className="size-5" />
             </span>
           ) : null}
@@ -218,8 +165,6 @@ export function GuideFicheView({
         </div>
         {fiche.accroche ? <p className="mt-2 text-muted-foreground">{fiche.accroche}</p> : null}
       </header>
-      </>
-      )}
 
       {offContext.length > 0 ? (
         <div role="note" className="flex flex-col gap-1.5 rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
@@ -234,7 +179,7 @@ export function GuideFicheView({
         </p>
       ) : null}
 
-      {(!tools || fiche.spoiler) && tabs.length > 1 ? (
+      {tabs.length > 1 ? (
         <nav aria-label="Niveau de lecture" className="-mt-1 grid grid-flow-col auto-cols-fr gap-1 border-b-2 border-border sm:flex">
           {tabs.map((t) => {
             const active = t === current;
@@ -260,36 +205,10 @@ export function GuideFicheView({
         </nav>
       ) : null}
 
-      {tools && !fiche.spoiler ? (
-        <div className="reading-text">
-          {focused && match && (
-            <p className="reading-extract">{match.snippet.map(s => s.text).join("")}</p>
-          )}
-          {focused && references}
-          {focused ? (
-            <details>
-              <summary>Principes de la fiche</summary>
-              <GuideBlocks blocks={fiche.essentiel} links={links} context={context} />
-            </details>
-          ) : (
-            <section aria-label="L’essentiel">
-              <GuideBlocks blocks={fiche.essentiel} links={links} context={context} />
-            </section>
-          )}
-          {detail.length > 0 && (
-            <details key={fiche.id + current} open={current === "detail" && !focused}>
-              <summary>Détails et exceptions</summary>
-              <GuideBlocks blocks={detail} links={links} context={context} />
-            </details>
-          )}
-          {examples.length > 0 && (
-            <details open={current === "exemple"}>
-              <summary>Exemples</summary>
-              <GuideBlocks blocks={examples} links={links} context={context} />
-            </details>
-          )}
-        </div>
-      ) : (
+      {match?.detailOnly && (match.ruling || match.confident) && current === "detail" && !fiche.spoiler ? (
+        <aside aria-label="Extrait correspondant" className="rounded-lg border-l-4 border-primary bg-card p-3 text-base leading-relaxed">{match.snippet.map(part => part.text).join("")}</aside>
+      ) : null}
+      {references}
       <section aria-label={TAB_LABEL[current]}>
         {fiche.spoiler && current !== "essentiel" ? (
           <GuideSpoiler>
@@ -299,18 +218,15 @@ export function GuideFicheView({
           <GuideBlocks blocks={blocks} links={links} context={context} accent={tile?.color} />
         )}
       </section>
-      )}
 
       {points.map((p) => (
         <GuidePointNote key={p.id} point={p} />
       ))}
 
-      {!focused && references}
-
       {position ? (
         <nav
           aria-label={discovery ? "Parcours" : "Fiches voisines"}
-          className={tools ? "reading-next" : cn(
+          className={cn(
             // Collée en bas de l'écran pendant la lecture, au-dessus de la
             // barre de l'app quand il y en a une (mobile).
             "sticky z-40 -mx-4 flex items-center justify-between gap-2 border-t bg-card/95 px-4 py-2.5 shadow-lift backdrop-blur md:mx-0 md:rounded-xl md:border",

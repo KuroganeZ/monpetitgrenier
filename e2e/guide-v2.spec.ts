@@ -132,18 +132,16 @@ test("guide v2 : vue d'ensemble, blocs, spoiler, contexte, épingles, comparer, 
   await page.getByRole("button", { name: "Effacer les réglages de ma partie" }).click();
   await expect(page.getByText("Ne s'applique pas à 2 joueurs")).toHaveCount(0);
 
-  // ── Mes fiches de table ──
-  await page.getByRole("button", { name: /Épingler/ }).click();
-  await expect(page.getByRole("button", { name: /Épinglée/ })).toBeVisible();
+  // Anciennes épingles conservées en stockage, plus aucune commande UI.
+  const pinsKey = `mpg-guide-epingles:${base}`;
+  await page.evaluate(key => localStorage.setItem(key, JSON.stringify(["amarrer"])), pinsKey);
+  await expect(page.getByRole("button", { name: /Épingler|Épinglée/ })).toHaveCount(0);
   await page.goto(`${base}/partie`);
-  const pins = page.getByRole("region", { name: "Mes fiches de table" });
-  await expect(pins.getByRole("link", { name: "Amarrer un navire" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Mes fiches de table" })).toHaveCount(0);
+  const access = page.getByRole("region", { name: "Accès rapides", exact: true });
+  await expect(access.getByRole("link", { name: "Mon tour" })).toBeVisible();
   await page.reload();
-  await expect(pins.getByRole("link", { name: "Amarrer un navire" })).toBeVisible();
-  await pins.getByRole("link", { name: "Amarrer un navire" }).click();
-  await expect(page).toHaveURL(/depuis=partie/);
-  await page.getByRole("link", { name: "Retour en partie" }).click();
-  await expect(page).toHaveURL(`${base}/partie`);
+  expect(await page.evaluate(key => localStorage.getItem(key), pinsKey)).toBe(JSON.stringify(["amarrer"]));
   await expect(page.getByRole("heading", { name: "Mon tour" })).toBeVisible();
   await page.getByRole("searchbox", { name: "Rechercher dans le guide" }).fill("Amarrer");
   await page.getByRole("button", { name: "Chercher" }).click();

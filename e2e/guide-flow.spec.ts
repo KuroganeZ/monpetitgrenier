@@ -70,7 +70,7 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
   await expect(page.getByText("Alice prend deux pommes, dont une dorée.")).toBeVisible();
   await tabs.getByRole("link", { name: "L'essentiel" }).click();
   await expect(page.getByText("Jamais plus de 5 pommes en main.")).toBeVisible();
-  await expect(page.getByText(/Livret — Actions \(p\. 4, 5\)/)).toBeVisible();
+  await expect(page.getByText(/Livret · Actions · p\. 4, 5/)).toBeVisible();
 
   // Lien interne « Voir aussi ».
   await page.getByRole("navigation", { name: "Sections du guide", exact: true }).waitFor();
@@ -120,7 +120,7 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
 
   // Chapitre 2 en cartes, puis la question : « Pas tout à fait » met la
   // fiche dans « À revoir ».
-  await guestPage.getByRole("navigation", { name: "Autres sections du guide" }).getByRole("link", { name: "Apprendre" }).click();
+  await guestPage.getByRole("navigation", { name: "Sections du guide", exact: true }).getByRole("link", { name: "Apprendre" }).click();
   await guestPage.getByRole("link", { name: "Commencer le chapitre" }).click();
   await guestPage.getByRole("button", { name: "C'est parti !" }).click();
   await dragLeft(swipeCard, "pointerup");
@@ -147,7 +147,7 @@ test("importer un guide, chercher, naviguer — puis le consulter en invité", a
   const quick = guestPage.getByRole("search");
   await quick.getByRole("searchbox").fill("recolter");
   await expect(quick.getByRole("link", { name: /Récolter/ })).toHaveAttribute("href", /^\/n\//);
-  await expect(guestPage.getByRole("link", { name: /Demande à Griotte/ })).toHaveCount(0);
+  await expect(guestPage.getByRole("link", { name: /Demand(er|e) à Griotte/ })).toHaveCount(0);
   // Pas de lien de gestion pour l'invité.
   await expect(guestPage.getByRole("link", { name: "Remplacer le guide" })).toHaveCount(0);
   await guest.close();

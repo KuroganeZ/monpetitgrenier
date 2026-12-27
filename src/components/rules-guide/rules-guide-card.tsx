@@ -21,6 +21,8 @@ type Props = {
   /** La partie réglée, en clair (« 2 joueurs · Compétitif »), ou null. */
   partySummary?: string | null;
   setupHref?: string | null;
+  /** Le vrai parcours illustré existe et utilise /decouvrir. */
+  learningHref?: string;
   /** Carte intégrée au ticket propriétaire (sans second cadre ni pictogramme). */
   embedded?: boolean;
   /** Lien vers les autres sources depuis le ticket de la fiche. */
@@ -37,6 +39,7 @@ export function RulesGuideCard({
   partySetup = false,
   partySummary = null,
   setupHref = null,
+  learningHref,
   embedded = false,
   rulesHref = null,
 }: Props) {
@@ -83,9 +86,9 @@ export function RulesGuideCard({
         </div>
       </div>
       <div className={cn("grid gap-2 min-[380px]:grid-cols-2", embedded && "grid-cols-2 [&>a]:px-2 [&>a]:text-xs [&>a]:sm:text-sm")}>
-        <Link href={base} className={cn(buttonVariants({ size: "lg" }), "h-auto min-h-11 min-w-0 w-full whitespace-normal text-center leading-tight")}>
+        <Link href={learningHref ?? base} className={cn(buttonVariants({ size: "lg" }), "h-auto min-h-11 min-w-0 w-full whitespace-normal text-center leading-tight")}>
           <Compass aria-hidden />
-          Apprendre
+          {learningHref ? "Apprendre avec Griotte" : "Apprendre"}
         </Link>
         <Link href={`${base}/partie`} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-auto min-h-11 min-w-0 w-full whitespace-normal bg-card text-center leading-tight")}>
           <Search aria-hidden />
@@ -93,9 +96,9 @@ export function RulesGuideCard({
         </Link>
       </div>
       <div className="flex flex-wrap items-center gap-x-4">
-      <Link href={`${base}/decouvrir`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <Dices className="size-4" aria-hidden />
-        Parcours complet
+      <Link href={learningHref ? base : `${base}/decouvrir`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {learningHref ? <BookOpenText className="size-4" aria-hidden /> : <Dices className="size-4" aria-hidden />}
+        {learningHref ? "Sommaire du guide" : "Parcours complet"}
       </Link>
       {setupHref ? (
         <Link href={setupHref} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

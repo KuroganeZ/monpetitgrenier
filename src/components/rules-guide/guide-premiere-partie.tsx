@@ -104,28 +104,31 @@ export function GuestPremierePartie({
   );
 
   return (
-    <div data-forest={intro ? "welcome" : undefined} className="mx-auto flex max-w-2xl flex-col gap-8 [@media(max-height:30rem)]:gap-6">
+    <div className="mx-auto flex max-w-3xl min-w-0 flex-col gap-5 [@media(max-height:30rem)]:gap-4">
       {intro ? (
         <>
-          <div className="notebook-cover">
-            <h1>{gameName}</h1>
-            <span className="folio-label">Guide de jeu</span>
-            <div className="woodcut" aria-hidden />
-          </div>
-          <header className="woodland-intro">
-            <h2>{intro.titre}</h2>
+          <header className="flex items-center gap-3">
+            <Mascot mood="joie" size={48} />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Guide de jeu</p>
+              <h1 className="font-heading text-3xl font-extrabold wrap-anywhere">{gameName}</h1>
+              {guide.jeu.editionConnue ? <p className="text-xs text-muted-foreground">{guide.jeu.editionConnue}</p> : null}
+            </div>
+          </header>
+          <section className="space-y-2 rounded-lg border bg-card p-4">
+            <h2 className="font-heading text-xl font-bold">{intro.titre}</h2>
             <p><GuideText text={intro.objectif} links={links} /></p>
             <p><GuideText text={intro.principe} links={links} /></p>
-          </header>
-          <div className="woodland-paths">
+          </section>
+          <div className="grid gap-2 sm:grid-cols-2 [&>a]:inline-flex [&>a]:min-h-12 [&>a]:items-center [&>a]:justify-center [&>a]:gap-2 [&>a]:rounded-lg [&>a]:border [&>a]:px-3 [&>a]:text-sm [&>a]:font-semibold [&>a]:bg-card [&>a:first-child]:bg-primary [&>a:first-child]:text-primary-foreground [&>a:focus-visible]:ring-2 [&>a:focus-visible]:ring-ring">
             <PremierePartieNext storageKey={storageKey} chapters={next} direct />
-            <Link href={links.base + "/partie"}><Search aria-hidden />Trouver une règle</Link>
+            <Link href={links.base + "/partie"}><Search className="size-5" aria-hidden />Trouver une règle</Link>
           </div>
-          <section className="woodland-basics">
-            <h2>Les règles essentielles</h2>
+          <section className="space-y-2 rounded-lg border bg-card p-4">
+            <h2 className="font-heading text-xl font-bold">Les règles essentielles</h2>
             <p><GuideText text={guide.jeu.principe[1] ?? intro.exemple.texte} links={links} /></p>
             <p><GuideText text={guide.jeu.principe[2] ?? intro.exemple.texte} links={links} /></p>
-            <Link href={links.base}>Voir tous les thèmes →</Link>
+            <Link href={links.base} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline-offset-2 hover:underline">Voir tous les thèmes →</Link>
           </section>
         </>
       ) : (

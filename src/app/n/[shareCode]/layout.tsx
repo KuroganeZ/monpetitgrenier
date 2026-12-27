@@ -34,7 +34,7 @@ export default async function GuestLayout({ children, params }: Props) {
           ) : null}
         </div>
       </header>
-      <main className="mx-auto max-w-3xl px-4 py-6">{children}</main>
+      <main className="mx-auto max-w-3xl px-4 py-6 has-[[data-guide-shell]]:max-w-6xl">{children}</main>
     </div>
   );
 }

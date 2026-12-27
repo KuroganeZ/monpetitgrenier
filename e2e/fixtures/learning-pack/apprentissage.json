@@ -1,0 +1,342 @@
+{
+  "version": "v1-test",
+  "configurations": [
+    {
+      "id": "2-ports",
+      "label": "Deux ports",
+      "joueurs": 2,
+      "mode": "Compétitif",
+      "modules": [],
+      "factions": [
+        "Corail",
+        "Écume"
+      ],
+      "materielIntro": "Place le matériel devant toi avant de commencer.",
+      "refsMateriel": [
+        {
+          "titre": "Livret fictif · édition test",
+          "reference": "p. 3 §2.1",
+          "edition": "Édition fictive pour les tests"
+        }
+      ],
+      "materiel": [
+        {
+          "id": "navires",
+          "groupe": "Matériel commun",
+          "titre": "Navires",
+          "quantite": "2 navires",
+          "note": "Une pièce par joueur fictif.",
+          "refs": [
+            {
+              "titre": "Livret fictif · édition test",
+              "reference": "p. 3 §2.1",
+              "edition": "Édition fictive pour les tests"
+            }
+          ],
+          "visuels": [
+            {
+              "assetId": "port",
+              "alt": "Schéma fictif port",
+              "legende": "Schéma synthétique de recette, pas de matériel officiel.",
+              "source": {
+                "titre": "Livret fictif · édition test",
+                "reference": "p. 3 §2.1",
+                "edition": "Édition fictive pour les tests"
+              },
+              "type": "schema",
+              "largeur": 300,
+              "hauteur": 160
+            },
+            {
+              "assetId": "navire",
+              "alt": "Schéma fictif navire",
+              "legende": "Schéma synthétique de recette, pas de matériel officiel.",
+              "source": {
+                "titre": "Livret fictif · édition test",
+                "reference": "p. 3 §2.1",
+                "edition": "Édition fictive pour les tests"
+              },
+              "type": "schema",
+              "largeur": 100,
+              "hauteur": 80
+            }
+          ]
+        },
+        {
+          "id": "plateau",
+          "groupe": "Matériel commun",
+          "titre": "Plateau",
+          "quantite": "1 plateau",
+          "refs": [
+            {
+              "titre": "Livret fictif · édition test",
+              "reference": "p. 3 §2.1",
+              "edition": "Édition fictive pour les tests"
+            }
+          ]
+        }
+      ],
+      "etapes": [
+        {
+          "id": "mouillage",
+          "phase": "Comprendre",
+          "titre": "Choisir la bonne action",
+          "objectif": "Repère le port et le navire.",
+          "actions": [
+            "Place le navire près du port."
+          ],
+          "refs": [
+            {
+              "titre": "Livret fictif · édition test",
+              "reference": "p. 3 §2.1",
+              "edition": "Édition fictive pour les tests"
+            }
+          ],
+          "materiel": [
+            "navires"
+          ],
+          "visuels": [
+            {
+              "assetId": "navire",
+              "alt": "Schéma fictif navire",
+              "legende": "Schéma synthétique de recette, pas de matériel officiel.",
+              "source": {
+                "titre": "Livret fictif · édition test",
+                "reference": "p. 3 §2.1",
+                "edition": "Édition fictive pour les tests"
+              },
+              "type": "schema",
+              "largeur": 100,
+              "hauteur": 80
+            }
+          ],
+          "exercice": {
+            "type": "choix",
+            "question": "Quelle action valide l'étape ?",
+            "etat": [
+              {
+                "label": "Navires au port",
+                "valeur": "0"
+              }
+            ],
+            "choix": [
+              {
+                "id": "mouiller",
+                "texte": "Mouiller au large",
+                "correct": false,
+                "retour": "Le navire reste au large.",
+                "etatApres": [
+                  {
+                    "label": "Navires au port",
+                    "valeur": "0"
+                  }
+                ]
+              },
+              {
+                "id": "amarrer",
+                "texte": "Amarrer au port",
+                "correct": true,
+                "retour": "Le navire est au port.",
+                "etatApres": [
+                  {
+                    "label": "Navires au port",
+                    "valeur": "1"
+                  }
+                ]
+              }
+            ],
+            "succes": "Le navire est au port."
+          }
+        },
+        {
+          "id": "compter",
+          "phase": "Jouer",
+          "titre": "Compter les points",
+          "objectif": "Vérifie le résultat fictif.",
+          "actions": [
+            "Compte le navire au port."
+          ],
+          "refs": [
+            {
+              "titre": "Livret fictif · édition test",
+              "reference": "p. 3 §2.1",
+              "edition": "Édition fictive pour les tests"
+            }
+          ],
+          "materiel": [
+            "plateau"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3-ports",
+      "label": "Trois ports",
+      "joueurs": 3,
+      "mode": "Compétitif",
+      "modules": [],
+      "factions": [
+        "Corail",
+        "Écume",
+        "Sable"
+      ],
+      "materielIntro": "Place le matériel devant toi avant de commencer.",
+      "refsMateriel": [
+        {
+          "titre": "Livret fictif · édition test",
+          "reference": "p. 3 §2.1",
+          "edition": "Édition fictive pour les tests"
+        }
+      ],
+      "materiel": [
+        {
+          "id": "navires",
+          "groupe": "Matériel commun",
+          "titre": "Navires",
+          "quantite": "3 navires",
+          "note": "Une pièce par joueur fictif.",
+          "refs": [
+            {
+              "titre": "Livret fictif · édition test",
+              "reference": "p. 3 §2.1",
+              "edition": "Édition fictive pour les tests"
+            }
+          ],
+          "visuels": [
+            {
+              "assetId": "port",
+              "alt": "Schéma fictif port",
+              "legende": "Schéma synthétique de recette, pas de matériel officiel.",
+              "source": {
+                "titre": "Livret fictif · édition test",
+                "reference": "p. 3 §2.1",
+                "edition": "Édition fictive pour les tests"
+              },
+              "type": "schema",
+              "largeur": 300,
+              "hauteur": 160
+            },
+            {
+              "assetId": "navire",
+              "alt": "Schéma fictif navire",
+              "legende": "Schéma synthétique de recette, pas de matériel officiel.",
+              "source": {
+                "titre": "Livret fictif · édition test",
+                "reference": "p. 3 §2.1",
+                "edition": "Édition fictive pour les tests"
+              },
+              "type": "schema",
+              "largeur": 100,
+              "hauteur": 80
+            }
+          ]
+        },
+        {
+          "id": "plateau",
+          "groupe": "Matériel commun",
+          "titre": "Plateau",
+          "quantite": "1 plateau",
+          "refs": [
+            {
+              "titre": "Livret fictif · édition test",
+              "reference": "p. 3 §2.1",
+              "edition": "Édition fictive pour les tests"
+            }
+          ]
+        }
+      ],
+      "etapes": [
+        {
+          "id": "mouillage",
+          "phase": "Comprendre",
+          "titre": "Choisir la bonne action",
+          "objectif": "Repère le port et le navire.",
+          "actions": [
+            "Place le navire près du port."
+          ],
+          "refs": [
+            {
+              "titre": "Livret fictif · édition test",
+              "reference": "p. 3 §2.1",
+              "edition": "Édition fictive pour les tests"
+            }
+          ],
+          "materiel": [
+            "navires"
+          ],
+          "visuels": [
+            {
+              "assetId": "navire",
+              "alt": "Schéma fictif navire",
+              "legende": "Schéma synthétique de recette, pas de matériel officiel.",
+              "source": {
+                "titre": "Livret fictif · édition test",
+                "reference": "p. 3 §2.1",
+                "edition": "Édition fictive pour les tests"
+              },
+              "type": "schema",
+              "largeur": 100,
+              "hauteur": 80
+            }
+          ],
+          "exercice": {
+            "type": "choix",
+            "question": "Quelle action valide l'étape ?",
+            "etat": [
+              {
+                "label": "Navires au port",
+                "valeur": "0"
+              }
+            ],
+            "choix": [
+              {
+                "id": "mouiller",
+                "texte": "Mouiller au large",
+                "correct": false,
+                "retour": "Le navire reste au large.",
+                "etatApres": [
+                  {
+                    "label": "Navires au port",
+                    "valeur": "0"
+                  }
+                ]
+              },
+              {
+                "id": "amarrer",
+                "texte": "Amarrer au port",
+                "correct": true,
+                "retour": "Le navire est au port.",
+                "etatApres": [
+                  {
+                    "label": "Navires au port",
+                    "valeur": "1"
+                  }
+                ]
+              }
+            ],
+            "succes": "Tu as reconnu le port."
+          }
+        },
+        {
+          "id": "compter",
+          "phase": "Jouer",
+          "titre": "Compter les points",
+          "objectif": "Vérifie le résultat fictif.",
+          "actions": [
+            "Compte le navire au port."
+          ],
+          "refs": [
+            {
+              "titre": "Livret fictif · édition test",
+              "reference": "p. 3 §2.1",
+              "edition": "Édition fictive pour les tests"
+            }
+          ],
+          "materiel": [
+            "plateau"
+          ]
+        }
+      ]
+    }
+  ]
+}

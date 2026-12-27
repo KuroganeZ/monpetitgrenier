@@ -8,14 +8,13 @@
 //      le bot lui est réservé).
 
 import Link from "next/link";
-import { BookOpen, ChevronRight, Clock, MessageCircleQuestion } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { plainText } from "@/lib/rules-guide/inline";
 import { guideTiles, keyFiches } from "@/lib/rules-guide/themes";
 import { ficheRequirement, NO_CONTEXT, type GuideContext } from "@/lib/rules-guide/context";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
-import { MASCOT_NAME } from "@/lib/mascot";
 import { GuideFactionPicker, type PickerFaction } from "./guide-faction-picker";
-import { GuidePins } from "./guide-pins";
+import { GuideQuickAccess } from "./guide-quick-access";
 import { ficheHref, type GuideLinks } from "./guide-links";
 
 export function GuidePlay({
@@ -50,18 +49,9 @@ export function GuidePlay({
   }));
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
-      <GuidePins
-        base={links.base}
-        fiches={Object.fromEntries(
-          guide.fiches.map((f) => [f.id, { titre: f.titre, href: ficheHref(links, f.id) }]),
-        )}
-      />
-      <nav aria-label="Accès rapides en partie" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-        {guide.boucle.length > 0 ? <Link href="#h-tour" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border bg-card px-2 text-sm font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4"><Clock className="size-4 shrink-0" aria-hidden />Mon tour</Link> : null}
-        {guide.lexique.length > 0 ? <Link href={`${links.base}/lexique?depuis=partie`} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border bg-card px-2 text-sm font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4"><BookOpen className="size-4 shrink-0" aria-hidden />Lexique</Link> : null}
-        {guide.boucle.length === 0 && guide.lexique.length === 0 ? <Link href={`${links.base}#consulter`} className="inline-flex min-h-12 items-center gap-2 text-sm font-semibold text-primary hover:underline"><BookOpen className="size-4" aria-hidden />Toutes les règles</Link> : null}
-      </nav>
+    <div className="grid min-w-0 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
+      <aside className="lg:col-start-1 lg:row-start-1"><GuideQuickAccess guide={guide} base={links.base} inPlay botHref={botHref} /></aside>
+      <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1">
 
       {factions.length > 0 ? (
         <section aria-label="Ma faction">
@@ -140,21 +130,8 @@ export function GuidePlay({
         </section>
       ) : null}
 
-      {botHref ? (
-        <Link
-          href={botHref}
-          className="flex items-center gap-3 rounded-2xl bg-ink p-3 text-ink-foreground shadow-box transition hover:-translate-y-0.5"
-        >
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-mustard-300 text-ink">
-            <MessageCircleQuestion className="size-6" aria-hidden />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-bold">Pas trouvé ? Demande à {MASCOT_NAME}</span>
-            <span className="block text-sm opacity-80">Elle cherche dans le guide, puis dans le livret.</span>
-          </span>
-          <ChevronRight className="size-5 shrink-0 opacity-70" aria-hidden />
-        </Link>
-      ) : null}
+      <Link href={`${links.base}#consulter`} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary hover:underline">Toutes les règles <ChevronRight className="size-4" aria-hidden /></Link>
+      </div>
     </div>
   );
 }

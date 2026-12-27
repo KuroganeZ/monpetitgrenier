@@ -16,7 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { GuidePins } from "@/components/rules-guide/guide-pins";
+
 
 /** Ce que la page prépare à partir du guide du jeu. */
 export type PlayRules = {
@@ -43,7 +43,7 @@ export function PlayRulesButton({ rules }: { rules: PlayRules }) {
             <DialogDescription>Ta partie reste gardée : reviens ici pour la reprendre.</DialogDescription>
           </DialogHeader>
           <div className="space-y-5 overflow-y-auto px-4 py-4">
-            <GuidePins base={rules.base} fiches={rules.fiches} />
+            <Link href={`${rules.base}/partie`} className="flex min-h-11 items-center gap-2 rounded-lg border bg-card px-3 text-sm font-semibold text-primary"><BookOpenText className="size-4" aria-hidden />Trouver une règle<ChevronRight className="ml-auto size-4" aria-hidden /></Link>
             {rules.tour.length > 0 ? (
               <section aria-labelledby="h-mon-tour" className="flex flex-col gap-2">
                 <h2 id="h-mon-tour" className="font-heading text-lg font-bold text-muted-foreground">

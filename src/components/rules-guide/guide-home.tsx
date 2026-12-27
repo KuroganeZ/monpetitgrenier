@@ -32,6 +32,8 @@ import { categoryPoints, splitProfiles } from "@/lib/rules-guide/profils";
 import { learningPath } from "@/lib/rules-guide/path";
 import { cn } from "@/lib/utils";
 import { GuideChemin, type CheminChapter } from "./guide-chemin";
+import type { KnownRules } from "./guide-chapter";
+import { GuideLearningPath } from "./guide-learning";
 import { GuideText } from "./guide-content";
 import { GuideFicheList, type FicheItem } from "./guide-fiche-list";
 import { GuideIcon } from "./guide-icon";
@@ -219,9 +221,9 @@ function TileGrid({
   fitOf: (catId: string) => CategoryFit | null;
 }) {
   return (
-    <ul className="theme-index grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+    <ul className="theme-index grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3">
       {tiles.map((tile) => (
-        <li key={tile.id}>
+        <li key={tile.id} className="min-w-0">
           <ThemeTile tile={tile} href={themeHref(links, tile.id)} fit={fitOf(tile.id)} />
         </li>
       ))}
@@ -279,15 +281,15 @@ function ThemeTile({ tile, href, fit }: { tile: GuideTile; href: string; fit: Ca
     return (
       <Link
         href={href}
-        className="mpg-hors-partie flex h-full min-h-24 flex-col justify-between gap-2 rounded-2xl p-3 transition hover:-translate-y-0.5"
+        className="mpg-hors-partie flex h-full min-h-24 min-w-0 flex-col justify-between gap-2 rounded-lg p-2.5 hover:bg-muted"
       >
         <span className="flex items-start justify-between gap-2">
           <GuideIcon name={tile.icon} className="size-6 shrink-0 text-muted-foreground" />
           <OffContextPill />
         </span>
         <span className="flex flex-col gap-0.5">
-          <span className="font-heading text-lg leading-none font-extrabold">{tile.titre}</span>
-          <span className="line-clamp-2 text-xs font-semibold">
+          <span className="font-heading text-base leading-tight font-bold wrap-anywhere">{tile.titre}</span>
+          <span className="text-xs font-semibold wrap-anywhere">
             {fit.reason ? sentence(fit.reason) : "Aucune fiche pour ta partie"}
           </span>
         </span>
@@ -298,12 +300,11 @@ function ThemeTile({ tile, href, fit }: { tile: GuideTile; href: string; fit: Ca
   return (
     <Link
       href={href}
-      style={{ backgroundColor: tile.color.bg, color: tile.color.fg }}
-      className="flex h-full min-h-24 flex-col justify-between gap-2 rounded-2xl p-3 shadow-paper transition hover:-translate-y-0.5 hover:shadow-box"
+      className="flex h-full min-h-24 min-w-0 flex-col justify-between gap-2 rounded-lg border bg-card p-2.5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <GuideIcon name={tile.icon} className="size-6" />
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-md" style={{ backgroundColor: tile.color.bg, color: tile.color.fg }}><GuideIcon name={tile.icon} className="size-5" /></span>
       <span className="flex flex-col gap-1">
-        <span className="font-heading text-lg leading-none font-extrabold">{tile.titre}</span>
+        <span className="font-heading text-base leading-tight font-bold wrap-anywhere">{tile.titre}</span>
         {partial ? (
           // Une partie seulement du thème concerne la partie : on le dit,
           // en couleurs inversées (même contraste que la tuile).
@@ -314,7 +315,7 @@ function ThemeTile({ tile, href, fit }: { tile: GuideTile; href: string; fit: Ca
             {fit.fit} {fit.fit > 1 ? "fiches" : "fiche"} sur {fit.total} pour toi
           </span>
         ) : (
-          <span className="line-clamp-2 text-xs font-medium">
+          <span className="text-xs font-medium text-muted-foreground wrap-anywhere">
             {count}
             {tile.module ? ` · ${tile.module}` : null}
           </span>
@@ -409,10 +410,9 @@ export function GuideTheme({
         Toutes les règles
       </Link>
       <header data-guide-theme=""
-        style={{ backgroundColor: tile.color.bg, color: tile.color.fg }}
-        className="flex items-center gap-3 rounded-2xl p-4 shadow-box"
+        className="flex min-w-0 items-center gap-3 rounded-lg border bg-card p-4"
       >
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-white/15">
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-lg" style={{ backgroundColor: tile.color.bg, color: tile.color.fg }}>
           <GuideIcon name={tile.icon} className="size-6" />
         </span>
         <div className="min-w-0">
@@ -464,10 +464,14 @@ export function GuideLearn({
   guide,
   links,
   gameName,
+  initialContext,
+  knownRules,
 }: {
   guide: RulesGuide;
   links: GuideLinks;
   gameName: string;
+  initialContext?: GuideContext;
+  knownRules?: KnownRules | null;
 }) {
   const { jeu } = guide;
   const chapters: CheminChapter[] = learningPath(guide).map((c) => ({
@@ -487,8 +491,16 @@ export function GuideLearn({
 
   return (
     <div className="flex flex-col gap-6">
+      {guide.apprentissageV1 ? (
+        <GuideLearningPath pack={guide.apprentissageV1} base={links.base} gameName={gameName} initialContext={initialContext} knownRules={knownRules} />
+      ) : null}
       {chapters.length > 0 ? (
-        <GuideChemin gameName={gameName} base={links.base} chapters={chapters} fiches={fiches} />
+        guide.apprentissageV1 ? (
+          <details className="min-w-0 rounded-xl border bg-card p-3">
+            <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Chemin historique · fiches et questions</summary>
+            <GuideChemin gameName={gameName} base={links.base} chapters={chapters} fiches={fiches} />
+          </details>
+        ) : <GuideChemin gameName={gameName} base={links.base} chapters={chapters} fiches={fiches} />
       ) : null}
 
       <details open={chapters.length === 0} className="group rounded-2xl bg-card shadow-paper">

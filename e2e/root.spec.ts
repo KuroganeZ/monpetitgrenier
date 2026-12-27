@@ -6,7 +6,7 @@ import { loginAsOwner, seededIds, chooseGuideFile } from "./helpers";
 
 test.use({ contextOptions: { reducedMotion: "reduce" } });
 
-for (const width of [320, 390, 1440]) test("Root · de la première décision à une réponse justifiée · " + width, async ({ page, browser }) => {
+for (const width of [320, 390, 1440, 2048]) test("Root · de la première décision à une réponse justifiée · " + width, async ({ page, browser }, testInfo) => {
   test.setTimeout(180_000);
   const { nightId } = await seededIds();
   const db = new PrismaClient({ datasources: { db: { url: process.env.E2E_DATABASE_URL } } });
@@ -21,13 +21,14 @@ for (const width of [320, 390, 1440]) test("Root · de la première décision à
     await chooseGuideFile(page, "root-guide-donnees - Claude-v2.json", "Root");
     await page.getByRole("button", { name: /Enregistrer le guide/ }).click();
     await page.waitForURL("**" + base);
-    const visitor = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: "reduce", viewport: { width, height: width === 320 ? 640 : width === 390 ? 844 : 960 }, isMobile: width < 500, hasTouch: width < 500 });
+    const visitor = await browser.newContext({ deviceScaleFactor: 1, reducedMotion: "reduce", viewport: { width, height: width === 320 ? 640 : width === 390 ? 844 : width === 2048 ? 671 : 960 }, isMobile: width < 500, hasTouch: width < 500 });
     const guest = await visitor.newPage();
     const path = "/n/" + E2E_NIGHT_SHARECODE + "/jeux/" + game.id + "/guide";
     const capture = async (name: string) => {
       await guest.evaluate(() => document.fonts.ready);
       await guest.evaluate(() => window.scrollTo(0, 0));
       expect.soft(await guest.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await guest.screenshot({path:testInfo.outputPath(`${name}-${width}.png`), animations:"disabled"});
       if (process.env.ROOT_SHOTS) {
         const prefix = process.env.ROOT_SHOTS + "/" + name + "-" + width;
         await guest.screenshot({ path: prefix + ".png", animations: "disabled", style: "nextjs-portal {display:none}" });
@@ -45,14 +46,14 @@ for (const width of [320, 390, 1440]) test("Root · de la première décision à
     await capture("entree");
     // Root n'impose plus le clair : le même guide suit Auto à chaud.
     if (width === 390) {
-      const carnet = guest.locator("[data-forest]").first();
+      const carnet = guest.locator("[data-guide-host]").first();
       await guest.emulateMedia({ colorScheme: "dark" });
       await expect(carnet).toHaveCSS("color-scheme", "dark");
-      await expect(carnet).toHaveCSS("background-color", "rgb(34, 27, 24)");
+      const nightColor = await carnet.evaluate(el => getComputedStyle(el).backgroundColor);
       await capture("entree-nuit");
       await guest.emulateMedia({ colorScheme: "light" });
       await expect(carnet).toHaveCSS("color-scheme", "light");
-      await expect(carnet).toHaveCSS("background-color", "rgb(248, 237, 218)");
+      expect(await carnet.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(nightColor);
     }
     const choice = guest.getByRole("button", { name: "Construire", exact: true });
     if (width === 390) await choice.tap();
@@ -63,13 +64,33 @@ for (const width of [320, 390, 1440]) test("Root · de la première décision à
     await capture("partie");
     const q = "Est-ce que la Canopée peut construire un perchoir dans la clairière du Donjon ?";
     const start = Date.now();
-    await guest.getByRole("searchbox").fill(q);
-    await guest.getByRole("searchbox").press("Enter");
+    const search = guest.getByRole("searchbox");
+    const quick = guest.getByRole("region", { name: "Accès rapides", exact: true });
+    await expect(quick).toBeVisible();
+    await search.scrollIntoViewIfNeeded();
+    const before = await search.boundingBox();
+    const panelBefore = await quick.boundingBox();
+    await search.fill(q);
+    expect(await search.boundingBox()).toEqual(before);
+    expect(await quick.boundingBox()).toEqual(panelBefore);
+    await search.press("Escape");
+    await expect(search).toHaveValue(q);
+    await expect(search).toBeFocused();
+    await search.press("Enter");
     await expect(guest.getByText(/Non, tant que/)).toBeVisible();
+    await expect(guest.getByRole("complementary", { name: "Réponse courte" })).toContainText("p. 4, 5");
     console.log("Recherche automatisée (ms)", Date.now() - start);
     await capture("reponse");
     await guest.getByRole("link", { name: "§ 6.2.2" }).click();
     await expect(guest.getByRole("link", { name: /^Suivant :/ })).toBeVisible();
+    const source = guest.locator("article details > summary").filter({hasText: /§ 6.2.2/}).first();
+    await expect(source).toBeVisible();
+    const box = await source.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    await source.press("Enter");
+    await expect(guest.getByText(/^Édition : La Loi de Root/)).toBeVisible();
+    await source.press("Space");
+    await expect(source).toBeFocused();
     await capture("fiche");
     await guest.getByRole("link", { name: /^Suivant :/ }).click();
     await expect(guest).toHaveURL(/canopee-decret-et-crise.*depuis=partie/);

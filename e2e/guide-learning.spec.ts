@@ -137,9 +137,14 @@ test("Griotte : import additif privé, configuration, matériel, choix guidés e
     await page.getByRole("button", { name: "Mouiller au large" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Pas tout à fait" })).toContainText("Le navire reste au large.");
     await expect(page.getByRole("button", { name: "Étape suivante" })).toBeDisabled();
-    await expect(page.getByRole("status").filter({ hasText: "Pas tout à fait" }).locator('img[src*="/mascotte/reflexion.webp"]')).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Pas tout à fait" }).locator('img[data-mascot-state="verifier"][src*="/mascotte/club57/verifier.webp"]')).toBeVisible();
     await page.getByRole("button", { name: "Amarrer au port" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Bien joué" })).toContainText("Le navire est au port.");
+    const successMascot = page.getByRole("status").filter({ hasText: "Bien joué" }).locator('img[data-mascot-state="reussir"]');
+    await expect(successMascot).toBeVisible();
+    await expect(successMascot).toHaveAttribute("src", "/mascotte/club57/reussir.webp");
+    expect(await successMascot.evaluate(el => getComputedStyle(el).animationName)).toBe("none");
+    expect(await successMascot.evaluate(el => el.getBoundingClientRect().width)).toBe(96);
     await expect(page.getByRole("status").filter({ hasText: "Bien joué" }).getByText("Le navire est au port.", { exact: true })).toHaveCount(1);
     await expect(progress).toHaveAttribute("aria-valuenow", "0");
     await page.screenshot({ path: testInfo.outputPath("feedback-390.png"), animations: "disabled" });

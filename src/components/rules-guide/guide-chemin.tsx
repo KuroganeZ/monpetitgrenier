@@ -104,7 +104,7 @@ export function GuideChemin({
 
       {main.length > 0 && !current ? (
         <div className="flex items-center gap-3 rounded-2xl bg-card p-4 shadow-paper">
-          <Mascot mood="etoile" size={64} />
+          <Mascot state="reussir" size={64} />
           <p className="text-sm">
             <strong className="block font-heading text-lg">Chemin terminé, bravo !</strong>
             Tu connais l&apos;essentiel. Les fiches restent là pour la table.
@@ -158,7 +158,7 @@ export function GuideChemin({
               {isCurrent ? (
                 <div className={cn("flex min-w-0 flex-1 flex-col gap-3 rounded-2xl bg-card p-4 shadow-box", lit && "chemin-rise")}>
                   <div className="flex items-center gap-3">
-                    <Mascot mood="loupe" size={52} />
+                    <Mascot state="chercher" size={64} />
                     <div className="min-w-0">
                       <h3 className="font-heading text-xl leading-none font-extrabold">{c.titre}</h3>
                       <p className="mt-1 text-sm text-muted-foreground">
@@ -206,7 +206,7 @@ export function GuideChemin({
       {review.length > 0 ? (
         <section aria-labelledby="h-revoir" className="flex flex-col gap-2 rounded-2xl border-2 border-dashed border-mustard-300 p-4">
           <div className="flex items-center gap-3">
-            <Mascot mood="reflexion" size={44} />
+            <Mascot state="verifier" size={44} />
             <h3 id="h-revoir" className="font-heading text-lg font-bold">
               À revoir
             </h3>

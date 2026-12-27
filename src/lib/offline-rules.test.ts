@@ -15,6 +15,7 @@ type Strategy =
   | "pass";
 
 type Rules = {
+  OFFLINE_IMAGE: string;
   CACHE_PREFIX: string;
   CACHED_AT_HEADER: string;
   isCacheablePage(pathname: string): boolean;
@@ -140,6 +141,8 @@ describe("strategyFor", () => {
     expect(strategy("/icon.svg", { mode: "no-cors" })).toBe("asset");
     expect(strategy("/pwa/icon-192.png", { mode: "no-cors" })).toBe("asset");
     expect(strategy("/mascotte/dodo.webp", { mode: "no-cors" })).toBe("asset");
+    expect(rules.OFFLINE_IMAGE).toBe("/mascotte/club57/rassurer.webp");
+    expect(strategy(rules.OFFLINE_IMAGE, { mode: "no-cors" })).toBe("asset");
     expect(strategy("/livrets/b1")).toBe("livret");
   });
 

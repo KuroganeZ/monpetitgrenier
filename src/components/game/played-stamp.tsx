@@ -56,7 +56,7 @@ export function PlayedStamp({ gameId, gameName, totalPlayed }: { gameId: string;
     toast.custom(
       () => (
         <div className="flex w-[min(22rem,calc(100vw-2rem))] items-center gap-3 rounded-2xl bg-ink py-2 pr-4 pl-2 text-ink-foreground shadow-lg">
-          <Mascot mood="cool" size={52} />
+          <Mascot state="reussir" size={64} plate animate />
           <p className="text-sm leading-snug">
             <strong className="text-mustard-300">{gameName}</strong>
             <br />

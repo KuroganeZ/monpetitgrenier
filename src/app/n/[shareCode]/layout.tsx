@@ -24,7 +24,7 @@ export default async function GuestLayout({ children, params }: Props) {
       <header>
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 pt-3 pb-1">
           <span className="inline-flex items-center gap-2 font-heading text-xl leading-none font-extrabold tracking-wide text-primary [font-stretch:62.5%]">
-            <Mascot mood="joie" size={34} className="-my-2" />
+            <Mascot state="accueillir" size={34} className="-my-2" />
             Mon Petit Grenier
           </span>
           {participant ? (

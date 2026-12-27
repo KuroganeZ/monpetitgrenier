@@ -7,6 +7,8 @@ import { fold, searchGuide } from "@/lib/rules-guide/search";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
 import { ficheRequirement, NO_CONTEXT, type GuideContext } from "@/lib/rules-guide/context";
 import { cn } from "@/lib/utils";
+import { Mascot } from "@/components/shared/mascot";
+import { mascotForRuleProof } from "@/lib/mascot";
 import { GuideText } from "./guide-content";
 import { OffContextPill } from "./guide-off-context";
 import { ficheHref, lexiconAnchor, searchHref, type GuideLinks } from "./guide-links";
@@ -45,8 +47,13 @@ export function GuideSearchResults({
     <section aria-labelledby="h-resultats" data-has-answer={evidence || leading?.passages ? "" : undefined} className="flex min-w-0 flex-col gap-3">
       {evidence && (
         <aside className="min-w-0 space-y-3 rounded-lg border border-border border-l-4 border-l-primary bg-card p-4 text-foreground" aria-label="Réponse courte">
-          <p className="text-xs font-semibold tracking-wide text-primary uppercase">Réponse du guide</p>
-          <h2 className="font-heading text-xl font-bold">Perchoir au Donjon ?</h2>
+          <div className="flex items-center gap-3">
+            <Mascot state={mascotForRuleProof("established")} size={64} plate />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold tracking-wide text-primary uppercase">Réponse du guide</p>
+              <h2 className="font-heading text-xl font-bold">Perchoir au Donjon ?</h2>
+            </div>
+          </div>
           <p><strong>Non, tant que le jeton du Donjon est là.</strong> Construire un perchoir, c’est le placer. Seule la Marquise peut y placer des pièces. On peut en revanche s’y déplacer.</p>
           <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
             <BookOpen className="size-3.5 shrink-0" aria-hidden />Loi de Root · 3 août 2023
@@ -59,10 +66,15 @@ export function GuideSearchResults({
       )}
       {!evidence && leading?.passages && (
         <aside className="min-w-0 space-y-3 rounded-lg border border-border border-l-4 border-l-primary bg-card p-4 text-foreground" aria-label="Passages du guide">
-          {leading.confident && (
-            <span className="text-xs font-semibold tracking-wide text-primary uppercase">{scope || (hasCondition ? "Règle et condition" : "Règle du guide")}</span>
-          )}
-          <h2 className="font-heading text-xl font-bold">{leading.confident ? leading.entry.title : "À vérifier dans le guide"}</h2>
+          <div className="flex items-center gap-3">
+            <Mascot state={mascotForRuleProof(leading.confident ? "established" : "insufficient")} size={64} plate />
+            <div className="min-w-0">
+              {leading.confident && (
+                <span className="text-xs font-semibold tracking-wide text-primary uppercase">{scope || (hasCondition ? "Règle et condition" : "Règle du guide")}</span>
+              )}
+              <h2 className="font-heading text-xl font-bold">{leading.confident ? leading.entry.title : "À vérifier dans le guide"}</h2>
+            </div>
+          </div>
           {!leading.confident && (
             <>
               <p>Les passages trouvés ne suffisent pas pour trancher.</p>

@@ -78,7 +78,12 @@ for (const width of [320, 390, 1440, 2048]) test("Root · de la première décis
     await expect(search).toBeFocused();
     await search.press("Enter");
     await expect(guest.getByText(/Non, tant que/)).toBeVisible();
-    await expect(guest.getByRole("complementary", { name: "Réponse courte" })).toContainText("p. 4, 5");
+    const shortAnswer = guest.getByRole("complementary", { name: "Réponse courte" });
+    await expect(shortAnswer).toContainText("p. 4, 5");
+    const explained = shortAnswer.locator('img[data-mascot-state="expliquer"]');
+    await expect(explained).toHaveAttribute("src", "/mascotte/club57/expliquer.webp");
+    await expect(explained).toHaveAttribute("alt", "");
+    expect(await explained.evaluate(el => el.getBoundingClientRect().width)).toBe(64);
     console.log("Recherche automatisée (ms)", Date.now() - start);
     await capture("reponse");
     await guest.getByRole("link", { name: "§ 6.2.2" }).click();
@@ -132,6 +137,7 @@ for (const width of [320, 390, 1440, 2048]) test("Root · de la première décis
     await guest.getByRole("searchbox").fill("Puis-je garder plus de cinq cartes en main ?");
     await guest.getByRole("searchbox").press("Enter");
     await expect(guest.getByText("Les passages trouvés ne suffisent pas pour trancher.")).toBeVisible();
+    await expect(guest.getByRole("complementary", { name: "Passages du guide" }).locator('img[data-mascot-state="verifier"]')).toHaveAttribute("src", "/mascotte/club57/verifier.webp");
     await guest.getByRole("searchbox").fill("gagnier partie");
     await guest.getByRole("searchbox").press("Enter");
     await expect(guest.getByRole("complementary", { name: "Passages du guide" })).toContainText("30 points");

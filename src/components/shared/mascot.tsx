@@ -1,74 +1,46 @@
-// Griotte, la mascotte, dans l'une de ses humeurs (cf. lib/mascot.ts).
-//
-// Une image fixe, à fond transparent. Son trait est noir : sur le bleu
-// nuit du thème sombre, ses accessoires dessinés au trait (« zzz », point
-// d'interrogation, traits de vitesse) se perdraient. `plate` la pose sur
-// une pastille de papier, claire dans les deux thèmes — à utiliser quand
-// elle est seule sur le fond de la page. Dans une carte ou une bulle de
-// papier, elle n'en a pas besoin.
-//
-// Server Component : une image, aucun JavaScript.
-
+// Griotte Club 57 : une image décorative, l'information reste dans le texte.
+// Pas de cycle au toucher ni d'animation permanente. Les transitions,
+// facultatives, ne jouent qu'à l'apparition ou au changement de sprite.
 import Image from "next/image";
-import { mascotAlt, mascotImage, type MascotMood } from "@/lib/mascot";
+import { mascotPresentation, type MascotState } from "@/lib/mascot";
 import { cn } from "@/lib/utils";
 
 type Props = {
-  mood: MascotMood;
-  /** Taille en pixels. 96 par défaut. */
+  state: MascotState;
+  /** Taille totale en pixels ; un visage seul en dessous de 64 px. */
   size?: number;
-  /** Posée sur une pastille de papier (lisible aussi en thème sombre). */
+  /** Pastille claire aussi en thème clair, utile sur les surfaces colorées. */
   plate?: boolean;
-  /**
-   * Décorative par défaut : le texte à côté dit déjà ce qui se passe.
-   * Passe `false` quand elle porte seule l'information.
-   */
   decorative?: boolean;
   className?: string;
-  /** Classes de l'image seule (une animation, quand elle est sur pastille). */
-  imageClassName?: string;
+  /** Une seule brève animation au changement d'état (pas de boucle). */
+  animate?: boolean;
 };
 
-export function Mascot({
-  mood,
-  size = 96,
-  plate = false,
-  decorative = true,
-  className,
-  imageClassName,
-}: Props) {
-  const image = (
+export function Mascot({ state, size = 96, plate = false, decorative = true, className, animate = false }: Props) {
+  const { sprite, src, alt } = mascotPresentation(state, size);
+  return (
     <Image
-      src={mascotImage(mood)}
+      key={sprite}
+      src={src}
       width={size}
       height={size}
-      // 320 px et une vingtaine de Ko : l'optimiseur n'a rien à gagner.
       unoptimized
-      // Grande, elle est en tête d'écran (accueil d'un chapitre, fête de
-      // fin) et souvent le plus gros élément affiché : on la charge tout
-      // de suite plutôt qu'à l'approche (avertissement LCP de Next).
       loading={size >= 120 ? "eager" : undefined}
-      alt={decorative ? "" : mascotAlt(mood)}
+      alt={decorative ? "" : alt}
       aria-hidden={decorative ? true : undefined}
       draggable={false}
+      data-mascot-state={state}
+      data-mascot-sprite={sprite}
       className={cn(
-        "shrink-0 select-none [-webkit-touch-callout:none]",
-        !plate && className,
-        imageClassName,
+        // Une pastille en fond, pas une découpe circulaire : les chaussures,
+        // le livre et les étoiles dépassent parfois du disque.
+        "griotte-sprite shrink-0 select-none object-contain [-webkit-touch-callout:none] dark:[--griotte-plate:#f4ead6] dark:p-[3px]",
+        plate && "[--griotte-plate:#fff7e2] p-[3px]",
+        animate && sprite !== "icone" && (state === "reussir" ? "griotte-celebrate" : "griotte-transition"),
+        className,
       )}
       style={{ width: size, height: size }}
     />
-  );
-  if (!plate) return image;
-  return (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full border border-paper-edge bg-paper shadow-[0_3px_0_var(--paper-shadow)]",
-        className,
-      )}
-      style={{ width: size * 1.3, height: size * 1.3 }}
-    >
-      {image}
-    </span>
   );
 }

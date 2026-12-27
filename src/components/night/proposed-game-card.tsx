@@ -169,7 +169,7 @@ export function ProposedGameCard({
         toast.custom(
           () => (
             <div className="flex w-[min(22rem,calc(100vw-2rem))] items-center gap-3 rounded-2xl bg-sapin-700 py-2 pr-4 pl-2 text-white shadow-lg">
-              <Mascot mood="joie" size={44} />
+              <Mascot state="accueillir" size={44} />
               <p className="text-sm leading-snug">
                 <strong>C&apos;est noté !</strong> Ton vote pour {game.name}{" "}
                 compte.

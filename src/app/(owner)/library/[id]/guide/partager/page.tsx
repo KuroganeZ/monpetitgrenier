@@ -216,7 +216,7 @@ export default async function GuestGuideSharePage({ params, searchParams }: Prop
       {back}
 
       <header className="flex items-start gap-3">
-        <Mascot mood="reflexion" size={64} imageClassName="[@media(max-height:30rem)]:!size-10" />
+        <Mascot state="verifier" size={64} />
         <div className="min-w-0 space-y-1">
           <h1 className="text-xl font-semibold tracking-tight">Lien invité — {game.name}</h1>
           <p className="text-sm text-muted-foreground">

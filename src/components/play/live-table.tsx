@@ -63,7 +63,7 @@ export function LiveTable({
       {/* Réserve stable : un changement de meneur ne déplace pas les
           boutons au moment où les joueurs double-tapent sur les points. */}
       <div aria-live="polite" className="flex min-h-9 min-w-0 items-center gap-2 text-sm text-muted-foreground">
-        {cheerName ? <><Mascot mood="surprise" size={32} /><span title={`${cheerName} passe en tête !`} className="min-w-0 truncate font-semibold text-foreground">{cheerName} passe en tête&nbsp;!</span></>
+        {cheerName ? <><Mascot state="reussir" size={32} /><span title={`${cheerName} passe en tête !`} className="min-w-0 truncate font-semibold text-foreground">{cheerName} passe en tête&nbsp;!</span></>
           : <p className="min-w-0 truncate">Touchez un score pour le saisir directement.</p>}
       </div>
 

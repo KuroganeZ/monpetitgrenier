@@ -406,7 +406,7 @@ export function OwnerNightGames({
         {choiceError ? <p role="alert" className="text-sm text-destructive">{choiceError}</p> : null}
         {canChoose && nightGames.length > 0 ? <p className="text-sm text-muted-foreground">Le jeu retenu apparaît dans l’invitation ; les votes restent ouverts.</p> : null}
         {nightGames.length === 0 ? (
-          <EmptyState icon={Gamepad2} mascot="reflexion" title="Aucun jeu proposé"
+          <EmptyState icon={Gamepad2} mascot="verifier" title="Aucun jeu proposé"
             description="Propose des jeux depuis ta ludothèque pour que les invités puissent voter." />
         ) : (
           <>

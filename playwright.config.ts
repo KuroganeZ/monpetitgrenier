@@ -94,6 +94,14 @@ export default defineConfig({
       // Vide exprès : les E2E ne doivent jamais appeler BoardGameGeek, même
       // si un token traîne dans le .env local.
       BGG_TOKEN: "",
+      // Le scénario Griotte intercepte le flux côté navigateur ; jamais de
+      // vraie requête payante, même si l'interception échoue par accident.
+      ...(process.env.MPG_GRIOTTE_BOT_RECIPE === "1" ? {
+        GEMINI_API_KEY: "e2e-not-real",
+        GEMINI_API_URL: "http://127.0.0.1:9",
+        RULES_BOT_TEXT_URL: "",
+        RULES_BOT_TEXT_KEY: "",
+      } : {}),
     },
   },
 });

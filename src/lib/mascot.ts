@@ -6,10 +6,9 @@
 // accueille, range, et connaît les règles. C'est aussi le visage du bot de
 // règles.
 //
-// Ses humeurs sont des images fixes (public/mascotte/<humeur>.webp, 320 px,
-// fond transparent), découpées d'une planche fournie pour le projet. Une
-// humeur par situation : on ne la change pas au hasard, pour qu'elle
-// veuille toujours dire la même chose.
+// Les 19 humeurs historiques (public/mascotte/<humeur>.webp) restent
+// disponibles en réserve. Les usages courants passent par les six états
+// Club 57 et l'icône compacte définis plus bas.
 
 /** Son prénom, à un seul endroit : l'écran et les consignes du bot le lisent ici. */
 export const MASCOT_NAME = "Griotte";
@@ -50,11 +49,37 @@ export function mascotAlt(mood: MascotMood): string {
 }
 
 /**
- * L'humeur de Griotte à côté d'une réponse du bot de règles :
- *   - elle réfléchit quand la réponse sort du livret (« Hors du livret : »,
- *     cf. les consignes du bot) : ce n'est pas une règle officielle ;
- *   - sinon elle montre du doigt : c'est dans le livret, page à l'appui.
+ * Club 57 : une mascotte, six gestes fonctionnels.
+ * Les illustrations historiques restent en réserve ; aucune ne constitue
+ * un indice de fiabilité d'une règle.
  */
-export function botAnswerMood(answer: string): MascotMood {
-  return /hors du (livret|guide)/i.test(answer) ? "reflexion" : "cool";
+export const MASCOT_STATES = {
+  accueillir: "salue chaleureusement",
+  chercher: "cherche à la loupe",
+  expliquer: "présente un livret de règles",
+  verifier: "réfléchit en souriant, la main au menton",
+  reussir: "célèbre une réussite",
+  rassurer: "sourit et tend une main",
+} as const;
+
+export type MascotState = keyof typeof MASCOT_STATES;
+export type MascotSprite = MascotState | "icone";
+
+/** Au format compact, seule la tête reste lisible ; l'état est dit en texte. */
+export function mascotPresentation(state: MascotState, size: number) {
+  const sprite: MascotSprite = size < 64 ? "icone" : state;
+  return {
+    sprite,
+    src: `/mascotte/club57/${sprite}.webp`,
+    alt: sprite === "icone" ? MASCOT_NAME : `${MASCOT_NAME} ${MASCOT_STATES[state]}`,
+  };
+}
+
+/**
+ * Seule une preuve structurée, déjà fournie par le moteur, permet
+ * d'afficher l'état Expliquer. Le texte libre du bot (même s'il contient
+ * une citation) ne constitue pas un signal de confiance.
+ */
+export function mascotForRuleProof(proof: "established" | "insufficient" | "unverified"): MascotState {
+  return proof === "established" ? "expliquer" : "verifier";
 }

@@ -36,7 +36,7 @@ export default function MorePage() {
           <h1 className="font-serif text-4xl">Menu</h1>
           <p>Amis, partage et compte.</p>
         </div>
-        <Mascot mood="joie" size={76} />
+        <Mascot state="accueillir" size={76} />
       </header>
       <div className="grid items-start gap-5 md:grid-cols-2 xl:grid-cols-3">
         {GROUPS.map(group => (

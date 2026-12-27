@@ -118,9 +118,7 @@ export function RecommendationReveal({
           <p className="font-heading text-sm font-extrabold tracking-wide text-mustard-200 uppercase">
             {current === "drum" ? "Roulement de tambour…" : "Le jeu de la soirée"}
           </p>
-          <span className={cn("inline-flex", current === "drum" && "mpg-drum")}>
-            <Mascot mood="surprise" size={84} plate />
-          </span>
+          <Mascot state={current === "drum" ? "chercher" : "accueillir"} size={84} plate animate />
           <Button
             type="button"
             onClick={reveal}

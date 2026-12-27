@@ -2,7 +2,10 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  botAnswerMood,
+  MASCOT_STATES,
+  mascotPresentation,
+  mascotForRuleProof,
+  type MascotState,
   MASCOT_MOODS,
   MASCOT_NAME,
   mascotAlt,
@@ -23,14 +26,23 @@ describe("mascotte", () => {
   });
 });
 
-describe("botAnswerMood", () => {
-  it("réfléchit quand la réponse sort du livret", () => {
-    expect(botAnswerMood("Hors du livret : en général, on rejoue le tour.")).toBe("reflexion");
-    expect(botAnswerMood("C'est écrit.\n\nhors du livret : usage courant.")).toBe("reflexion");
-    expect(botAnswerMood("Hors du guide : en général, on rejoue le tour.")).toBe("reflexion");
+describe("Griotte Club 57", () => {
+  it("affiche une tête compacte et un geste distinct à 64 px ou plus", () => {
+    for (const state of Object.keys(MASCOT_STATES) as MascotState[]) {
+      for (const size of [22, 32, 34, 44]) {
+        expect(mascotPresentation(state, size)).toMatchObject({ sprite: "icone", alt: MASCOT_NAME });
+      }
+      const full = mascotPresentation(state, 64);
+      expect(full.sprite).toBe(state);
+      expect(full.alt).toBe(`${MASCOT_NAME} ${MASCOT_STATES[state]}`);
+      expect(existsSync(join(process.cwd(), "public", full.src))).toBe(true);
+    }
+    expect(existsSync(join(process.cwd(), "public", mascotPresentation("accueillir", 32).src))).toBe(true);
   });
 
-  it("montre du doigt quand c'est dans le livret", () => {
-    expect(botAnswerMood("On pioche 2 cartes (livret, p. 12).")).toBe("cool");
+  it("ne confond pas texte de réponse et preuve structurée", () => {
+    expect(mascotForRuleProof("established")).toBe("expliquer");
+    expect(mascotForRuleProof("insufficient")).toBe("verifier");
+    expect(mascotForRuleProof("unverified")).toBe("verifier");
   });
 });

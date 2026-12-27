@@ -20,6 +20,6 @@ export function GuideQuickAccess({ guide, base, inPlay = false, botHref }: { gui
     <nav aria-label="Accès rapides du guide" className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-2">
       {access.map(({label, href, icon: Icon}) => <Link key={label} href={href} className="flex min-h-11 min-w-0 items-center gap-2 rounded-md px-2 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"><Icon className="size-4 shrink-0 text-primary" aria-hidden /><span className="min-w-0 flex-1 wrap-anywhere">{label}</span><ChevronRight className="size-3 shrink-0 text-muted-foreground" aria-hidden /></Link>)}
     </nav>
-    {botHref ? <Link href={botHref} className="mt-1 flex min-h-11 items-center gap-2 rounded-md border-t py-2 text-sm font-semibold text-primary hover:underline"><Mascot mood="reflexion" size={32} />Demander à Griotte</Link> : null}
+    {botHref ? <Link href={botHref} className="mt-1 flex min-h-11 items-center gap-2 rounded-md border-t py-2 text-sm font-semibold text-primary hover:underline"><Mascot state="verifier" size={32} />Demander à Griotte</Link> : null}
   </section>;
 }

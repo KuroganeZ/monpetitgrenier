@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { GameSessionTime } from "@/components/game/game-session-time";
+import styles from "./game-detail.module.css";
 import { bggGameUrl } from "@/lib/bgg-url";
 import {
   formatBestPlayers,
@@ -102,7 +103,7 @@ function BggRow({ game }: { game: FactsGame }) {
 
 export function GamePreparationFacts({ game }: { game: FactsGame }) {
   return (
-    <div className="grid min-w-0 gap-3 xl:grid-cols-2 xl:items-center">
+    <div className={styles.preparationGrid}>
       <dl className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2">
         <TimingRows game={game} />
       </dl>

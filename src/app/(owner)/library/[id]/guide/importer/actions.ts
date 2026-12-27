@@ -10,7 +10,7 @@ import { auth } from "@/auth";
 import { logger } from "@/lib/logger";
 import { rulesGuideImportSchema } from "@/lib/validation/rules-guide";
 import { formatGuideIssues } from "@/lib/rules-guide/import-errors";
-import { deleteRulesGuide, saveRulesGuide } from "@/server/rules-guide";
+import { deleteRulesGuide, saveRulesGuide, RulesGuideLearningConflict } from "@/server/rules-guide";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -39,7 +39,7 @@ export async function importRulesGuideAction(
     return { ok: true };
   } catch (err) {
     logger.error("importRulesGuideAction", { err });
-    return { ok: false, error: "Enregistrement impossible. Réessaie." };
+    return { ok: false, error: err instanceof RulesGuideLearningConflict ? err.message : "Enregistrement impossible. Réessaie." };
   }
 }
 

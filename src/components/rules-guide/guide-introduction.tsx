@@ -73,25 +73,25 @@ export function GuideIntroductionCard({ jeu, links, guided = false }: { jeu: Gui
 
   if (isRoot(jeu) && intro?.exemple.fiche === "marquise-construire" && !guided) {
     return (
-      <section className="forest-opening" aria-labelledby="intro-titre">
-        <div className="forest-story">
+      <section className="grid min-w-0 gap-4 rounded-lg border bg-card p-4" aria-labelledby="intro-titre">
+        <div className="min-w-0 space-y-2">
           <div className="flex items-center gap-2 text-sm font-bold"><Trees aria-hidden />{jeu.nom} · But du jeu</div>
-          <h2 id="intro-titre">{intro.titre}</h2>
+          <h2 id="intro-titre" className="font-heading text-2xl font-extrabold">{intro.titre}</h2>
           <p><GuideText text={intro.objectif} links={links} /></p>
           <p><GuideText text={intro.principe} links={links} /></p>
           <Link className="inline-flex min-h-11 items-center text-sm underline" href={ficheHref(links, intro.fiche)}>Règle complète</Link>
         </div>
-        <div className="forest-example">
+        <div className="min-w-0 space-y-3 rounded-lg border bg-ground p-3">
           <h3 className="font-heading text-lg font-bold">{intro.exemple.titre}</h3>
-          <details><summary className="cursor-pointer py-2 text-sm underline">Comment utiliser le bois ?</summary><GuideText text={intro.exemple.texte} links={links} /></details>
-          <ol>{intro.exemple.etapes?.map((step, i) => {
+          <details><summary className="min-h-11 cursor-pointer py-2 text-sm underline">Comment utiliser le bois ?</summary><GuideText text={intro.exemple.texte} links={links} /></details>
+          <ol className="space-y-2">{intro.exemple.etapes?.map((step, i) => {
             const Icon = [Logs, House, Trophy][i];
-            return <li key={i}>{Icon && <Icon aria-hidden />}<GuideText text={step} links={links} /></li>;
+            return <li key={i} className="flex items-start gap-2 rounded-md bg-card p-2 text-sm">{Icon && <Icon className="size-5 shrink-0 text-primary" aria-hidden />}<GuideText text={step} links={links} /></li>;
           })}</ol>
           <Decision intro={intro} links={links} selected={progress.answer} onSelect={answer => write(key, { ...progress, answer })} />
           <div className="flex flex-wrap justify-between gap-x-3">
             <RuleLink links={links} id={intro.exemple.fiche} />
-            <Link href={learnHref} className="inline-flex min-h-11 items-center text-sm font-semibold underline">Apprendre avec Griotte</Link>
+            <Link href={learnHref} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline"><Mascot mood="joie" size={32} />Apprendre avec Griotte</Link>
           </div>
         </div>
       </section>

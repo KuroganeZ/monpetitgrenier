@@ -196,7 +196,7 @@ export function GameDetailView({
         ) : null}
         {notice}
 
-        <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,36%)_minmax(0,1fr)] lg:gap-5">
+        <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,min(36%,27rem))_minmax(0,1fr)] lg:gap-5">
           <GameDetailHero
             game={game}
             totalPlayed={playStats.totalPlayed}
@@ -207,41 +207,45 @@ export function GameDetailView({
 
           {/* Le ticket précède les actions de gestion dans le DOM : à table,
               sur un petit écran ou au clavier, le guide reste prioritaire. */}
-          <div className="flex min-w-0 flex-col gap-3 lg:gap-4">
-            <section data-detail-preparation aria-labelledby="detail-preparation-title" className={cn(styles.themedFacts, "min-w-0 rounded-xl border bg-secondary p-3 sm:p-4 lg:p-5")}>
+          <div className={cn(styles.detailRight, "flex min-w-0 flex-col gap-3 lg:gap-4")}>
+            <section data-detail-preparation aria-labelledby="detail-preparation-title" className={cn(styles.themedFacts, styles.ticket, "min-w-0 rounded-xl border bg-secondary p-3 sm:p-4 lg:p-5")}>
               <div className="mb-3 flex items-center justify-between gap-2 border-b border-dashed border-border pb-2.5">
                 <h2 id="detail-preparation-title" className={styles.ticketTitle}>Préparer la partie</h2>
                 <Mascot mood="loupe" size={38} plate />
               </div>
 
-              {guideCard ? guideCard : (
-                <div className="space-y-2.5">
-                  <p className="text-sm text-muted-foreground">
-                    {readyToPlay?.videoUrl ? "Vidéo de règles disponible." : rulesBadge ? "Livret de règles disponible." : "Pas encore de guide, de livret ou de vidéo pour ce jeu."}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {readyToPlay?.videoUrl ? (
-                      <a href={readyToPlay.videoUrl} target="_blank" rel="noreferrer" className={cn(buttonVariants(), "min-h-11 flex-1 whitespace-normal")}>
-                        <Play aria-hidden /> Voir la vidéo
-                      </a>
-                    ) : null}
-                    <Link
-                      href={href("regles") + "#contenu-fiche"}
-                      className={cn(buttonVariants({ variant: readyToPlay?.videoUrl ? "outline" : "default" }), "min-h-11 flex-1 whitespace-normal text-center")}
-                    >
-                      <BookOpen aria-hidden />
-                      {rulesBadge ? "Préparer la partie" : "Ajouter les règles"}
-                    </Link>
-                  </div>
-                </div>
-              )}
+              <div className={styles.ticketBody}>
+                <div className="min-w-0">
+                  {guideCard ? guideCard : (
+                    <div className="space-y-2.5">
+                      <p className="text-sm text-muted-foreground">
+                        {readyToPlay?.videoUrl ? "Vidéo de règles disponible." : rulesBadge ? "Livret de règles disponible." : "Pas encore de guide, de livret ou de vidéo pour ce jeu."}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {readyToPlay?.videoUrl ? (
+                          <a href={readyToPlay.videoUrl} target="_blank" rel="noreferrer" className={cn(buttonVariants(), "min-h-11 flex-1 whitespace-normal")}>
+                            <Play aria-hidden /> Voir la vidéo
+                          </a>
+                        ) : null}
+                        <Link
+                          href={href("regles") + "#contenu-fiche"}
+                          className={cn(buttonVariants({ variant: readyToPlay?.videoUrl ? "outline" : "default" }), "min-h-11 flex-1 whitespace-normal text-center")}
+                        >
+                          <BookOpen aria-hidden />
+                          {rulesBadge ? "Préparer la partie" : "Ajouter les règles"}
+                        </Link>
+                      </div>
+                    </div>
+                  )}
 
-              <div className="mt-3 rounded-lg border bg-card p-3">
-                <GamePreparationFacts game={game} />
+                </div>
+                <div className={cn(styles.ticketFacts, "min-w-0 rounded-lg border bg-card p-3")} data-detail-timings>
+                  <GamePreparationFacts game={game} />
+                </div>
               </div>
             </section>
 
-            <section aria-label="Ma collection" className="grid min-w-0 gap-2.5 sm:grid-cols-2 lg:gap-3">
+            <section aria-label="Ma collection" className={cn(styles.management, "grid min-w-0 gap-2.5 sm:grid-cols-2 lg:gap-3")}>
               {focusControl && (
                 <div data-detail-selection className="min-w-0 self-start sm:col-start-2 sm:row-start-1 [&_[data-focus-trigger]]:w-full">
                   {focusControl}
@@ -253,6 +257,7 @@ export function GameDetailView({
               </div>
               <Link
                 href={`/parties/nouvelle?jeu=${game.id}`}
+                data-detail-record
                 className={cn(buttonVariants({ variant: "outline" }), "h-auto min-h-11 w-full min-w-0 justify-center whitespace-normal text-center sm:col-span-2")}
               >
                 <Dices aria-hidden />

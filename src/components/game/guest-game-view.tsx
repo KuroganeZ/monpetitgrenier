@@ -131,6 +131,7 @@ export function GuestGameView({
         <GameStatsBand game={game} showStorage={false} />
         <RulesGuideCard
           base={guideBase}
+          learningHref={guideBase && guide?.apprentissageV1 ? `${guideBase}/decouvrir` : undefined}
           summary={guide ? { fiches: guide.fiches.length, draft: guide.statut !== "valide", partial: incompleteCoverage(guide).length > 0 } : null}
           partySetup={guide ? hasContextFilters(guide) : false}
           setupHref={guideBase && setupFiche ? `${guideBase}/fiche/${setupFiche.id}` : null}

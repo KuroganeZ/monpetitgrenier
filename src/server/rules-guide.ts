@@ -7,8 +7,10 @@
 
 import "server-only";
 import type { Prisma } from "@prisma/client";
+import { isDeepStrictEqual } from "node:util";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
+import type { GuideLearning } from "@/lib/validation/guide-learning";
 import {
   rulesGuideSchema,
   type GuideStatut,
@@ -86,14 +88,36 @@ export async function getRulesGuideForLibraryShare(
   return stored ? { ...stored, gameName: row.game.name } : null;
 }
 
-/** Crée ou remplace entièrement le guide d'un jeu. Contenu déjà validé. */
+/** Messages métier transmissibles à l'import UI et MCP, sans exposer
+ * d'erreurs internes de DB. */
+export class RulesGuideLearningConflict extends Error {}
+export const normalizedGuideIdentity = (value: string) => value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^\p{Letter}\p{Number}]/gu, "");
+
+/** Réimporte le guide canonique sans modifier le supplément privé.
+ * L'attachement / remplacement est réservé au CLI à manifeste vérifié.
+ * Une édition incompatible nécessite un détachement explicitement confirmé. */
 export async function saveRulesGuide(gameId: string, guide: RulesGuide, client: Prisma.TransactionClient = db): Promise<void> {
-  const content = guide as unknown as Prisma.InputJsonValue;
-  await client.rulesGuide.upsert({
-    where: { gameId },
-    create: { gameId, content },
-    update: { content },
-  });
+  const prior = await client.rulesGuide.findUnique({ where: { gameId }, select: { content: true, updatedAt: true } });
+  const raw = prior?.content;
+  const hasPack = raw !== null && typeof raw === "object" && !Array.isArray(raw) && Object.hasOwn(raw, "apprentissageV1");
+  const existing = hasPack && prior ? parseStoredGuide(gameId, prior)?.guide : null;
+  if (hasPack && !existing?.apprentissageV1) throw new RulesGuideLearningConflict("Parcours privé existant illisible. Vérifier la sauvegarde avant de réimporter.");
+  if (guide.apprentissageV1 && (!existing?.apprentissageV1 || !isDeepStrictEqual(guide.apprentissageV1, existing.apprentissageV1))) {
+    throw new RulesGuideLearningConflict("Le parcours pédagogique privé ne peut être importé ou modifié que par le CLI avec manifeste vérifié.");
+  }
+  if (existing?.apprentissageV1 &&
+      (normalizedGuideIdentity(guide.jeu.nom) !== normalizedGuideIdentity(existing.jeu.nom) ||
+       normalizedGuideIdentity(guide.jeu.editionConnue ?? "") !== normalizedGuideIdentity(existing.jeu.editionConnue ?? ""))) {
+    throw new RulesGuideLearningConflict("Jeu ou édition différent du parcours installé. Détacher explicitement le parcours privé avant cette réimportation.");
+  }
+  const content = (existing?.apprentissageV1 ? { ...guide, apprentissageV1: existing.apprentissageV1 } : guide) as unknown as Prisma.InputJsonValue;
+  if (prior) {
+    // Révision vérifiée : un import CLI concurrent ne doit jamais être écrasé.
+    const updated = await client.rulesGuide.updateMany({ where: { gameId, updatedAt: prior.updatedAt }, data: { content } });
+    if (updated.count !== 1) throw new RulesGuideLearningConflict("Le guide a changé pendant l'enregistrement. Relire le guide et réessayer.");
+  } else {
+    await client.rulesGuide.create({ data: { gameId, content } });
+  }
 }
 
 /**
@@ -108,6 +132,34 @@ export async function setRulesGuideStatut(
   if (!stored) return false;
   await saveRulesGuide(gameId, { ...stored.guide, statut });
   return true;
+}
+
+/** Attache uniquement le supplément pédagogique, sans réécrire les
+ * fiches ni perdre les champs libres du vrai guide. Conflit = aucun changement. */
+export async function attachGuideLearning(gameId: string, expected: Date, pack: GuideLearning): Promise<void> {
+  const row = await db.rulesGuide.findUnique({ where: { gameId }, select: { content: true, updatedAt: true } });
+  if (!row || row.updatedAt.getTime() !== expected.getTime() || !row.content || typeof row.content !== "object" || Array.isArray(row.content))
+    throw new Error("Le guide a changé pendant l'import.");
+  const content = { ...row.content, apprentissageV1: pack };
+  rulesGuideSchema.parse(content);
+  const updated = await db.rulesGuide.updateMany({
+    where: { gameId, updatedAt: expected },
+    data: { content: content as Prisma.InputJsonValue },
+  });
+  if (updated.count !== 1) throw new Error("Le guide a changé pendant l'import.");
+}
+
+/** Détachement explicite par le CLI, sans suppression de fichier ni réécriture
+ * des autres champs. Un appel concurrent est refusé. */
+export async function detachGuideLearning(gameId: string, expected: Date): Promise<void> {
+  const row = await db.rulesGuide.findUnique({ where: { gameId }, select: { content: true, updatedAt: true } });
+  if (!row || row.updatedAt.getTime() !== expected.getTime() || !row.content || typeof row.content !== "object" || Array.isArray(row.content) || !Object.hasOwn(row.content, "apprentissageV1"))
+    throw new Error("Le guide ou le parcours a changé pendant le détachement.");
+  const content = { ...row.content };
+  delete content.apprentissageV1;
+  rulesGuideSchema.parse(content);
+  const updated = await db.rulesGuide.updateMany({ where: { gameId, updatedAt: expected }, data: { content: content as Prisma.InputJsonValue } });
+  if (updated.count !== 1) throw new Error("Le guide a changé pendant le détachement.");
 }
 
 export async function deleteRulesGuide(gameId: string): Promise<void> {

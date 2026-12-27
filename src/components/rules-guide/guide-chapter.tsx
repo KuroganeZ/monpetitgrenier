@@ -966,7 +966,7 @@ export type KnownRules = {
   toggle: () => Promise<{ ok: true; known: boolean } | { ok: false; error: string }>;
 };
 
-function KnownRulesButton({ knownRules }: { knownRules: KnownRules }) {
+export function KnownRulesButton({ knownRules }: { knownRules: KnownRules }) {
   const [known, setKnown] = useState(knownRules.known);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);

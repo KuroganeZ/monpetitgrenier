@@ -33,6 +33,7 @@
 // déjà en base n'est jamais masqué pour ça.
 
 import { z } from "zod";
+import { guideLearningSchema } from "./guide-learning";
 import {
   GUIDE_GROUPS,
   INLINE_LINK_RE,
@@ -483,6 +484,9 @@ const guideShapeSchema = z
       )
       .default([]),
     premierePartie: premierePartieSchema.optional(),
+    // Supplément pédagogique indépendant et optionnel, sans changement
+    // de version du guide, de ses fiches ni de ses références existantes.
+    apprentissageV1: guideLearningSchema.optional(),
   })
   .loose();
 

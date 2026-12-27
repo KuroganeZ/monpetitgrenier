@@ -32,6 +32,7 @@ import { GuideIntroductionCard } from "./guide-introduction";
 import { GuideChapter } from "./guide-chapter";
 import { learningPath } from "@/lib/rules-guide/path";
 import { GuidePlay } from "./guide-play";
+import { GuideQuickAccess } from "./guide-quick-access";
 import { GuideFicheView } from "./guide-fiche";
 import { GuideLexicon, GuideSearchResults, GuideSources } from "./guide-pages";
 import { ficheHref, lexiconAnchor, cheminKey, makeGuideLinks, type FicheTab } from "./guide-links";
@@ -190,7 +191,6 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
   let section: GuideSection = "accueil";
   let content: React.ReactNode;
   const guided = view.kind === "home" && view.guided && !view.query && !!guide.jeu.introduction;
-  const introFirst = isRoot(guide.jeu) && view.kind === "home" && !view.query && !guided;
   const contextBar = filterable ? (
     <GuideContextBar
       base={frame.base}
@@ -198,7 +198,6 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
       initial={context}
       neverSet={neverSet}
       askSetup={view.kind === "home" && view.regler}
-      iconOnly={isRoot(guide.jeu) && view.kind === "fiche"}
       compact={links.returnOrigin === "partie" || view.kind === "fiche"}
       partyHint={frame.partyHint ?? null}
       liveGameId={frame.liveGameId}
@@ -207,13 +206,20 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
   switch (view.kind) {
     case "home":
       content = view.query ? (
-        <GuideSearchResults guide={guide} links={links} query={view.query} context={context} botHref={frame.botHref} />
+        <div className="flex min-w-0 flex-col gap-4">
+          <GuideSearchResults guide={guide} links={links} query={view.query} context={context} botHref={frame.botHref} />
+          <GuideQuickAccess guide={guide} base={links.base} botHref={frame.botHref} />
+        </div>
+      ) : guided ? (
+        <GuideIntroductionCard jeu={guide.jeu} links={{ ...links, returnOrigin: "griotte" }} guided />
       ) : (
-        <>
-          <GuideIntroductionCard jeu={guide.jeu} links={{ ...links, returnOrigin: guided ? "griotte" : "intro" }} guided={guided} />
-          {introFirst ? contextBar : null}
-          {guided ? null : <GuideHome guide={guide} links={links} context={context} />}
-        </>
+        <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-4 lg:col-start-2 lg:row-start-1">
+            <GuideIntroductionCard jeu={guide.jeu} links={{ ...links, returnOrigin: "intro" }} />
+            <GuideHome guide={guide} links={links} context={context} />
+          </div>
+          <aside className="order-first lg:col-start-1 lg:row-start-1"><GuideQuickAccess guide={guide} base={links.base} botHref={frame.botHref} /></aside>
+        </div>
       );
       break;
     case "fiche": {
@@ -221,17 +227,21 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
       if (!fiche) notFound();
       section = "fiche";
       content = (
+        <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+          <div className="min-w-0 lg:col-start-2 lg:row-start-1">
         <GuideFicheView
           guide={guide}
           fiche={fiche}
           links={links}
-          tools={isRoot(guide.jeu) ? { contextBar, shortcuts, name: frame.gameName } : undefined}
           inParcours={view.parcours}
           tab={view.tab}
           searchQuery={view.searchQuery}
           hasBottomNav={frame.hasBottomNav ?? false}
           context={context}
         />
+          </div>
+          <aside className="min-w-0 lg:col-start-1 lg:row-start-1"><GuideQuickAccess guide={guide} base={links.base} botHref={frame.botHref} inPlay={false} /></aside>
+        </div>
       );
       break;
     }
@@ -241,7 +251,7 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
       break;
     case "decouvrir":
       section = "decouvrir";
-      content = <GuideLearn guide={guide} links={links} gameName={frame.gameName} />;
+      content = <GuideLearn guide={guide} links={links} gameName={frame.gameName} initialContext={context} knownRules={frame.knownRules ?? null} />;
       break;
     case "theme": {
       if (!guide.categories.some((c) => c.id === view.catId)) notFound();
@@ -291,14 +301,14 @@ export async function GuideRoute({ frame, view }: { frame: GuideFrame; view: Gui
       section={section}
       guided={guided}
       inPlay={links.returnOrigin === "partie"}
-      query={view.kind === "home" ? view.query : ""}
+      query={view.kind === "home" ? view.query : view.kind === "fiche" || view.kind === "lexique" ? view.searchQuery : ""}
       offlineNote={frame.keepOffline ? <GuideOfflineNote /> : null}
       offlineStatus={
         frame.keepOffline ? (
           <GuideOffline base={frame.base} urls={guideOfflinePages(frame.base, guide)} />
         ) : null
       }
-      contextBar={introFirst ? null : contextBar}
+      contextBar={view.kind === "decouvrir" && guide.apprentissageV1 ? null : contextBar}
     >
       {content}
     </GuideShell>

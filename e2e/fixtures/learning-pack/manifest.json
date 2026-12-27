@@ -1,0 +1,27 @@
+{
+  "pack": "apprentissageV1",
+  "version": "v1-test",
+  "jeu": "Jeu d'essai v2",
+  "edition": "Édition fictive pour les tests",
+  "perimetre": "Configuration fictive",
+  "limites": "Uniquement recette automatisée",
+  "jsonSha256": "5e996883f1c1075f5a8a8fc489cedc1a9a392deb6dc10e4993f5808a80ca70e9",
+  "assets": [
+    {
+      "assetId": "port",
+      "file": "assets/port.webp",
+      "sha256": "d8eedad2f1f6770fd25f3ddfec59849f2d180a5b637ef8fa16d1cf5fa8875784",
+      "bytes": 136,
+      "largeur": 300,
+      "hauteur": 160
+    },
+    {
+      "assetId": "navire",
+      "file": "assets/navire.webp",
+      "sha256": "6ea15aac0d09caf642e28fe274ce7acae2710856bc8210fe7bf26e25bcec76ed",
+      "bytes": 216,
+      "largeur": 100,
+      "hauteur": 80
+    }
+  ]
+}

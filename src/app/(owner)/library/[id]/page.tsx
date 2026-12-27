@@ -239,6 +239,7 @@ export default async function LibraryGameDetailPage({
           rulesGuide ? (
             <RulesGuideCard
               base={`/library/${id}/guide`}
+              learningHref={rulesGuide.guide.apprentissageV1 ? `/library/${id}/guide/decouvrir` : undefined}
               summary={{
                 fiches: rulesGuide.guide.fiches.length,
                 draft: rulesGuide.guide.statut !== "valide",

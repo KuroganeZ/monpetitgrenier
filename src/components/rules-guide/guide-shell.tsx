@@ -8,7 +8,6 @@
 
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, CheckCircle2 } from "lucide-react";
-import { isRoot } from "@/lib/rules-guide/root";
 import "./forest.css";
 import { GuideLookup } from "./guide-lookup";
 import type { Shortcut } from "@/lib/rules-guide/lookup";
@@ -16,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
 import { incompleteCoverage } from "@/lib/validation/rules-guide-values";
-import { ActivePill } from "@/components/motion/active-pill";
 
 export type GuideSection =
   | "accueil"
@@ -86,127 +84,51 @@ export function GuideShell({
   const draft = guide.statut !== "valide";
   // Sur une fiche, le titre de la fiche est le h1 de la page.
   const Title = section === "fiche" ? "p" : "h1";
-  // Un en-tête compact sur les pages de lecture. La recherche reste
-  // disponible au même endroit dans toutes les sections du guide.
-  const forest = isRoot(guide.jeu);
-  const reading = forest && section === "fiche";
-  const quick = section === "accueil" || section === "fiche" || section === "partie" || guided || inPlay;
-
+  const activeSection = inPlay ? "partie" : guided ? "decouvrir" : section === "fiche" ? "accueil" : section;
+  // Les vues à colonnes B exploitent la largeur utile du shell propriétaire.
+  // La recherche active et les écrans de lecture conservent une mesure plus courte.
+  const wide = section === "fiche" || (!query && !guided && (section === "accueil" || section === "partie" || section === "decouvrir"));
   return (
-    <div data-forest={forest ? section : undefined} data-query={forest && query ? "" : undefined} className="flex min-w-0 flex-col gap-3 py-3 lg:gap-4 lg:py-5">
-      {reading ? null : quick ? (
-        <nav aria-label="Sections du guide" className="flex min-w-0 items-center gap-2">
-          <Link href={backHref} aria-label={backLabel} className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <ArrowLeft className="size-5" aria-hidden />
-          </Link>
-          <div className="min-w-0 flex-1">
-            <Title className="truncate font-heading text-xl font-extrabold">{gameName}</Title>
-            {inPlay && section !== "fiche" && (draft || incomplete.length > 0) ? (
-              <Link href={`${base}/sources`} className="block w-fit text-xs leading-tight text-muted-foreground underline-offset-2 hover:underline">{draft ? "Brouillon" : "Partiel"}</Link>
-            ) : null}
+    <div data-guide-shell={section} className={cn("mx-auto flex w-full min-w-0 flex-col gap-3 py-3 lg:gap-4 lg:py-5", wide ? "max-w-7xl" : "max-w-5xl")}>
+      <header className="flex min-w-0 items-start gap-2">
+        <Link href={backHref} aria-label={backLabel} className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border bg-card text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+          <ArrowLeft className="size-5" aria-hidden />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Guide des règles</p>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+            <Title className="min-w-0 font-heading text-2xl font-extrabold leading-tight wrap-anywhere md:text-3xl">{gameName}</Title>
+            {draft || incomplete.length > 0 ? <Link href={`${base}/sources`} className="inline-flex min-h-11 items-center gap-1 text-xs font-medium text-muted-foreground underline-offset-2 hover:underline">{draft ? "Brouillon" : "Guide validé"}{incomplete.length > 0 ? " · Couverture partielle" : ""}</Link> : null}
           </div>
-          <Link href={`${base}#consulter`} className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-1.5 text-sm font-medium hover:bg-muted">Sommaire</Link>
-          <Link href={`${base}/partie`} data-pin-target="" aria-current={section === "partie" ? "page" : inPlay ? "location" : undefined} className={cn("inline-flex min-h-11 shrink-0 items-center rounded-lg px-1.5 text-sm font-medium hover:bg-muted", inPlay && !forest && "bg-mustard-100 text-mustard-900 dark:bg-mustard-900/40 dark:text-mustard-100")}>En partie</Link>
-        </nav>
-      ) : (
-      <>
-      <div className="flex items-center justify-between gap-3">
-        <Link
-          href={backHref}
-          className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" aria-hidden />
-          {backLabel}
-        </Link>
-        {manageHref || guestShareHref ? (
-          <span className="flex flex-wrap justify-end gap-x-4">
-            {guestShareHref ? (
-              <Link
-                href={guestShareHref}
-                className="text-sm text-muted-foreground underline-offset-2 transition hover:text-foreground hover:underline"
-              >
-                Lien invité
-              </Link>
-            ) : null}
-            {manageHref ? (
-              <Link
-                href={manageHref}
-                className="text-sm text-muted-foreground underline-offset-2 transition hover:text-foreground hover:underline"
-              >
-                Remplacer le guide
-              </Link>
-            ) : null}
-          </span>
-        ) : null}
-      </div>
-
-        <header className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <Title className="min-w-0 font-heading text-lg font-semibold break-words tracking-tight">{gameName}</Title>
-          <p className="text-xs text-muted-foreground">Guide des règles</p>
-          {draft || incomplete.length > 0 ? (
-            <Link href={`${base}/sources`} className="text-xs font-medium text-mustard-800 underline-offset-2 hover:underline dark:text-mustard-300">
-              {draft ? "Brouillon" : ""}{draft && incomplete.length > 0 ? " · " : ""}{incomplete.length > 0 ? "Couverture partielle" : ""}
-            </Link>
-          ) : null}
-        </header>
-      </>
-      )}
-
-      {isRoot(guide.jeu) && section === "partie" && (
-        <h2 className="text-xl">Un doute à table ?</h2>
-      )}
-      {!reading && <GuideLookup notebook={forest} key={query} base={base} items={shortcuts} query={query} inPlay={inPlay} />}
-      {!quick ? <nav aria-label="Sections du guide" className="flex flex-wrap gap-1">
-        {nav.map((item) => {
-          const active = item.key === section;
-          return (
-            <Link
-              key={item.key}
-              href={`${base}${item.path}`}
-              data-pin-target={item.key === "partie" ? "" : undefined}
-              aria-current={active ? (item.key === section ? "page" : "location") : undefined}
-              className={cn(
-                "relative isolate inline-flex min-h-11 items-center rounded-lg px-2.5 text-sm font-medium transition-colors sm:px-3",
-                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                active
-                  ? "text-mustard-900 dark:text-mustard-100"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
-              )}
-            >
-              {/* Le fond de la section active glisse d'une section à l'autre. */}
-              {active ? (
-                <ActivePill id="guide-nav" className="bg-mustard-100 dark:bg-mustard-900/40" />
-              ) : null}
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav> : null}
-
-      {!guided && !reading ? contextBar : null}
-
-      {quick && !inPlay && section !== "fiche" && (draft || incomplete.length > 0) ? (
-        <Link href={`${base}/sources`} className="w-fit text-xs font-medium text-muted-foreground underline-offset-2 hover:underline">
-          {draft ? "Guide en brouillon" : "Guide validé"}{incomplete.length > 0 ? " · Couverture partielle" : ""}
-        </Link>
-      ) : null}
-
+          <p className="mt-0.5 text-xs text-muted-foreground wrap-anywhere">{[guide.jeu.editionConnue, guide.version ? `v${guide.version}` : null].filter(Boolean).join(" · ") || "Édition non précisée"}</p>
+        </div>
+      </header>
+      <GuideLookup key={query} base={base} items={shortcuts} query={query} inPlay={inPlay} />
+      <nav aria-label="Sections du guide" className="grid min-w-0 grid-cols-3 gap-1">
+        {nav.filter(item => item.key === "accueil" || item.key === "partie" || item.key === "decouvrir").map(item => (
+          <Link key={item.key} href={`${base}${item.path}`} aria-current={activeSection === item.key ? "page" : undefined}
+            className={cn("inline-flex min-h-11 min-w-0 items-center justify-center rounded-lg border px-1 text-center text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring sm:px-4", activeSection === item.key ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:bg-muted hover:text-foreground")}>
+            {item.label}
+          </Link>
+        ))}
+      </nav>
+      {section === "partie" && !query ? <h2 className="font-heading text-xl font-bold">Un doute à table ?</h2> : null}
+      {!guided ? contextBar : null}
       {offlineNote}
 
       {children}
       <footer className="flex flex-col gap-2">
 
-      {quick ? (
         <nav aria-label="Autres sections du guide" className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
-          {nav.filter((item) => item.key !== "accueil" && item.key !== "partie").map((item) => <Link key={item.key} href={`${base}${item.path}`} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">{item.label}</Link>)}
+          {nav.filter((item) => item.key === "lexique" || item.key === "demarrer").map((item) => <Link key={item.key} href={`${base}${item.path}`} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">{item.label}</Link>)}
+          <Link href={`${base}#consulter`} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">Sommaire</Link>
           {guestShareHref ? <Link href={guestShareHref} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">Lien invité</Link> : null}
           {manageHref ? <Link href={manageHref} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">Remplacer le guide</Link> : null}
         </nav>
-      ) : null}
 
       <Link
         href={`${base}/sources`}
-        className="w-fit text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline guest-touch:inline-flex guest-touch:min-h-11 guest-touch:items-center"
+        className="inline-flex min-h-11 w-fit items-center text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
       >
         Sources, périmètre et points à vérifier
       </Link>

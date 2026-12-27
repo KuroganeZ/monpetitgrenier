@@ -2,7 +2,7 @@
 // lexique, sources (avec points à vérifier et couverture).
 
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { BookOpen, ChevronRight } from "lucide-react";
 import { fold, searchGuide } from "@/lib/rules-guide/search";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
 import { ficheRequirement, NO_CONTEXT, type GuideContext } from "@/lib/rules-guide/context";
@@ -11,6 +11,7 @@ import { GuideText } from "./guide-content";
 import { OffContextPill } from "./guide-off-context";
 import { ficheHref, lexiconAnchor, searchHref, type GuideLinks } from "./guide-links";
 import { OriginPill } from "./guide-origin";
+import { GuideSourceNote } from "./guide-source-note";
 
 export function GuideSearchResults({
   guide,
@@ -41,28 +42,32 @@ export function GuideSearchResults({
   };
 
   return (
-    <section aria-labelledby="h-resultats" data-has-answer={evidence || leading?.passages ? "" : undefined} className="flex flex-col gap-3">
+    <section aria-labelledby="h-resultats" data-has-answer={evidence || leading?.passages ? "" : undefined} className="flex min-w-0 flex-col gap-3">
       {evidence && (
-        <aside className="forest-answer" aria-label="Réponse courte">
-          <h2>Perchoir au Donjon ?</h2>
+        <aside className="min-w-0 space-y-3 rounded-lg border border-border border-l-4 border-l-primary bg-card p-4 text-foreground" aria-label="Réponse courte">
+          <p className="text-xs font-semibold tracking-wide text-primary uppercase">Réponse du guide</p>
+          <h2 className="font-heading text-xl font-bold">Perchoir au Donjon ?</h2>
           <p><strong>Non, tant que le jeton du Donjon est là.</strong> Construire un perchoir, c’est le placer. Seule la Marquise peut y placer des pièces. On peut en revanche s’y déplacer.</p>
-          <div className="flex flex-wrap items-center gap-x-3 text-sm">
-            Loi de Root · 3 août 2023
-            {evidence.map(p => <Link key={p.id} prefetch={false} href={ficheHref(links, p.id, { detail: true, searchQuery: query })} className="inline-flex min-h-11 min-w-11 items-center justify-center font-bold underline">§ {p.article}</Link>)}
+          <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+            <BookOpen className="size-3.5 shrink-0" aria-hidden />Loi de Root · 3 août 2023
+            {evidence.map(p => {
+              const ref = fichesById.get(p.id)?.refs.find(r => r.section === p.section);
+              return <span key={p.id} className="inline-flex flex-wrap items-center gap-1"><Link prefetch={false} href={ficheHref(links, p.id, { detail: true, searchQuery: query })} className="inline-flex min-h-11 min-w-11 items-center justify-center font-semibold text-primary underline">§ {p.article}</Link>{ref?.pages?.length ? `p. ${ref.pages.join(", ")}` : null}</span>;
+            })}
           </div>
         </aside>
       )}
       {!evidence && leading?.passages && (
-        <aside className="forest-answer" aria-label="Passages du guide">
+        <aside className="min-w-0 space-y-3 rounded-lg border border-border border-l-4 border-l-primary bg-card p-4 text-foreground" aria-label="Passages du guide">
           {leading.confident && (
-            <span className="folio-label">{scope || (hasCondition ? "Règle et condition" : "Règle du guide")}</span>
+            <span className="text-xs font-semibold tracking-wide text-primary uppercase">{scope || (hasCondition ? "Règle et condition" : "Règle du guide")}</span>
           )}
-          <h2>{leading.confident ? leading.entry.title : "À vérifier dans le guide"}</h2>
+          <h2 className="font-heading text-xl font-bold">{leading.confident ? leading.entry.title : "À vérifier dans le guide"}</h2>
           {!leading.confident && (
             <>
               <p>Les passages trouvés ne suffisent pas pour trancher.</p>
               {scope && <p className="text-sm">Ce passage s’applique à « {scope} ». Il ne suffit pas à établir une règle générale.</p>}
-              <h3>{leading.entry.title}</h3>
+              <h3 className="font-semibold">{leading.entry.title}</h3>
             </>
           )}
           {leading.passages.map((passage, i, passages) => {
@@ -73,17 +78,21 @@ export function GuideSearchResults({
                 {passage.condition && <strong className="block text-sm">Point de vigilance</strong>}
                 <p>{passage.text.replace(/ Dans ce cas, résolvez dans l.ordre :$/, "")}</p>
                 {!sameReference && (
-                  <Link prefetch={false} className="inline-flex min-h-11 items-center text-sm underline"
-                    href={ficheHref(links, passage.id, { detail: passage.detail, searchQuery: query })}>
-                    {passage.article ? "Loi de Root · 3 août 2023 · § " + passage.article : passage.source || "Voir la fiche sans référence précise"}
-                  </Link>
+                  <div className="mt-1 flex flex-col gap-1">
+                    <GuideSourceNote guide={guide} refs={fichesById.get(passage.id)?.refs ?? passage.references ?? []} base={links.base} article={passage.article} />
+                    {passage.source && !passage.references?.length ? <span className="text-xs text-muted-foreground">{passage.source}</span> : null}
+                    <Link prefetch={false} className="inline-flex min-h-11 w-fit items-center text-sm font-semibold text-primary underline"
+                      href={ficheHref(links, passage.id, { detail: passage.detail, searchQuery: query })}>
+                      Voir la fiche {passage.source ? "et sa référence" : "correspondante"}<ChevronRight className="size-4" aria-hidden />
+                    </Link>
+                  </div>
                 )}
               </div>
             );
           })}
         </aside>
       )}
-      {!evidence && !leading?.passages && !leading?.confident && query.includes("?") && (
+      {!evidence && !leading?.passages && !leading?.confident && (
         <p>Le guide ne permet pas de trancher cette question avec certitude.</p>
       )}
       <h2 id="h-resultats" className="font-heading text-xl font-semibold">
@@ -140,6 +149,9 @@ export function GuideSearchResults({
                       </span>
                     ) : null}
                   </span>
+                  {entry.kind === "fiche" && (fichesById.get(entry.id)?.refs.length ?? 0) > 0 ? (
+                    <span className="flex items-start gap-1 text-xs text-muted-foreground"><BookOpen className="mt-0.5 size-3.5 shrink-0" aria-hidden /><span className="min-w-0 wrap-anywhere">{fichesById.get(entry.id)?.refs.map(ref => [guide.sources.find(s => s.id === ref.doc)?.label ?? guide.sources.find(s => s.id === ref.doc)?.titre ?? ref.doc, ref.section, ref.pages?.length ? `p. ${ref.pages.join(", ")}` : null].filter(Boolean).join(" · ")).join(" ; ")}</span></span>
+                  ) : entry.kind === "lexique" && guide.lexique[Number(entry.id)]?.ref ? <span className="text-xs text-muted-foreground">{guide.lexique[Number(entry.id)]?.ref}</span> : null}
                   <span className={cn("text-sm", off !== null ? "text-foreground" : "text-muted-foreground")}>
                     {!evidence && !(entry === leading?.entry && leading.passages) && snippet.map((part, i) =>
                       part.hit ? (
@@ -157,6 +169,7 @@ export function GuideSearchResults({
           })}
         </ul>
       )}
+      <p className="text-xs leading-relaxed text-muted-foreground">Cette recherche porte sur les fiches du guide et la partie réglée. Elle ne remplace pas le livret complet.</p>
     </section>
   );
 }

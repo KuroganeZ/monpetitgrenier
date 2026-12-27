@@ -167,6 +167,7 @@ test.describe("largeur de bureau et points de rupture", () => {
       }
       const grid = page.locator(".library-grid").first();
       const trackWidths = await grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").map(parseFloat));
+      console.log(`Catalogue ${width}px rail : ${trackWidths.length} pistes ${trackWidths.join(", ")} px ; catalogue ${catalogueRect!.width}px / panneau ${shelfRect!.width}px`);
       expect(trackWidths.length).toBeGreaterThanOrEqual(width <= 390 ? 2 : width === 768 ? 3 : width === 1280 ? 3 : width === 1440 ? 4 : 5);
       // Ni boîtes miniatures, ni boîtes étirées pour combler la grille en
       // desktop. Les mêmes critères s'appliquent avec ou sans le rail.
@@ -181,6 +182,7 @@ test.describe("largeur de bureau et points de rupture", () => {
         await expect(page.locator(".mpg-owner")).toHaveAttribute("data-desktop-nav", "top");
         await expect.poll(() => grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBeGreaterThanOrEqual(trackWidths.length + 1);
         const topWidths = await grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").map(parseFloat));
+        console.log(`Catalogue ${width}px haut : ${topWidths.length} pistes ${topWidths.join(", ")} px ; catalogue ${(await catalogue.boundingBox())!.width}px / panneau ${(await shelf.boundingBox())!.width}px`);
         expect(Math.min(...topWidths)).toBeGreaterThanOrEqual(163);
         expect(Math.max(...topWidths)).toBeLessThanOrEqual(230);
         await page.screenshot({ path: testInfo.outputPath("focus-layout-1440-top.png"), animations: "disabled" });
@@ -197,10 +199,15 @@ test.describe("largeur de bureau et points de rupture", () => {
         await expect(popup).toBeHidden();
       }
     }
-    // Les autres routes ne s'élargissent pas avec la ludothèque.
+    // La fiche jeu a sa propre largeur de bureau validée (100rem à
+    // 1920 px), distincte de celle du catalogue. Les autres routes
+    // gardent le plafond historique à 80rem.
+    await page.setViewportSize({ width: 2048, height: 671 });
     await page.goto(`/library/${games[0].id}`);
     const detail = await page.locator("#contenu").boundingBox();
-    expect(detail!.width).toBeLessThanOrEqual(1280);
+    expect(detail!.width).toBe(1600);
+    await page.goto("/history");
+    expect((await page.locator("#contenu").boundingBox())!.width).toBeLessThanOrEqual(1280);
   } finally {
     await db.game.deleteMany({ where: { id: { in: games.map(g => g.id) } } });
     await db.$disconnect();

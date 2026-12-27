@@ -132,24 +132,43 @@ test("guide v2 : vue d'ensemble, blocs, spoiler, contexte, épingles, comparer, 
   await page.getByRole("button", { name: "Effacer les réglages de ma partie" }).click();
   await expect(page.getByText("Ne s'applique pas à 2 joueurs")).toHaveCount(0);
 
-  // ── Mes fiches de table ──
-  await page.getByRole("button", { name: /Épingler/ }).click();
-  await expect(page.getByRole("button", { name: /Épinglée/ })).toBeVisible();
+  // Anciennes épingles conservées en stockage, plus aucune commande UI.
+  const pinsKey = `mpg-guide-epingles:${base}`;
+  await page.evaluate(key => localStorage.setItem(key, JSON.stringify(["amarrer"])), pinsKey);
+  await expect(page.getByRole("button", { name: /Épingler|Épinglée/ })).toHaveCount(0);
   await page.goto(`${base}/partie`);
-  const pins = page.getByRole("region", { name: "Mes fiches de table" });
-  await expect(pins.getByRole("link", { name: "Amarrer un navire" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Mes fiches de table" })).toHaveCount(0);
+  const access = page.getByRole("region", { name: "Accès rapides", exact: true });
+  await expect(access.getByRole("link", { name: "Mon tour" })).toBeVisible();
   await page.reload();
-  await expect(pins.getByRole("link", { name: "Amarrer un navire" })).toBeVisible();
-  await pins.getByRole("link", { name: "Amarrer un navire" }).click();
-  await expect(page).toHaveURL(/depuis=partie/);
-  await page.getByRole("link", { name: "Retour en partie" }).click();
-  await expect(page).toHaveURL(`${base}/partie`);
+  expect(await page.evaluate(key => localStorage.getItem(key), pinsKey)).toBe(JSON.stringify(["amarrer"]));
   await expect(page.getByRole("heading", { name: "Mon tour" })).toBeVisible();
   await page.getByRole("searchbox", { name: "Rechercher dans le guide" }).fill("Amarrer");
   await page.getByRole("button", { name: "Chercher" }).click();
   await expect(page).toHaveURL((url) => url.searchParams.get("q") === "Amarrer" && url.searchParams.get("depuis") === "partie");
   await page.getByRole("link", { name: /Amarrer un navire/ }).first().click();
   await expect(page).toHaveURL(/depuis=partie/);
+  // Lecture alignée à la grille du guide, même en provenance d'une recherche.
+  for (const [width, height] of [[320, 671], [2048, 1035]]) {
+    await page.setViewportSize({ width, height });
+    const article = page.getByRole("article");
+    const rail = page.getByRole("region", { name: "Accès rapides", exact: true });
+    const shell = page.locator("[data-guide-shell=fiche]");
+    const ab = await article.boundingBox(), rb = await rail.boundingBox(), sb = await shell.boundingBox();
+    expect(ab && rb && sb).toBeTruthy();
+    expect(ab!.width).toBeLessThanOrEqual(832);
+    if (width > 1000) {
+      expect(rb!.x).toBeCloseTo(sb!.x, 0);
+      expect(ab!.x).toBeGreaterThanOrEqual(rb!.x + rb!.width);
+      expect(ab!.y).toBeCloseTo(rb!.y, 0);
+    } else {
+      expect(ab!.x).toBeCloseTo(sb!.x, 0);
+      expect(rb!.y).toBeGreaterThanOrEqual(ab!.y + ab!.height);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({path: `test-results/fiche-regle-${width}.png`, animations: "disabled"});
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("link", { name: "Retour aux résultats" }).click();
   await expect(page).toHaveURL((url) => url.searchParams.get("q") === "Amarrer" && url.searchParams.get("depuis") === "partie");
 

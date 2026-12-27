@@ -53,7 +53,10 @@ export function OwnerShell({ brand, children }: { brand: ReactNode; children: Re
       </header>
 
       <div className={cn("mx-auto max-w-[144rem] md:px-4 lg:px-8",
-        rail && "lg:grid lg:w-full lg:flex-1 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-6 lg:pl-0 xl:grid-cols-[14rem_minmax(0,1fr)]")}>
+        rail && "lg:grid lg:w-full lg:flex-1 lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-6 lg:pl-0 xl:grid-cols-[14rem_minmax(0,1fr)]",
+        // Sans rail, les marges du catalogue laissent au bureau une piste
+        // de plus sans réduire la taille minimale des boîtes.
+        !rail && collection && "lg:px-6")}>
         <aside className={cn("hidden min-w-0 border-b md:block md:py-2",
           rail && "lg:self-stretch lg:border-b-0 lg:border-r lg:border-border lg:bg-card lg:py-0")} data-owner-rail={rail ? "true" : undefined}>
           <div className={cn(rail && "lg:sticky lg:top-0 lg:max-h-dvh lg:overflow-y-auto lg:px-3 lg:py-5")}>

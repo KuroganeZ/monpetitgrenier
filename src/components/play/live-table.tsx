@@ -1,29 +1,15 @@
-// La table de jeu d'une partie en cours : une carte par joueur, posée
-// comme un jeton sur la table.
-//
-// - Le total en gros chiffres, lisible du bout de la table. Le toucher
-//   permet de le taper directement (fin de manche comptée sur papier, erreur
-//   à corriger) : l'écart s'inscrit au journal comme un coup ordinaire.
-// - La couronne du meneur glisse d'une carte à l'autre quand la tête
-//   change, et Griotte l'annonce. Égalité : pas de couronne, personne ne
-//   mène seul.
-// - Le joueur dont c'est le tour est cerclé : on voit de loin qui joue.
-//
-// Pas de tri : la carte de quelqu'un ne doit pas bouger sous son doigt
-// quand un autre marque des points.
-
+// Les scores restent dans l'ordre des joueurs : rang et tour sont deux
+// états distincts et les commandes ne changent jamais de place.
 "use client";
 
 import { useEffect, useState } from "react";
-import { AnimatePresence, useReducedMotion } from "motion/react";
-import * as m from "motion/react-m";
 import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Mascot } from "@/components/shared/mascot";
 import { PlayerAvatar } from "@/components/player/player-avatar";
-import { INSTANT, PILL_SPRING, POP_SPRING } from "@/components/motion/springs";
 import { cn } from "@/lib/utils";
+import styles from "./score-layout.module.css";
 
 export type TableLine = { key: string; name: string; score: number };
 
@@ -53,7 +39,6 @@ export function LiveTable({
   /** Un total tapé à la main. */
   onSet: (key: string, value: number) => void;
 }) {
-  const reduce = useReducedMotion();
   const [editing, setEditing] = useState<string | null>(null);
 
   // Griotte annonce un changement de tête — pas le premier meneur venu au
@@ -75,137 +60,105 @@ export function LiveTable({
 
   return (
     <div className="flex flex-col gap-3">
-      <div aria-live="polite" className="empty:hidden">
-        <AnimatePresence>
-          {cheerName ? (
-            <m.p
-              key={cheer}
-              initial={reduce ? false : { opacity: 1, y: -4, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={reduce ? { opacity: 0, transition: INSTANT } : { opacity: 0, y: -4 }}
-              transition={reduce ? INSTANT : POP_SPRING}
-              className="flex items-center gap-2 rounded-2xl border border-paper-edge bg-paper px-3 py-1.5 font-heading font-bold text-paper-foreground shadow-paper"
-            >
-              <Mascot mood="surprise" size={36} />
-              {cheerName} passe en tête&nbsp;!
-            </m.p>
-          ) : null}
-        </AnimatePresence>
+      {/* Réserve stable : un changement de meneur ne déplace pas les
+          boutons au moment où les joueurs double-tapent sur les points. */}
+      <div aria-live="polite" className="flex min-h-9 min-w-0 items-center gap-2 text-sm text-muted-foreground">
+        {cheerName ? <><Mascot mood="surprise" size={32} /><span title={`${cheerName} passe en tête !`} className="min-w-0 truncate font-semibold text-foreground">{cheerName} passe en tête&nbsp;!</span></>
+          : <p className="min-w-0 truncate">Touchez un score pour le saisir directement.</p>}
       </div>
 
-      <div className={cn("grid gap-3", lines.length >= 3 && "grid-cols-2")}>
-        {lines.map((line) => {
+      <div className={cn(styles.ledger, "divide-y rounded-xl border bg-card")} aria-label="Scores de la table">
+        {lines.filter(line => line.name.trim()).map((line) => {
           const rank = rankByKey.get(line.key);
           const isLeader = leader === line.key;
           const isTurn = turnKey === line.key;
-          const name = line.name || "?";
+          const name = line.name.trim();
           return (
             <div
               key={line.key}
+              data-score-player={line.key}
+              data-current-turn={isTurn || undefined}
+              data-leader={isLeader || undefined}
               className={cn(
-                "relative flex flex-col gap-2 rounded-2xl border-2 bg-card p-3 shadow-paper transition-colors",
-                isLeader ? "border-mustard-400 bg-mustard-50 dark:bg-mustard-300/10" : "border-transparent",
-                isTurn && "ring-4 ring-ink/80 ring-offset-2 ring-offset-background dark:ring-mustard-300/80",
+                styles.liveRow,
+                "relative px-3 py-3 first:rounded-t-xl last:rounded-b-xl",
+                isTurn && "bg-success/10 shadow-[inset_4px_0_var(--teal)]",
               )}
             >
-              {isLeader ? (
-                // Une seule couronne pour toute la table : layoutId la fait
-                // glisser jusqu'au nouveau meneur.
-                <m.span
-                  layoutId={reduce ? undefined : "live-crown"}
-                  transition={reduce ? INSTANT : PILL_SPRING}
-                  className="absolute -top-3 right-3"
-                  role="img"
-                  aria-label="En tête"
-                >
-                  <svg aria-hidden viewBox="0 0 44 34" className="h-6 w-8">
-                    <path
-                      d="M3 30L6 8l10 10 6-15 6 15 10-10 3 22z"
-                      fill="var(--color-mustard-300)"
-                      stroke="#2a211b"
-                      strokeWidth="2.5"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </m.span>
-              ) : null}
-
               <div className="flex min-w-0 items-center gap-2">
-                <PlayerAvatar name={name} size={lines.length >= 3 ? 36 : 44} />
+                {showRank && rank != null ? (
+                  <span className="w-5 shrink-0 text-center text-sm font-bold tabular-nums text-muted-foreground" aria-label={`Rang de ${name} : ${rank}`}>{rank}</span>
+                ) : null}
+                <PlayerAvatar name={name} size={36} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{line.name}</p>
-                  {showRank && rank ? (
-                    <p className="text-xs text-muted-foreground">
-                      {rank}
-                      <sup>{rank === 1 ? "er" : "e"}</sup>
-                      {isTurn ? " · à son tour" : null}
-                    </p>
-                  ) : isTurn ? (
-                    <p className="text-xs text-muted-foreground">à son tour</p>
-                  ) : null}
+                  <p className="font-semibold break-words">{name}</p>
+                  <div className="flex min-h-4 flex-wrap gap-x-2 gap-y-1 text-xs">
+                    {isTurn ? <span className="font-semibold text-success">À son tour</span> : null}
+                    {isLeader ? <span className="font-semibold text-muted-foreground">En tête</span> : null}
+                  </div>
                 </div>
               </div>
 
-              {editing === line.key ? (
-                <form
-                  className="flex gap-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const raw = new FormData(e.currentTarget).get("total");
-                    const value = Number(String(raw).replace(",", ".").trim());
-                    if (String(raw).trim() !== "" && Number.isFinite(value)) onSet(line.key, Math.round(value));
-                    setEditing(null);
-                  }}
-                >
-                  <Input
-                    name="total"
-                    autoFocus
-                    inputMode="numeric"
-                    enterKeyHint="done"
-                    defaultValue={line.score}
-                    aria-label={`Total de ${name}`}
-                    onBlur={(e) => e.currentTarget.form?.requestSubmit()}
-                    className="h-12 min-w-0 flex-1 text-center text-2xl font-semibold tabular-nums"
-                  />
-                </form>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setEditing(line.key)}
-                  aria-label={`Taper le total de ${name} (${line.score})`}
-                  className="rounded-xl py-1 text-center transition hover:bg-muted/60"
-                >
-                  {/* key = le score : chaque changement rejoue « bump », un
-                      petit toc qui confirme de loin que le point est compté. */}
-                  <span key={line.score} className="inline-block animate-bump font-heading text-5xl leading-none font-black tabular-nums [font-stretch:75%]">
-                    {line.score}
-                  </span>
-                </button>
-              )}
-
-              {showButtons ? (
-                <div className="flex items-center gap-2">
+              <div className={cn(styles.liveControls, "flex min-w-0 items-center gap-2")}>
+                {showButtons ? (
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => onBump(line.key, -step)}
                     aria-label={`Retirer ${step} à ${line.name}`}
-                    className="h-12 min-w-0 flex-1 px-1"
+                    className="h-12 min-w-11 shrink-0 gap-1 px-2"
                   >
                     <Minus />
                     {step}
                   </Button>
+                ) : null}
+                {editing === line.key ? (
+                  <form
+                    className="min-w-0 flex-1"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const raw = new FormData(e.currentTarget).get("total");
+                      const value = Number(String(raw).replace(",", ".").trim());
+                      if (String(raw).trim() !== "" && Number.isFinite(value)) onSet(line.key, Math.round(value));
+                      setEditing(null);
+                    }}
+                  >
+                    <Input
+                      name="total"
+                      autoFocus
+                      inputMode="numeric"
+                      enterKeyHint="done"
+                      defaultValue={line.score}
+                      aria-label={`Total de ${name}`}
+                      onBlur={(e) => e.currentTarget.form?.requestSubmit()}
+                      className="h-12 min-w-0 text-center text-xl font-bold tabular-nums"
+                    />
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setEditing(line.key)}
+                    aria-label={`Taper le total de ${name} (${line.score})`}
+                    className="flex min-h-12 min-w-0 flex-1 items-center justify-center rounded-lg border border-field bg-card px-1 text-center transition-colors hover:bg-muted/60"
+                  >
+                    <span key={line.score} className="inline-block max-w-full animate-bump font-heading text-[clamp(1rem,4vw,1.5rem)] leading-tight font-black break-all tabular-nums">
+                      {line.score}
+                    </span>
+                  </button>
+                )}
+                {showButtons ? (
                   <Button
                     type="button"
+                    variant="outline"
                     onClick={() => onBump(line.key, step)}
                     aria-label={`Ajouter ${step} à ${line.name}`}
-                    className="h-12 min-w-0 flex-1 px-1"
+                    className="h-12 min-w-11 shrink-0 gap-1 px-2"
                   >
                     <Plus />
                     {step}
                   </Button>
-                </div>
-              ) : null}
+                ) : null}
+              </div>
             </div>
           );
         })}

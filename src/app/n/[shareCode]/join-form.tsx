@@ -83,20 +83,20 @@ export function JoinForm({
   }
 
   return (
-    <div className="flex min-h-[calc(100dvh-8rem)] items-center justify-center">
+    <div className="flex min-w-0 items-start justify-center">
       {/* Un billet d'invitation, comme celui de la prochaine soirée sur
           l'accueil de l'organisateur : la première chose que voit un
           invité doit dire « tu es attendu », pas « remplis ce champ ». */}
-      <Card className="animate-fade-up w-full max-w-md gap-0 overflow-hidden rounded-3xl border py-0 shadow-lg">
-        <CardHeader className="gap-2 bg-[#302b44] px-6 py-6 text-[#fff7e6]">
-          <p className="text-xs font-bold text-[#ffcd83] uppercase tracking-[0.18em]">
+      <Card className="w-full max-w-2xl min-w-0 gap-0 overflow-hidden rounded-xl border bg-card py-0">
+        <CardHeader className="gap-2 border-b px-4 py-5 sm:px-6">
+          <p className="text-xs font-bold text-primary uppercase tracking-wider">
             {hostName} t&apos;invite
           </p>
-          <CardTitle className="font-serif text-3xl font-bold leading-tight [overflow-wrap:anywhere]">
+          <CardTitle className="font-heading text-3xl font-bold leading-tight [overflow-wrap:anywhere]">
             {/* Le titre de la page : c'est la soirée qu'on rejoint. */}
             <h1>{nightTitle}</h1>
           </CardTitle>
-          <CardDescription className="space-y-1 text-sm text-[#f6e8d4]">
+          <CardDescription className="space-y-1 text-sm text-muted-foreground">
             <span className="flex items-center gap-2">
               <Calendar className="size-3.5 shrink-0" />
               <span>{nightDateLabel}</span>
@@ -110,7 +110,7 @@ export function JoinForm({
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="space-y-5 px-6 py-6">
+        <CardContent className="space-y-5 px-4 py-5 sm:px-6">
           {description ? (
             <p className="text-sm whitespace-pre-line text-foreground">
               {description}

@@ -65,13 +65,13 @@ export function ScoreSheetPanel({ categories, players, values, onValuesChange }:
             aria-pressed={p.key === current.key}
             onClick={() => setActive(p.key)}
             className={cn(
-              "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition",
+              "inline-flex min-h-11 items-center gap-2 max-w-full min-w-0 rounded-lg border px-3 text-sm font-semibold transition",
               p.key === current.key
                 ? "border-mustard-500 bg-mustard-100 text-mustard-900 dark:bg-mustard-900/40 dark:text-mustard-100"
                 : "bg-card hover:bg-muted",
             )}
           >
-            {p.name}
+            <span className="min-w-0 break-words">{p.name}</span>
             <AnimatedNumber className="tabular-nums opacity-80" value={sheetTotal(values[p.key], ids)} />
           </button>
         ))}

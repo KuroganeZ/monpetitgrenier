@@ -11,17 +11,17 @@ export const metadata: Metadata = { title: pageTitle("Nouvelle soirée") };
 
 export default function NewNightPage() {
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6 py-4 lg:py-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 py-4 lg:py-6">
       <Link
         href="/nights"
-        className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
+        className="inline-flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
         Retour aux soirées
       </Link>
 
       <div>
-        <h1 className="font-serif text-4xl font-bold tracking-tight">
+        <h1 className="text-title">
           Nouvelle soirée
         </h1>
         <p className="mt-1 text-muted-foreground">

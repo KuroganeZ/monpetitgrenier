@@ -41,13 +41,13 @@ export function LiveHistory({
     `${((i / Math.max(1, steps)) * W).toFixed(1)},${(H - ((v - min) / (max - min)) * H).toFixed(1)}`;
 
   return (
-    <section aria-labelledby="h-histoire" className="flex flex-col gap-2 rounded-2xl bg-card p-3 shadow-paper">
-      <div className="flex items-center justify-between gap-2">
+    <section aria-labelledby="h-histoire" className="flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="h-histoire" className="flex items-center gap-1.5 font-heading font-bold">
           <History className="size-4" aria-hidden />
           La partie
         </h2>
-        <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={onUndo}>
+        <Button type="button" variant="outline" size="sm" className="h-auto min-h-11 max-w-full whitespace-normal break-words" onClick={onUndo}>
           <Undo2 />
           Annuler {signed(last.delta)} {names.get(last.key)}
         </Button>

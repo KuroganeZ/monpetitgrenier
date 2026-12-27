@@ -125,16 +125,8 @@ export function NightForm({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-        <aside aria-label="Aperçu de l’invitation" className="animate-fade-up space-y-2 rounded-3xl bg-[#672219] p-5 text-[#fff7e6] [overflow-wrap:anywhere]">
-          <p className="text-xs font-bold tracking-widest text-cream uppercase">Aperçu de l’invitation</p>
-          <p className="font-serif text-2xl leading-tight font-bold">{title?.trim() || "Ta prochaine soirée"}</p>
-          <p>{fields.length > 1 ? `Sondage · ${fields.length} dates proposées`
-            : date && Number.isFinite(date.getTime()) ? date.toLocaleString("fr-FR", {
-              weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit",
-            }) : "Date à préciser"}</p>
-          {location && <p className="text-sm">{location}</p>}
-        </aside>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-6 rounded-xl border bg-card p-4 sm:p-5 lg:p-6">
         <FormField
           control={form.control}
           name="title"
@@ -166,7 +158,7 @@ export function NightForm({
                     <FormControl>
                       <Input
                         type="datetime-local"
-                        className="max-w-xs"
+                        className="w-full min-w-0"
                         {...field}
                       />
                     </FormControl>
@@ -248,7 +240,7 @@ export function NightForm({
           )}
         />
 
-        <div className="flex justify-end gap-3 border-t pt-6">
+        <div className="flex flex-wrap justify-end gap-3 border-t pt-4">
           <Button
             type="button"
             variant="outline"
@@ -262,6 +254,16 @@ export function NightForm({
             {isPending ? "Enregistrement..." : submitLabel}
           </Button>
         </div>
+        </div>
+        <aside aria-label="Aperçu de l’invitation" className="self-start space-y-3 rounded-xl border bg-ticket p-5 text-foreground [overflow-wrap:anywhere]">
+          <p className="text-xs font-bold tracking-widest text-muted-foreground uppercase">Aperçu de l’invitation</p>
+          <p className="font-heading text-2xl leading-tight font-bold">{title?.trim() || "Ta prochaine soirée"}</p>
+          <p>{fields.length > 1 ? `Sondage · ${fields.length} dates proposées`
+            : date && Number.isFinite(date.getTime()) ? date.toLocaleString("fr-FR", {
+              weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit",
+            }) : "Date à préciser"}</p>
+          {location && <p className="text-sm">{location}</p>}
+        </aside>
       </form>
     </Form>
   );

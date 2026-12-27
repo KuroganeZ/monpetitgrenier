@@ -67,7 +67,7 @@ test("une partie : deux portes, recherche à la frappe, reprise du direct", asyn
   const resume = page.getByRole("link", { name: /Reprendre ta partie de E2E Catan/ });
   await expect(resume).toBeVisible();
   await expect(resume).toContainText(/Manche 2 · 3 joueurs · commencée il y a 1[23] min/);
-  await expect(resume).toHaveAttribute("href", `/parties/en-cours?jeu=${gameId}`);
+  await expect(resume).toHaveAttribute("href", `/parties/en-cours?jeu=${gameId}&reprendre=1`);
 
   // Sans brouillon, plus de bannière.
   await page.evaluate((k) => window.localStorage.removeItem(k), key);

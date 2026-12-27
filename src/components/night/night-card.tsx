@@ -3,16 +3,15 @@
 // qui vient (les personnages de ceux qui ont dit oui) et à quoi on joue
 // (les boîtes proposées en miniature).
 //
-// La prochaine soirée porte la signature « Affiche » du billet de
-// l'accueil (aplat moutarde, contour d'encre, ombre décalée) : c'est
-// celle qu'on vient ouvrir. Les autres sont des billets de papier, et
-// les soirées passées s'effacent un peu, comme des souvenirs.
+// La date reste un billet. La prochaine soirée est mise en avant par
+// le ticket, sans ajouter une nouvelle couleur aux tokens Club 57.
 
 import Link from "next/link";
 import { MapPin } from "lucide-react";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { PlayerAvatarStack } from "@/components/player/player-avatar";
+import { hasNightStarted } from "@/lib/night-window";
 import { nightTicketParts } from "@/lib/format-date";
 import { cn } from "@/lib/utils";
 import type { NightSummary } from "@/server/nights";
@@ -36,23 +35,20 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
   const moreGames = gamesCount - night.nightGames.length;
   const isNext = variant === "next";
   const isPast = variant === "past";
+  const hasStarted = hasNightStarted(night.date, new Date());
 
   return (
     <Link
       href={`/nights/${night.id}`}
       className={cn(
-        "group flex min-w-0 overflow-hidden rounded-2xl motion-safe:transition motion-safe:duration-200 motion-safe:hover:-translate-y-0.5 [-webkit-touch-callout:none]",
-        isNext
-          ? "bg-[#672219] text-[#fff7e6] shadow-md md:col-span-2"
-          : "border bg-card shadow-paper hover:shadow-lift motion-safe:active:scale-[0.99]",
-        isPast && "bg-card/70 text-muted-foreground shadow-none",
+        "group flex h-full min-w-0 overflow-hidden rounded-xl border text-foreground transition-colors hover:bg-ticket/70 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2",
+        isNext ? "bg-ticket" : "bg-card",
       )}
     >
       {/* Talon : la date se lit avant le titre. */}
       <span
         className={cn(
-          "flex w-20 shrink-0 flex-col items-center justify-center border-r-2 border-dashed px-2 py-3 text-center leading-none",
-          isNext ? "border-white/30 text-cream" : "border-border",
+          "flex w-16 shrink-0 flex-col items-center justify-center border-r-2 border-dashed border-field px-1 py-3 text-center leading-none sm:w-20",
         )}
       >
         <span className="text-xs font-semibold uppercase tracking-wide">
@@ -65,26 +61,25 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
         <span className="mt-2 text-xs font-bold tabular-nums">{time}</span>
       </span>
 
-      <span className="flex min-w-0 flex-1 flex-col gap-2 px-4 py-3">
+      <span className="flex min-w-0 flex-1 flex-col gap-2 px-3 py-3 sm:px-4">
         <span className="min-w-0">
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {night.datePending ? "Sondage en cours" : isPast ? "Soirée passée" : hasStarted ? "En cours" : "À venir"}
+          </span>
           <span
             className={cn(
-              "block font-serif text-xl font-bold leading-tight [overflow-wrap:anywhere]",
-              !isPast && !isNext && "text-foreground",
+              "block font-heading text-lg font-bold leading-tight [overflow-wrap:anywhere]",
             )}
           >
             {night.title}
           </span>
-          {isNext && <span className="mt-1 block text-sm text-cream">
+          {isNext && <span className="mt-1 block text-sm text-muted-foreground">
             {night.datePending ? "Consulter le sondage" : night.chosenProposalId ? "Jeu retenu" :
-              gamesCount ? "Préparer la table" : "Proposer un premier jeu"} →
+              gamesCount ? "Préparer la table" : "Proposer un premier jeu"}
           </span>}
           {night.location ? (
             <span
-              className={cn(
-                "mt-0.5 flex items-center gap-1 truncate text-sm",
-                isNext ? "text-[#f6e8d4]" : "text-muted-foreground",
-              )}
+              className="mt-0.5 flex min-w-0 items-center gap-1 text-sm text-muted-foreground"
             >
               <MapPin className="size-3.5 shrink-0" aria-hidden />
               <span className="truncate">{night.location}</span>
@@ -112,6 +107,7 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
               className="flex flex-wrap items-center gap-1"
               aria-label={`${gamesCount} jeu${gamesCount > 1 ? "x" : ""} proposé${gamesCount > 1 ? "s" : ""}`}
             >
+              <span className="text-xs text-muted-foreground">{gamesCount} jeu{gamesCount === 1 ? "" : "x"} proposé{gamesCount === 1 ? "" : "s"}</span>
               {night.nightGames.map((ng) => (
                 <span
                   key={ng.id}
@@ -141,14 +137,14 @@ export function NightCard({ night, variant = "upcoming" }: Props) {
             </span>
           ) : (
             <span
-              className={cn(
-                "text-sm",
-                isNext ? "text-[#f6e8d4]" : "text-muted-foreground",
-              )}
+              className="text-sm text-muted-foreground"
             >
               Aucun jeu proposé
             </span>
           )}
+        </span>
+        <span className="mt-auto inline-flex min-h-11 w-fit items-center font-semibold text-primary underline underline-offset-4">
+          {isPast ? "Voir le souvenir" : "Ouvrir la soirée"}
         </span>
       </span>
     </Link>

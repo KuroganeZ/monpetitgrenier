@@ -12,10 +12,10 @@
 
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { ScoreDirection } from "@prisma/client";
-import { Flame, Loader2, Minus, Plus, Trophy, X } from "lucide-react";
+import { Flame, Loader2, Minus, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,10 @@ import {
 import { PLAY_CONTEXTS } from "@/lib/validation/play";
 import { ChoiceGroup } from "@/components/shared/choice-group";
 import { ScoreSheetButton } from "./score-sheet";
+import { ScoreRankingPanel } from "./score-ranking-panel";
+import { scoreRanking } from "./score-ranking";
+import { cn } from "@/lib/utils";
+import styles from "./score-layout.module.css";
 import { PlayerNameOptions, PlayerPicker } from "./player-picker";
 import { addName, tableLines } from "@/lib/player-picks";
 import type { PlayerPicks } from "@/server/players";
@@ -96,6 +100,8 @@ export function FinishedPlayForm({
   // Les cases de la feuille de score : gardées ici, la feuille refermée.
   const [sheet, setSheet] = useState<SheetValues>({});
   const [pending, startTransition] = useTransition();
+  const saveLock = useRef(false);
+  const [error, setError] = useState("");
 
   const [memory, setMemory] = useState("");
   const [direction, setDirection] = useState<ScoreDirection>(initialDirection);
@@ -138,34 +144,29 @@ export function FinishedPlayForm({
     () =>
       lines.map((l) => ({
         playerId: l.key,
-        score: l.score === "" || l.score === "-" ? null : Number(l.score),
+        score: /^-?\d{1,6}$/.test(l.score) ? Number(l.score) : null,
         name: l.name,
       })),
     [lines],
   );
 
+  // Les lignes sans prénom ne sont pas envoyées au serveur et ne
+  // peuvent donc pas prendre la tête du classement provisoire.
+  const namedEntries = useMemo(() => entries.filter(e => e.name.trim() !== ""), [entries]);
   const ranked = useMemo(
-    () => rankEntries(entries, direction),
-    [entries, direction],
+    () => rankEntries(namedEntries, direction),
+    [namedEntries, direction],
   );
 
-  // Le rang de chaque ligne, SANS réordonner les lignes à l'écran.
-  //
-  // Première version : on rendait `ranked` directement, donc les lignes se
-  // réordonnaient à chaque frappe. Taper « 92 » déplaçait la ligne entre le
-  // « 9 » et le « 2 » — le champ partait sous le doigt en pleine saisie.
-  // L'ordre affiché reste donc celui de la saisie, et seul le numéro bouge.
-  const rankByKey = useMemo(() => {
-    const m = new Map<string, number>();
-    ranked.forEach((e, i) => {
-      if (e.score != null) m.set(e.playerId, i + 1);
-    });
-    return m;
-  }, [ranked]);
+  // Le rang bouge, pas les champs de saisie (y compris les ex æquo).
+  const rankByKey = useMemo(
+    () => new Map(scoreRanking(namedEntries, direction).map(e => [e.playerId, e.rank])),
+    [namedEntries, direction],
+  );
 
   const winners = useMemo(
-    () => new Set(deriveWinners(entries, direction, coopWon)),
-    [entries, direction, coopWon],
+    () => new Set(deriveWinners(namedEntries, direction, coopWon)),
+    [namedEntries, direction, coopWon],
   );
 
   const sentence = useMemo(() => {
@@ -206,13 +207,17 @@ export function FinishedPlayForm({
   const hasResult = winners.size > 0;
 
   function submit() {
-    if (!playedAt) return toast.error("Choisis une date.");
+    if (saveLock.current) return;
+    setError("");
+    if (!playedAt) { setError("Choisis une date."); return toast.error("Choisis une date."); }
     const filled = lines.filter((l) => l.name.trim() !== "");
     if (filled.length === 0) {
+      setError("Ajoute au moins un joueur.");
       toast.error("Ajoute au moins un joueur.");
       return;
     }
 
+    saveLock.current = true;
     startTransition(async () => {
       const result = await action(gameId, {
         outsideTitle: outside && !gameId ? gameName : undefined,
@@ -222,9 +227,11 @@ export function FinishedPlayForm({
         scoreDirection: direction,
         coopWon,
         lines: filled.map((l) => ({ name: l.name.trim(), score: l.score })),
-      });
+      }).catch(() => ({ ok: false as const, error: "Enregistrement incertain. Vérifie le carnet avant de réessayer." }));
 
       if (!result.ok) {
+        saveLock.current = false;
+        setError(result.error);
         toast.error(result.error);
         return;
       }
@@ -239,20 +246,23 @@ export function FinishedPlayForm({
     });
   }
 
+  if (podium) {
+    return (
+      <PlayPodium
+        gameName={gameName}
+        players={podium.players}
+        sentence={podium.sentence}
+        onDone={goToHistory}
+      />
+    );
+  }
   return (
-    <div className="flex flex-col gap-6">
-      {podium ? (
-        <PlayPodium
-          gameName={gameName}
-          players={podium.players}
-          sentence={podium.sentence}
-          onDone={goToHistory}
-        />
-      ) : null}
+    <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] xl:items-start">
+      <div className="flex min-w-0 flex-col gap-4">
       {/* Sens de victoire — réglé sur le JEU, pas sur la partie. On ne le
           redemandera plus la prochaine fois. */}
-      <fieldset className="space-y-2">
-        <legend className="pb-1 text-sm font-medium text-muted-foreground">
+      <fieldset className="min-w-0 space-y-2 rounded-xl border bg-card p-4">
+        <legend className="px-1 text-sm font-semibold">
           Comment on gagne à {gameName} ?
         </legend>
         <ChoiceGroup
@@ -260,6 +270,7 @@ export function FinishedPlayForm({
           value={direction}
           options={DIRECTION_OPTIONS}
           onChange={setDirection}
+          itemClassName="h-auto min-w-0 px-1.5 whitespace-normal break-words"
         />
         <p className="text-xs text-muted-foreground">
           {SCORE_DIRECTION_LABELS[direction]}. Enregistré sur le jeu — tu ne
@@ -267,106 +278,76 @@ export function FinishedPlayForm({
         </p>
       </fieldset>
 
-      {/* Les joueurs. Cible tactile 44 px partout : on saisit debout. */}
-      <div className="overflow-hidden rounded-xl bg-card shadow-xs">
-        {entries.map((entry) => {
-          const line = lines.find((l) => l.key === entry.playerId)!;
-          const isWinner = winners.has(entry.playerId);
-          const hasName = entry.name.trim() !== "";
-          const rank = rankByKey.get(entry.playerId);
-
-          return (
-            // flex-wrap + w-full sur le groupe de boutons : sur 375 px, le
-            // rang, l'avatar, le prénom, trois boutons de 44 px et la croix
-            // ne tiennent pas sur une ligne — le champ prénom se réduisait
-            // à « Pré… » et la page débordait horizontalement. Les
-            // contrôles de score passent donc sous le prénom en mobile, et
-            // reviennent sur la même ligne dès qu'il y a la place.
-            <div
-              key={entry.playerId}
-              className="flex flex-wrap items-center gap-2 border-b p-2 last:border-b-0 sm:flex-nowrap sm:gap-3 sm:p-3"
-            >
-              <span className="w-4 shrink-0 text-center text-xs tabular-nums text-muted-foreground">
-                {direction === "COOP" || rank == null ? "·" : rank}
-              </span>
-
-              {hasName ? (
-                <PlayerAvatar name={entry.name} size={36} />
-              ) : (
-                <span className="size-9 shrink-0 rounded-full bg-muted" />
-              )}
-
-              <div className="min-w-24 flex-1">
-                <Input
-                  value={line.name}
-                  onChange={(e) => patch(line.key, { name: e.target.value })}
-                  placeholder="Prénom"
-                  aria-label="Prénom du joueur"
-                  list="mpg-carnet"
-                  autoComplete="off"
-                  className="h-11 border-0 bg-transparent px-1 text-base shadow-none focus-visible:ring-1"
-                />
-              </div>
-
-              {isWinner ? (
-                // Monté seulement pour le meneur : pop rejoue à chaque
-                // prise de tête, comme dans le compteur en direct.
-                <Trophy
-                  className="size-4 shrink-0 animate-pop text-mustard-600"
-                  aria-label="En tête"
-                />
-              ) : null}
-
-              {direction !== "COOP" ? (
-                <div className="order-last flex w-full shrink-0 items-center justify-end gap-1 sm:order-none sm:w-auto">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => bump(line.key, -1)}
-                    aria-label={`Retirer un point à ${line.name || "ce joueur"}`}
-                    className="size-11 p-0"
-                  >
-                    <Minus className="size-4" />
-                  </Button>
-                  <Input
-                    value={line.score}
-                    onChange={(e) =>
-                      patch(line.key, {
-                        score: e.target.value.replace(/[^\d-]/g, ""),
-                      })
-                    }
-                    inputMode="numeric"
-                    placeholder="—"
-                    aria-label={`Score de ${line.name || "ce joueur"}`}
-                    className="h-11 w-16 px-1 text-center text-base font-semibold tabular-nums"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => bump(line.key, 1)}
-                    aria-label={`Ajouter un point à ${line.name || "ce joueur"}`}
-                    className="size-11 p-0"
-                  >
-                    <Plus className="size-4" />
-                  </Button>
-                </div>
-              ) : null}
-
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() =>
-                  setLines((prev) => prev.filter((l) => l.key !== line.key))
-                }
-                aria-label={`Retirer ${line.name || "cette ligne"}`}
-                className="size-11 shrink-0 p-0 text-muted-foreground"
+      <section aria-label="Scores des joueurs" className="space-y-2">
+        <h2 className="font-heading text-xl font-bold">Joueurs et scores</h2>
+        <div className={cn(styles.ledger, "divide-y rounded-xl border bg-card")}>
+          {entries.map((entry) => {
+            const line = lines.find((l) => l.key === entry.playerId)!;
+            const isWinner = winners.has(entry.playerId) && direction !== "COOP";
+            const hasName = entry.name.trim() !== "";
+            const rank = rankByKey.get(entry.playerId);
+            return (
+              <div
+                key={entry.playerId}
+                data-score-player={entry.playerId}
+                data-coop={direction === "COOP"}
+                className={cn(styles.finishedRow, "px-3 py-3 first:rounded-t-xl last:rounded-b-xl")}
               >
-                <X className="size-4" />
-              </Button>
-            </div>
-          );
-        })}
-      </div>
+                <div className="flex min-w-0 items-center gap-2">
+                  {direction !== "COOP" ? (
+                    <span className="w-5 shrink-0 text-center text-sm font-bold tabular-nums text-muted-foreground" aria-label={rank == null ? undefined : `Rang de ${entry.name} : ${rank}`}>
+                      {rank ?? "·"}
+                    </span>
+                  ) : null}
+                  {hasName ? <PlayerAvatar name={entry.name} size={36} /> : <span className="size-9 shrink-0 rounded-full bg-muted" />}
+                  <div className="min-w-0 flex-1">
+                    <Input
+                      value={line.name}
+                      onChange={(e) => patch(line.key, { name: e.target.value })}
+                      placeholder="Prénom"
+                      aria-label="Prénom du joueur"
+                      list="mpg-carnet"
+                      autoComplete="off"
+                      className="h-11 min-w-0 border-0 bg-transparent px-1 text-base font-semibold shadow-none focus-visible:ring-1"
+                    />
+                    <p className="min-h-4 px-1 text-xs font-semibold text-success">{isWinner ? "En tête" : ""}</p>
+                  </div>
+                </div>
+
+                {direction !== "COOP" ? (
+                  <div className={cn(styles.finishedControls, "flex min-w-0 items-center gap-2")}>
+                    <Button type="button" variant="outline" onClick={() => bump(line.key, -1)} aria-label={`Retirer un point à ${line.name || "ce joueur"}`} className="size-12 shrink-0 p-0">
+                      <Minus />
+                    </Button>
+                    <Input
+                      value={line.score}
+                      onChange={(e) => patch(line.key, { score: e.target.value.replace(/[^\d-]/g, "") })}
+                      inputMode="numeric"
+                      placeholder="—"
+                      aria-label={`Score de ${line.name || "ce joueur"}`}
+                      className="h-12 min-w-0 flex-1 px-1 text-center text-lg font-bold tabular-nums"
+                    />
+                    <Button type="button" variant="outline" onClick={() => bump(line.key, 1)} aria-label={`Ajouter un point à ${line.name || "ce joueur"}`} className="size-12 shrink-0 p-0">
+                      <Plus />
+                    </Button>
+                  </div>
+                ) : null}
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setLines((prev) => prev.filter((l) => l.key !== line.key))}
+                  aria-label={`Retirer ${line.name || "cette ligne"}`}
+                  className={cn(styles.finishedRemove, "size-11 shrink-0 p-0 text-muted-foreground")}
+                >
+                  <X className="size-4" />
+                </Button>
+              </div>
+            );
+          })}
+        </div>
+        <p className="text-xs text-muted-foreground">Le score est facultatif. En cas d’égalité, les joueurs partagent leur rang.</p>
+      </section>
 
       <PlayerNameOptions id="mpg-carnet" known={picks.known} />
       <PlayerPicker
@@ -467,13 +448,15 @@ export function FinishedPlayForm({
           formulaire tient en un écran et demi — un bouton qu'on atteint
           en faisant défiler vaut mieux qu'un bouton qui cache le travail. */}
       <div className="space-y-2">
+        {error ? <p role="alert" className="font-medium text-destructive">{error}</p> : null}
         {hasResult ? (
           // fade-up à l'apparition (premier score saisi) : l'annonce
           // arrive au lieu de pousser brutalement le bouton vers le bas.
-          <p className="animate-fade-up rounded-lg bg-mustard-100 px-4 py-3 text-center font-medium text-mustard-900 dark:bg-mustard-300/15 dark:text-mustard-100">
+          <p className="rounded-lg border bg-secondary px-4 py-3 text-center font-medium break-words xl:hidden">
             {sentence}
           </p>
         ) : null}
+        <p className="text-sm text-muted-foreground">Vérifie les joueurs et les scores avant d&apos;enregistrer.</p>
         <Button
           type="button"
           onClick={submit}
@@ -485,6 +468,10 @@ export function FinishedPlayForm({
           {buttonLabel}
         </Button>
       </div>
+      </div>
+      <aside className="hidden min-w-0 xl:block">
+        <ScoreRankingPanel entries={namedEntries} direction={direction} coopWon={coopWon} />
+      </aside>
     </div>
   );
 }

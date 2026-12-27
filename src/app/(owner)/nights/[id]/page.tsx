@@ -1,11 +1,8 @@
 // Page détail d'une soirée côté propriétaire.
 //
-// Organisée en phases (parcours produit, pas empilement) :
-//   Soirée à venir : 1 · Inviter (lien, relance) → 2 · Suivre (réponses)
-//                    → 3 · Préparer (reco + jeux proposés)
-//   Soirée passée  : Souvenir (notes) → Parties jouées (scores) → Participants
-// La recommandation n'est affichée que sur une soirée à venir (après coup,
-// c'est du bruit).
+// La table en premier : programme et parties réellement jouées restent
+// séparés. Les participants, l’invitation et le sondage gardent leur accès
+// direct, à côté sur bureau ; une soirée passée commence par les résultats.
 
 import { getGameById } from "@/server/games";
 import { RecapPrompt } from "@/components/night/recap-prompt";
@@ -27,7 +24,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { CopyRecapButton } from "@/components/night/copy-recap-button";
 import { RenameParticipantButton } from "@/components/night/rename-participant-button";
 import { assessChoice } from "@/lib/night-choice";
-import { NightChoice } from "@/components/night/night-choice";
 import { LivePoller } from "@/components/night/live-poller";
 import { PullToRefresh } from "@/components/night/pull-to-refresh";
 import { NightActionsMenu } from "@/components/night/night-actions-menu";
@@ -41,14 +37,12 @@ import {
   formatNightDate,
   formatRelativeTime,
   nightDateLabel,
-  nightTicketParts,
   formatTicketDate,
 } from "@/lib/format-date";
 import { hasNightStarted, isNightOver } from "@/lib/night-window";
 import { computeRecommendation, voteLeaderWarning } from "@/lib/recommendation";
 import { hasMaterial, NO_MATERIAL, prepParts, sortForPrep } from "@/lib/night-prep";
 import { listRulesMaterial } from "@/server/rules-material";
-import { cn } from "@/lib/utils";
 import { getNightForOwner, listGamesNotInNight } from "@/server/nights";
 import { getDatePoll } from "@/server/date-poll";
 import { DatePollRecap } from "@/components/night/date-poll-recap";
@@ -86,26 +80,10 @@ type Props = {
   params: Promise<{ id: string }>;
 };
 
-/** Titre de section avec numéro de phase (soirées à venir uniquement). */
-function PhaseTitle({
-  step,
-  label,
-  detail,
-}: {
-  step: number | null;
-  label: React.ReactNode;
-  detail?: React.ReactNode;
-}) {
+function PhaseTitle({ label, detail }: { label: React.ReactNode; detail?: React.ReactNode }) {
   return (
-    <h2 className="flex flex-wrap items-center gap-2 font-serif text-2xl font-bold tracking-tight">
-      {step != null ? (
-        // Encre sur moutarde : le blanc sur moutarde-600 restait sous 3:1.
-        <span className="flex size-5 items-center justify-center rounded-full border border-ink bg-mustard-300 text-xs font-bold text-ink">
-          {step}
-        </span>
-      ) : null}
-      {label}
-      {detail}
+    <h2 className="flex flex-wrap items-center gap-2 text-xl font-heading font-bold">
+      {label}{detail}
     </h2>
   );
 }
@@ -141,7 +119,6 @@ export default async function OwnerNightDetailPage({ params }: Props) {
   const maybeCount = night.participants.filter(
     (p) => p.rsvp === "MAYBE",
   ).length;
-  const ticket = nightTicketParts(night);
 
   const recommendation = computeRecommendation({
     games: night.nightGames.map((ng) => ({
@@ -193,8 +170,8 @@ export default async function OwnerNightDetailPage({ params }: Props) {
   // Sections nommées, composées dans un ordre différent selon la phase de
   // vie de la soirée (à venir = parcours d'organisation, passée = souvenir).
   const shareSection = (
-    <section id="share" key="share" className="scroll-mt-6 space-y-2">
-      <PhaseTitle step={hasStarted ? null : 1} label="Inviter" />
+    <section id="share" key="share" className="scroll-mt-6 space-y-3 rounded-xl border bg-card p-4 sm:p-5">
+      <PhaseTitle label="Invitation" />
       <ShareLink
         shareCode={night.shareCode}
         title={night.title}
@@ -226,8 +203,8 @@ export default async function OwnerNightDetailPage({ params }: Props) {
 
   const pollSection =
     night.datePending && poll.length > 0 ? (
-      <section id="poll" key="poll" className="scroll-mt-6 space-y-3">
-        <PhaseTitle step={null} label="Choisir la date" />
+      <section id="poll" key="poll" className="scroll-mt-6 space-y-3 rounded-xl border bg-card p-4 sm:p-5">
+        <PhaseTitle label="Choisir la date" />
         <DatePollRecap
           nightId={night.id}
           options={poll}
@@ -238,13 +215,12 @@ export default async function OwnerNightDetailPage({ params }: Props) {
     ) : null;
 
   const participantsSection = (
-    <section id="participants" key="participants" className="scroll-mt-6 space-y-3">
+    <section id="participants" key="participants" className="scroll-mt-6 space-y-3 rounded-xl border bg-card p-4 sm:p-5">
       <PhaseTitle
-        step={hasStarted ? null : 2}
         label={
           <span className="inline-flex items-center gap-2">
             <Users className="size-4" />
-            {hasStarted ? "Participants" : "Suivre les réponses"} (
+            Participants (
             {night.participants.length})
           </span>
         }
@@ -264,7 +240,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           </CardContent>
         </Card>
       ) : (
-        <ul className="divide-y rounded-lg bg-card shadow-xs">
+        <ul className="divide-y rounded-lg border bg-card">
           {night.participants.map((p) => {
             const hasContrib = p.foodContribution || p.drinkContribution;
             return (
@@ -285,7 +261,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
                     </span>
                   ) : null}
                   {p.alternativeDate ? (
-                    <span className="ml-auto text-xs text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       propose :{" "}
                       <span>
                         {formatNightDate(p.alternativeDate)}
@@ -335,20 +311,24 @@ export default async function OwnerNightDetailPage({ params }: Props) {
 
   const prepareSection = (
     <section id="prepare" key="prepare" className="scroll-mt-6 space-y-3">
-      <PhaseTitle step={hasStarted ? null : 3}
-        label={hasStarted ? "Parties jouées" : "Préparer — quel jeu sortir ?"} />
-      {!isOver && !night.datePending && night.nightGames.length > 0 && (
-        <NightChoice
-          key={night.chosenProposalId ?? "open"}
-          nightId={night.id}
-          current={night.chosenProposalId}
-          suggested={suggested?.nightGameId ?? null}
-          options={night.nightGames.map(ng => ({
-            id: ng.id, name: ng.game.name, votes: ng.votes.length,
-          }))}
-          action={chooseProposalAction}
-        />
-      )}
+      <OwnerNightGames
+        nightId={night.id}
+        nightGames={night.nightGames}
+        availableGames={availableGames}
+        hasStarted={hasStarted}
+        chosenProposalId={selected?.id ?? null}
+        suggestedProposalId={suggested?.nightGameId ?? null}
+        canChoose={!isOver && !night.datePending}
+        chooseAction={chooseProposalAction}
+        choiceAssessment={assessment ? <p role="status" className="text-sm text-muted-foreground">{assessment.message} {assessment.alternative && `Plan B possible · ${assessment.alternative}`}</p> : null}
+        eligibleWinners={night.participants
+          .filter((p) => p.rsvp === "YES" || p.rsvp === "MAYBE")
+          .map((p) => ({ id: p.id, name: p.name }))}
+        proposeAction={proposeGameAction}
+        unproposeAction={unproposeGameAction}
+        setPlayedAction={setNightGamePlayedAction}
+        setScoreAction={setNightGameScoreAction}
+      />
       {!hasStarted && !night.datePending ? (
         <>
           {/* Shortlist calculée sur les réponses réelles (oui / peut-être) :
@@ -371,12 +351,12 @@ export default async function OwnerNightDetailPage({ params }: Props) {
             </RecommendationReveal>
           )}
           {scheduled && (
-            <div className="rounded-2xl bg-[#672219] p-5 text-[#fff9ed]">
-              <h3 className="text-lg font-bold">{selected ? "Au programme" : "Programme proposé"} · {scheduled.name}</h3>
+            <div className="rounded-xl border bg-card p-4 sm:p-5">
+              <h3 className="text-lg font-bold">Préparer {scheduled.name}</h3>
               {scheduled.loans.length || scheduled.partedAt ? (
                 <p>Cette boîte est indisponible. Vérifie qui peut l’apporter.</p>
               ) : (
-                <ol className="mt-3 space-y-2 border-l-2 border-[#ff937a] pl-4">
+                <ol className="mt-3 space-y-2 border-l-2 border-teal/50 pl-4">
                   <li>{at(0)} · Installation et explication</li>
                   {prep != null && <li>{at(prep)} · Début de partie</li>}
                   <li>{prep != null && scheduled.durationMax != null
@@ -385,8 +365,8 @@ export default async function OwnerNightDetailPage({ params }: Props) {
                 </ol>
               )}
               <Link href={`/library/${scheduled.id}?onglet=regles`}
-                className="mt-4 inline-block font-semibold text-cream underline underline-offset-4">
-                Préparer les règles →
+                className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline underline-offset-4">
+                Préparer les règles
               </Link>
             </div>
           )}
@@ -405,7 +385,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
             </p>
           ) : null}
           {toReview.length > 0 ? (
-            <div className="rounded-xl border bg-card p-3">
+            <div className="rounded-xl border bg-card p-4">
               <h3 className="text-sm font-semibold">À réviser avant la soirée</h3>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 Les jeux les plus votés d&apos;abord. Les invités voient les
@@ -426,7 +406,7 @@ export default async function OwnerNightDetailPage({ params }: Props) {
                       </div>
                       <Link
                         href={`/library/${g.id}?onglet=regles`}
-                        className="text-sm font-medium underline underline-offset-4"
+                        className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
                       >
                         {hasMaterial(g.material) ? "Règles" : "Préparer les règles"}
                       </Link>
@@ -438,25 +418,13 @@ export default async function OwnerNightDetailPage({ params }: Props) {
           ) : null}
         </>
       ) : null}
-      <OwnerNightGames
-        nightId={night.id}
-        nightGames={night.nightGames}
-        availableGames={availableGames}
-        hasStarted={hasStarted}
-        eligibleWinners={night.participants
-          .filter((p) => p.rsvp === "YES" || p.rsvp === "MAYBE")
-          .map((p) => ({ id: p.id, name: p.name }))}
-        proposeAction={proposeGameAction}
-        unproposeAction={unproposeGameAction}
-        setPlayedAction={setNightGamePlayedAction}
-        setScoreAction={setNightGameScoreAction}
-      />
+
     </section>
   );
 
   const recapSection = hasStarted ? (
-    <section id="recap" key="recap" className="scroll-mt-6 space-y-3">
-      <PhaseTitle step={null} label="Notes de soirée" />
+    <section id="recap" key="recap" className="scroll-mt-6 space-y-3 rounded-xl border bg-card p-4 sm:p-5">
+      <PhaseTitle label="Notes de soirée" />
       <NightRecapEditor
         nightId={night.id}
         initial={night.recap ?? ""}
@@ -490,102 +458,33 @@ export default async function OwnerNightDetailPage({ params }: Props) {
       ))}
 
       <Link
-        href="/nights"
-        className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
+        href={isOver ? "/nights?periode=passees" : "/nights"}
+        className="inline-flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
         Retour aux soirées
       </Link>
 
-      {/* L'en-tête est le billet de la soirée : talon de date à gauche,
-          pointillé, puis titre, lieu et mot d'accueil. À venir, il porte
-          la signature « Affiche » (moutarde, encre, ombre décalée) ;
-          passée, il redevient du papier. Les actions rares (éditer,
-          refaire, supprimer) sont dans le menu « ⋯ ». */}
-      <header
-        className={cn(
-          "relative flex rounded-3xl",
-          hasStarted
-            ? "border bg-card shadow-paper"
-            : "bg-[#672219] text-[#fff7e6] shadow-md",
-        )}
-      >
-        <div
-          className={cn(
-            "flex w-20 shrink-0 flex-col items-center justify-center border-r-2 border-dashed px-2 py-4 text-center leading-none sm:w-24",
-            hasStarted ? "border-border" : "border-white/30 text-cream",
-          )}
-        >
-          <span className="text-xs font-semibold uppercase tracking-wide">
-            {ticket.weekday}
-          </span>
-          <span className="mt-1 font-heading text-4xl font-bold tabular-nums">
-            {ticket.day}
-          </span>
-          <span className="mt-0.5 text-xs font-semibold uppercase">
-            {ticket.month}
-          </span>
-          <span className="mt-2 text-sm font-bold tabular-nums">
-            {ticket.time}
-          </span>
+      <header className="relative min-w-0 space-y-2 pr-16">
+        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          {night.datePending ? "Sondage en cours" : isOver ? "Souvenir · soirée passée" : hasStarted ? "En cours" : "Organiser · soirée à venir"}
+        </p>
+        <h1 className="text-title [overflow-wrap:anywhere]">{night.title}</h1>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          <span>{nightDateLabel(night)}</span>
+          {night.location ? <span className="flex min-w-0 items-center gap-1.5"><MapPin className="size-4 shrink-0" aria-hidden /> <span className="break-words">{night.location}</span></span> : null}
         </div>
-        <div className="min-w-0 flex-1 space-y-2 py-4 pl-4 pr-14">
-          <p className="text-xs font-bold uppercase tracking-[0.18em]">
-            {night.datePending ? "Sondage en cours" : isOver ? "Soirée passée" : hasStarted ? "En cours" : "Soirée à venir"}
-          </p>
-          <h1 className="font-serif text-2xl leading-tight font-bold [overflow-wrap:anywhere] sm:text-4xl">
-            {night.title}
-          </h1>
-          {night.location ? (
-            <p
-              className={cn(
-                "flex items-center gap-1.5 text-sm",
-                hasStarted ? "text-muted-foreground" : "text-[#f6e8d4]",
-              )}
-            >
-              <MapPin className="size-4 shrink-0" aria-hidden />
-              <span>{night.location}</span>
-            </p>
-          ) : null}
-          {night.description ? (
-            <p className="text-sm">{night.description}</p>
-          ) : null}
-          {/* La date en toutes lettres, pour les lecteurs d'écran : le
-              talon découpé en morceaux se lit mal. */}
-          <p className="sr-only">{nightDateLabel(night)}</p>
-        </div>
-        <NightActionsMenu
-          nightId={night.id}
-          title={night.title}
-          date={night.date}
-          cloneAction={cloneNightAction}
-          deleteAction={deleteNightAction}
-        />
+        {night.description ? <p className="max-w-[65ch] whitespace-pre-line text-sm">{night.description}</p> : null}
+        <NightActionsMenu nightId={night.id} title={night.title} date={night.date} cloneAction={cloneNightAction} deleteAction={deleteNightAction} />
       </header>
 
-      <nav aria-label="Accès rapide à la soirée" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <a href="#share" className="flex min-h-12 items-center justify-center rounded-xl border bg-card px-2 text-sm font-semibold">Invitation</a>
-        <a href="#participants" className="flex min-h-12 items-center justify-center rounded-xl border bg-card px-2 text-center text-sm font-semibold">
-          {night.datePending ? "Réponses" : `${yesCount} oui · ${maybeCount} peut-être`}
-        </a>
-        <a href="#prepare" className="flex min-h-12 items-center justify-center rounded-xl border bg-card px-2 text-sm font-semibold">
-          {night.nightGames.length} jeu{night.nightGames.length > 1 ? "x" : ""}
-        </a>
-        {pollSection ? <a href="#poll" className="flex min-h-12 items-center justify-center rounded-xl bg-cherry px-2 text-sm font-semibold text-white">Voir les dates</a>
-          : hasStarted ? <a href="#recap" className="flex min-h-12 items-center justify-center rounded-xl bg-cherry px-2 text-sm font-semibold text-white">Bilan</a>
-          : <a href="#prepare" className="flex min-h-12 items-center justify-center rounded-xl bg-cherry px-2 text-sm font-semibold text-white">Choisir le jeu</a>}
+      <nav aria-label="Accès rapide à la soirée" className="flex flex-wrap gap-2 text-sm xl:hidden">
+        <a href="#prepare" className="inline-flex min-h-11 items-center rounded-lg border bg-card px-3 font-semibold">{hasStarted ? "Résultats" : "Programme"}</a>
+        <a href="#participants" className="inline-flex min-h-11 items-center rounded-lg border bg-card px-3 font-semibold">Participants</a>
+        <a href="#share" className="inline-flex min-h-11 items-center rounded-lg border bg-card px-3 font-semibold">Invitation</a>
+        {pollSection ? <a href="#poll" className="inline-flex min-h-11 items-center rounded-lg border bg-card px-3 font-semibold">Dates</a> : null}
+        {recapSection ? <a href="#recap" className="inline-flex min-h-11 items-center rounded-lg border bg-card px-3 font-semibold">Notes</a> : null}
       </nav>
-      {selected && !isOver && (
-        <section key={selected.id} aria-label="Jeu retenu" className="animate-fade-up space-y-2 rounded-2xl bg-cherry p-5 text-white">
-          <p className="text-xs font-bold tracking-widest text-cream uppercase">Jeu retenu · visible par les invités</p>
-          <h2 className="font-serif text-3xl font-bold [overflow-wrap:anywhere]">{selected.game.name}</h2>
-          {assessment && <p role="status">{assessment.message} {assessment.alternative && `Plan B possible · ${assessment.alternative}`}</p>}
-          <div className="flex flex-wrap gap-4 text-sm font-semibold underline underline-offset-4">
-            <Link href={`/library/${selected.game.id}?onglet=regles`}>Ouvrir les règles</Link>
-            <a href="#prepare">Modifier le choix</a>
-          </div>
-        </section>
-      )}
 
       {/* Soirée finie, bilan pas fait : c'est la chose à faire ici. */}
       {needsRecap(
@@ -600,15 +499,20 @@ export default async function OwnerNightDetailPage({ params }: Props) {
         <RecapPrompt nightId={night.id} />
       ) : null}
 
-      {hasStarted
-        ? [
-            pollSection,
-            recapSection,
-            prepareSection,
-            participantsSection,
-            shareSection,
-          ]
-        : [shareSection, pollSection, participantsSection, prepareSection]}
+      {/* Une nouvelle soirée doit pouvoir être partagée immédiatement.
+          Dès que les invités répondent, le programme redevient prioritaire. */}
+      {!hasStarted && night.participants.length === 0 ? shareSection : null}
+      {pollSection}
+      <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-5">
+          {prepareSection}
+          {recapSection}
+        </div>
+        <aside className="min-w-0 space-y-5">
+          {participantsSection}
+          {hasStarted || night.participants.length > 0 ? shareSection : null}
+        </aside>
+      </div>
     </PullToRefresh>
   );
 }

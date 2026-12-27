@@ -14,7 +14,7 @@
 // lui appartiennent, et elle rend le focus à son bouton, qui doit
 // rester visible dans le menu.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 // Les modales natives et Base UI doivent pouvoir fermer seules. Une modale
 // Base UI peut rester montée pendant son animation de sortie.
@@ -23,11 +23,24 @@ const OPEN_DIALOG = 'dialog[open], [role="dialog"]:not([data-closed]):not([hidde
 export function DismissibleDetails({
   className,
   children,
+  closeToken,
 }: {
   className?: string;
   children: React.ReactNode;
+  /** Une mutation réussie peut rendre les actions ouvertes obsolètes. */
+  closeToken?: string;
 }) {
   const ref = useRef<HTMLDetailsElement>(null);
+  const previousToken = useRef(closeToken);
+
+  useLayoutEffect(() => {
+    const changed = previousToken.current !== closeToken;
+    previousToken.current = closeToken;
+    const details = ref.current;
+    if (!changed || !details?.open) return;
+    details.open = false;
+    details.querySelector("summary")?.focus({ preventScroll: true });
+  }, [closeToken]);
 
   useEffect(() => {
     const details = ref.current;

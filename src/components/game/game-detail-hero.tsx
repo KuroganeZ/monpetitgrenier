@@ -1,5 +1,5 @@
-// Une identité commune aux trois onglets. Les actions de gestion et les
-// liens vers le reste de la collection restent réservés au propriétaire.
+// Carte d'identité Rayons commune aux trois onglets du propriétaire.
+// Les actions de gestion et les rebonds collection sont séparés du ticket.
 import Link from "next/link";
 import {
   Clock,
@@ -18,6 +18,8 @@ import { PlayedStamp } from "@/components/game/played-stamp";
 import { Odometer } from "@/components/shared/odometer";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
 import { TagBadge } from "@/components/game/tag-badge";
+import { GameIdentityFacts } from "@/components/game/game-stats-band";
+import styles from "./game-detail.module.css";
 import { isFavorite } from "@/lib/rating";
 import { formatLoanAge, loanAge } from "@/lib/loans";
 import type { GameWithNote } from "@/server/games";
@@ -32,20 +34,6 @@ type Props = {
   lastWinner: string | null;
   /** Destination de la ligne mémoire (onglet « Nos parties »). */
   historyHref: string;
-  /** Menu « ⋯ ». Omis côté invité. */
-  actionsSlot?: React.ReactNode;
-  /**
-   * Actions principales, sous l'identité (« Noter une partie », « Je
-   * l'ai ! »). Visibles sans défiler, sans barre fixée qui s'empilerait
-   * sur la barre de navigation du téléphone. Omises côté invité.
-   */
-  primaryActions?: React.ReactNode;
-  /**
-   * Affiche les liens de rebond vers la bibliothèque (tags, joueurs,
-   * durée) et les infos de gestion (prêt, coup de cœur). Faux côté
-   * invité : ces liens mènent à des pages protégées.
-   */
-  showLibraryLinks?: boolean;
 };
 
 export function GameDetailHero({
@@ -54,31 +42,25 @@ export function GameDetailHero({
   lastPlayedAgo,
   lastWinner,
   historyHref,
-  actionsSlot,
-  primaryActions,
-  showLibraryLinks = true,
 }: Props) {
   // Jamais sorti : ni partie au journal, ni « déjà joué avant ».
   const neverPlayed = totalPlayed === 0 && !game.playedBefore;
   // Prêt en cours : affaire du propriétaire, pas des invités.
-  const loan = showLibraryLinks ? game.loans[0] : undefined;
+  const loan = game.loans[0];
   const coverSrc = game.imageUrl ?? game.thumbnailUrl;
   // Via l'optimiseur : l'original BGG pèse souvent 1 à 3 Mo.
-  const coverSizes = "(min-width: 640px) 192px, 112px";
+  const coverSizes = "(min-width: 1024px) 400px, (min-width: 640px) 160px, 104px";
   // Coup de cœur (10/10) : ma note, donc jamais côté invité.
-  const favorite = showLibraryLinks && isFavorite(game.personalNote?.rating);
+  const favorite = isFavorite(game.personalNote?.rating);
 
   return (
-    // Arrivée sur la fiche : la boîte se pose (animate-cover-in), puis
-    // l'identité monte juste après. Le reste de la fiche suit en cascade
-    // (cf. GameDetailView).
-    <section data-game-detail-hero className="relative min-w-0 rounded-3xl border bg-card p-4 shadow-sm sm:p-7">
-      {actionsSlot}
-      <div className="flex items-start gap-3 sm:items-center sm:gap-6">
+    // La boîte conserve son animation d'arrivée depuis le catalogue ;
+    // le reste de l'identité reste stable pour la consultation à table.
+    <section data-detail-identity aria-label="Identité du jeu" className={`${styles.identity} rounded-xl border bg-card p-3 sm:p-4${game.name.length > 32 || game.parentGame ? " " + styles.longTitle : ""}`}>
         {/* La boîte entière, sans rogner l'image, dans le cadre papier. */}
-        <CoverArrival gameId={game.id} className="relative w-24 shrink-0 min-[360px]:w-28 sm:w-48">
-          <div className="rounded-2xl border border-paper-edge bg-paper p-2 shadow-[0_4px_0_var(--paper-shadow)]">
-            <div className="relative aspect-square overflow-hidden rounded-xl bg-paper-tint">
+        <CoverArrival gameId={game.id} className={`${styles.cover} relative min-w-0`}>
+          <div className="rounded-lg border border-paper-edge bg-paper p-1.5">
+            <div className={`${styles.coverImage} relative overflow-hidden rounded-md bg-paper-tint`}>
               <PlayedStamp gameId={game.id} gameName={game.name} totalPlayed={totalPlayed} />
               {/* Arrivée en vol depuis la ludothèque (CoverFlight). */}
               <CoverFlight gameId={game.id}>
@@ -106,18 +88,22 @@ export function GameDetailHero({
           ) : null}
         </CoverArrival>
         {/* Identité */}
-        <div className="animate-arrive min-w-0 flex-1 space-y-2 [animation-delay:180ms]">
-          <div className={actionsSlot ? "space-y-1 sm:pr-14" : "space-y-1"}>
-            <h1 className={`font-heading text-[22px] leading-tight font-extrabold [overflow-wrap:anywhere] min-[360px]:text-2xl sm:text-4xl lg:text-5xl ${actionsSlot ? "min-h-11 before:float-right before:h-11 before:w-12 before:content-[''] sm:min-h-0 sm:before:hidden" : ""}`}>{game.name}</h1>
-            {game.description && <p className="line-clamp-3 text-sm leading-relaxed">{game.description}</p>}
+        <div className={`${styles.heading} min-w-0 space-y-1`}>
+            <p className="text-xs font-semibold tracking-wide text-teal uppercase">{game.partedAt ? "Hors collection" : game.parentGame ? "Extension" : "Dans ma ludothèque"}</p>
+            <h1 className={`text-title ${styles.title}`}>{game.name}</h1>
             {game.publisher || game.designer ? (
-              <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+              <p className="hidden text-sm text-muted-foreground [overflow-wrap:anywhere] sm:block">
                 {game.designer ? <>de {game.designer}</> : null}
                 {game.designer && game.publisher ? " · " : null}
                 {game.publisher ? <>{game.publisher}</> : null}
               </p>
             ) : null}
           </div>
+          <div className={`${styles.facts} ${styles.themedFacts} min-w-0`}>
+            <GameIdentityFacts game={game} compact />
+          </div>
+          <div className={`${styles.meta} min-w-0 space-y-2`}>
+            {game.description && <p className="line-clamp-1 text-sm leading-relaxed text-muted-foreground min-[360px]:line-clamp-2 sm:line-clamp-3">{game.description}</p>}
           {/* Statuts : une étiquette par fait, icône + libellé. */}
           {loan ||
           neverPlayed ||
@@ -138,22 +124,15 @@ export function GameDetailHero({
                 </Badge>
               ) : null}
               {game.parentGame ? (
-                showLibraryLinks ? (
-                  <Link
-                    href={`/library/${game.parentGame.id}`}
-                    className="rounded-sm transition hover:opacity-80"
-                  >
-                    <Badge variant="extension">
-                      <Puzzle aria-hidden />
-                      Extension de {game.parentGame.name}
-                    </Badge>
-                  </Link>
-                ) : (
+                <Link
+                  href={`/library/${game.parentGame.id}`}
+                  className="min-w-0 max-w-full rounded-sm transition hover:opacity-80"
+                >
                   <Badge variant="extension">
                     <Puzzle aria-hidden />
                     Extension de {game.parentGame.name}
                   </Badge>
-                )
+                </Link>
               ) : null}
               {game.extensions.length > 0 ? (
                 <Badge variant="extension">
@@ -198,18 +177,19 @@ export function GameDetailHero({
             </Link>
           ) : null}
         </div>
-      </div>
-      <div className="mt-4 flex min-w-0 flex-wrap items-start gap-2 sm:mt-2 sm:gap-x-3 sm:gap-y-1">
-        {primaryActions}
-        {/* Types et liens vers la ludothèque filtrée. */}
-        <details className="group w-full min-w-0 border-t pt-1 sm:w-auto sm:min-w-44 sm:flex-1 sm:border-0 sm:pt-0">
+    </section>
+  );
+}
+
+export function GameSimilarLinks({ game }: { game: GameWithNote }) {
+  return (
+        <details className="group w-full min-w-0 border-t pt-1">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
             <span>Types et jeux similaires</span>
             <ChevronDown className="ml-auto size-4 shrink-0 transition sm:ml-0 group-open:rotate-180" aria-hidden />
           </summary>
           <div className="flex flex-wrap items-center gap-2 pb-2">
             {game.types.map((t) =>
-              showLibraryLinks ? (
                 <Link
                   key={t.id}
                   href={`/?tags=${t.id}`}
@@ -217,13 +197,9 @@ export function GameDetailHero({
                   className="min-w-0 max-w-full rounded-full transition hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <TagBadge tag={t} size="sm" className="max-w-full" />
-                </Link>
-              ) : (
-                <TagBadge key={t.id} tag={t} size="sm" className="max-w-full" />
-              ),
+                </Link>,
             )}
-            {showLibraryLinks ? (
-              <>
+            <>
                 <Link
                   href={`/?players=${game.maxPlayers}`}
                   title={`Voir les jeux jouables à ${game.maxPlayers}`}
@@ -249,17 +225,14 @@ export function GameDetailHero({
                       );
                     })()
                   : null}
-              </>
-            ) : null}
+            </>
             {/* La fiche BGG est dans la fiche étiquetée, ligne « BoardGameGeek ». */}
-            {showLibraryLinks && game.source === "MANUAL" ? (
+            {game.source === "MANUAL" ? (
               <Badge variant="outline" className="font-normal">
                 Saisie manuelle
               </Badge>
             ) : null}
           </div>
         </details>
-      </div>
-    </section>
   );
 }

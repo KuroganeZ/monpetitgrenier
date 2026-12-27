@@ -62,9 +62,8 @@ for (const width of [360, 1280]) {
 
       await page.goto("/");
       await expect(page.getByRole("region", { name: "À ressortir", exact: true })).toHaveCount(0);
-      await expect(page.getByRole("link", { name: /Suggestions : .* jeux à ressortir/ })).toBeVisible();
-      const shelves = page.getByRole("navigation", { name: "Rayons de la ludothèque" });
-      await shelves.getByRole("link", { name: /À explorer bientôt/ }).click();
+      await expect(page.getByRole("region", { name: "À explorer bientôt", exact: true })).toBeVisible();
+      await page.getByRole("combobox", { name: "Étagère" }).selectOption("bientot");
       await expect(page).toHaveURL(/rayon=bientot/);
       const intents = page.getByRole("navigation", { name: "Intentions à explorer" });
       await intents.getByRole("link", { name: /^Jouer/ }).click();
@@ -126,52 +125,54 @@ test.describe("largeur de bureau et points de rupture", () => {
   } })));
   try {
     await loginAsOwner(page);
-    for (const width of [360, 390, 768, 1280, 1440, 1920, 2048]) {
-      await page.setViewportSize({ width, height: 1000 });
+    for (const width of [320, 360, 390, 768, 1280, 1440, 1920, 2048, 2560]) {
+      await page.setViewportSize({ width, height: width === 2048 ? 671 : width === 320 ? 720 : 1000 });
       await page.goto("/");
       await page.waitForLoadState("networkidle");
       const shelf = page.getByRole("region", { name: "À explorer bientôt", exact: true });
-      const table = page.getByRole("region", { name: "La table", exact: true });
       await expect(shelf).toBeVisible();
-      await expect(table).toBeVisible();
-      const cover = shelf.locator(`[data-game-card="${games[0].id}"]`);
+      await expect(page.getByRole("region", { name: "La table", exact: true })).toHaveCount(0);
+      const catalogue = page.locator("[data-library-catalogue]");
+      const cover = catalogue.locator(`[data-game-card="${games[0].id}"]`);
       await expect(cover.locator("[data-focus-trigger]")).toHaveAttribute("data-focus-state", "both");
       const cardRect = await cover.boundingBox();
       const markerRect = await cover.locator("[data-focus-trigger]").boundingBox();
       const shelfRect = await shelf.boundingBox();
-      const tableRect = await table.boundingBox();
+      const catalogueRect = await catalogue.boundingBox();
       const mainRect = await page.locator("#contenu").boundingBox();
       const headerRect = await page.locator(".mpg-owner > header > div").boundingBox();
-      expect(cardRect && markerRect && shelfRect && tableRect && mainRect && headerRect).toBeTruthy();
+      expect(cardRect && markerRect && shelfRect && catalogueRect && mainRect && headerRect).toBeTruthy();
       expect(markerRect!.y).toBeGreaterThanOrEqual(cardRect!.y);
       expect(markerRect!.y + markerRect!.height).toBeLessThan(cardRect!.y + cardRect!.height / 2);
       expect(markerRect!.height).toBeGreaterThanOrEqual(44);
-      expect(cardRect!.width).toBeLessThanOrEqual(220);
-      const { scroll, client } = await page.evaluate(() => ({
-        scroll: document.documentElement.scrollWidth,
-        client: document.documentElement.clientWidth,
-      }));
-      expect(scroll).toBeLessThanOrEqual(client);
+      const { scroll, client } = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+      expect(scroll).toBeLessThanOrEqual(client + 1);
+      if (width >= 1280) {
+        expect(shelfRect!.x).toBeGreaterThan(catalogueRect!.x + catalogueRect!.width - 1);
+        expect(shelfRect!.width).toBeGreaterThanOrEqual(245 - 1);
+        expect(shelfRect!.width).toBeLessThanOrEqual(331);
+        expect(Math.abs(shelfRect!.y - catalogueRect!.y)).toBeLessThan(4);
+        await expect(shelf.locator(`[data-library-explore-game="${games[0].id}"] [data-focus-trigger]`)).toHaveAttribute("data-focus-state", "both");
+        const panelTitle = await shelf.locator(`[data-library-explore-game="${games[0].id}"] strong`).boundingBox();
+        expect(panelTitle!.width).toBeGreaterThanOrEqual(100);
+      } else {
+        expect(shelfRect!.y + shelfRect!.height).toBeLessThan(catalogueRect!.y + 1);
+        expect(shelfRect!.height).toBeLessThanOrEqual(56);
+        await expect(shelf.locator("[data-library-explore-game]")).toHaveCount(0);
+      }
       if (width >= 1920) {
         expect(mainRect!.width).toBeGreaterThan(1600);
-        // Le rail prend une colonne dédiée : le bloc contenu ne commence
-        // plus au bord de l'en-tête global, mais son bord droit reste aligné.
         expect(mainRect!.x).toBeGreaterThan(headerRect!.x + 180);
         expect(Math.abs(mainRect!.x + mainRect!.width - (headerRect!.x + headerRect!.width - 32))).toBeLessThan(4);
-        expect(tableRect!.x).toBeGreaterThan(shelfRect!.x + shelfRect!.width);
-        expect(Math.abs(tableRect!.y - shelfRect!.y)).toBeLessThan(4);
-        expect(tableRect!.width).toBeGreaterThan(900);
-      } else {
-        expect(tableRect!.y).toBeGreaterThan(shelfRect!.y + shelfRect!.height - 1);
       }
       const grid = page.locator(".library-grid").first();
       const trackWidths = await grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").map(parseFloat));
-      expect(trackWidths.length).toBeGreaterThanOrEqual(width <= 390 ? 2 : width === 768 ? 3 : width === 1280 ? 5 : width === 1440 ? 6 : 7);
+      expect(trackWidths.length).toBeGreaterThanOrEqual(width <= 390 ? 2 : width === 768 ? 3 : width === 1280 ? 3 : width === 1440 ? 4 : 5);
       // Ni boîtes miniatures, ni boîtes étirées pour combler la grille en
       // desktop. Les mêmes critères s'appliquent avec ou sans le rail.
       if (width >= 1280) {
         expect(Math.min(...trackWidths)).toBeGreaterThanOrEqual(163);
-        expect(Math.max(...trackWidths)).toBeLessThanOrEqual(220);
+        expect(Math.max(...trackWidths)).toBeLessThanOrEqual(230);
       }
       await page.screenshot({ path: testInfo.outputPath(`focus-layout-${width}.png`), animations: "disabled" });
       if (width === 1440) {
@@ -181,7 +182,7 @@ test.describe("largeur de bureau et points de rupture", () => {
         await expect.poll(() => grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBeGreaterThanOrEqual(trackWidths.length + 1);
         const topWidths = await grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").map(parseFloat));
         expect(Math.min(...topWidths)).toBeGreaterThanOrEqual(163);
-        expect(Math.max(...topWidths)).toBeLessThanOrEqual(220);
+        expect(Math.max(...topWidths)).toBeLessThanOrEqual(230);
         await page.screenshot({ path: testInfo.outputPath("focus-layout-1440-top.png"), animations: "disabled" });
         await page.getByRole("button", { name: "Navigation PC : rail" }).click();
         await expect(page.locator(".mpg-owner")).toHaveAttribute("data-desktop-nav", "rail");
@@ -234,7 +235,13 @@ test("rayon mixte : six cartes alignées, guide intégré et quatre états disti
       await page.setViewportSize({ width, height: 1000 });
       await page.goto("/");
       await page.waitForLoadState("networkidle");
-      const shelf = page.getByRole("region", { name: "À explorer bientôt", exact: true });
+      const summary = page.getByRole("region", { name: "À explorer bientôt", exact: true });
+      await expect(summary).toBeVisible();
+      if (width >= 1440) await expect(summary.locator("[data-library-explore-game]")).toHaveCount(6);
+      else await expect(summary.locator("[data-library-explore-game]")).toHaveCount(0);
+      await page.getByRole("combobox", { name: "Étagère" }).selectOption("bientot");
+      await expect(page).toHaveURL(/rayon=bientot/);
+      const shelf = page.locator("[data-library-catalogue]");
       const cards = shelf.locator("[data-game-card]");
       await expect(cards).toHaveCount(6);
       const heights = await cards.evaluateAll(elements => elements.map(el => el.getBoundingClientRect().height));
@@ -247,10 +254,6 @@ test("rayon mixte : six cartes alignées, guide intégré et quatre états disti
       expect(await cards.locator("a[data-cover-id] button").count()).toBe(0);
       // Une seule ligne de boîtes : aucun lien Griotte extérieur, il vit dans le menu.
       await expect(shelf.getByRole("link", { name: "Guide Griotte", exact: true })).toHaveCount(0);
-      // Six jeux gardent tout le rayon, même sur très grand écran.
-      const shelfRect = await shelf.boundingBox();
-      const tableRect = await page.getByRole("region", { name: "La table", exact: true }).boundingBox();
-      expect(tableRect!.y).toBeGreaterThan(shelfRect!.y + shelfRect!.height - 1);
       const states = await Promise.all(games.slice(0, 6).map((game, i) =>
         shelf.locator(`[data-game-card="${game.id}"] [data-focus-trigger]`).getAttribute("data-focus-state").then(state => ([
           state, fixtures[i].play && fixtures[i].learn ? "both" : fixtures[i].play ? "play" : "learn",
@@ -276,8 +279,8 @@ test("rayon mixte : six cartes alignées, guide intégré et quatre états disti
     await unselected.locator("a[data-cover-id]").click();
     await expect(page).toHaveURL(new RegExp(`/library/${games[6].id}`));
 
-    await page.goto("/");
-    const shelf = page.getByRole("region", { name: "À explorer bientôt", exact: true });
+    await page.goto("/?rayon=bientot");
+    const shelf = page.locator("[data-library-catalogue]");
     await shelf.locator(`[data-game-card="${games[1].id}"] [data-focus-trigger]`).click();
     await page.locator("[data-focus-popup]").getByRole("link", { name: "Guide Griotte" }).click();
     await expect(page).toHaveURL(new RegExp(`/library/${games[1].id}/guide`));

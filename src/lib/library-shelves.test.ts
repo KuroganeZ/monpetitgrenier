@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { libraryShelves } from "./library-shelves";
-import { applyLibraryFilters, libraryHref, parseLibraryFilters } from "./library-filters";
+import { applyLibraryFilters, libraryGameHref, libraryHref, parseLibraryFilters } from "./library-filters";
 
 it("sépare découverte, retour et parties récentes sans suggérer un prêt", () => {
   const games = ["neuf", "ancien", "récent", "prêt", "extension"].map(id => ({
@@ -54,4 +54,13 @@ it("isole les intentions de la dormance, les conserve cumulables et ignore les a
   expect(result.ressortir.map(g => g.id)).toEqual(["dormant"]);
   expect(libraryHref(parseLibraryFilters({ rayon: "bientot-apprendre", q: "île" })))
     .toBe("/?rayon=bientot-apprendre&q=%C3%AEle");
+});
+
+it("rend le contexte exact en grille et liste, même sans rayon et avec des caractères réservés", () => {
+  for (const f of [parseLibraryFilters({ q: "L’île 50% & cœur + Root", sort: "nom", ordre: "inverse", view: "table", minScore: "8,5" }), parseLibraryFilters({ rayon: "bientot-apprendre", q: "île", players: "3" })]) {
+    const link = new URL(libraryGameHref("c1", f), "https://example.test");
+    const retour = link.searchParams.get("retour")!;
+    expect(libraryHref(parseLibraryFilters(Object.fromEntries(new URLSearchParams(retour))))).toBe(libraryHref(f));
+  }
+  expect(libraryGameHref("c1", parseLibraryFilters({}))).toBe("/library/c1");
 });

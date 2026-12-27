@@ -42,7 +42,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowDownWideNarrow,
   ChevronDown,
   LayoutGrid,
   Rows3,
@@ -52,14 +51,8 @@ import {
 } from "lucide-react";
 import type { GameTypeCategory } from "@prisma/client";
 import { Input } from "@/components/ui/input";
-import { LIBRARY_TOOLBAR } from "@/components/library/library-layout";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { LIBRARY_TOOLBAR, LIBRARY_CONTROLS } from "@/components/library/library-layout";
+import { isFocusShelf, SHELVES, type ShelfKey } from "@/lib/library-shelves";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -97,10 +90,8 @@ const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
 const COMPLEXITY_OPTIONS = [1.5, 2, 2.5, 3, 3.5, 4, 5];
 const RATING_OPTIONS = [...RATING_VALUES].reverse();
 
-const VIEW_LABELS = {
-  grid: "Grille",
-  table: "Liste",
-} as const;
+const SCOPE_OPTIONS = ["collection", "bientot", "disponibles", "decouverte", "prets", "extensions", "ressortir"] as const;
+const SELECT_CLASS = "min-h-11 w-full min-w-0 rounded-lg border border-field bg-card px-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 // L'ordre des clés est celui du menu : le tri par défaut en premier.
 const SORT_LABELS: Record<LibrarySort, string> = {
@@ -126,7 +117,7 @@ type AvailableType = {
 
 /** Sections du panneau qu'une pastille peut ouvrir directement. */
 type PanelSection =
-  "players" | "duration" | "complexity" | "rating" | "tags" | "type" | "sort";
+  "players" | "duration" | "complexity" | "rating" | "tags" | "type";
 
 /** Complexité BGG à la française : 2,5 et non 2.5. */
 function formatComplexity(n: number): string {
@@ -136,7 +127,6 @@ function formatComplexity(n: number): string {
 /** Ce que le panneau modifie (tout sauf la recherche et la vue). */
 type PanelDraft = Pick<
   LibraryFilterValues,
-  | "sort"
   | "players"
   | "maxDuration"
   | "maxComplexity"
@@ -146,7 +136,6 @@ type PanelDraft = Pick<
 >;
 
 const EMPTY_DRAFT: PanelDraft = {
-  sort: DEFAULT_LIBRARY_SORT,
   players: null,
   maxDuration: null,
   maxComplexity: null,
@@ -157,7 +146,6 @@ const EMPTY_DRAFT: PanelDraft = {
 
 function draftFrom(v: LibraryFilterValues): PanelDraft {
   return {
-    sort: v.sort,
     players: v.players,
     maxDuration: v.maxDuration,
     maxComplexity: v.maxComplexity,
@@ -169,7 +157,6 @@ function draftFrom(v: LibraryFilterValues): PanelDraft {
 
 function sameDraft(a: PanelDraft, b: PanelDraft): boolean {
   return (
-    a.sort === b.sort &&
     a.players === b.players &&
     a.maxDuration === b.maxDuration &&
     a.maxComplexity === b.maxComplexity &&
@@ -255,6 +242,7 @@ export function LibraryFilters({
       page.style.removeProperty("--library-toolbar-height");
     };
   }, []);
+  const searchInput = useRef<HTMLInputElement>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const filterTrigger = useRef<HTMLButtonElement>(null);
   const panelTrigger = useRef<HTMLButtonElement | null>(null);
@@ -320,7 +308,6 @@ export function LibraryFilters({
       // Le bouton Filtres est toujours là : aucun focus perdu dans ce cas.
       panelTrigger.current = filterTrigger.current;
       pushParams({
-        sort: draft.sort,
         players: draft.players,
         maxDuration: draft.maxDuration,
         maxComplexity: draft.maxComplexity,
@@ -352,7 +339,9 @@ export function LibraryFilters({
       hideExt: boolean;
       view: "grid" | "table";
       sort: LibrarySort;
+      shelf: ShelfKey | null;
     }>,
+    navigation: "replace" | "push" = "replace",
   ) => {
     const sp = new URLSearchParams(requestedParams);
     const apply = (
@@ -378,6 +367,7 @@ export function LibraryFilters({
     // change de filtre ou de vue avant la fin du debounce.
     const query = next.q ?? q;
     apply("q", query);
+    if ("shelf" in next) apply("rayon", next.shelf);
     if ("players" in next) apply("players", next.players);
     if ("maxDuration" in next) apply("maxDuration", next.maxDuration);
     if ("maxComplexity" in next) apply("maxComplexity", next.maxComplexity);
@@ -403,7 +393,9 @@ export function LibraryFilters({
     const qs = sp.toString();
     setParamsState((state) => submitLibrarySearch(state, qs));
     setSearch((state) => submitLibrarySearch(state, query));
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    const href = qs ? `${pathname}?${qs}` : pathname;
+    if (navigation === "push") router.push(href, { scroll: false });
+    else router.replace(href, { scroll: false });
   }, [pathname, q, requestedParams, router]);
 
   // Le délai suit la dernière frappe et les params courants. Comparer à
@@ -509,79 +501,57 @@ export function LibraryFilters({
       onRemove: () => pushParams({ hideExt: false }),
     });
   }
-  if (initial.sort !== DEFAULT_LIBRARY_SORT) {
-    chips.push({
-      key: "sort",
-      label: SORT_LABELS[initial.sort],
-      section: "sort",
-      onRemove: () => pushParams({ sort: DEFAULT_LIBRARY_SORT }),
-    });
+  // L'étagère, le tri et la vue sont des commandes de parcours, pas des
+  // filtres : effacer les critères ne les modifie pas.
+  function resetFilters() {
+    pushParams({ players: null, maxDuration: null, maxComplexity: null, minComplexity: null,
+      minRating: null, tags: [], incomplet: false, hideExt: false });
   }
 
-  function resetAll() {
-    setSearch((state) => submitLibrarySearch(editLibrarySearch(state, ""), ""));
-    // On préserve la vue : c'est un choix d'affichage, pas un filtre. Le
-    // statut et le tri, eux, figurent dans les pastilles : les effacer
-    // avec le reste est ce qu'on attend.
-    const sp = new URLSearchParams();
-    if (new URLSearchParams(requestedParams).get("view") === "table") sp.set("view", "table");
-    const qs = sp.toString();
-    setParamsState((state) => submitLibrarySearch(state, qs));
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  function changeShelf(shelf: ShelfKey) {
+    pushParams({
+      shelf: shelf === "collection" ? null : shelf,
+      ...(shelf === "extensions" || shelf === "bientot" ? { hideExt: false } : {}),
+      ...(shelf === "bientot" ? { view: "grid" as const } : {}),
+    }, "push");
   }
 
-  // Le tri vit à deux endroits : dans la barre dès la tablette (appliqué
-  // aussitôt) et dans le panneau sur téléphone (dans le brouillon).
-  const sortSelect = (
-    value: LibrarySort,
-    onChange: (s: LibrarySort) => void,
-  ) => (
-    <Select
-      value={value}
-      onValueChange={(v) => onChange(v as LibrarySort)}
-      items={(Object.keys(SORT_LABELS) as LibrarySort[]).map((s) => ({
-        value: s,
-        label: SORT_LABELS[s],
-      }))}
-    >
-      <SelectTrigger aria-label="Trier les jeux" className="w-full md:w-auto">
-        <ArrowDownWideNarrow className="text-muted-foreground" />
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {(Object.keys(SORT_LABELS) as LibrarySort[]).map((s) => (
-          <SelectItem key={s} value={s}>
-            {SORT_LABELS[s]}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
+  // La dernière demande reste affichée pendant le RSC : changer de vue
+  // ou d'étagère puis taper ne ramène pas les anciennes commandes.
+  const requested = parseLibraryFilters(Object.fromEntries(new URLSearchParams(requestedParams)));
+  const scope = isFocusShelf(requested.shelf) ? "bientot" : requested.shelf ?? "collection";
 
   const filterCount = chips.length;
 
   return (
-    // Collée en haut de l'écran : on doit pouvoir chercher ou filtrer sans
+    <>
+    {/* Collée en haut de l'écran : on doit pouvoir chercher ou filtrer sans
     // remonter tout le tableau. Fond plein, pas de flou : sur iPhone, flouter
-    // ce qui défile dessous rendait le défilement saccadé.
+    // ce qui défile dessous rendait le défilement saccadé. */}
     <div
       ref={toolbarRef}
       data-library-toolbar
       className={LIBRARY_TOOLBAR}
     >
-      {/* Ligne 1 : tout tient sur une ligne. Avant, recherche, pastilles,
-          statut et vues faisaient trois lignes avant le premier jeu. */}
+      {/* La recherche principale garde la même boîte : seules les
+          données et les filtres changent après les réponses du serveur. */}
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            ref={searchInput}
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Chercher"
             aria-label="Chercher dans ta ludothèque"
-            className="pl-9"
+            className="h-12 pl-9 pr-12 [&::-webkit-search-cancel-button]:appearance-none"
           />
+          <button type="button" aria-label="Effacer la recherche" disabled={!q}
+            className={cn("absolute right-0.5 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted", !q && "invisible")}
+            onClick={() => { setQ(""); searchInput.current?.focus(); }}>
+            <X className="size-4" aria-hidden />
+          </button>
         </div>
 
         <button
@@ -592,7 +562,7 @@ export function LibraryFilters({
           onClick={(event) => openPanel(null, event.currentTarget)}
           className={cn(
             CHIP,
-            "h-11 rounded-lg border-field bg-card px-2 font-semibold hover:bg-muted md:h-10",
+            "h-12 rounded-lg border-field bg-card px-2 font-semibold hover:bg-muted",
           )}
         >
           <SlidersHorizontal className="size-4" aria-hidden />
@@ -608,45 +578,6 @@ export function LibraryFilters({
           </span>
         </button>
 
-        {/* Dès la tablette, le tri reste à portée de clic : on change
-            d'ordre plus souvent qu'on n'affine un filtre. */}
-        <div className="hidden md:block">
-          {sortSelect(initial.sort, (sort) => pushParams({ sort }))}
-        </div>
-
-        {/* La vue dans un menu : des boutons côte à côte prenaient une
-            ligne entière au téléphone. */}
-        <Select
-          value={initial.view}
-          onValueChange={(v: string | null) => {
-            if (v === "grid" || v === "table") pushParams({ view: v });
-          }}
-          items={(Object.keys(VIEW_LABELS) as (keyof typeof VIEW_LABELS)[]).map(
-            (v) => ({ value: v, label: VIEW_LABELS[v] }),
-          )}
-        >
-          <SelectTrigger
-            aria-label={`Vue : ${VIEW_LABELS[initial.view]}`}
-            title="Changer de vue"
-            className="h-11 shrink-0 px-2.5 md:h-10"
-          >
-            {initial.view === "table" ? (
-              <Rows3 className="size-4" aria-hidden />
-            ) : (
-              <LayoutGrid className="size-4" aria-hidden />
-            )}
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="grid">
-              <LayoutGrid aria-hidden />
-              {VIEW_LABELS.grid}
-            </SelectItem>
-            <SelectItem value="table">
-              <Rows3 aria-hidden />
-              {VIEW_LABELS.table}
-            </SelectItem>
-          </SelectContent>
-        </Select>
       </div>
 
       {/* Ligne 2, seulement si des filtres sont actifs. Sur téléphone, les
@@ -665,7 +596,7 @@ export function LibraryFilters({
               <button
                 type="button"
                 onClick={(event) => openPanel(chip.section, event.currentTarget)}
-                className="h-full rounded-l-full pl-3 pr-1.5"
+                className="min-h-11 rounded-l-full pl-3 pr-1.5"
               >
                 {chip.label}
               </button>
@@ -673,7 +604,7 @@ export function LibraryFilters({
                 type="button"
                 onClick={chip.onRemove}
                 aria-label={`Retirer le filtre ${chip.label}`}
-                className="flex h-full items-center rounded-r-full pl-1 pr-2.5"
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-r-full px-2"
               >
                 <X className="size-3.5" aria-hidden />
               </button>
@@ -683,10 +614,10 @@ export function LibraryFilters({
           {chips.length > 1 ? (
             <button
               type="button"
-              onClick={resetAll}
-              className="h-9 shrink-0 px-2 text-sm text-muted-foreground underline-offset-4 hover:underline"
+              onClick={resetFilters}
+              className="min-h-11 shrink-0 px-2 text-sm text-muted-foreground underline-offset-4 hover:underline"
             >
-              Tout effacer
+              Effacer les filtres
             </button>
           ) : null}
         </div>
@@ -695,6 +626,34 @@ export function LibraryFilters({
       <p data-library-search-status role="status" className="min-h-5 text-sm leading-5 text-muted-foreground tabular-nums">
         {searchPending ? "Recherche en cours…" : statusLabel}
       </p>
+
+    </div>
+
+    <nav aria-label="Rayons de la ludothèque" className={LIBRARY_CONTROLS}>
+      <label className="flex min-w-0 items-center gap-2 sm:flex-1 sm:max-w-xs">
+        <span className="shrink-0 text-sm font-medium text-muted-foreground">Étagère</span>
+        <select aria-label="Étagère" value={scope} onChange={(event) => changeShelf(event.target.value as ShelfKey)} className={SELECT_CLASS}>
+          {SCOPE_OPTIONS.map(key => <option key={key} value={key}>{key === "ressortir" ? "Jeux oubliés / à ressortir" : SHELVES[key]}</option>)}
+        </select>
+      </label>
+      <div className="flex min-w-0 items-center gap-2">
+        <label className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="shrink-0 text-sm font-medium text-muted-foreground">Tri</span>
+          <select aria-label="Trier les jeux" value={requested.sort} onChange={(event) => pushParams({ sort: event.target.value as LibrarySort })} className={SELECT_CLASS}>
+            {Object.entries(SORT_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+        <div role="group" aria-label="Affichage" className="flex shrink-0 gap-1">
+          {([ ["grid", "Vue grille", LayoutGrid], ["table", "Vue liste", Rows3] ] as const).map(([value, name, Icon]) => (
+            <Button key={value} type="button" size="icon" variant="quiet" aria-label={name} title={name}
+              aria-pressed={requested.view === value} onClick={() => pushParams({ view: value })}
+              className={cn("border border-field bg-card", requested.view === value && "border-primary bg-muted text-primary")}>
+              <Icon aria-hidden />
+            </Button>
+          ))}
+        </div>
+      </div>
+    </nav>
 
       <Dialog
         open={panelOpen}
@@ -873,22 +832,6 @@ export function LibraryFilters({
               </label>
             </FilterSection>
 
-            <FilterSection
-              id="filtre-sort"
-              title="Trier"
-              value={
-                draft.sort !== DEFAULT_LIBRARY_SORT
-                  ? SORT_LABELS[draft.sort]
-                  : null
-              }
-              defaultOpen={startsOpen(
-                "sort",
-                panelStart.sort !== DEFAULT_LIBRARY_SORT,
-              )}
-              className="md:hidden"
-            >
-              {sortSelect(draft.sort, (sort) => editDraft({ sort }))}
-            </FilterSection>
           </div>
 
           <div className="shrink-0 border-t px-4 py-3">
@@ -918,13 +861,13 @@ export function LibraryFilters({
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }
 
 /** Une pastille de la ligne des filtres : 36 px, ronde, sans retour à la ligne. */
 const CHIP =
-  "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-medium transition motion-safe:active:scale-97";
+  "inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-medium transition motion-safe:active:scale-97";
 
 /** Titre d'une section repliable du panneau (et d'une catégorie de tags). */
 const SUMMARY =

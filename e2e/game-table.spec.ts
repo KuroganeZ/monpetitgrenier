@@ -6,6 +6,8 @@ test("la table conserve le choix quand l’effectif change et donne accès aux r
   await loginAsOwner(page);
   await page.goto("/");
   const table = page.getByRole("region", { name: "La table", exact: true });
+  await expect(table).toHaveCount(0);
+  await page.goto("/jouer");
   await expect(table).toBeVisible();
   await page.waitForLoadState("networkidle");
 
@@ -22,8 +24,10 @@ test("la table conserve le choix quand l’effectif change et donne accès aux r
   await table.getByRole("link", { name: "Ouvrir les règles" }).click();
   await expect(page).toHaveURL(/\/library\/[^/?]+\?onglet=regles/);
 
-  await page.goto("/?accueil=classique");
+  await page.goto("/jouer");
+  await page.getByRole("link", { name: "Suggestion classique dans la ludothèque" }).click();
+  await expect(page).toHaveURL(/accueil=classique/);
   await expect(table).toHaveCount(0);
-  await page.getByRole("link", { name: "Découvrir la table" }).click();
+  await page.goto("/jouer");
   await expect(table).toBeVisible();
 });

@@ -39,7 +39,7 @@ import { getOpenReturnNote } from "@/server/loans";
 import { ReturnNote } from "@/components/game/return-note";
 import { formatFullDate } from "@/lib/format-date";
 import { libraryHref, parseLibraryFilters } from "@/lib/library-filters";
-import { parseGameTab } from "@/lib/game-detail-tabs";
+import { buildTabHref, parseGameTab } from "@/lib/game-detail-tabs";
 import { RulesBot } from "@/components/game/rules-bot";
 import { getBotUsage, isRulesBotConfigured } from "@/server/rules-bot";
 import { pickBotVideo } from "@/lib/rules-bot";
@@ -181,7 +181,7 @@ export default async function LibraryGameDetailPage({
           setupHref: setupFiche ? `/library/${id}/guide/fiche/${setupFiche.id}` : null,
           videoUrl: firstVideo?.url ?? null,
         }}
-        rulesBadge={rulesGuide !== null || rulebooks.length > 0}
+        rulesBadge={rulesGuide !== null || rulebooks.length > 0 || videos.length > 0}
         activeTab={activeTab}
         pathname={pathname}
         searchParams={sp}
@@ -247,6 +247,8 @@ export default async function LibraryGameDetailPage({
               partySetup={hasContextFilters(rulesGuide.guide)}
               partySummary={partySummary}
               setupHref={setupFiche ? `/library/${id}/guide/fiche/${setupFiche.id}` : null}
+              embedded
+              rulesHref={activeTab !== "regles" ? buildTabHref(pathname, sp, "regles") + "#contenu-fiche" : null}
             />
           ) : null
         }

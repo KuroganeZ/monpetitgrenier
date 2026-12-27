@@ -34,7 +34,7 @@ test("déjà joué sans date, puis tableau aux colonnes choisies", async ({
   });
   const gameUrl = new URL(page.url()).pathname;
 
-  const cover = page.locator(`a[href="${gameUrl}"]`).first();
+  const cover = page.locator(`a[data-cover-name="${gameName}"]`).first();
   await page.goto(`/?view=grid&q=${encodeURIComponent(gameName)}`);
   await expect(cover.getByText("Jamais sorti")).toHaveCount(1);
 

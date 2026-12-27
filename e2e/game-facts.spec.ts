@@ -31,7 +31,12 @@ test("les temps et la note BGG sont immédiatement lisibles dans la fiche", asyn
     await expect(value(page, "Explication")).toHaveText("À renseigner");
     await expect(value(page, "Note BGG")).toContainText("8,0 sur 10");
     await expect(facts(page).getByRole("link", { name: /Voir la fiche BGG/ })).toHaveAttribute("href", "https://boardgamegeek.com/boardgame/987654321");
-    await expect(facts(page).locator("details")).toHaveCount(0);
+    // Les faits ne sont pas cachés sous une disclosure (le menu de
+    // gestion et les liens similaires sont distincts et restent libres).
+    for (const label of ["Installation", "Explication", "Note BGG"]) {
+      await expect(value(page, label)).toBeVisible();
+      expect(await value(page, label).evaluate(el => !!el.closest("details"))).toBe(false);
+    }
     const timing = facts(page).getByRole("region", { name: "Temps à prévoir" });
     await expect(timing).toContainText("Durée à vérifier");
     await expect(timing).toContainText("installation, explication");

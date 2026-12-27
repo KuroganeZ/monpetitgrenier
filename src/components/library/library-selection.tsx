@@ -211,7 +211,7 @@ export function LibrarySelection({
       </p>
 
       {/* Bandeau : le bouton d'entrée, puis le compte et « Tout ». */}
-      <div className="mb-3 flex min-h-9 items-center justify-end gap-2">
+      <div className="mb-2 flex min-h-11 flex-wrap items-center justify-end gap-2">
         {selecting ? (
           <>
             <span className="mr-auto text-sm font-semibold tabular-nums">
@@ -242,12 +242,13 @@ export function LibrarySelection({
           </>
         ) : (
           <>
-            {toolbarStart ? <div className="mr-auto">{toolbarStart}</div> : null}
+            {toolbarStart ? <div className="mr-auto min-w-0">{toolbarStart}</div> : null}
             {toolbarEnd ? <div className="contents">{toolbarEnd}</div> : null}
             <Button
               type="button"
               variant="ghost"
               size="sm"
+              className="min-h-11"
               onClick={() => {
                 setSelecting(true);
                 setAnnounce("Mode sélection : touche les jeux à choisir");

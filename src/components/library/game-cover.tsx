@@ -96,6 +96,8 @@ type Props = {
   cornerAction?: React.ReactNode;
   /** Dans un rayon de préparation, le statut partage la carte, pas une ligne extérieure. */
   showPlayedStatus?: boolean;
+  /** Variante Catalogue A : composition dense et jaquette entière. */
+  catalogue?: boolean;
   className?: string;
 };
 
@@ -110,6 +112,7 @@ export function GameCover({
   flight = true,
   cornerAction,
   showPlayedStatus = false,
+  catalogue = false,
   className,
 }: Props) {
   const href =
@@ -166,13 +169,14 @@ export function GameCover({
       <div
         data-select-box
         className={cn(
-          "flex h-full flex-col gap-2.5 rounded-2xl border border-paper-edge bg-paper p-2 pb-3 sm:p-3.5 text-paper-foreground",
+          "flex h-full flex-col border border-paper-edge bg-paper text-paper-foreground",
+          catalogue ? "gap-2 rounded-lg p-1.5 pb-2" : "gap-2.5 rounded-2xl p-2 pb-3 sm:p-3.5",
           "shadow-[0_5px_16px_#1d23400b] transition-[translate,box-shadow] duration-200 ease-glide",
           "md:motion-safe:group-hover:-translate-y-1 md:group-hover:shadow-[0_10px_24px_#1d234020]",
           "motion-safe:group-active:translate-y-[3px] group-active:shadow-none",
         )}
       >
-        <div className="relative aspect-square max-w-full overflow-hidden rounded-lg bg-paper-tint">
+        <div data-game-cover-art className={cn("relative max-w-full overflow-hidden bg-paper-tint", catalogue ? "aspect-[10/7] rounded-md" : "aspect-square rounded-lg")} >
           {/* Pastille de la sélection multiple : cachée hors sélection,
               remplie quand le jeu est choisi (styles posés par
               LibrarySelection). En haut à droite, loin du statut. */}
@@ -252,7 +256,7 @@ export function GameCover({
             lettres. Le niveau et le nombre de parties ferment la carte,
             alignés d'une carte à l'autre (mt-auto). */}
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 px-1">
-          <p className={cn("line-clamp-2 text-base leading-tight font-bold tracking-tight text-balance [overflow-wrap:anywhere] sm:text-lg", cornerAction && "min-h-[2.5em]")}>
+          <p className={cn("line-clamp-2 text-base leading-tight font-bold tracking-tight text-balance [overflow-wrap:anywhere]", !catalogue && "sm:text-lg", cornerAction && "min-h-[2.5em]")}>
             {game.name}
           </p>
           <ul className="space-y-0.5 text-xs leading-4 font-medium">
@@ -314,7 +318,7 @@ export function GameCover({
   return (
     <div data-game-card={game.id} className={cn("group relative min-w-0", className)}>
       {link}
-      <div data-cover-action className="pointer-events-none absolute right-2 top-2 z-10 transition-transform sm:right-3.5 sm:top-3.5 md:motion-safe:group-hover:-translate-y-1 motion-safe:group-active:translate-y-[3px]">
+      <div data-cover-action className={cn("pointer-events-none absolute z-10 transition-transform md:motion-safe:group-hover:-translate-y-1 motion-safe:group-active:translate-y-[3px]", catalogue ? "right-1.5 top-1.5" : "right-2 top-2 sm:right-3.5 sm:top-3.5")}>
         {cornerAction}
       </div>
     </div>

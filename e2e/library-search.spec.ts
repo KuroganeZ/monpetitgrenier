@@ -49,9 +49,8 @@ for (const viewport of [
     // Une navigation explicite reste autoritaire sur le champ. La
     // recherche fait replace, le rayon fait push : Back doit retrouver
     // la recherche précédente, Forward la nouvelle.
-    await page.getByRole("navigation", { name: "Rayons de la ludothèque" })
-      .getByRole("link", { name: /^Collection/ }).click();
-    await expect(page).toHaveURL((u) => u.searchParams.get("rayon") === "collection");
+    await page.getByRole("combobox", { name: "Étagère" }).selectOption("disponibles");
+    await expect(page).toHaveURL((u) => u.searchParams.get("rayon") === "disponibles");
     await field.fill("Aucun jeu e2e recherche");
     await expect(page).toHaveURL((u) => u.searchParams.get("q") === "Aucun jeu e2e recherche");
     await page.goBack();
@@ -150,8 +149,8 @@ for (const viewport of [
     }
     await field.fill("Jeu absent J2 R05");
     await expect(page.getByText("Aucun jeu ne correspond", { exact: true })).toBeVisible();
-    const shelves = page.getByRole("navigation", { name: "Rayons de la ludothèque" });
-    for (const link of await shelves.getByRole("link").all()) expect(await link.innerText()).not.toMatch(/\d/);
+    const shelves = page.getByRole("combobox", { name: "Étagère" });
+    for (const option of await shelves.locator("option").all()) expect(await option.innerText()).not.toMatch(/\d/);
     await stable();
     await field.fill("");
     await expect(page).toHaveURL((u) => !u.searchParams.has("q"));

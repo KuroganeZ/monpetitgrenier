@@ -160,9 +160,9 @@ export function TonightRandom({ picks }: { picks: RandomPick[] }) {
               <div className="flex items-center gap-3">
                 <span
                   key={landed ? `l-${landings}` : "spin"}
-                  className={cn("inline-flex", spinning ? "mpg-drum" : "mpg-hop-in")}
+                  className="inline-flex"
                 >
-                  <Mascot mood={spinning ? "surprise" : "fete"} size={64} />
+                  <Mascot state={spinning ? "chercher" : "reussir"} size={64} animate />
                 </span>
                 {/* La fenêtre de la bobine, fondue en haut et en bas. */}
                 <span

@@ -26,7 +26,7 @@ export function LoanList({ loans, returnAction }: Props) {
     return (
       <EmptyState
         icon={Handshake}
-        mascot="dodo"
+        mascot="rassurer"
         title="Aucun jeu prêté"
         description="Tout est sur l'étagère. Pour prêter un jeu : sur sa fiche, menu ⋯ → Prêter…"
       />

@@ -128,7 +128,7 @@ export function PlayGameList({ games, recent, mode, initialQuery }: Props) {
         // Pas de bouton : le geste utile est de corriger le texte, juste au-dessus.
         <EmptyState
           icon={Search}
-          mascot="loupe"
+          mascot="chercher"
           title="Aucun jeu à ce nom"
           description="Essaie avec moins de lettres."
         />

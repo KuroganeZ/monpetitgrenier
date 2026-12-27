@@ -91,7 +91,7 @@ export function GuideIntroductionCard({ jeu, links, guided = false }: { jeu: Gui
           <Decision intro={intro} links={links} selected={progress.answer} onSelect={answer => write(key, { ...progress, answer })} />
           <div className="flex flex-wrap justify-between gap-x-3">
             <RuleLink links={links} id={intro.exemple.fiche} />
-            <Link href={learnHref} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline"><Mascot mood="joie" size={32} />Apprendre avec Griotte</Link>
+            <Link href={learnHref} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold underline"><Mascot state="accueillir" size={32} />Apprendre avec Griotte</Link>
           </div>
         </div>
       </section>
@@ -109,7 +109,7 @@ export function GuideIntroductionCard({ jeu, links, guided = false }: { jeu: Gui
           </div>
         ) : <h2 id="intro-titre" className="font-heading text-xl font-bold">Découvrir le jeu</h2>}
         <Link href={learnHref} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary hover:underline underline-offset-4">
-          <Mascot mood="joie" size={32} />
+          <Mascot state="accueillir" size={32} />
           {intro ? "Apprendre avec Griotte · 3 étapes" : "Apprendre avec Griotte"}
           <ChevronRight className="size-4 shrink-0" aria-hidden />
         </Link>
@@ -132,7 +132,7 @@ export function GuideIntroductionCard({ jeu, links, guided = false }: { jeu: Gui
   return (
     <section aria-labelledby="griotte-titre" className="mx-auto w-full max-w-2xl space-y-4 rounded-2xl bg-card p-4 shadow-paper sm:p-6">
       <div className="flex items-center gap-3">
-        <Mascot mood={progress.step === 2 ? "reflexion" : "joie"} size={56} />
+        <Mascot state={progress.step === 0 ? "accueillir" : progress.step === 2 ? "verifier" : "expliquer"} size={64} animate />
         <div>
           <p className="text-sm font-semibold text-muted-foreground">Avec Griotte · {progress.step + 1} sur 3</p>
           <h2 id="griotte-titre" tabIndex={-1} ref={head} className="font-heading text-2xl font-extrabold outline-none">{titles[progress.step]}</h2>

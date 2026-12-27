@@ -520,7 +520,7 @@ export default async function GuestNightPage({ params }: Props) {
             {night.nightGames.length === 0 ? (
               <EmptyState
                 icon={Gamepad2}
-                mascot="reflexion"
+                mascot="verifier"
                 title="Aucun jeu proposé pour le moment"
                 description="L'organisateur en ajoutera bientôt — ou propose-en un toi-même via le bouton ci-dessus."
               />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { ArrowLeft, ArrowRight, Boxes, Check, ChevronDown, ClipboardList, RotateCcw, X } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -78,7 +79,7 @@ function LearningSetup({ pack, gameName, initialPlayers, onSelect, onCancel }: {
   const chosen = choices.find(c => c.id === choice) ?? (choices.length === 1 ? choices[0] : undefined);
   return (
     <div id="materiel" className="min-w-0 scroll-mt-24 rounded-xl border bg-card p-4 sm:p-5">
-      <LearningMascot><h2 id="learning-setup-title" tabIndex={-1} className="scroll-mt-24 font-heading text-2xl font-bold outline-none">Préparons {gameName}</h2>
+      <LearningMascot state="accueillir" size={96}><h2 id="learning-setup-title" tabIndex={-1} className="scroll-mt-24 font-heading text-2xl font-bold outline-none">Préparons {gameName}</h2>
         <p className="mt-1 text-sm text-muted-foreground">Choisis une configuration documentée. Griotte te montrera le matériel et les étapes adaptées à cette table.</p>
       </LearningMascot>
       <fieldset className="mt-4 min-w-0">
@@ -134,6 +135,20 @@ function LearningJourney({ config, base, version, onChange, knownRules }: { conf
       lesson?.scrollIntoView({ block: "start", behavior: "instant" });
     });
   }
+  const validateStep = () => {
+    const current = parseLearningProgress(read(key), config);
+    // Un double toucher avant le nouveau rendu ne rejoue pas la fin.
+    if (!allDone && current.completed.length === config.etapes.length) return;
+    const next = finishLearningStep(current, config, active.id);
+    // Un exercice non validé ne change ni progression ni écran.
+    if (next === current) return;
+    write(key, JSON.stringify(next));
+    if (current.completed.length < config.etapes.length && next.completed.length === config.etapes.length) {
+      focusLearning("#learning-complete-title");
+    } else {
+      focusLesson();
+    }
+  };
   const jump = (id: string) => {
     update(p => ({ ...p, active: id, started: true }));
     focusLesson();
@@ -188,10 +203,16 @@ function LearningJourney({ config, base, version, onChange, knownRules }: { conf
             <button type="button" className={quiet} onClick={() => setReset(true)}><RotateCcw className="size-4" aria-hidden /> Recommencer</button>
           </div>
           {allDone ? (
-            <div className="rounded-xl border bg-card p-3">
-              <LearningMascot mood="etoile"><p className="font-semibold">Parcours terminé !</p><p className="text-sm text-muted-foreground">Tu peux revoir chaque étape ou consulter les fiches à la table.</p></LearningMascot>
+            <section aria-labelledby="learning-complete-title" className="rounded-xl border bg-card p-3 sm:p-5">
+              <LearningMascot state="reussir" size={96} animate>
+                <h2 id="learning-complete-title" tabIndex={-1} className="scroll-mt-24 font-heading text-2xl font-bold outline-none">Parcours terminé !</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Toutes les étapes sont validées. Tu peux les revoir ou consulter les règles à la table.</p>
+              </LearningMascot>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link href={base + "#consulter"} className={action}>Retour aux règles <ArrowRight aria-hidden /></Link>
+              </div>
               {knownRules ? <div className="mt-4"><KnownRulesButton knownRules={knownRules} /></div> : null}
-            </div>
+            </section>
           ) : null}
           <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(220px,26%)_minmax(0,1fr)]">
             <section id="learning-step" tabIndex={-1} aria-label="Étape du parcours" className="min-w-0 scroll-mt-24 rounded-xl border bg-card p-3 outline-none sm:p-5">
@@ -206,11 +227,15 @@ function LearningJourney({ config, base, version, onChange, knownRules }: { conf
                 onAnswer={answer => chooseAnswer(active, answer)} materialNames={(active.materiel ?? []).map(id => config.materiel.find(m => m.id === id)?.titre ?? id)} />
               <nav className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3" aria-label="Navigation des étapes">
                 <button type="button" className={outline} onClick={() => index > 0 && jump(config.etapes[index - 1].id)} disabled={index === 0}><ArrowLeft aria-hidden /> Précédent</button>
-                <button type="button" className={action}
-                  disabled={!!active.exercice && !active.exercice.choix.some(c => c.correct && c.id === progress.answers[active.id])}
-                  onClick={() => { update(p => finishLearningStep(p, config, active.id)); focusLesson(); }}>
-                  {index === config.etapes.length - 1 ? "Valider cette étape" : "Étape suivante"} <ArrowRight aria-hidden />
-                </button>
+                {allDone && index === config.etapes.length - 1 ? (
+                  <Link href={base + "#consulter"} className={action}>Retour aux règles <ArrowRight aria-hidden /></Link>
+                ) : (
+                  <button type="button" className={action}
+                    disabled={!!active.exercice && !active.exercice.choix.some(c => c.correct && c.id === progress.answers[active.id])}
+                    onClick={validateStep}>
+                    {index === config.etapes.length - 1 ? "Valider cette étape" : "Étape suivante"} <ArrowRight aria-hidden />
+                  </button>
+                )}
               </nav>
             </section>
             <details id="learning-mobile-index" className="min-w-0 rounded-xl border bg-card p-3 lg:hidden">
@@ -247,7 +272,7 @@ function MaterialChecklist({ config, checked, base, version, onToggle, onGallery
   for (const material of config.materiel) groups.set(material.groupe, [...(groups.get(material.groupe) ?? []), material]);
   return (
     <div aria-label="Checklist du matériel" className="min-w-0 space-y-3">
-      {!compact ? <LearningMascot><h2 id="learning-material-title" tabIndex={-1} className="scroll-mt-24 font-heading text-2xl font-bold outline-none">Sortons le matériel</h2><p className="mt-1 text-sm text-muted-foreground">Prépare les pièces avant de commencer.</p></LearningMascot> : null}
+      {!compact ? <LearningMascot state="chercher"><h2 id="learning-material-title" tabIndex={-1} className="scroll-mt-24 font-heading text-2xl font-bold outline-none">Sortons le matériel</h2><p className="mt-1 text-sm text-muted-foreground">Prépare les pièces avant de commencer.</p></LearningMascot> : null}
       {config.materielIntro ? <p className="text-sm leading-relaxed">{config.materielIntro}</p> : null}
       {config.refsMateriel?.length ? <LearningSources refs={config.refsMateriel} /> : null}
       <p aria-live="polite" className="text-sm font-semibold">{checked.length} / {config.materiel.length} groupes prêts</p>
@@ -334,7 +359,7 @@ function Exercise({ exercise, answer, onAnswer }: { exercise: LearningExercise; 
           onClick={() => onAnswer(choice.id)}>{choice.texte}</button>)}
       </div>
       {selected ? <div role="status" aria-live="polite" className="min-w-0 rounded-lg border bg-card p-3">
-        <LearningMascot mood={selected.correct ? "joie" : "reflexion"}><p className={cn("flex items-center gap-1 font-bold", selected.correct ? "text-teal" : "text-destructive")}>
+        <LearningMascot state={selected.correct ? "reussir" : "verifier"} size={selected.correct ? 96 : 64} animate><p className={cn("flex items-center gap-1 font-bold", selected.correct ? "text-teal" : "text-destructive")}>
           {selected.correct ? <Check className="size-4" aria-hidden /> : <X className="size-4" aria-hidden />}{selected.correct ? "Bien joué !" : "Pas tout à fait"}
         </p><p className="mt-1 text-sm leading-relaxed [overflow-wrap:anywhere]">{selected.retour}</p>
         {selected.correct && exercise.succes?.trim() && exercise.succes.trim() !== selected.retour.trim() ? <p className="mt-1 text-sm">{exercise.succes}</p> : null}</LearningMascot>

@@ -11,7 +11,7 @@ export default function NotFound() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-ground px-6 text-center">
       <DocumentTitle title={pageTitle("Page introuvable")} />
-      <Mascot mood="surprise" size={104} plate />
+      <Mascot state="rassurer" size={104} plate />
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">
           Page introuvable

@@ -3,9 +3,8 @@
 // L'app a coupé celui du navigateur (globals.css, « Au doigt ») : il
 // faisait glisser toute la fenêtre. Celui-ci ne marche qu'en haut de la
 // page et au doigt : on tire, la page descend avec résistance et Griotte
-// descend au bout de sa corde ; passé le seuil, on relâche, elle se
-// balance pendant que le serveur renvoie la soirée à jour
-// (router.refresh), puis tout remonte.
+// descend au bout de sa corde ; passé le seuil, on relâche, elle attend
+// que le serveur renvoie la soirée à jour (router.refresh), puis tout remonte.
 //
 // Client Component qui enveloppe le contenu de la page (rendu serveur).
 
@@ -22,7 +21,7 @@ const THRESHOLD = 90;
 const MAX = 150;
 /** Hauteur de la corde pendant la mise à jour. */
 const HOLD = 80;
-/** Durée minimale de la mise à jour, pour voir Griotte se balancer. */
+/** Durée minimale de la mise à jour, pour rendre la mise à jour perceptible. */
 const MIN_LOADING_MS = 700;
 
 export function PullToRefresh({ className, children }: { className?: string; children: React.ReactNode }) {
@@ -91,7 +90,6 @@ export function PullToRefresh({ className, children }: { className?: string; chi
 
   // La mise à jour est finie : tout remonte.
   const shown = loading ? HOLD : pull;
-  const ready = !loading && pull >= THRESHOLD;
 
   return (
     <>
@@ -103,10 +101,10 @@ export function PullToRefresh({ className, children }: { className?: string; chi
         )}
         style={{ height: shown, opacity: shown > 4 ? 1 : 0 }}
       >
-        <span className={cn("flex flex-1 flex-col items-center", loading && "mpg-swing")}>
+        <span className="flex flex-1 flex-col items-center">
           <span className="w-[3px] flex-1 bg-[repeating-linear-gradient(#8a6a3c_0_6px,#a8844f_6px_12px)]" />
           <span className="-mt-1 inline-flex" style={{ transform: `rotate(${Math.min(12, pull / 10) - 6}deg)` }}>
-            <Mascot mood={loading ? "loupe" : ready ? "joie" : "surprise"} size={56} />
+            <Mascot state={loading ? "chercher" : "accueillir"} size={44} />
           </span>
         </span>
       </div>

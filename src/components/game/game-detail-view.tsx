@@ -211,7 +211,7 @@ export function GameDetailView({
             <section data-detail-preparation aria-labelledby="detail-preparation-title" className={cn(styles.themedFacts, styles.ticket, "min-w-0 rounded-xl border bg-secondary p-3 sm:p-4 lg:p-5")}>
               <div className="mb-3 flex items-center justify-between gap-2 border-b border-dashed border-border pb-2.5">
                 <h2 id="detail-preparation-title" className={styles.ticketTitle}>Préparer la partie</h2>
-                <Mascot mood="loupe" size={38} plate />
+                <Mascot state="chercher" size={38} plate />
               </div>
 
               <div className={styles.ticketBody}>

@@ -14,8 +14,8 @@ var CACHED_AT_HEADER = "x-grenier-cached-at";
 
 /** La page de repli, servie pour toute page jamais ouverte quand le réseau manque. */
 var OFFLINE_PAGE = "/hors-ligne";
-// L'image de la page de repli (la mascotte endormie), gardée à l'installation.
-var OFFLINE_IMAGE = "/mascotte/dodo.webp";
+// L'image de la page de repli (la mascotte rassurante), gardée à l'installation.
+var OFFLINE_IMAGE = "/mascotte/club57/rassurer.webp";
 
 /** Les boîtes BGG redimensionnées gardées pour le hors ligne. Au-delà, les plus anciennes partent. */
 var MAX_IMAGES = 400;

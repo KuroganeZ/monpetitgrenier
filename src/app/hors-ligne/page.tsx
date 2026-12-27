@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 export default function OfflinePage() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-ground px-6 text-center">
-      <Mascot mood="dodo" size={104} plate />
+      <Mascot state="rassurer" size={104} plate />
       <div className="max-w-sm">
         <h1 className="text-2xl font-semibold tracking-tight">
           Pas de réseau

@@ -144,7 +144,7 @@ function SetupForm({
   return (
     <>
       <header className="flex items-center gap-3 border-b py-3 pr-12 pl-4 text-left">
-        <Mascot mood="loupe" size={56} className="shrink-0" />
+        <Mascot state="chercher" size={64} className="shrink-0" />
         <div className="min-w-0">
           <h2 id="setup-title" className="font-heading text-2xl font-extrabold uppercase [font-stretch:62.5%]">
             Ta partie

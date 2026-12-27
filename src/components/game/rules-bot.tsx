@@ -1,7 +1,7 @@
 // Le bot de règles, dans l'onglet « Règles » d'un jeu. Il a le visage de
 // Griotte, la mascotte (cf. lib/mascot.ts) : une humeur par état — elle
-// cherche à la loupe pendant qu'elle lit, montre du doigt quand c'est dans
-// le livret, réfléchit quand ça en sort, s'affole en cas d'erreur.
+// cherche pendant la lecture, invite à vérifier une réponse non certifiée
+// et reste rassurante en cas d'erreur.
 //
 // Une discussion où
 // l'on pose ses questions en cours de partie. Il lit d'abord le guide des
@@ -33,11 +33,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { MarkdownContent } from "@/components/shared/markdown-content";
 import { Mascot } from "@/components/shared/mascot";
-import { TapMascot } from "@/components/motion/tap-mascot";
-import * as m from "motion/react-m";
-import { useReducedMotion } from "motion/react";
-import { INSTANT, POP_SPRING } from "@/components/motion/springs";
-import { botAnswerMood, MASCOT_NAME } from "@/lib/mascot";
+import { mascotForRuleProof, MASCOT_NAME } from "@/lib/mascot";
 import {
   BOT_MAX_QUESTION,
   BOT_NOT_IN_GUIDE,
@@ -75,7 +71,6 @@ export function RulesBot({
   usage,
 }: Props) {
   const router = useRouter();
-  const reduce = useReducedMotion();
   const hasRulebook = rulebooks.length > 0;
   const hasVideo = videoUrl !== null;
   const [turns, setTurns] = useState<BotTurn[]>([]);
@@ -200,7 +195,7 @@ export function RulesBot({
 
       {!hasRulebook && !hasVideo && !hasGuide ? (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed p-4">
-          <Mascot mood="reflexion" size={56} />
+          <Mascot state="verifier" size={64} />
           <p className="min-w-40 flex-1 text-sm text-muted-foreground">
             {MASCOT_NAME} répond d&apos;après le livret de règles. Ajoute le PDF de {gameName} (ou
             une vidéo de règles, plus bas) pour lui poser tes questions.
@@ -214,7 +209,7 @@ export function RulesBot({
           {turns.length === 0 ? (
             <div className="space-y-2">
               <div className="flex items-center gap-3 rounded-2xl bg-cherry p-3 text-[#fff9ed] motion-safe:animate-in motion-safe:fade-in">
-                <TapMascot moods={["dandy", "cool", "joie", "magicienne", "zen", "surprise"]} size={64} />
+                <Mascot state="accueillir" size={64} plate />
                 <p className="min-w-0 flex-1 text-sm leading-relaxed">
                   {hasRulebook && hasGuide
                     ? `${MASCOT_NAME} répond d'après le guide des règles de ${gameName}, pour ta partie, en citant la fiche. Si ce n'est pas dans le guide, elle peut chercher dans le livret.`
@@ -243,23 +238,11 @@ export function RulesBot({
           ) : (
             <ol className="space-y-3" aria-live="polite">
               {turns.map((t, i) => (
-                <li key={i} className={cn("flex items-end gap-2", t.role === "user" && "justify-end")}>
-                  {/* Griotte à côté de sa réponse : elle montre du doigt
-                      quand c'est dans le livret, réfléchit quand ça en sort. */}
+                <li key={i} className={cn("flex gap-2", t.role === "user" ? "items-end justify-end" : "items-start")}>
+                  {/* Le flux de texte libre ne fournit pas de confiance
+                      structurée. Ne jamais déduire une preuve de sa rédaction. */}
                   {t.role === "bot" ? (
-                    // Elle saute quand la réponse arrive (l'humeur change).
-                    <m.span
-                      key={writing && i === turns.length - 1 ? "loupe" : botAnswerMood(t.text)}
-                      initial={reduce ? false : { y: -4, scale: 0.95 }}
-                      animate={{ y: 0, scale: 1 }}
-                      transition={reduce ? INSTANT : POP_SPRING}
-                      className="shrink-0"
-                    >
-                      <Mascot
-                        mood={writing && i === turns.length - 1 ? "loupe" : botAnswerMood(t.text)}
-                        size={44}
-                      />
-                    </m.span>
+                    <Mascot state={writing && i === turns.length - 1 ? "chercher" : mascotForRuleProof("unverified")} size={64} plate animate={!writing || i !== turns.length - 1} />
                   ) : null}
                   <div
                     className={cn(
@@ -274,6 +257,11 @@ export function RulesBot({
                     t.text
                   ) : (
                     <>
+                      {writing && i === turns.length - 1 ? (
+                        <p className="mb-1 text-xs font-semibold text-paper-muted">Recherche en cours</p>
+                      ) : (
+                        <p className="mb-1 text-xs font-semibold text-paper-muted">Réponse à confronter aux sources</p>
+                      )}
                       <MarkdownContent value={linkCitations(t.text, { rulebooks, videoUrl })} />
                       {t.text === BOT_NOT_IN_GUIDE ? (
                         // Guide d'abord : la lecture du livret, sur demande.
@@ -302,7 +290,7 @@ export function RulesBot({
               ))}
               {pending && !writing ? (
                 <li className="flex items-end gap-2">
-                  <Mascot mood="loupe" size={44} />
+                  <Mascot state="chercher" size={64} plate animate />
                   <div className="flex flex-1 items-center gap-2 rounded-2xl border border-paper-edge bg-paper px-3.5 py-2.5 text-sm text-paper-muted">
                     <Loader2 className="size-4 animate-spin" aria-hidden />
                     {watching
@@ -317,7 +305,7 @@ export function RulesBot({
 
           {error ? (
             <div className="flex items-center gap-2">
-              <Mascot mood="panique" size={44} />
+              <Mascot state="rassurer" size={64} plate animate />
               <p role="alert" className="min-w-0 flex-1 text-sm text-destructive">
                 {error}
               </p>

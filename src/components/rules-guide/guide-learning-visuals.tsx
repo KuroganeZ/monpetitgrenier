@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BookOpen, ChevronDown, ImageOff, X, ZoomIn } from "lucide-react";
 import { Mascot } from "@/components/shared/mascot";
+import type { MascotState } from "@/lib/mascot";
 import { learningAssetHref } from "@/lib/rules-guide/learning";
 import type { LearningSource, LearningVisual } from "@/lib/validation/guide-learning";
 import { cn } from "@/lib/utils";
@@ -121,6 +122,6 @@ export function LearningGallery({ gallery, base, version, onClose }: {
   );
 }
 
-export function LearningMascot({ mood = "loupe", children }: { mood?: "loupe" | "reflexion" | "joie" | "etoile"; children: ReactNode }) {
-  return <div className="flex min-w-0 items-start gap-3"><Mascot mood={mood} size={44} plate className="self-start" /><div className="min-w-0 flex-1">{children}</div></div>;
+export function LearningMascot({ state = "expliquer", size = 64, animate = false, children }: { state?: MascotState; size?: number; animate?: boolean; children: ReactNode }) {
+  return <div className="flex min-w-0 items-start gap-3"><Mascot state={state} size={size} plate animate={animate} className="self-start" /><div className="min-w-0 flex-1">{children}</div></div>;
 }

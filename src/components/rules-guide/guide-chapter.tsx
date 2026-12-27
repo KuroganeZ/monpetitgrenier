@@ -21,7 +21,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, BookOpen, TriangleAlert, BookCheck, Check, X } from "lucide-react";
 import { Mascot } from "@/components/shared/mascot";
-import { TapMascot } from "@/components/motion/tap-mascot";
 import { MOTION_MS, prefersReducedMotion } from "@/components/motion/timing";
 import { MASCOT_NAME } from "@/lib/mascot";
 import type { PathCard, PathChapter } from "@/lib/rules-guide/path";
@@ -200,7 +199,7 @@ export function GuideChapter({
     >
       {notebook && (
         <div className="notebook-mast">
-          <Mascot mood="joie" size={32} /> Mon Petit Grenier <span>Root</span>
+          <Mascot state="accueillir" size={32} /> Mon Petit Grenier <span>Root</span>
         </div>
       )}
       <div className="relative mx-auto flex w-full max-w-lg flex-1 flex-col" data-lesson={notebook ? phase : undefined}>
@@ -260,7 +259,7 @@ export function GuideChapter({
             <div className="flex items-end gap-2.5 px-4 pt-3 pb-4">
               {!notebook && <span key={hop} className={cn(hop > 0 && "chemin-hop", "inline-flex")}>
                 <span className={cn("inline-flex", card.kind === "attention" && "chemin-tilt")}>
-                  <Mascot mood={card.kind === "attention" ? "reflexion" : "loupe"} size={56} />
+                  <Mascot state={card.kind === "attention" ? "verifier" : "expliquer"} size={64} />
                 </span>
               </span>}
               <p className="mb-2 text-xs opacity-70">
@@ -343,7 +342,7 @@ function ProgressBar({ index, total }: { index: number; total: number }) {
         style={{ left: `calc(${((current + 0.5) / count) * 100}% - 11px)` }}
       >
         <span key={index} className="chemin-hop inline-flex">
-          <Mascot mood="course" size={22} />
+          <Mascot state="accueillir" size={22} />
         </span>
       </span>
       <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
@@ -394,9 +393,7 @@ function Intro({
       </div>
 
       <div className="flex flex-1 flex-col items-center gap-3 pt-2 text-center">
-        <span className="chemin-jump inline-flex">
-          <TapMascot moods={["dandy", "joie", "determinee", "magicienne", "cool"]} size={140} />
-        </span>
+        <Mascot state="accueillir" size={140} animate />
         <div className="animate-pop relative rounded-2xl bg-card px-4 py-3 text-left shadow-box [animation-delay:350ms]">
           <span aria-hidden className="absolute -top-2 left-1/2 size-4 -translate-x-1/2 rotate-45 bg-card" />
           <p className="relative text-[15px] leading-snug">
@@ -599,14 +596,14 @@ function SwipeCard({
     >
       {notebook ? (
         <header className="lesson-byline">
-          <Mascot mood={warn ? "surprise" : "loupe"} size={64} />
+          <Mascot state={warn ? "verifier" : "expliquer"} size={64} />
           <div>
             <p className="folio-label">Griotte · Fiche {card.fiche.position} sur {card.fiche.count}</p>
             <h2>{card.fiche.titre}</h2>
           </div>
         </header>
       ) : <header className="flex items-center gap-2.5">
-        {card.kind === "texte" ? <Mascot mood="loupe" size={44} /> : null}
+        {card.kind === "texte" ? <Mascot state="expliquer" size={44} /> : null}
         <div className="min-w-0">
           <p className={cn("text-xs font-extrabold tracking-wide uppercase", warn ? "text-mustard-900" : "text-paper-accent")}>
             Fiche {card.fiche.position} sur {card.fiche.count}
@@ -730,7 +727,7 @@ function CardBody({ card, links }: { card: PathCard; links: GuideLinks }) {
       return (
         <>
           <div className="flex items-center gap-3">
-            <Mascot mood="reflexion" size={68} />
+            <Mascot state="verifier" size={68} />
             <p className="font-heading text-5xl leading-none font-black uppercase [font-stretch:62.5%]">
               Attention&nbsp;!
             </p>
@@ -846,7 +843,7 @@ function Question({
             <p className="text-xs font-extrabold tracking-wide text-paper-success uppercase">La question</p>
             <p className="text-2xl leading-snug font-bold select-text">{q.question}</p>
             <div className="mt-auto flex flex-col items-center gap-2">
-              <Mascot mood="reflexion" size={104} />
+              <Mascot state="verifier" size={104} />
               <p className="text-center text-sm text-paper-muted">Réfléchis, puis retourne la carte.</p>
             </div>
           </article>
@@ -911,9 +908,7 @@ function Question({
               </div>
             ) : null}
             <div className="flex items-center gap-3">
-              <span className="animate-pop inline-flex">
-                <Mascot mood={verdict === "ok" ? "joie" : "reflexion"} size={76} />
-              </span>
+              <Mascot state={verdict === "ok" ? "reussir" : "verifier"} size={verdict === "ok" ? 96 : 76} animate />
               <div className="min-w-0">
                 <p className="font-heading text-4xl leading-[0.95] font-black uppercase [font-stretch:62.5%]">
                   {verdict === "ok" ? (combo ? "Combo !" : "Bien vu !") : "Pas grave !"}
@@ -1045,9 +1040,7 @@ function End({
         ))}
       </div>
       <div className="relative flex flex-1 flex-col items-center gap-3 text-center">
-        <span className="chemin-jump inline-flex">
-          <Mascot mood={asked === 0 || right === asked ? "fete" : "joie"} size={160} />
-        </span>
+        <Mascot state="reussir" size={160} animate />
         <p className="animate-pop font-heading text-base font-extrabold tracking-wide text-teal uppercase">
           {chapter.main ? `Chapitre ${chapter.number} terminé` : `${kicker} · terminé`}
         </p>

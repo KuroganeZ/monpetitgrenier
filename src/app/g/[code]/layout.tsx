@@ -28,7 +28,7 @@ export default function GuestGuideLayout({ children }: { children: ReactNode }) 
           className={`mx-auto flex max-w-7xl items-center pt-[max(0.75rem,env(safe-area-inset-top))] pb-1 ${SAFE_X}`}
         >
           <span className="inline-flex items-center gap-2 font-heading text-xl leading-none font-extrabold tracking-wide text-primary [font-stretch:62.5%]">
-            <Mascot mood="joie" size={34} className="-my-2" />
+            <Mascot state="accueillir" size={34} className="-my-2" />
             Mon Petit Grenier
           </span>
         </div>

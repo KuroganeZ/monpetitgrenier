@@ -34,7 +34,7 @@ export default function LoginPage() {
       <PurgeOfflineCache />
       <div className="flex w-full max-w-sm flex-col items-center">
       {/* Griotte accueille : elle déborde un peu sur la carte. */}
-      <Mascot mood="joie" size={112} className="relative z-10 -mb-5" />
+      <Mascot state="accueillir" size={112} className="relative z-10 -mb-5" />
       <Card className="w-full py-6">
         <CardHeader className="px-6">
           <CardTitle className="inline-flex items-center gap-2 text-lg">

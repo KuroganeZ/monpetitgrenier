@@ -17,7 +17,7 @@ export default async function GriottePage() {
           <h1 className="text-title">Griotte</h1>
           <p className="mt-1 max-w-[70ch] text-muted-foreground">Apprendre un jeu ou trouver une règle à table.</p>
         </div>
-        <Mascot mood="loupe" size={64} />
+        <Mascot state="chercher" size={64} />
       </header>
       <GuidePicker guides={await listOwnerGuideCatalog()} />
     </div>

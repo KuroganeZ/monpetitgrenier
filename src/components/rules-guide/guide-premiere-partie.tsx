@@ -108,7 +108,7 @@ export function GuestPremierePartie({
       {intro ? (
         <>
           <header className="flex items-center gap-3">
-            <Mascot mood="joie" size={48} />
+            <Mascot state="accueillir" size={64} />
             <div className="min-w-0">
               <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Guide de jeu</p>
               <h1 className="font-heading text-3xl font-extrabold wrap-anywhere">{gameName}</h1>
@@ -134,11 +134,7 @@ export function GuestPremierePartie({
       ) : (
       <>
       <header className="flex items-start gap-3">
-        <Mascot
-          mood="cool"
-          size={64}
-          imageClassName="[@media(max-height:30rem)]:!size-10"
-        />
+        <Mascot state="expliquer" size={64} />
         <div className="min-w-0 space-y-1">
           <h1 className="font-heading text-2xl font-semibold tracking-tight">{gameName}</h1>
           <p className="font-heading text-lg font-semibold text-muted-foreground">

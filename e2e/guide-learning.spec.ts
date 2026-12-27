@@ -137,9 +137,14 @@ test("Griotte : import additif privé, configuration, matériel, choix guidés e
     await page.getByRole("button", { name: "Mouiller au large" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Pas tout à fait" })).toContainText("Le navire reste au large.");
     await expect(page.getByRole("button", { name: "Étape suivante" })).toBeDisabled();
-    await expect(page.getByRole("status").filter({ hasText: "Pas tout à fait" }).locator('img[src*="/mascotte/reflexion.webp"]')).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Pas tout à fait" }).locator('img[data-mascot-state="verifier"][src*="/mascotte/club57/verifier.webp"]')).toBeVisible();
     await page.getByRole("button", { name: "Amarrer au port" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Bien joué" })).toContainText("Le navire est au port.");
+    const successMascot = page.getByRole("status").filter({ hasText: "Bien joué" }).locator('img[data-mascot-state="reussir"]');
+    await expect(successMascot).toBeVisible();
+    await expect(successMascot).toHaveAttribute("src", "/mascotte/club57/reussir.webp");
+    expect(await successMascot.evaluate(el => getComputedStyle(el).animationName)).toBe("none");
+    expect(await successMascot.evaluate(el => el.getBoundingClientRect().width)).toBe(96);
     await expect(page.getByRole("status").filter({ hasText: "Bien joué" }).getByText("Le navire est au port.", { exact: true })).toHaveCount(1);
     await expect(progress).toHaveAttribute("aria-valuenow", "0");
     await page.screenshot({ path: testInfo.outputPath("feedback-390.png"), animations: "disabled" });
@@ -181,8 +186,29 @@ test("Griotte : import additif privé, configuration, matériel, choix guidés e
     expect((await aside.boundingBox())!.x).toBeLessThan((await lesson.boundingBox())!.x);
     await page.screenshot({ path: testInfo.outputPath("etapes-1440.png"), animations: "disabled" });
 
+    // Sur mobile, la réussite doit apparaître dans la fenêtre visible, et
+    // non derrière le haut de l'étape que le bouton vient de valider.
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: "Valider cette étape" }).click();
-    await expect(page.getByText("Parcours terminé !")).toBeVisible();
+    const completion = page.getByRole("heading", { name: "Parcours terminé !" });
+    await expect(completion).toBeFocused();
+    await expect(completion).toBeInViewport();
+    await expect(progress).toHaveAttribute("aria-valuenow", "2");
+    await expect(page.getByRole("button", { name: "Valider cette étape" })).toHaveCount(0);
+    const learned = await page.evaluate(() => JSON.stringify(
+      Object.entries(localStorage).filter(([key]) => key.startsWith("mpg-apprentissage:")),
+    ));
+    const completedLink = lesson.getByRole("link", { name: "Retour aux règles" });
+    await completedLink.click();
+    await expect(page).toHaveURL(base + "#consulter");
+    await page.goto(base + "/decouvrir");
+    await expect(completion).toBeVisible();
+    await expect(progress).toHaveAttribute("aria-valuenow", "2");
+    await page.reload();
+    await expect(completion).toBeVisible();
+    expect(await page.evaluate(() => JSON.stringify(
+      Object.entries(localStorage).filter(([key]) => key.startsWith("mpg-apprentissage:")),
+    ))).toBe(learned);
     await expect(page.getByRole("button", { name: /Dire à l.hôte/ })).toHaveCount(0);
 
     // Owner et trois audiences existantes : mêmes règles d'accès que leurs guides.
@@ -207,8 +233,15 @@ test("Griotte : import additif privé, configuration, matériel, choix guidés e
     await friend.getByRole("button", { name: "Passer aux étapes" }).click();
     await friend.getByRole("button", { name: "Amarrer au port" }).click();
     await friend.getByRole("button", { name: "Étape suivante" }).click();
+    await friend.setViewportSize({ width: 320, height: 671 });
     await friend.getByRole("button", { name: "Valider cette étape" }).click();
-    await expect(friend.getByText("Parcours terminé !")).toBeVisible();
+    const guestCompletion = friend.getByRole("heading", { name: "Parcours terminé !" });
+    await expect(guestCompletion).toBeFocused();
+    await expect(guestCompletion).toBeInViewport();
+    await expect(friend.getByRole("button", { name: "Valider cette étape" })).toHaveCount(0);
+    await friend.reload();
+    await expect(guestCompletion).toBeVisible();
+    await expect(friend.getByRole("progressbar", { name: "Étapes terminées" })).toHaveAttribute("aria-valuenow", "2");
     await expect(friend.getByRole("button", { name: /Dire à l.hôte/ })).toHaveCount(0);
     // L'inscription rend l'action disponible, sans enregistrer automatiquement.
     await guest.addCookies([{ name: `mpg_pid_${E2E_NIGHT_SHARECODE}`, value: participant.cookieId, url: testInfo.project.use.baseURL! }]);
@@ -241,6 +274,58 @@ test("Griotte : import additif privé, configuration, matériel, choix guidés e
     await db.nightGame.delete({ where: { id: proposed.id } });
     await db.game.delete({ where: { id: game.id } });
     await Promise.all(["port", "navire"].map(id => rm(assetPath(id), { force: true })));
+    await db.$disconnect();
+  }
+});
+
+test("Griotte : la dernière étape ne valide pas les étapes sautées ni un exercice incorrect", async ({ page }) => {
+  const db = new PrismaClient({ datasources: { db: { url: process.env.E2E_DATABASE_URL } } });
+  const rawGuide = JSON.parse(readFileSync("e2e/fixtures/guide-v2.json", "utf8"));
+  const pack = JSON.parse(readFileSync("e2e/fixtures/learning-pack/apprentissage.json", "utf8"));
+  const config = pack.configurations[0];
+  // Fixture atomique et fictive : placer un exercice à la dernière étape.
+  config.etapes[1].exercice = structuredClone(config.etapes[0].exercice);
+  const game = await db.game.create({ data: {
+    name: "Port fictif fin de parcours", slug: randomUUID(), minPlayers: 2, maxPlayers: 3,
+    rulesGuide: { create: { content: { ...rawGuide, apprentissageV1: pack } } },
+  } });
+  try {
+    await loginAsOwner(page);
+    await page.setViewportSize({ width: 320, height: 671 });
+    await page.goto(`/library/${game.id}/guide/decouvrir`);
+    await page.getByRole("button", { name: "2", exact: true }).click();
+    await page.getByRole("button", { name: "Sortir le matériel" }).click();
+    await page.getByRole("button", { name: "Passer aux étapes" }).click();
+    await page.locator("#learning-mobile-index > summary").click();
+    await page.locator("#learning-mobile-index").getByRole("button", { name: /Compter les points/ }).click();
+    const validate = page.getByRole("button", { name: "Valider cette étape" });
+    const completion = page.getByRole("heading", { name: "Parcours terminé !" });
+    const progress = page.getByRole("progressbar", { name: "Étapes terminées" });
+    await expect(validate).toBeDisabled();
+    await page.getByRole("button", { name: "Mouiller au large" }).click();
+    await expect(validate).toBeDisabled();
+    await expect(completion).toHaveCount(0);
+    await expect(progress).toHaveAttribute("aria-valuenow", "0");
+    await page.getByRole("button", { name: "Amarrer au port" }).click();
+    await validate.click();
+    await expect(page.getByRole("heading", { name: "Choisir la bonne action" })).toBeVisible();
+    await expect(progress).toHaveAttribute("aria-valuenow", "1");
+    await expect(completion).toHaveCount(0);
+    await page.getByRole("button", { name: "Amarrer au port" }).click();
+    // Deux clics dans le même tour de la boucle ne rejouent pas la fin.
+    await page.getByRole("button", { name: "Étape suivante" }).evaluate((button: HTMLButtonElement) => {
+      button.click();
+      button.click();
+    });
+    await expect(completion).toBeFocused();
+    await expect(completion).toBeInViewport();
+    await expect(progress).toHaveAttribute("aria-valuenow", "2");
+    await expect(validate).toHaveCount(0);
+    await page.reload();
+    await expect(completion).toBeVisible();
+    await expect(progress).toHaveAttribute("aria-valuenow", "2");
+  } finally {
+    await db.game.delete({ where: { id: game.id } });
     await db.$disconnect();
   }
 });

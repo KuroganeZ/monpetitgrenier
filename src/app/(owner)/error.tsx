@@ -22,7 +22,7 @@ export default function OwnerError({
 
   return (
     <div className="mx-auto my-6 flex max-w-lg flex-col items-center justify-center gap-4 rounded-3xl border bg-card px-5 py-10 text-center shadow-xs">
-      <Mascot mood="panique" size={104} plate />
+      <Mascot state="rassurer" size={104} plate />
       <div role="alert">
         <h1 className="font-serif text-3xl">
           Une erreur est survenue

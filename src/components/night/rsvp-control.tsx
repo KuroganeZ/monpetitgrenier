@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { dateToLocalInput } from "@/lib/format-date";
-import type { MascotMood } from "@/lib/mascot";
+import type { MascotState } from "@/lib/mascot";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -67,19 +67,19 @@ const RSVP_BUTTONS: Array<{
  * Griotte répond quand on vient de choisir (pas au chargement de la page) :
  * elle bondit dans une bulle, et « Oui » fait jaillir des étincelles.
  */
-const REACTIONS: Record<Rsvp, { mood: MascotMood; text: string; tone: string }> = {
+const REACTIONS: Record<Rsvp, { state: MascotState; text: string; tone: string }> = {
   YES: {
-    mood: "joie",
+    state: "reussir",
     text: "Génial ! On te garde une chaise.",
     tone: "bg-sapin-50 text-sapin-800 dark:bg-sapin-300/15 dark:text-sapin-100",
   },
   MAYBE: {
-    mood: "reflexion",
+    state: "verifier",
     text: "On croise les doigts pour toi !",
     tone: "bg-mustard-50 text-mustard-900 dark:bg-mustard-300/15 dark:text-mustard-100",
   },
   NO: {
-    mood: "dodo",
+    state: "rassurer",
     text: "Dommage… La prochaine fois !",
     tone: "bg-vermillon-50 text-vermillon-800 dark:bg-vermillon-300/15 dark:text-vermillon-100",
   },
@@ -197,9 +197,7 @@ export function RsvpControl({
 
       {reaction && initialRsvp === reaction.rsvp ? (
         <div key={reaction.beat} className="flex items-end gap-2.5" role="status">
-          <span className="mpg-hop-in inline-flex">
-            <Mascot mood={REACTIONS[reaction.rsvp].mood} size={60} />
-          </span>
+          <Mascot state={REACTIONS[reaction.rsvp].state} size={64} animate />
           <p
             className={cn(
               "mpg-bubble-in relative mb-2 rounded-2xl px-3 py-2 text-sm font-semibold",

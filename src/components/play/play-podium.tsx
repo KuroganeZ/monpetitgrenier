@@ -35,7 +35,7 @@ export function PlayPodium({ gameName, players, sentence, newRecord = false, rec
               {recap && <p className="font-semibold tabular-nums">{recap}</p>}
               {newRecord ? <p className="font-semibold text-success">Nouveau record&nbsp;!</p> : null}
             </div>
-            <Mascot mood="fete" size={64} />
+            <Mascot state="reussir" size={64} animate />
           </div>
           <Burst pieces={12} spread={74} />
         </div>

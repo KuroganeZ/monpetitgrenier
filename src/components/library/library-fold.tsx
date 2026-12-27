@@ -115,10 +115,16 @@ export function LibraryFold({ sort, groups, children }: Props) {
       // Replier une section dont l'intertitre est collé en haut : sans
       // ce coup de pouce, on se retrouverait au milieu de la suivante.
       const section = from.closest<HTMLElement>("[data-fold-section]");
+      const heading = from.closest("h3");
       const stuck =
-        !foldedSet.has(key) &&
-        section != null &&
-        section.getBoundingClientRect().top < 0;
+        !foldedSet.has(key) && section != null &&
+        (heading
+          // Le titre de la grille reste collé plus bas que la recherche :
+          // comparer leurs positions, pas seulement top < 0.
+          ? getComputedStyle(heading).position === "sticky" &&
+            section.getBoundingClientRect().top < heading.getBoundingClientRect().top
+          // Le tableau conserve son comportement antérieur.
+          : section.getBoundingClientRect().top < 0);
       save(toggleFolded(folded, key));
       if (stuck) {
         requestAnimationFrame(() => section.scrollIntoView({ block: "start" }));

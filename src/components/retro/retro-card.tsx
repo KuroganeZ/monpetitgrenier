@@ -141,16 +141,24 @@ export function RetroCardView({ card, year, index, total }: Props) {
           ) : null}
 
           {faces.length > 0 ? (
-            <div data-retro="faces" className="mt-[4.5cqw] flex flex-wrap items-center">
+            <div
+              data-retro="faces"
+              className={cn(
+                "mt-[4.5cqw] flex flex-wrap items-center",
+                // Le champion possède une couronne (30 % au-dessus),
+                // une série à gauche (16 %) et sa pastille en bas (13 %).
+                // Réserver leur place, ne pas les laisser sur les titres.
+                single ? "pt-[9cqw] pl-[5cqw] pr-[5cqw] pb-[4cqw]" : "gap-y-[3cqw] pr-[2cqw] pb-[2cqw]",
+              )}
+            >
               {faces.map((name, i) => (
                 <PlayerAvatar
                   key={`${name}-${i}`}
                   name={name}
                   size={256}
-                  className={cn(
-                    single ? "size-[28cqw]" : "size-[14cqw]",
-                    i > 0 && "-ml-[2.8cqw]",
-                  )}
+                  responsiveSize={single ? "28cqw" : "14cqw"}
+                  plain={!single}
+                  className={cn(i > 0 && "-ml-[2.8cqw]")}
                 />
               ))}
               {people.length > faces.length ? (

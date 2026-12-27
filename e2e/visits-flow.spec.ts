@@ -23,3 +23,24 @@ test("une page ouverte compte dans la fréquentation", async ({ page }) => {
     .filter({ has: page.getByText("Défis", { exact: true }) });
   await expect(card).toContainText(/\d+ visites? · \d+ jours?/);
 });
+
+test("les modes Ce soir et Jeux oubliés redirigés comptent leur propre usage", async ({ page }) => {
+  await loginAsOwner(page);
+  // Le composant envoie seulement la catégorie fermée (pas la recherche
+  // ni les paramètres libres), même après une redirection sur l'accueil.
+  for (const [url, mode] of [["/tonight?players=4&time=60", "ce-soir"], ["/oublies", "oublies"]] as const) {
+    const counted = page.waitForResponse(response => {
+      if (!response.url().endsWith("/api/visite") || response.status() !== 204) return false;
+      const body = response.request().postDataJSON();
+      return body?.pathname === "/" && body?.libraryUsage === mode;
+    });
+    await page.goto(url);
+    const response = await counted;
+    expect(response.request().postDataJSON()).toEqual({ pathname: "/", onglet: null, libraryUsage: mode });
+  }
+  await page.goto("/settings#donnees");
+  for (const label of ["Ce soir", "Jeux oubliés"]) {
+    const card = page.locator("li").filter({ has: page.getByText(label, { exact: true }) });
+    await expect(card).toContainText(/\d+ visites? · \d+ jours?/);
+  }
+});

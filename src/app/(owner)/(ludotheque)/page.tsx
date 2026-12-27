@@ -39,7 +39,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LibraryFilters } from "@/components/game/library-filters";
 import { LibraryHeading } from "@/components/library/library-heading";
-import { LIBRARY_GRID, LIBRARY_PAGE } from "@/components/library/library-layout";
+import { LIBRARY_GRID, LIBRARY_GROUP, LIBRARY_GROUP_HEADING, LIBRARY_PAGE } from "@/components/library/library-layout";
 import { LibraryColumnsPicker } from "@/components/game/library-columns-picker";
 import { LibraryTable } from "@/components/game/library-table";
 import { getLibraryColumns } from "@/lib/library-columns-cookie";
@@ -394,6 +394,15 @@ export default async function LudothequePage({ searchParams }: Props) {
             </nav>
           )}
 
+
+          {/* À portée du pouce même sans jeu actuellement dormant. Sur PC
+              le même accès est dans la navigation contextuelle, sans
+              reconstituer le grand rayon des jeux à ressortir. */}
+          {discovery && !tonight.open && (
+            <Link href="/oublies" className="inline-flex min-h-11 self-start items-center text-sm font-medium text-muted-foreground underline underline-offset-4 lg:hidden">
+              Jeux oubliés
+            </Link>
+          )}
 
           {focusShelf && (
             <nav aria-label="Intentions à explorer" className="flex flex-wrap gap-2">
@@ -767,15 +776,15 @@ export default async function LudothequePage({ searchParams }: Props) {
                           key={group.key}
                           aria-label={group.label}
                           data-fold-section
-                          className="space-y-2.5"
+                          className={LIBRARY_GROUP}
                         >
-                          {/* Intertitre collé en haut de l'écran pendant qu'on
-                              parcourt sa section (sous l'encoche en mode app).
+                          {/* Intertitre sous la barre de recherche (hauteur
+                              mesurée), sauf sur les écrans très courts.
                               Le toucher replie ou déplie la section. */}
                           <h3
                             data-tier={group.tier}
                             className={cn(
-                              "sticky top-[calc(env(safe-area-inset-top)+4rem)] z-10 font-heading text-lg font-extrabold",
+                              LIBRARY_GROUP_HEADING,
                               filters.sort === "note" ? "rating-band rounded-2xl" : "-mx-4 bg-ground/95",
                             )}
                           >

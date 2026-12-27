@@ -1,7 +1,7 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { CalendarDays, CalendarPlus, ClipboardCheck, Dices, Play, Timer } from "lucide-react";
+import { CalendarDays, CalendarPlus, ClipboardCheck, Dices, Play, Sparkles, Timer } from "lucide-react";
 import { LiveDraftBanner, type DraftGame } from "@/components/play/live-draft-banner";
 import { MobileActions } from "@/components/nav/mobile-actions";
 import { listGames } from "@/server/games";
@@ -40,6 +40,11 @@ export default async function JouerPage() {
           <span><strong className="block text-lg">Saisir un résultat</strong><span className="text-muted-foreground">Partie déjà terminée</span></span>
         </Link>
       </div>
+
+      <Link href="/tonight" className="flex min-h-20 items-center gap-3 rounded-xl border bg-card p-4 hover:bg-muted">
+        <Sparkles className="size-6 shrink-0 text-primary" aria-hidden />
+        <span><strong className="block text-lg">Ce soir, on joue quoi ?</strong><span className="text-muted-foreground">Choisis pour moi selon le nombre de joueurs, le temps et l&apos;envie.</span></span>
+      </Link>
 
       <section className="space-y-3">
         <h2 className="font-heading text-2xl">Reprendre</h2>

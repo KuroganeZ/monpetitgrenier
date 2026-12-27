@@ -130,3 +130,91 @@ test("Griotte liste les vrais guides disponibles, filtre et garde le repère sur
     await db.$disconnect();
   }
 });
+
+test("Ce soir et Jeux oubliés restent accessibles par usages et via les anciens favoris", async ({ page }) => {
+  await loginAsOwner(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const primary = page.getByRole("navigation", { name: "Navigation principale", exact: true });
+  const selected = primary.locator('a[aria-current="page"]');
+  const main = page.locator("main");
+  const isTonight = (url: URL) => url.pathname === "/" && url.searchParams.get("soir") === "1";
+  const isForgotten = (url: URL) => url.pathname === "/" && url.searchParams.get("sort") === "dormance";
+  const questions = page.getByRole("dialog", { name: "Choisis pour moi" });
+
+  async function expectActiveBehindDialog() {
+    await expect(questions).toBeVisible();
+    // Base UI retire correctement l'arrière-plan de l'arbre accessible
+    // lorsque son dialogue modal est ouvert. Le repère visuel doit pour
+    // autant rester Jouer dans la navigation actuellement rendue (dock ou
+    // rail/barre haute). On contrôle le DOM ici, et le nom accessible
+    // normalement dès la fermeture du dialogue.
+    await expect(primary).toHaveCount(0);
+    const domSelected = page.locator('nav[aria-label="Navigation principale"]:visible a[aria-current="page"]');
+    await expect(domSelected).toHaveCount(1);
+    await expect(domSelected).toHaveAttribute("href", "/jouer");
+    await expect(domSelected).toHaveText("Jouer");
+  }
+
+  // Le hub Jouer donne accès au questionnaire, sans revenir chercher le
+  // bouton de suggestion parmi les cartes de la collection.
+  await page.goto("/jouer");
+  const choose = main.getByRole("link", { name: /^Ce soir, on joue quoi/ });
+  await expect(choose).toHaveAttribute("href", "/tonight");
+  await choose.click();
+  await expect(page).toHaveURL(isTonight);
+  await expectActiveBehindDialog();
+  await questions.getByRole("button", { name: "Proposer des jeux" }).click();
+  await expect(page).toHaveURL(url => isTonight(url) && url.searchParams.has("joueurs"));
+  await expect(main.getByRole("heading", { name: "Ce soir" })).toBeVisible();
+  await expect(questions).toBeHidden();
+  await expect(selected).toHaveAccessibleName("Jouer");
+
+  // Mobile : un accès textuel sans dépendre de l'icône Mes listes, ni de
+  // l'existence actuelle de jeux dormants.
+  await primary.getByRole("link", { name: "Ludothèque", exact: true }).click();
+  const forgotten = main.getByRole("link", { name: "Jeux oubliés", exact: true });
+  await expect(forgotten).toHaveAttribute("href", "/oublies");
+  await forgotten.click();
+  await expect(page).toHaveURL(isForgotten);
+  await expect(selected).toHaveAccessibleName("Ludothèque");
+  await page.goto("/listes");
+  await expect(main.getByRole("link", { name: "Jeux oubliés", exact: true })).toHaveAttribute("href", "/oublies");
+
+  // PC : les raccourcis sont dans le rail contextuel, sans ajouter deux
+  // destinations de premier niveau.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const context = page.getByRole("navigation", { name: "Navigation contextuelle", exact: true });
+  await context.getByRole("link", { name: "Jeux oubliés", exact: true }).click();
+  await expect(page).toHaveURL(isForgotten);
+  await expect(selected).toHaveAccessibleName("Ludothèque");
+  await primary.getByRole("link", { name: "Jouer", exact: true }).click();
+  await context.getByRole("link", { name: "Ce soir", exact: true }).click();
+  await expect(page).toHaveURL(isTonight);
+  await expectActiveBehindDialog();
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(url => url.pathname === "/" && !url.searchParams.has("soir"));
+  await expect(questions).toBeHidden();
+  await expect(selected).toHaveAccessibleName("Ludothèque");
+
+  // Variante sans rail : l'entrée Jeux oubliés est toujours contextuelle
+  // et l'entrée Ce soir reste sur le hub.
+  await page.getByRole("button", { name: "Navigation PC : en haut" }).click();
+  await expect(context.getByRole("link", { name: "Jeux oubliés", exact: true })).toBeVisible();
+  await primary.getByRole("link", { name: "Jouer", exact: true }).click();
+  await choose.click();
+  await expect(page).toHaveURL(isTonight);
+  await expectActiveBehindDialog();
+
+  // Favoris historiques : traduction intacte des anciens paramètres.
+  await page.goto("/tonight?players=4&time=60&mood=leger");
+  await expect(page).toHaveURL(url => isTonight(url) &&
+    url.searchParams.get("joueurs") === "4" &&
+    url.searchParams.get("temps") === "60" &&
+    url.searchParams.get("humeur") === "leger");
+  await expect(questions).toBeHidden();
+  await expect(selected).toHaveAccessibleName("Jouer");
+  await page.goto("/oublies");
+  await expect(page).toHaveURL(isForgotten);
+  await expect(selected).toHaveAccessibleName("Ludothèque");
+});

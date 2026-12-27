@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { LayoutPanelLeft, PanelTop, ListChecks } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { contextLinks, currentSection } from "@/lib/owner-nav";
+import { libraryUsageOf } from "@/lib/library-usage";
 import { GUIDE_RECENTS_KEY, guideIdFromPath, parseGuideRecents, rememberGuide } from "@/lib/guide-recents";
 import { BottomNav, MenuLink, PrimaryLinks } from "@/components/nav/bottom-nav";
 
@@ -14,7 +15,8 @@ import { BottomNav, MenuLink, PrimaryLinks } from "@/components/nav/bottom-nav";
 // La grille ne dépend que de la route, jamais du DOM du skeleton/chargement.
 export function OwnerShell({ brand, children }: { brand: ReactNode; children: ReactNode }) {
   const path = usePathname();
-  const active = currentSection(path);
+  const usage = libraryUsageOf(path, useSearchParams());
+  const active = currentSection(path, usage);
   const [rail, setRail] = useState(true);
   const collection = path === "/" || path === "/library";
   useEffect(() => {
@@ -63,7 +65,9 @@ export function OwnerShell({ brand, children }: { brand: ReactNode; children: Re
               {contextLinks[active].map(item => (
                 <Link href={item.href} key={item.href}
                   className={cn("flex min-h-11 items-center rounded-lg px-3 py-1 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
-                    !item.href.includes("?") && !item.href.includes("#") && path === item.href && "font-bold text-foreground underline underline-offset-4")}>
+                    ((!item.href.includes("?") && !item.href.includes("#") && path === item.href)
+                    || (item.href === "/tonight" && usage === "ce-soir")
+                    || (item.href === "/oublies" && usage === "oublies")) && "font-bold text-foreground underline underline-offset-4")}>
                   {item.label}
                 </Link>
               ))}
@@ -80,7 +84,7 @@ export function OwnerShell({ brand, children }: { brand: ReactNode; children: Re
           {children}
         </main>
       </div>
-      <BottomNav />
+      <BottomNav active={active} />
     </div>
   );
 }

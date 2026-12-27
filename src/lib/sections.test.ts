@@ -16,6 +16,16 @@ describe("sectionOf", () => {
     expect(sectionOf("/library/new/bgg/123")).toBe("ajout");
   });
 
+  it("compte les deux modes historiques sur la vraie adresse de la collection", () => {
+    expect(sectionOf("/", null, "ce-soir")).toBe("ce-soir");
+    expect(sectionOf("/", null, "oublies")).toBe("oublies");
+    expect(sectionOf("/library", null, "oublies")).toBe("oublies");
+    expect(sectionOf("/tonight")).toBe("ce-soir");
+    expect(sectionOf("/oublies")).toBe("oublies");
+    expect(sectionOf("/settings", null, "ce-soir")).toBe("parametres");
+    expect(sectionOf("/g/code", null, "oublies")).toBeNull();
+  });
+
   it("sépare la gestion des soirées d'une soirée", () => {
     expect(sectionOf("/nights")).toBe("soirees");
     expect(sectionOf("/nights/new")).toBe("soirees");

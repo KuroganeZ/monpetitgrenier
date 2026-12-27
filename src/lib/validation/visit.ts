@@ -7,4 +7,5 @@ import { z } from "zod";
 export const visitSchema = z.object({
   pathname: z.string().startsWith("/").max(300),
   onglet: z.string().max(30).nullable(),
+  libraryUsage: z.enum(["ce-soir", "oublies"]).nullable().optional(),
 });

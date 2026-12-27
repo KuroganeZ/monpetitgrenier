@@ -44,8 +44,7 @@ export function MenuLink({ rail = false }: { rail?: boolean }) {
   );
 }
 
-export function BottomNav() {
-  const active = currentSection(usePathname());
+export function BottomNav({ active }: { active: OwnerSection }) {
   return (
     <div className="mpg-dock fixed inset-x-0 bottom-0 z-50 border-t bg-card px-1 pt-1 pb-[calc(.25rem+env(safe-area-inset-bottom))] shadow-[0_-5px_24px_#381a1410] md:hidden">
       <PrimaryLinks active={active} />

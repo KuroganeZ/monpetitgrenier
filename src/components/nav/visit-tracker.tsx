@@ -10,12 +10,15 @@
 
 import { useEffect } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { libraryUsageOf } from "@/lib/library-usage";
 
 const ENABLED = process.env.NODE_ENV === "production";
 
 export function VisitTracker() {
   const pathname = usePathname();
-  const onglet = useSearchParams().get("onglet");
+  const search = useSearchParams();
+  const onglet = search.get("onglet");
+  const libraryUsage = libraryUsageOf(pathname, search);
 
   useEffect(() => {
     if (!ENABLED) return;
@@ -23,12 +26,12 @@ export function VisitTracker() {
     fetch("/api/visite", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pathname, onglet }),
+      body: JSON.stringify({ pathname, onglet, libraryUsage }),
       keepalive: true,
     }).catch(() => {
       // Hors ligne ou serveur absent : une visite de moins, sans gravité.
     });
-  }, [pathname, onglet]);
+  }, [pathname, onglet, libraryUsage]);
 
   return null;
 }

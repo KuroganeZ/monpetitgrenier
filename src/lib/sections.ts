@@ -9,6 +9,8 @@
 // Seules les pages du propriétaire sont comptées. Les invités (/n, /l)
 // n'ont rien à trier.
 
+import type { LibraryUsage } from "./library-usage";
+
 export const SECTIONS = [
   { key: "ludotheque", label: "Ludothèque" },
   { key: "fiche", label: "Fiche de jeu" },
@@ -69,12 +71,16 @@ const TOP_LEVEL: Record<string, SectionKey> = {
  * (page de connexion, pages invités, adresse inconnue).
  *
  * `onglet` est le paramètre ?onglet= de la fiche jeu : « Règles » et
- * « Parties » y sont des usages à part entière.
+ * « Parties » y sont des usages à part entière. Les modes historiques
+ * « Ce soir » et « Jeux oubliés » sont déduits d'un choix fermé client ;
+ * aucune recherche libre ni valeur de filtre n'est enregistrée.
  */
 export function sectionOf(
   pathname: string,
   onglet: string | null = null,
+  usage: LibraryUsage | null = null,
 ): SectionKey | null {
+  if ((pathname === "/" || pathname === "/library") && usage) return usage;
   const parts = pathname.split("/").filter(Boolean);
   if (parts.length === 0) return "ludotheque";
   const [top, second, third] = parts;

@@ -46,6 +46,10 @@ type Props = {
   /** Taille en pixels. 40 par défaut — la ligne de liste. */
   size?: number;
   className?: string;
+  /** Taille CSS pour les compositions fluides (par ex. une carte story).
+   *  size reste la taille intrinsèque de l'image. Le jeton ET ses
+   *  décorations doivent suivre la même échelle. */
+  responsiveSize?: string;
   /**
    * Par défaut l'avatar est décoratif : le prénom est presque toujours
    * écrit juste à côté, et le répéter au lecteur d'écran est du bruit.
@@ -65,6 +69,7 @@ export function PlayerAvatar({
   name,
   size = 40,
   className,
+  responsiveSize,
   decorative = true,
   look: forced,
   plain = false,
@@ -82,6 +87,8 @@ export function PlayerAvatar({
   const border = size >= 56 ? 3 : 2;
   // Assez grande pour se lire à 40 px : c'est elle qui identifie.
   const badge = Math.max(20, Math.round(size * 0.46));
+  const measure = (ratio: number, px: number) =>
+    responsiveSize ? `calc(${responsiveSize} * ${ratio})` : px;
 
   // Ce que dit le jeton à un lecteur d'écran, quand il est seul.
   const label = [
@@ -101,7 +108,7 @@ export function PlayerAvatar({
         "relative inline-flex shrink-0 select-none [-webkit-touch-callout:none]",
         className,
       )}
-      style={{ width: size, height: size }}
+      style={{ width: responsiveSize ?? size, height: responsiveSize ?? size }}
     >
       <span
         className={cn(
@@ -155,11 +162,11 @@ export function PlayerAvatar({
           // la pastille passe en clair.
           className="absolute flex items-center justify-center rounded-full border-2 border-background bg-ink font-heading leading-none font-extrabold text-ink-foreground dark:bg-foreground dark:text-background"
           style={{
-            width: badge,
-            height: badge,
-            right: -Math.round(badge * 0.28),
-            bottom: -Math.round(badge * 0.28),
-            fontSize: Math.max(10, Math.round(badge * (initial.length > 1 ? 0.5 : 0.6))),
+            width: measure(0.46, badge),
+            height: measure(0.46, badge),
+            right: measure(-0.129, -Math.round(badge * 0.28)),
+            bottom: measure(-0.129, -Math.round(badge * 0.28)),
+            fontSize: measure(initial.length > 1 ? 0.23 : 0.276, Math.max(10, Math.round(badge * (initial.length > 1 ? 0.5 : 0.6)))),
           }}
         >
           {initial}
@@ -172,7 +179,7 @@ export function PlayerAvatar({
           viewBox="0 0 34 24"
           aria-hidden
           className="absolute left-1/2 -translate-x-1/2"
-          style={{ width: size * 0.56, top: -size * 0.3 }}
+          style={{ width: measure(0.56, size * 0.56), top: measure(-0.3, -size * 0.3) }}
         >
           <path
             d="M3 21 1 6l9 7 7-11 7 11 9-7-2 15z"
@@ -188,10 +195,10 @@ export function PlayerAvatar({
         <span
           className="absolute flex items-center justify-center rounded-full border-2 border-ink bg-mustard-400 px-1 font-bold leading-none text-ink tabular-nums"
           style={{
-            height: Math.max(16, Math.round(size * 0.36)),
-            left: -Math.round(size * 0.16),
-            top: -Math.round(size * 0.16),
-            fontSize: Math.max(10, Math.round(size * 0.2)),
+            height: measure(0.36, Math.max(16, Math.round(size * 0.36))),
+            left: measure(-0.16, -Math.round(size * 0.16)),
+            top: measure(-0.16, -Math.round(size * 0.16)),
+            fontSize: measure(0.2, Math.max(10, Math.round(size * 0.2))),
           }}
         >
           ×{streak}

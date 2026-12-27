@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   const parsed = visitSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return new Response(null, { status: 400 });
 
-  const section = sectionOf(parsed.data.pathname, parsed.data.onglet);
+  const section = sectionOf(parsed.data.pathname, parsed.data.onglet, parsed.data.libraryUsage);
   if (section) {
     try {
       await recordVisit(section, new Date());

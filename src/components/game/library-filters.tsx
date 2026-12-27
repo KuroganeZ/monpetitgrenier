@@ -39,7 +39,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowDownWideNarrow,
@@ -234,6 +234,26 @@ export function LibraryFilters({
     }
     window.addEventListener("popstate", restoreHistory);
     return () => window.removeEventListener("popstate", restoreHistory);
+  }, []);
+  // La recherche reste sticky, mais les titres des groupes doivent se
+  // caler sous sa hauteur RÉELLE (statut, pastilles, encoche, zoom…). Une
+  // mesure locale, sans setState ni écoute du scroll : rien ne remonte la
+  // recherche ni ne modifie la grille pendant la frappe.
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const toolbar = toolbarRef.current;
+    const page = toolbar?.closest<HTMLElement>("[data-library-page]");
+    if (!toolbar || !page) return;
+    const measure = () => {
+      page.style.setProperty("--library-toolbar-height", `${Math.ceil(toolbar.getBoundingClientRect().height)}px`);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(toolbar, { box: "border-box" });
+    return () => {
+      observer.disconnect();
+      page.style.removeProperty("--library-toolbar-height");
+    };
   }, []);
   const [panelOpen, setPanelOpen] = useState(false);
   const filterTrigger = useRef<HTMLButtonElement>(null);
@@ -545,6 +565,7 @@ export function LibraryFilters({
     // remonter tout le tableau. Fond plein, pas de flou : sur iPhone, flouter
     // ce qui défile dessous rendait le défilement saccadé.
     <div
+      ref={toolbarRef}
       data-library-toolbar
       className={LIBRARY_TOOLBAR}
     >

@@ -26,5 +26,11 @@ it("distingue la fiche de la consultation d'un guide, et les préfixes similaire
   expect(currentSection("/library/abc/guide-autre")).toBe("/");
   expect(currentSection("/parties/en-cours")).toBe("/jouer");
   expect(currentSection("/nights/abc/bilan")).toBe("/jouer");
+  expect(currentSection("/tonight")).toBe("/jouer");
+  expect(currentSection("/", "ce-soir")).toBe("/jouer");
+  expect(currentSection("/library", "ce-soir")).toBe("/jouer");
+  expect(currentSection("/oublies")).toBe("/");
+  expect(currentSection("/", "oublies")).toBe("/");
+  expect(currentSection("/settings", "ce-soir")).toBe("/more");
   expect(currentSection("/amis-autres")).toBe("/more");
 });

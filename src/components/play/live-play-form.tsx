@@ -28,13 +28,14 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   useTransition,
 } from "react";
 import { useRouter } from "next/navigation";
 import type { ScoreDirection } from "@prisma/client";
-import { Check, ChevronRight, Loader2, Plus, RotateCcw } from "lucide-react";
+import { Check, ChevronRight, Clock3, Loader2, Plus, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -56,6 +57,8 @@ import { clampTurn, elapsedMs, previousTurn, resumeClock, timeLabel, toggleClock
 import type { GuideDecompte } from "@/lib/validation/rules-guide";
 import { ScoreSheetButton, ScoreSheetPanel, sheetApply } from "./score-sheet";
 import { LiveTable } from "./live-table";
+import { ScoreRankingPanel } from "./score-ranking-panel";
+import { scoreRanking } from "./score-ranking";
 import { LiveRounds } from "./live-rounds";
 import { LiveHistory } from "./live-history";
 import {
@@ -119,6 +122,8 @@ type Props = {
   scoreSheet?: GuideDecompte | null;
   /** Les règles sous la main (fiches épinglées, étapes du tour), s'il y a un guide. */
   rules?: PlayRules | null;
+  /** Ouverture volontaire depuis le bouton de reprise du hub, jamais depuis le sélecteur. */
+  resumeRequested?: boolean;
 };
 
 
@@ -178,7 +183,12 @@ function parseDraft(raw: string | null): Draft | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as Draft;
-    return Array.isArray(parsed.lines) && parsed.lines.length > 0
+    // La clé de stockage est propre au jeu. Un brouillon invalide doit
+    // laisser la mise en place accessible sans être repris ni effacé.
+    return parsed && ["HIGHEST", "LOWEST", "COOP"].includes(parsed.direction) &&
+      Array.isArray(parsed.lines) && parsed.lines.length > 0 &&
+      parsed.lines.every(l => l && typeof l.key === "string" && typeof l.name === "string" && Number.isFinite(l.score)) &&
+      parsed.lines.some(l => l.name.trim()) && new Set(parsed.lines.map(l => l.key)).size === parsed.lines.length
       ? parsed
       : null;
   } catch {
@@ -226,6 +236,7 @@ export function LivePlayForm({
   action,
   scoreSheet = null,
   rules = null,
+  resumeRequested = false,
 }: Props) {
   const router = useRouter();
   const reduce = useReducedMotion();
@@ -244,6 +255,9 @@ export function LivePlayForm({
   const [events, setEvents] = useState<ScoreEvent[]>([]);
   const [mode, setMode] = useState<ScoreMode>(() => defaultMode(scoreSheet != null));
   const [confirming, setConfirming] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [wasRunningAtEnd, setWasRunningAtEnd] = useState(false);
+  const saveLock = useRef(false);
 
   const [lines, setLines] = useState<Line[]>(() =>
     (suggestedNames.length > 0 ? suggestedNames : [""]).map((name) => ({
@@ -268,6 +282,35 @@ export function LivePlayForm({
   const draft = useMemo(() => parseDraft(rawDraft), [rawDraft]);
   const [draftDismissed, setDraftDismissed] = useState(false);
   const showResume = draft != null && !started && !draftDismissed;
+  const resumeAttempted = useRef(false);
+
+  const resumeDraft = useCallback((saved: Draft) => {
+    resumeAttempted.current = true;
+    setLines(saved.lines);
+    setDirection(saved.direction);
+    setSheet(saved.sheet ?? {});
+    const validTurn = saved.turn && Number.isFinite(saved.turn.index) && Number.isFinite(saved.turn.first) && Number.isFinite(saved.turn.round) ? saved.turn : null;
+    setTurn(clampTurn(validTurn, saved.lines.filter(l => l.name.trim()).length) ?? startTurn(0));
+    setStartedAt(saved.startedAt ?? new Date().toISOString());
+    setEvents(Array.isArray(saved.events) ? saved.events : []);
+    if (saved.mode && MODE_OPTIONS.some(o => o.value === saved.mode) && (saved.mode !== "decompte" || scoreSheet)) setMode(saved.mode);
+    setStep(readStep(gameId));
+    setClock(resumeClock(saved.clock, saved.startedAt, Date.now()));
+    setMemory(saved.memory ?? "");
+    setCoopWon(saved.coopWon ?? false);
+    setStarted(true);
+  }, [gameId, scoreSheet]);
+
+  useEffect(() => {
+    if (!resumeRequested || !showResume || !draft || resumeAttempted.current) return;
+    // Le clic « Reprendre la partie » dans Jouer est déjà un accord de
+    // reprise. Attendre l'hydratation pour ne pas créer de brouillon ni
+    // écraser une partie si la clé n'existe plus sur cet appareil.
+    const id = window.setTimeout(() => {
+      if (!resumeAttempted.current) resumeDraft(draft);
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [resumeRequested, showResume, draft, resumeDraft]);
 
   // Le podium affiché après l'enregistrement (PlayPodium), figé au moment
   // de l'envoi.
@@ -326,11 +369,10 @@ export function LivePlayForm({
     [entries, direction, coopWon],
   );
 
-  const rankByKey = useMemo(() => {
-    const m = new Map<string, number>();
-    ranked.forEach((e, i) => m.set(e.playerId, i + 1));
-    return m;
-  }, [ranked]);
+  const rankByKey = useMemo(
+    () => new Map(scoreRanking(entries, direction).map(e => [e.playerId, e.rank])),
+    [entries, direction],
+  );
 
   const sentence = useMemo(() => {
     const names = new Map(
@@ -392,6 +434,7 @@ export function LivePlayForm({
 
   /** La revanche, après le podium : mêmes joueurs, scores à zéro. */
   function rematch() {
+    saveLock.current = false;
     setPodium(null);
     setConfirming(false);
     setLines((prev) => prev.map((l) => ({ ...l, score: 0 })));
@@ -404,13 +447,33 @@ export function LivePlayForm({
     setMemory("");
   }
 
+  function reviewFinish() {
+    // Le temps de jeu s'arrête pendant la vérification, pas quand le
+    // serveur a fini d'enregistrer. En revenant à la table, on retrouve
+    // l'état précédent du chrono (pause ou lecture).
+    const running = clock.since !== null;
+    setWasRunningAtEnd(running);
+    if (running) setClock(toggleClock(clock, Date.now()));
+    setSaveError("");
+    setConfirming(true);
+  }
+
+  function cancelFinish() {
+    if (saveLock.current) return;
+    if (wasRunningAtEnd && clock.since === null) setClock(toggleClock(clock, Date.now()));
+    setConfirming(false);
+  }
+
   function finish() {
+    if (saveLock.current) return;
     const filled = lines.filter((l) => l.name.trim() !== "");
     if (filled.length === 0) {
       toast.error("Ajoute au moins un joueur.");
       return;
     }
     const seconds = Math.floor(elapsedMs(clock, Date.now()) / 1000);
+    saveLock.current = true;
+    setSaveError("");
     startTransition(async () => {
       const result = await action(gameId, {
         playedAt: startedAt ?? new Date().toISOString(),
@@ -424,8 +487,10 @@ export function LivePlayForm({
           name: l.name.trim(),
           score: String(l.score),
         })),
-      });
+      }).catch(() => ({ ok: false as const, error: "Enregistrement incertain. Vérifie le carnet avant de réessayer." }));
       if (!result.ok) {
+        saveLock.current = false;
+        setSaveError(result.error);
         toast.error(result.error);
         return;
       }
@@ -447,10 +512,10 @@ export function LivePlayForm({
   // ─── Mise en place : qui joue ? ───────────────────────────────────────
   if (!started) {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
         {showResume && draft ? (
-          <div className="space-y-3 rounded-xl border border-mustard-300 bg-mustard-50 p-4 dark:bg-mustard-300/10">
-            <p className="font-medium">Une partie est en cours</p>
+          <div className="space-y-3 rounded-xl border border-success bg-card p-4">
+            <p className="text-xs font-semibold tracking-wider text-success uppercase">Une partie est en cours</p>
             <p className="text-sm">Manche {draft.turn?.round ?? 1}{draft.clock?.since === null && " · Chrono en pause"}</p>
             <p className="text-sm text-muted-foreground">
               {draft.lines
@@ -464,6 +529,7 @@ export function LivePlayForm({
                 variant="outline"
                 className="flex-1"
                 onClick={() => {
+                  resumeAttempted.current = true;
                   clearDraft();
                   setDraftDismissed(true);
                 }}
@@ -473,22 +539,7 @@ export function LivePlayForm({
               <Button
                 type="button"
                 className="flex-1"
-                onClick={() => {
-                  setLines(draft.lines);
-                  setDirection(draft.direction);
-                  setSheet(draft.sheet ?? {});
-                  setTurn(
-                    clampTurn(draft.turn, draft.lines.filter((l) => l.name.trim()).length) ?? startTurn(0),
-                  );
-                  setStartedAt(draft.startedAt ?? new Date().toISOString());
-                  setEvents(Array.isArray(draft.events) ? draft.events : []);
-                  if (draft.mode) setMode(draft.mode);
-                  setStep(readStep(gameId));
-                  setClock(resumeClock(draft.clock, draft.startedAt, Date.now()));
-                  setMemory(draft.memory ?? "");
-                  setCoopWon(draft.coopWon ?? false);
-                  setStarted(true);
-                }}
+                onClick={() => resumeDraft(draft)}
               >
                 Reprendre
               </Button>
@@ -496,8 +547,8 @@ export function LivePlayForm({
           </div>
         ) : null}
 
-        <fieldset className="space-y-2">
-          <legend className="pb-1 text-sm font-medium text-muted-foreground">
+        <fieldset className="min-w-0 space-y-2 rounded-xl border bg-card p-4">
+          <legend className="px-1 text-sm font-semibold">
             Comment on gagne à {gameName} ?
           </legend>
           <ChoiceGroup
@@ -505,6 +556,7 @@ export function LivePlayForm({
             value={direction}
             options={DIRECTION_OPTIONS}
             onChange={setDirection}
+            itemClassName="h-auto min-w-0 px-1.5 whitespace-normal break-words"
           />
           <p className="text-xs text-muted-foreground">
             {SCORE_DIRECTION_LABELS[direction]}
@@ -513,11 +565,11 @@ export function LivePlayForm({
 
         <AnimatedList
           collapse
-          className="overflow-hidden rounded-xl bg-card shadow-xs"
+          className="overflow-hidden rounded-xl border bg-card"
           itemClassName="border-b last:border-b-0"
         >
           {lines.map((line) => (
-            <div key={line.key} className="flex items-center gap-3 p-2">
+            <div key={line.key} className="flex min-w-0 items-center gap-2 p-2">
               {line.name.trim() ? (
                 <PlayerAvatar name={line.name} size={36} />
               ) : (
@@ -536,7 +588,7 @@ export function LivePlayForm({
                 aria-label="Prénom du joueur"
                 list="mpg-carnet"
                 autoComplete="off"
-                className="border-0 bg-transparent text-base shadow-none focus-visible:ring-1"
+                className="h-11 min-w-0 border-0 bg-transparent text-base shadow-none focus-visible:ring-1"
               />
               <Button
                 type="button"
@@ -593,20 +645,59 @@ export function LivePlayForm({
     );
   }
 
+  // ─── Résultat : le formulaire ne reste pas actionnable derrière le podium.
+  if (podium) {
+    return (
+      <PlayPodium
+        gameName={gameName}
+        players={podium.players}
+        sentence={podium.sentence}
+        newRecord={podium.newRecord}
+        recap={podium.recap}
+        onDone={goToHistory}
+        onRematch={rematch}
+      />
+    );
+  }
+
+  // ─── Vérification avant l'écriture : une seule action d'enregistrement.
+  if (confirming) {
+    return (
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+        <section className="space-y-2 rounded-xl border bg-card p-4" aria-label="Vérifier la partie">
+          <h2 className="font-heading text-xl font-bold">Vérifier le résultat</h2>
+          <p className="text-sm text-muted-foreground">Le chrono est en pause. Vérifie les scores avant d&apos;enregistrer.</p>
+          <p className="flex items-center gap-2 font-semibold tabular-nums"><Clock3 className="size-4" />{recapLabel(Math.floor(clock.accumulated / 1000), turn)}</p>
+          <p className="break-words font-semibold">{sentence}</p>
+        </section>
+        <ScoreRankingPanel entries={entries} direction={direction} coopWon={coopWon} always provisional={false} />
+        {direction === "COOP" ? (
+          <ul className="divide-y rounded-xl border bg-card">
+            {named.map(l => <li key={l.key} className="flex min-w-0 items-center gap-2 px-4 py-3"><PlayerAvatar name={l.name} size={36} /><span className="min-w-0 flex-1 font-semibold break-words">{l.name}</span><span className="font-semibold tabular-nums">{l.score}</span></li>)}
+          </ul>
+        ) : null}
+        <label className="block text-sm font-medium">Souvenir de la partie
+          <textarea maxLength={400} value={memory} onChange={e => setMemory(e.target.value)}
+            disabled={pending} placeholder="Une action mémorable…" className="mt-1 block w-full rounded-xl border bg-card p-3 text-base" />
+        </label>
+        {saveError ? <p role="alert" className="font-medium text-destructive">{saveError}</p> : null}
+        <p className="text-sm text-muted-foreground">On enregistre la partie&nbsp;?</p>
+        <div className="grid grid-cols-2 gap-3">
+          <Button type="button" variant="outline" className="min-h-12" disabled={pending} onClick={cancelFinish}>
+            <RotateCcw /> On continue
+          </Button>
+          <Button type="button" className="min-h-12" disabled={pending} onClick={finish}>
+            {pending ? <Loader2 className="animate-spin" /> : <Check />} Enregistrer
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   // ─── En partie : le compteur ──────────────────────────────────────────
   return (
-    <div className="flex flex-col gap-5">
-      {podium ? (
-        <PlayPodium
-          gameName={gameName}
-          players={podium.players}
-          sentence={podium.sentence}
-          newRecord={podium.newRecord}
-          recap={podium.recap}
-          onDone={goToHistory}
-          onRematch={rematch}
-        />
-      ) : null}
+    <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] xl:items-start">
+      <div className="min-w-0 xl:col-start-1 xl:row-start-1">
       {/* À qui le tour : l'ordre des joueurs saisis, à partir de celui
           qui commence. La manche change quand le tour lui revient. */}
       {turn && named[turn.index] ? (
@@ -624,12 +715,12 @@ export function LivePlayForm({
               setTurn((t) => (t ? nextTurn(t, named.length) : t));
             }
           }}
-          className="[touch-action:pan-y_pinch-zoom]! flex flex-col gap-3 overflow-hidden rounded-3xl bg-cherry p-4 text-[#fff9ed] shadow-box"
+          className="[touch-action:pan-y_pinch-zoom]! flex min-w-0 flex-col gap-3 rounded-xl border border-success bg-card p-3 sm:p-4"
         >
-          <div className="flex items-center gap-3">
-            <PlayerAvatar name={named[turn.index].name} size={44} />
+          <div className="flex min-w-0 items-center gap-2">
+            <PlayerAvatar name={named[turn.index].name} size={32} />
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold tracking-wide uppercase opacity-80">
+              <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase sm:text-xs">
                 Manche {turn.round}
                 · Tour {((turn.index - turn.first + named.length) % named.length) + 1} / {named.length}
               </p>
@@ -640,7 +731,7 @@ export function LivePlayForm({
                   initial={reduce ? false : { x: 12, opacity: 1 }}
                   animate={{ x: 0, opacity: 1 }}
                   transition={reduce ? INSTANT : PILL_SPRING}
-                  className="truncate font-heading text-xl font-extrabold"
+                  className="font-heading text-lg font-extrabold break-words sm:text-xl"
                 >
                   C&apos;est à {named[turn.index].name}
                 </m.p>
@@ -650,26 +741,26 @@ export function LivePlayForm({
               <Button
                 type="button"
                 onClick={() => setTurn((t) => (t ? nextTurn(t, named.length) : t))}
-                className="h-12 shrink-0 bg-mustard-300 text-ink hover:bg-mustard-200"
+                className="h-12 shrink-0 px-2 sm:px-3"
               >
                 Suivant
-                <ChevronRight />
+                <ChevronRight className="hidden sm:block" />
               </Button>
             ) : null}
           </div>
-          <div className="flex items-center justify-between gap-1 border-t border-white/20 pt-2" onPointerDown={e => e.stopPropagation()}>
-            <button type="button" className="min-h-11 px-2 text-sm disabled:opacity-40"
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 border-t pt-2 sm:gap-2" onPointerDown={e => e.stopPropagation()}>
+            <Button type="button" variant="outline" className="min-h-11 px-1 text-xs disabled:opacity-40 sm:px-3 sm:text-sm"
               disabled={turn.round === 1 && turn.index === turn.first}
-              onClick={() => setTurn(previousTurn(turn, named.length))}>Précédent</button>
+              onClick={() => setTurn(previousTurn(turn, named.length))}>Précédent</Button>
             <LiveTime clock={clock} />
-            <button type="button" className="min-h-11 rounded-xl bg-griotte px-3 text-sm font-bold text-griotte-foreground"
+            <Button type="button" variant="outline" className="min-h-11 px-1 text-xs sm:px-3 sm:text-sm"
               onClick={() => setClock(toggleClock(clock, Date.now()))}>
               {clock.since === null ? "Relancer" : "Pause"}
-            </button>
+            </Button>
           </div>
           {turn.round === 1 && turn.index === turn.first && named.length > 1 ? (
             <div role="group" aria-label="Premier joueur" className="flex flex-wrap items-center gap-1.5 text-sm">
-              <span className="opacity-80">Premier joueur&nbsp;:</span>
+              <span className="text-muted-foreground">Premier joueur&nbsp;:</span>
               {named.map((l, i) => (
                 <button
                   key={l.key}
@@ -677,28 +768,32 @@ export function LivePlayForm({
                   aria-pressed={i === turn.first}
                   onClick={() => setTurn(startTurn(i))}
                   className={cn(
-                    "min-h-9 rounded-full border px-3 font-medium transition",
+                    "min-h-11 max-w-full rounded-lg border px-3 font-medium transition break-words",
                     i === turn.first
-                      ? "border-mustard-300 bg-mustard-300 text-ink"
-                      : "border-ink-foreground/30 hover:bg-ink-foreground/10",
+                      ? "border-primary bg-accent text-accent-foreground"
+                      : "border-field hover:bg-muted",
                   )}
                 >
                   {l.name}
                 </button>
               ))}
-              <WhoStarts names={playerNames} variant="ghost" size="sm" />
+              <WhoStarts names={playerNames} variant="ghost" size="sm" className="min-h-11 whitespace-normal break-words" />
             </div>
           ) : null}
         </m.section>
       ) : (
-        <WhoStarts names={playerNames} variant="ghost" size="sm" className="self-end" />
+        <WhoStarts names={playerNames} variant="ghost" size="sm" className="min-h-11 self-end" />
       )}
 
+      </div>
+      <aside className={cn("min-w-0 flex-col gap-3 xl:col-start-2 xl:row-start-1 xl:row-span-2 xl:flex", rules || (scoreSheet && direction !== "COOP" && mode !== "decompte") || canKeepAwake ? "flex" : "hidden")}>
+        <ScoreRankingPanel entries={entries} direction={direction} coopWon={coopWon} />
       {/* Les outils de la table : les règles, la feuille de score du
           guide, l'écran gardé allumé. */}
       {rules || (scoreSheet && direction !== "COOP" && mode !== "decompte") || canKeepAwake ? (
-        <div className="flex flex-col gap-2">
-          <div className="grid grid-cols-2 gap-2 empty:hidden">
+        <section aria-label="Outils de table" className="flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3">
+          <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Outils de table</h2>
+          <div className="grid grid-cols-1 gap-2 empty:hidden sm:grid-cols-2 xl:grid-cols-1">
             {rules ? <PlayRulesButton rules={rules} /> : null}
             {scoreSheet && direction !== "COOP" && mode !== "decompte" ? (
               <ScoreSheetButton
@@ -721,9 +816,10 @@ export function LivePlayForm({
               Garder l&apos;écran allumé pendant la partie
             </label>
           ) : null}
-        </div>
+        </section>
       ) : null}
-
+      </aside>
+      <div className="flex min-w-0 flex-col gap-4 xl:col-start-1 xl:row-start-2">
       {/* Comment on compte : au fil des coups, manche par manche, ou avec
           la feuille du guide (décompte final). Pas en coopératif. */}
       {direction !== "COOP" ? (
@@ -732,8 +828,36 @@ export function LivePlayForm({
           value={mode}
           options={modeOptions}
           onChange={(v) => setMode(v as ScoreMode)}
+          className="min-w-0"
+          itemClassName="h-auto min-w-0 px-1.5 whitespace-normal break-words"
         />
       ) : null}
+
+      <div className="flex min-w-0 flex-col gap-2">
+        <h2 className="font-heading text-xl font-bold">Scores de la table</h2>
+      {direction !== "COOP" && mode === "compteur" ? (
+        <fieldset className="min-w-0 space-y-1">
+          {/* « Pas d'incrément » se lisait « aucun incrément » : en
+              français, « pas » est autant la négation que la mesure. */}
+          <legend className="pb-1 text-sm text-muted-foreground">
+            Combien de points à la fois&nbsp;?
+          </legend>
+          <ChoiceGroup
+            label="Combien de points à la fois ?"
+            value={String(step)}
+            options={STEP_OPTIONS}
+            className="grid-cols-5 gap-1"
+            itemClassName="min-w-0 px-1"
+            onChange={(v) => {
+              const next = Number(v);
+              if (!isStep(next)) return;
+              setStep(next);
+              writeStep(gameId, next);
+            }}
+          />
+        </fieldset>
+      ) : null}
+      </div>
 
       <LiveTable
         lines={lines}
@@ -768,26 +892,6 @@ export function LivePlayForm({
         </section>
       ) : null}
 
-      {direction !== "COOP" && mode === "compteur" ? (
-        <fieldset className="space-y-2">
-          {/* « Pas d'incrément » se lisait « aucun incrément » : en
-              français, « pas » est autant la négation que la mesure. */}
-          <legend className="pb-1 text-sm text-muted-foreground">
-            Combien de points à la fois&nbsp;?
-          </legend>
-          <ChoiceGroup
-            label="Combien de points à la fois ?"
-            value={String(step)}
-            options={STEP_OPTIONS}
-            onChange={(v) => {
-              const next = Number(v);
-              if (!isStep(next)) return;
-              setStep(next);
-              writeStep(gameId, next);
-            }}
-          />
-        </fieldset>
-      ) : null}
       {direction === "COOP" ? (
         <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
           <input
@@ -808,48 +912,16 @@ export function LivePlayForm({
         </p>
       ) : null}
 
-      {confirming ? (
-        <div className="space-y-2 rounded-xl border border-mustard-300 bg-mustard-50 p-4 dark:bg-mustard-300/10">
-          <p className="text-center font-medium">{sentence}</p>
-          <label className="block text-sm">Souvenir de la partie
-            <textarea maxLength={400} value={memory} onChange={e => setMemory(e.target.value)}
-              placeholder="Une action mémorable…" className="mt-1 block w-full rounded-xl border bg-card p-3 text-base" />
-          </label>
-          <p className="text-center text-sm text-muted-foreground">
-            On enregistre la partie&nbsp;?
-          </p>
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-12 flex-1"
-              onClick={() => setConfirming(false)}
-            >
-              <RotateCcw />
-              On continue
-            </Button>
-            <Button
-              type="button"
-              className="h-12 flex-1"
-              disabled={pending}
-              onClick={finish}
-            >
-              {pending ? <Loader2 className="animate-spin" /> : <Check />}
-              Enregistrer
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <Button
+      <Button
           type="button"
           size="lg"
-          variant="outline"
           className="w-full text-base"
-          onClick={() => setConfirming(true)}
+          onClick={reviewFinish}
         >
           Terminer la partie
         </Button>
-      )}
+      <p className="text-center text-xs text-muted-foreground">Le brouillon reste sur cet appareil jusqu’à l’enregistrement.</p>
+      </div>
     </div>
   );
 }

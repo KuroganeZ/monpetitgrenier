@@ -1,60 +1,29 @@
-// Carte d'un jeu proposé — vue invité.
-//
-// Vignette compacte (boîte entière + titre + tags + meta) avec CTA "Voter
-// pour ce jeu" pleine largeur en bas. La boîte est carrée et non rognée,
-// comme sur l'étagère : l'ancien bandeau de 96 px de haut coupait les
-// boîtes, et un jeu sans image n'avait rien. Clic sur la card (hors bouton vote) ouvre
-// un Dialog riche, calqué sur celui de la bibliothèque côté owner :
-// image en hero (object-contain + blur background), 4 StatCards
-// (joueurs/durée/complexité/âge), tags, description, règles markdown
-// si renseignées.
-//
-// Pourquoi un CTA explicite plutôt qu'un cœur dans le coin ?
-//   Le cœur isolé est invisible au premier coup d'œil pour un invité qui
-//   ne connaît pas l'app. Un bouton "Voter pour ce jeu" pleine largeur
-//   en bas de la card lève toute ambiguïté sur l'action attendue. Voté =
-//   bouton vermillon plein + cœur rempli ; non-voté = outline + cœur vide.
-//
-// Pourquoi pas de note perso, pas de "Voir la fiche", pas de "Éditer" ?
-//   Côté invité, on n'expose pas ces affordances owner-only. Le Dialog
-//   reste un récap riche pour aider à décider du vote.
-
+// Carte invitée : consulter une vraie fiche du jeu ou les règles et voter
+// sont trois intentions distinctes. Ni la lecture ni le changement de
+// page ne déclenche une mutation de vote.
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Baby,
   BookCheck,
-  BookOpen,
   Clock,
-  Compass,
-  Dices,
-  Factory,
   Heart,
-  PenLine,
   Puzzle,
   Sparkles,
   TriangleAlert,
   Users,
 } from "lucide-react";
 import Link from "next/link";
+import { GuestGameLinks, GuestLearnLink } from "@/components/night/guest-game-links";
 import type { NightGameCard } from "@/server/nights";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Mascot } from "@/components/shared/mascot";
 import { ComplexityDots } from "@/components/game/complexity-dots";
-import { StatCard } from "@/components/game/stat-card";
-import { TagBadge } from "@/components/game/tag-badge";
 import { TagList } from "@/components/game/tag-list";
 import { cn } from "@/lib/utils";
 import { GameImage } from "@/components/game/game-image";
@@ -62,7 +31,6 @@ import { GamePlaceholder } from "@/components/game/game-placeholder";
 import {
   formatDuration,
   formatPlayers,
-  formatPlayersLong,
 } from "@/lib/format-game";
 
 type ToggleResult = { ok: true; voted: boolean } | { ok: false; error: string };
@@ -76,6 +44,7 @@ type Props = {
   shareCode: string;
   voteCount: number;
   iVoted: boolean;
+  isSelected?: boolean;
   canVote: boolean;
   cannotVoteReason?: string;
   /**
@@ -120,6 +89,7 @@ export function ProposedGameCard({
   shareCode,
   voteCount,
   iVoted,
+  isSelected = false,
   canVote,
   cannotVoteReason,
   proposedBy,
@@ -135,7 +105,6 @@ export function ProposedGameCard({
 }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [open, setOpen] = useState(false);
 
   // Optimistic UI : on flippe l'état du cœur immédiatement au clic.
   // Si l'action échoue, le prochain render utilisera les props serveur
@@ -176,6 +145,7 @@ export function ProposedGameCard({
   // La liste suit le bouton sans attendre le serveur : « toi » d'abord.
   const knownNames = [...(optimisticKnown ? ["toi"] : []), ...othersWhoKnow];
 
+  const detailHref = `/n/${shareCode}/jeux/${game.id}`;
   const duration = formatDuration(game.durationMin, game.durationMax);
   const ownedExtensions = (game.extensions ?? []);
 
@@ -230,8 +200,7 @@ export function ProposedGameCard({
       title={!canVote ? cannotVoteReason : undefined}
       className={cn(
         "w-full justify-center gap-2",
-        optimistic.iVoted &&
-          "bg-vermillon-500 text-white hover:bg-vermillon-600 dark:bg-vermillon-600 dark:hover:bg-vermillon-700",
+        optimistic.iVoted && "border-teal bg-teal/10 text-teal shadow-none hover:bg-teal/20",
       )}
     >
       <Heart
@@ -249,7 +218,7 @@ export function ProposedGameCard({
           "ml-1 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-medium",
           heartBeats > 0 && "animate-bump",
           optimistic.iVoted
-            ? "bg-white/20 text-white"
+            ? "bg-teal/15 text-teal"
             : "bg-muted text-muted-foreground",
         )}
       >
@@ -267,7 +236,7 @@ export function ProposedGameCard({
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="default"
           onClick={(e) => {
             e.stopPropagation();
             handleKnown();
@@ -290,25 +259,7 @@ export function ProposedGameCard({
           Connu de {knownNames.join(", ")}
         </p>
       ) : null}
-      {learnHref ? (
-        <Link
-          href={learnHref}
-          onClick={(e) => e.stopPropagation()}
-          className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium underline underline-offset-4"
-        >
-          <Compass className="size-4" aria-hidden />
-          Apprendre le jeu
-        </Link>
-      ) : rulesHref ? (
-        <Link
-          href={rulesHref}
-          onClick={(e) => e.stopPropagation()}
-          className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium underline underline-offset-4"
-        >
-          <BookOpen className="size-4" aria-hidden />
-          Réviser les règles
-        </Link>
-      ) : null}
+      {learnHref ? <GuestLearnLink href={learnHref} /> : null}
       {fitWarning ? (
         <p className="flex w-full items-start gap-1.5 text-xs font-medium text-mustard-800 dark:text-mustard-300">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
@@ -319,21 +270,10 @@ export function ProposedGameCard({
   );
 
   return (
-    <>
-      {/* La carte n'est PAS un bouton : elle contient le bouton de vote,
-          et un bouton dans un bouton égare les lecteurs d'écran. C'est le
-          titre qui est le bouton « voir le détail » ; son ::after s'étire
-          sur toute la carte pour que le clic n'importe où l'ouvre. Le vote
-          passe au-dessus (relative z-10). */}
-      <Card
-        className={cn(
-          "relative h-full cursor-pointer overflow-hidden py-5 transition-all duration-200",
-          "hover:-translate-y-0.5 hover:shadow-md",
-          "has-[[data-open-detail]:focus-visible]:ring-2 has-[[data-open-detail]:focus-visible]:ring-ring",
-          optimistic.iVoted && "ring-2 ring-vermillon-300",
-        )}
-      >
-        <CardHeader className="flex items-start gap-3 px-5">
+      <Card data-guest-proposal={game.id}
+        className={cn("min-w-0 gap-3 rounded-xl border py-4",
+          optimistic.iVoted && "border-teal/60")}>
+        <CardHeader className="flex items-start gap-3 px-3 sm:px-4">
           <div className="relative aspect-square w-16 shrink-0 overflow-hidden rounded-md bg-muted shadow-box ring-1 ring-foreground/10">
             {(game.imageUrl ?? game.thumbnailUrl) ? (
               <GameImage
@@ -354,22 +294,11 @@ export function ProposedGameCard({
             {/* line-clamp-2 + Puzzle inline dans le flow du texte : permet
                 d'afficher des titres longs sur 2 lignes max avec ellipsis,
                 plus robuste qu'un truncate flex. */}
-            <CardTitle className="line-clamp-2 text-base">
-              <button
-                type="button"
-                data-open-detail
-                onClick={() => setOpen(true)}
-                aria-haspopup="dialog"
-                className="text-left outline-none after:absolute after:inset-0 after:content-['']"
-              >
-                {game.parentGame ? (
-                  <Puzzle
-                    className="mr-1 inline-block size-3.5 -translate-y-px text-muted-foreground"
-                    aria-label={`Extension de ${game.parentGame.name}`}
-                  />
-                ) : null}
-                {game.name}
-              </button>
+            <CardTitle className="text-base">
+              <Link href={detailHref} className="inline-flex min-h-11 items-center font-semibold break-words underline underline-offset-4">
+                {game.parentGame ? <Puzzle className="mr-1 inline-block size-3.5 text-muted-foreground" aria-label={`Extension de ${game.parentGame.name}`} /> : null}
+                <span className="min-w-0 break-words">{game.name}</span>
+              </Link>
             </CardTitle>
             {game.parentGame ? (
               <p className="truncate text-xs text-muted-foreground">
@@ -387,10 +316,11 @@ export function ProposedGameCard({
               </p>
             ) : null}
             <TagList tags={game.types} max={4} size="sm" />
+            {isSelected ? <Badge variant="secondary" className="border border-teal/50 text-teal">Retenu</Badge> : null}
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-3 px-5">
+        <CardContent className="space-y-3 px-3 sm:px-4">
           {game.description ? (
             <p className="line-clamp-3 text-xs text-muted-foreground">
               {game.description}
@@ -420,146 +350,13 @@ export function ProposedGameCard({
             ) : null}
           </div>
 
-          {/* CTA vote pleine largeur. stopPropagation pour ne pas ouvrir
-              le Dialog au clic. Le titre HTML transmet la raison quand le
-              vote est indisponible (soirée verrouillée, etc.). */}
-          <div className="relative z-10 space-y-2 pt-1">
+          <GuestGameLinks detailHref={detailHref} rulesHref={rulesHref} gameName={game.name} />
+          <div className="space-y-2 border-t pt-3">
             {voteButton}
             {knownBlock}
           </div>
         </CardContent>
       </Card>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85vh] gap-4 overflow-y-auto sm:max-w-xl">
-          {/* Hero : pattern "image + blur background" pour ne rien rogner
-              même si l'image source a un ratio différent du conteneur.
-              Identique au Dialog côté owner pour une vraie cohérence. */}
-          {(game.imageUrl ?? game.thumbnailUrl) ? (
-            <div className="-mx-6 -mt-6 mb-1 relative h-56 w-[calc(100%+3rem)] overflow-hidden rounded-t-xl bg-muted">
-              <GameImage
-                imageUrl={game.imageUrl}
-                thumbnailUrl={game.thumbnailUrl}
-                sizes="(min-width: 640px) 576px, 100vw"
-                fit="contain"
-              />
-            </div>
-          ) : (
-            <div className="-mx-6 -mt-6 mb-1 flex h-56 w-[calc(100%+3rem)] items-center justify-center rounded-t-xl bg-gradient-to-br from-mustard-50 to-mustard-100 text-mustard-700 dark:from-mustard-300/15 dark:to-mustard-300/5 dark:text-mustard-300">
-              <Dices className="size-16 opacity-60" />
-            </div>
-          )}
-
-          <DialogHeader className="space-y-2">
-            <DialogTitle className="text-2xl leading-tight">
-              {game.name}
-            </DialogTitle>
-            {game.parentGame ? (
-              <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                <Puzzle className="size-3.5" />
-                Extension de{" "}
-                <span className="font-medium text-foreground">
-                  {game.parentGame.name}
-                </span>
-              </p>
-            ) : null}
-            {ownedExtensions.length > 0 ? (
-              <p className="inline-flex items-start gap-1.5 text-sm text-muted-foreground">
-                <Puzzle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                <span>
-                  Extension{ownedExtensions.length > 1 ? "s" : ""} dispo :{" "}
-                  {ownedExtensions.map((e) => e.name).join(", ")}
-                </span>
-              </p>
-            ) : null}
-            {proposedBy ? (
-              <p className="inline-flex items-center gap-1.5 text-sm text-sapin-700 dark:text-sapin-300">
-                <Sparkles className="size-3.5" />
-                {isMyProposal
-                  ? "Tu as proposé ce jeu"
-                  : `Proposé par ${proposedBy.name}`}
-              </p>
-            ) : null}
-            {game.publisher || game.designer ? (
-              <p className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                {game.designer ? <span>par {game.designer}</span> : null}
-                {game.publisher ? (
-                  <span className="inline-flex items-center gap-1">
-                    <Factory className="size-3.5" />
-                    {game.publisher}
-                  </span>
-                ) : null}
-              </p>
-            ) : null}
-          </DialogHeader>
-
-          {/* Tags */}
-          {game.types.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {game.types.map((t) => (
-                <TagBadge key={t.id} tag={t} size="sm" />
-              ))}
-            </div>
-          ) : null}
-
-          {/* Stats cards : grille 2×2, même layout que le Dialog owner */}
-          <div className="grid grid-cols-2 gap-3">
-            <StatCard
-              icon={Users}
-              label="Joueurs"
-              value={formatPlayersLong(game.minPlayers, game.maxPlayers)}
-              accent="bg-mustard-100 text-mustard-700 dark:bg-mustard-300/15 dark:text-mustard-300"
-            />
-            <StatCard
-              icon={Clock}
-              label="Durée"
-              value={duration ?? "—"}
-              accent="bg-ardoise-100 text-ardoise-700 dark:bg-ardoise-300/15 dark:text-ardoise-300"
-            />
-            <StatCard
-              icon={PenLine}
-              label="Complexité"
-              value={
-                game.complexity != null ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <ComplexityDots value={game.complexity} />
-                    <span className="text-xs text-muted-foreground">
-                      {game.complexity.toFixed(1)}
-                    </span>
-                  </span>
-                ) : (
-                  "—"
-                )
-              }
-              accent="bg-prune-100 text-prune-700 dark:bg-prune-300/15 dark:text-prune-300"
-            />
-            <StatCard
-              icon={Baby}
-              label="Âge"
-              value={game.minAge != null ? `${game.minAge}+` : "—"}
-              accent="bg-sapin-100 text-sapin-700 dark:bg-sapin-300/15 dark:text-sapin-300"
-            />
-          </div>
-
-          {/* Description */}
-          {game.description ? (
-            <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">
-              {game.description}
-            </p>
-          ) : (
-            <p className="text-sm italic text-muted-foreground">
-              Aucune description disponible.
-            </p>
-          )}
-
-          {/* CTA vote en footer, même bouton qu'en bas de card pour
-              cohérence visuelle et tactile. */}
-          <div className="space-y-2 border-t pt-3">
-            {voteButton}
-            {knownBlock}
-          </div>
-        </DialogContent>
-      </Dialog>
-    </>
   );
 }

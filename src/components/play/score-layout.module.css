@@ -1,0 +1,31 @@
+/* Le conteneur réel, pas le viewport : la colonne se rétrécit lorsque le
+   rail desktop ou le classement sont présents. Les commandes gardent
+   leurs 44px et passent SOUS le prénom si la largeur ne suffit pas. */
+.ledger { container-type: inline-size; }
+.liveRow {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .5rem;
+}
+.finishedRow {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 2.75rem;
+  gap: .5rem;
+}
+.liveControls { width: 100%; }
+.finishedControls { grid-row: 2; grid-column: 1 / -1; width: 100%; }
+.finishedRemove { grid-column: 2; grid-row: 1; }
+@container (min-width: 29rem) {
+  .liveRow { grid-template-columns: minmax(0,1fr) minmax(11rem, 42%); gap: 1rem; }
+}
+@container (min-width: 36rem) {
+  .finishedRow { grid-template-columns: minmax(0, 1fr) minmax(11rem, 38%) 2.75rem; gap: .75rem; }
+  .finishedControls { grid-row: 1; grid-column: 2; }
+  .finishedRemove { grid-column: 3; }
+  .finishedRow[data-coop="true"] { grid-template-columns: minmax(0, 1fr) 2.75rem; }
+  .finishedRow[data-coop="true"] .finishedRemove { grid-column: 2; }
+}

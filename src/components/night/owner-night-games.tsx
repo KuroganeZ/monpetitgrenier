@@ -1,13 +1,12 @@
-// Côté propriétaire : grille des jeux proposés pour une soirée + dialog
-// pour en ajouter depuis la bibliothèque. Chaque jeu montre sa boîte
-// entière (carrée, comme sur l'étagère) et se retire d'un petit ✕ dans le
-// coin : un gros bouton « Retirer » par carte prenait plus de place que
-// le jeu lui-même. Le retrait est sans confirmation, comme avant —
-// reproposer le jeu suffit à annuler.
+// Côté propriétaire : les jeux retenus, proposés et réellement joués sont
+// des sections distinctes. Les mêmes actions serveur et le même formulaire
+// de score restent utilisés ; une sélection ne crée jamais de partie.
 
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { NightGame } from "@prisma/client";
 import type { AvailableGame, NightGameCard } from "@/server/nights";
@@ -29,7 +28,6 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { GameImage } from "@/components/game/game-image";
@@ -52,7 +50,6 @@ import {
   formatPlayers,
 } from "@/lib/format-game";
 import { Gamepad2 } from "lucide-react";
-import { AnimatedList } from "@/components/motion/animated-list";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -101,6 +98,11 @@ type Props = {
   availableGames: AvailableGame[];
   /** Soirée passée : on affiche en plus le bouton "marquer comme joué". */
   hasStarted: boolean;
+  chosenProposalId: string | null;
+  suggestedProposalId: string | null;
+  canChoose: boolean;
+  choiceAssessment?: ReactNode;
+  chooseAction: (input: { nightId: string; expected: string | null; proposalId: string | null }) => Promise<ActionResult>;
   /** Participants éligibles comme gagnant (pour le dialog "Noter la partie"). */
   eligibleWinners: EligibleParticipant[];
   proposeAction: (nightId: string, gameId: string) => Promise<ActionResult>;
@@ -171,6 +173,11 @@ export function OwnerNightGames({
   nightGames,
   availableGames,
   hasStarted,
+  chosenProposalId,
+  suggestedProposalId,
+  canChoose,
+  choiceAssessment,
+  chooseAction,
   eligibleWinners,
   proposeAction,
   unproposeAction,
@@ -247,262 +254,190 @@ export function OwnerNightGames({
     });
   }
 
+  const [choosing, startChoice] = useTransition();
+  const [choiceError, setChoiceError] = useState("");
+  function handleChoice(proposalId: string | null) {
+    setChoiceError("");
+    startChoice(async () => {
+      try {
+        const result = await chooseAction({ nightId, expected: chosenProposalId, proposalId });
+        if (!result.ok) setChoiceError(result.error);
+        else toast.success(proposalId ? "Jeu retenu au programme" : "Choix retiré");
+        router.refresh();
+      } catch {
+        setChoiceError("Impossible de confirmer le choix. Actualise la soirée pour le vérifier.");
+      }
+    });
+  }
+
   const totalVotes = nightGames.reduce((sum, ng) => sum + ng.votes.length, 0);
   const totalDuration = estimateTotalDuration(nightGames.map((ng) => ng.game));
+  const played = nightGames.filter(ng => ng.wasPlayed);
+  const proposed = nightGames.filter(ng => !ng.wasPlayed);
+  const selected = proposed.find(ng => ng.id === chosenProposalId);
+  const others = proposed.filter(ng => ng.id !== selected?.id);
+
+  function gameRow(ng: NightGameWithVotes) {
+    const duration = formatDuration(ng.game.durationMin, ng.game.durationMax);
+    const chosen = ng.id === chosenProposalId;
+    const owned = ng.game.extensions ?? [];
+    return (
+      <li key={ng.id} data-night-game-row={ng.id} className="space-y-3 px-3 py-4 sm:px-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="relative aspect-square w-14 shrink-0 overflow-hidden rounded-md bg-muted ring-1 ring-foreground/10 sm:w-16">
+            {(ng.game.imageUrl ?? ng.game.thumbnailUrl) ? (
+              <GameImage imageUrl={ng.game.imageUrl} thumbnailUrl={ng.game.thumbnailUrl} sizes="64px" fit="contain" />
+            ) : (
+              <GamePlaceholder name={ng.game.name} size="sm" className="size-full" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1 space-y-1">
+            <Link href={`/library/${ng.game.id}`} className="block min-h-11 w-fit font-semibold leading-snug break-words hover:underline">
+              {ng.game.parentGame ? <Puzzle className="mr-1 inline-block size-3.5 text-muted-foreground" aria-label={`Extension de ${ng.game.parentGame.name}`} /> : null}
+              {ng.game.name}
+            </Link>
+            {ng.game.parentGame ? <p className="text-xs text-muted-foreground">Extension de {ng.game.parentGame.name}</p> : null}
+            {ng.proposedByParticipant ? (
+              <p className="flex flex-wrap items-center gap-1 text-xs text-teal">
+                <Sparkles className="size-3" aria-hidden /> Proposé par {ng.proposedByParticipant.name}
+              </p>
+            ) : null}
+            {owned.length > 0 ? (
+              <p className="text-xs text-muted-foreground">
+                Extension{owned.length > 1 ? "s" : ""} dispo : {owned.map(e => e.name).join(", ")}
+              </p>
+            ) : null}
+            <TagList tags={ng.game.types} max={4} size="sm" />
+          </div>
+          <button type="button" onClick={() => handleRemove(ng.id, ng.game.name)}
+            disabled={pendingId === ng.id || choosing}
+            aria-label={`Retirer ${ng.game.name} de la soirée`} title="Retirer de la soirée"
+            className="flex size-11 shrink-0 items-center justify-center rounded-lg border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50">
+            {pendingId === ng.id ? <Loader2 className="size-4 animate-spin" /> : <X className="size-4" aria-hidden />}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="secondary" className="gap-1 font-normal"><Users className="size-3" aria-hidden />{formatPlayers(ng.game.minPlayers, ng.game.maxPlayers)}</Badge>
+          {duration ? <Badge variant="secondary" className="gap-1 font-normal"><Clock className="size-3" aria-hidden />{duration}</Badge> : null}
+          <Badge variant="secondary" className="gap-1 font-normal text-primary">
+            <Heart className="size-3" aria-hidden />{ng.votes.length} vote{ng.votes.length === 1 ? "" : "s"}
+          </Badge>
+          {ng.game.complexity != null ? <ComplexityDots value={ng.game.complexity} /> : null}
+          {chosen ? <Badge variant="secondary" className="border border-teal/50 text-teal"><Check aria-hidden className="size-3" />Retenu</Badge> : null}
+          {ng.wasPlayed ? <Badge variant="secondary" className="text-teal"><Check aria-hidden className="size-3" />Joué</Badge> : null}
+        </div>
+
+        {ng.knownBy.length > 0 ? (
+          <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+            <BookCheck className="mt-px size-3.5 shrink-0 text-teal" aria-hidden />
+            <span>Connu de {ng.knownBy.map(k => k.participant.name).join(", ")}</span>
+          </p>
+        ) : null}
+        {chosen && !ng.wasPlayed ? choiceAssessment : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {canChoose && (
+            chosen
+              ? <Button type="button" variant="outline" disabled={choosing || pendingId !== null} onClick={() => handleChoice(null)}>Retirer le choix</Button>
+              : <Button type="button" variant="outline" disabled={choosing || pendingId !== null} aria-label={`Retenir ${ng.game.name}`} onClick={() => handleChoice(ng.id)}>
+                  Retenir{ng.id === suggestedProposalId ? " (conseillé)" : ""}
+                </Button>
+          )}
+          {hasStarted ? (
+            <Button type="button" variant={ng.wasPlayed ? "secondary" : "outline"}
+              onClick={() => handleTogglePlayed(ng.id, ng.wasPlayed)} disabled={pendingId === ng.id}
+              className={cn("min-h-11", ng.wasPlayed && "border border-teal/50 text-teal")}>
+              {pendingId === ng.id ? <Loader2 className="animate-spin" /> : ng.wasPlayed ? <Check /> : <Circle />}
+              {ng.wasPlayed ? "Joué" : "Marquer joué"}
+            </Button>
+          ) : null}
+          {chosen && <Link href={`/library/${ng.game.id}?onglet=regles`} className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline underline-offset-4">Ouvrir les règles</Link>}
+        </div>
+
+        {ng.wasPlayed ? (
+          <NightGameScoreDialog
+            nightId={nightId}
+            nightGameId={ng.id}
+            gameName={ng.game.name}
+            participants={eligibleWinners}
+            initial={{
+              winnerParticipantId: ng.winnerParticipantId ?? "",
+              rating: ng.rating != null ? String(ng.rating) : "",
+              playNote: ng.playNote ?? "",
+              playerScores: Object.fromEntries(ng.playerScores.map(s => [s.participantId, String(s.score)])),
+            }}
+            hasExistingScore={ng.winnerParticipantId != null || ng.rating != null || ng.playNote != null || ng.playerScores.length > 0}
+            summary={buildScoreSummary(ng)}
+            action={setScoreAction}
+          />
+        ) : null}
+      </li>
+    );
+  }
 
   return (
     <>
-      {/* Titre et bouton sur une ligne, le détail (votes, durée) dessous :
-          collés au titre, ils le faisaient passer sur deux lignes. */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-0.5">
-          <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wide text-muted-foreground">
-            <Gamepad2 className="size-4" />
-            Jeux proposés ({nightGames.length})
-          </h2>
-          {totalVotes > 0 || totalDuration != null ? (
-            <p className="text-xs text-muted-foreground">
-              {[
-                totalVotes > 0
-                  ? `${totalVotes} vote${totalVotes > 1 ? "s" : ""} au total`
-                  : null,
-                totalDuration != null
-                  ? `~${formatMinutesAsDuration(totalDuration)} si vous jouez à tout`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
+      {hasStarted || played.length > 0 ? (
+        <section aria-label="Parties jouées" className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
+          <div>
+            <p className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">Résultats</p>
+            <h2 className="text-xl font-heading font-bold">Parties jouées ({played.length})</h2>
+          </div>
+          {played.length > 0 ? <ul className="divide-y rounded-lg border">{played.map(gameRow)}</ul> :
+            <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">Pas encore de résultats. Le programme ne compte pas comme partie jouée.</p>}
+        </section>
+      ) : null}
+
+      <section aria-label={hasStarted ? "Programme prévu" : "Au programme"} className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{hasStarted ? "Prévu" : "Préparer"}</p>
+            <h2 className="text-xl font-heading font-bold">{hasStarted ? "Programme prévu" : "Au programme"}</h2>
+            <p className="text-sm text-muted-foreground">
+              {nightGames.length} jeu{nightGames.length === 1 ? "" : "x"} proposé{nightGames.length === 1 ? "" : "s"}
+              {totalVotes > 0 ? ` · ${totalVotes} vote${totalVotes === 1 ? "" : "s"}` : ""}
+              {totalDuration != null ? ` · ~${formatMinutesAsDuration(totalDuration)} si vous jouez à tout` : ""}
             </p>
-          ) : null}
+          </div>
+          <Button type="button" onClick={() => setDialogOpen(true)} disabled={availableGames.length === 0} variant="outline">
+            <Plus aria-hidden /> Ajouter un jeu
+          </Button>
         </div>
-        <Button
-          type="button"
-          size="default"
-          onClick={() => setDialogOpen(true)}
-          disabled={availableGames.length === 0}
-          className="shrink-0"
-        >
-          <Plus />
-          Ajouter un jeu
-        </Button>
-      </div>
-
-      {nightGames.length === 0 ? (
-        <EmptyState
-          icon={Gamepad2}
-          mascot="reflexion"
-          title="Aucun jeu proposé"
-          description="Propose des jeux depuis ta ludothèque pour que les invités puissent voter."
-        />
-      ) : (
-        <AnimatedList className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {nightGames.map((ng) => {
-            const duration = formatDuration(
-              ng.game.durationMin,
-              ng.game.durationMax,
-            );
-            return (
-              <Card
-                key={ng.id}
-                className={cn(
-                  "relative py-5 transition",
-                  ng.wasPlayed && "ring-2 ring-sapin-300",
-                )}
-              >
-                <button
-                  type="button"
-                  onClick={() => handleRemove(ng.id, ng.game.name)}
-                  disabled={pendingId === ng.id}
-                  aria-label={`Retirer ${ng.game.name} de la soirée`}
-                  title="Retirer de la soirée"
-                  className="absolute right-2 top-2 flex size-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-50"
-                >
-                  {pendingId === ng.id ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <X className="size-4" />
-                  )}
-                </button>
-                <CardHeader className="px-5 pr-12">
-                  <div className="flex items-start gap-3">
-                    {/* La boîte entière, comme sur l'étagère : l'ancien
-                        bandeau de 96 px de haut la rognait, et un jeu sans
-                        image n'avait rien. */}
-                    <div className="relative aspect-square w-16 shrink-0 overflow-hidden rounded-md bg-muted shadow-box ring-1 ring-foreground/10">
-                      {(ng.game.imageUrl ?? ng.game.thumbnailUrl) ? (
-                        <GameImage
-                          imageUrl={ng.game.imageUrl}
-                          thumbnailUrl={ng.game.thumbnailUrl}
-                          sizes="64px"
-                          fit="contain"
-                        />
-                      ) : (
-                        <GamePlaceholder
-                          name={ng.game.name}
-                          size="sm"
-                          className="size-full"
-                        />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-1">
-                      {/* line-clamp-2 + icône inline (même pattern que
-                          game-card / proposed-game-card pour les titres
-                          longs d'extensions). */}
-                      <CardTitle className="line-clamp-2 text-base">
-                        {ng.game.parentGame ? (
-                          <Puzzle
-                            className="mr-1 inline-block size-3.5 -translate-y-px text-muted-foreground"
-                            aria-label={`Extension de ${ng.game.parentGame.name}`}
-                          />
-                        ) : null}
-                        {ng.game.name}
-                      </CardTitle>
-                      {ng.game.parentGame ? (
-                        <p className="truncate text-xs text-muted-foreground">
-                          Extension de {ng.game.parentGame.name}
-                        </p>
-                      ) : null}
-                      {/* Badge "Proposé par X" pour les jeux suggérés par
-                          un invité (ng.proposedByParticipant non-null).
-                          Permet au owner de voir d'un coup d'œil quelles
-                          propositions viennent de qui. */}
-                      {ng.proposedByParticipant ? (
-                        <p className="inline-flex items-center gap-1 text-xs text-sapin-700 dark:text-sapin-300">
-                          <Sparkles className="size-3" />
-                          Proposé par {ng.proposedByParticipant.name}
-                        </p>
-                      ) : null}
-                      {(() => {
-                        const owned = ng.game.extensions ?? [];
-                        return owned.length > 0 ? (
-                          <p className="text-xs text-muted-foreground">
-                            <Puzzle
-                              className="mr-1 inline-block size-3 -translate-y-px"
-                              aria-hidden
-                            />
-                            Extension{owned.length > 1 ? "s" : ""} dispo :{" "}
-                            {owned.map((e) => e.name).join(", ")}
-                          </p>
-                        ) : null;
-                      })()}
-                      <TagList tags={ng.game.types} max={4} size="sm" />
-                    </div>
-                    {ng.wasPlayed ? (
-                      <Badge
-                        variant="secondary"
-                        className="gap-1 bg-sapin-50 font-normal text-sapin-700 dark:bg-sapin-300/15 dark:text-sapin-300"
-                      >
-                        <Check className="size-3" />
-                        Joué
-                      </Badge>
-                    ) : null}
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-3 px-5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="secondary" className="gap-1 font-normal">
-                      <Users className="size-3" />
-                      {formatPlayers(ng.game.minPlayers, ng.game.maxPlayers)}
-                    </Badge>
-                    {duration ? (
-                      <Badge variant="secondary" className="gap-1 font-normal">
-                        <Clock className="size-3" />
-                        {duration}
-                      </Badge>
-                    ) : null}
-                    <Badge
-                      variant="secondary"
-                      className="gap-1 font-normal text-vermillon-700 dark:text-vermillon-300"
-                    >
-                      <Heart className="size-3 fill-vermillon-500 text-vermillon-500" />
-                      {ng.votes.length}
-                    </Badge>
-                    {ng.game.complexity != null ? (
-                      <ComplexityDots
-                        value={ng.game.complexity}
-                        className="ml-auto"
-                      />
-                    ) : null}
-                  </div>
-                  {/* Qui pourra aider à expliquer : dit par les invités
-                      eux-mêmes (« Je connais les règles »). */}
-                  {ng.knownBy.length > 0 ? (
-                    <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-                      <BookCheck
-                        className="mt-px size-3.5 shrink-0 text-sapin-600 dark:text-sapin-400"
-                        aria-hidden
-                      />
-                      <span>
-                        Connu de{" "}
-                        {ng.knownBy.map((k) => k.participant.name).join(", ")}
-                      </span>
-                    </p>
-                  ) : null}
-                  {hasStarted ? (
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        variant={ng.wasPlayed ? "secondary" : "outline"}
-                        size="sm"
-                        onClick={() => handleTogglePlayed(ng.id, ng.wasPlayed)}
-                        disabled={pendingId === ng.id}
-                        className={cn(
-                          "flex-1",
-                          ng.wasPlayed &&
-                            "bg-sapin-50 text-sapin-700 hover:bg-sapin-100 dark:bg-sapin-300/15 dark:text-sapin-300 dark:hover:bg-sapin-300/25",
-                        )}
-                      >
-                        {pendingId === ng.id ? (
-                          <Loader2 className="animate-spin" />
-                        ) : ng.wasPlayed ? (
-                          <Check />
-                        ) : (
-                          <Circle />
-                        )}
-                        {ng.wasPlayed ? "Joué" : "Marquer joué"}
-                      </Button>
-                    </div>
-                  ) : null}
-
-                  {/* Noter la partie : visible uniquement quand wasPlayed=true.
-                      Le Dialog gère son propre déclencheur (bouton plein
-                      largeur avec mini résumé si déjà saisi). */}
-                  {ng.wasPlayed ? (
-                    <NightGameScoreDialog
-                      nightId={nightId}
-                      nightGameId={ng.id}
-                      gameName={ng.game.name}
-                      participants={eligibleWinners}
-                      initial={{
-                        winnerParticipantId: ng.winnerParticipantId ?? "",
-                        rating: ng.rating != null ? String(ng.rating) : "",
-                        playNote: ng.playNote ?? "",
-                        // Reconstruit le dict depuis l'array DB pour
-                        // l'UI : on retrouve { participantId: "score" }
-                        // pour chaque ligne saisie.
-                        playerScores: Object.fromEntries(
-                          ng.playerScores.map((s) => [
-                            s.participantId,
-                            String(s.score),
-                          ]),
-                        ),
-                      }}
-                      hasExistingScore={
-                        ng.winnerParticipantId != null ||
-                        ng.rating != null ||
-                        ng.playNote != null ||
-                        ng.playerScores.length > 0
-                      }
-                      summary={buildScoreSummary(ng)}
-                      action={setScoreAction}
-                    />
-                  ) : null}
-                </CardContent>
-              </Card>
-            );
-          })}
-        </AnimatedList>
-      )}
+        {choiceError ? <p role="alert" className="text-sm text-destructive">{choiceError}</p> : null}
+        {canChoose && nightGames.length > 0 ? <p className="text-sm text-muted-foreground">Le jeu retenu apparaît dans l’invitation ; les votes restent ouverts.</p> : null}
+        {nightGames.length === 0 ? (
+          <EmptyState icon={Gamepad2} mascot="reflexion" title="Aucun jeu proposé"
+            description="Propose des jeux depuis ta ludothèque pour que les invités puissent voter." />
+        ) : (
+          <>
+            {hasStarted && played.length > 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Déjà joués, dans les résultats ci-dessus : {played.map(ng => ng.game.name + (ng.id === chosenProposalId ? " (retenu)" : "")).join(" · ")}.
+              </p>
+            ) : null}
+            {selected ? (
+              <section aria-label="Jeu retenu" className="rounded-lg border border-teal/50 bg-ticket/45">
+                <h3 className="px-3 pt-3 text-xs font-semibold uppercase tracking-wider text-teal">
+                  Jeu retenu · visible par les invités
+                </h3>
+                <ul>{gameRow(selected)}</ul>
+              </section>
+            ) : null}
+            {others.length > 0 ? (
+              <section aria-label={selected ? "Autres propositions" : "Jeux proposés"} className="space-y-2">
+                <h3 className="font-semibold">{selected ? "Autres propositions" : hasStarted ? "Encore non joués" : "Jeux proposés"}</h3>
+                <ul className="divide-y rounded-lg border">{others.map(gameRow)}</ul>
+              </section>
+            ) : null}
+          </>
+        )}
+      </section>
+      {!hasStarted && played.length === 0 ? (
+        <section aria-label="Parties jouées" className="space-y-2 rounded-xl border bg-card p-4">
+          <h2 className="text-xl font-heading font-bold">Parties jouées</h2>
+          <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">Pas encore de résultats. Le programme ne compte pas comme partie jouée.</p>
+        </section>
+      ) : null}
 
       <Dialog
         open={dialogOpen}

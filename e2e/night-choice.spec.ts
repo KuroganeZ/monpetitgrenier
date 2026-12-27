@@ -6,12 +6,10 @@ test("le jeu retenu survit au rechargement et son retrait est visible des invit√
   const { nightId } = await seededIds();
   await loginAsOwner(page);
   await page.goto(`/nights/${nightId}`);
-  const select = page.getByRole("combobox", { name: /Jeu √† annoncer/ });
-  await expect(select).toBeVisible();
+  const retain = page.getByRole("button", { name: "Retenir E2E Catan", exact: true });
+  await expect(retain).toBeVisible();
   await page.waitForLoadState("networkidle");
-  const option = select.locator("option").filter({ hasText: "E2E Catan" });
-  await select.selectOption(await option.getAttribute("value") ?? "");
-  await page.getByRole("button", { name: "Confirmer le jeu", exact: true }).click();
+  await retain.click();
   const choice = page.getByRole("region", { name: "Jeu retenu", exact: true });
   await expect(choice).toContainText("E2E Catan");
   await page.reload();

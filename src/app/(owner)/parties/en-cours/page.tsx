@@ -37,7 +37,7 @@ export default async function LivePlayPage({ searchParams }: Props) {
 
   const [suggested, picks, record, stored] = await Promise.all([
     suggestPlayersForGame(gameId),
-      getPlayerPicks(gameId),
+    getPlayerPicks(gameId),
     getGameRecord(gameId, game.scoreDirection),
     getRulesGuide(gameId),
   ]);
@@ -63,20 +63,22 @@ export default async function LivePlayPage({ searchParams }: Props) {
     <div className="flex flex-col gap-6 py-2">
       <Link
         href="/parties/nouvelle"
-        className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
+        className="inline-flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
         Changer de jeu
       </Link>
 
-      <header className="space-y-1">
+      <header className="space-y-2">
+        <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Partie en direct</p>
         <h1 className="text-title">{game.name}</h1>
         <p className="text-sm text-muted-foreground">
-          Le brouillon reste sur cet appareil. Mets le chrono en pause pour exclure les interruptions du temps de jeu.
+          Le chrono, les tours et les scores au même endroit. Le brouillon reste sur cet appareil.
         </p>
       </header>
 
       <LivePlayForm
+        resumeRequested={(Array.isArray(sp.reprendre) ? sp.reprendre[0] : sp.reprendre) === "1"}
         gameId={game.id}
         gameName={game.name}
         initialDirection={game.scoreDirection}

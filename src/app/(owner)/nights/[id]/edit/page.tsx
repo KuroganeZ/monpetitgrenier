@@ -42,10 +42,10 @@ export default async function EditNightPage({ params }: Props) {
   );
 
   return (
-    <div className="flex flex-col gap-6 py-4 lg:py-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 py-4 lg:py-6">
       <Link
         href={`/nights/${id}`}
-        className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
+        className="inline-flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground transition hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
         Retour à la soirée

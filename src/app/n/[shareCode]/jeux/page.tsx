@@ -25,6 +25,9 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { RateLimited } from "@/components/shared/rate-limited";
 import { getNightForGuest, type NightWithDetails } from "@/server/nights";
+import { listRulesMaterial } from "@/server/rules-material";
+import { NO_MATERIAL } from "@/lib/night-prep";
+import { GuestGameLinks, guestGameHrefs } from "@/components/night/guest-game-links";
 import { formatDuration, formatPlayers } from "@/lib/format-game";
 
 export const dynamic = "force-dynamic";
@@ -61,6 +64,7 @@ export default async function NightGamesPage({ params }: Props) {
   if (!night) notFound();
 
   const count = night.nightGames.length;
+  const material = await listRulesMaterial(night.nightGames.map(ng => ng.game.id));
 
   return (
     <div className="flex flex-col gap-6 py-2">
@@ -90,11 +94,17 @@ export default async function NightGamesPage({ params }: Props) {
         />
       ) : (
         <ul className="divide-y overflow-hidden rounded-xl bg-card shadow-xs">
-          {night.nightGames.map((ng) => (
-            <li key={ng.id}>
-              <GameRow game={ng.game} shareCode={shareCode} />
-            </li>
-          ))}
+          {night.nightGames.map((ng) => {
+            const links = guestGameHrefs(shareCode, ng.game.id, material.get(ng.game.id) ?? NO_MATERIAL);
+            return (
+              <li key={ng.id}>
+                <GameRow game={ng.game} shareCode={shareCode} />
+                <div className="px-3 pb-3 sm:px-4">
+                  <GuestGameLinks gameName={ng.game.name} detailHref={links.detail} rulesHref={links.rules} />
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

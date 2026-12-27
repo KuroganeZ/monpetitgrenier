@@ -574,13 +574,15 @@ html[data-theme-switching]::view-transition-new(root) {
    - chemin-confetti / chemin-jump : la fête de fin ;
    - chemin-draw / chemin-grow / chemin-light / chemin-ring /
      chemin-rise : le chemin avance après un chapitre terminé. */
+/* Ne pas conserver transform:none après l'entrée : sinon le fill-mode
+   forwards supplanterait le transform inline du glissé de la carte. */
 .chemin-card-in {
-  animation: chemin-card-in var(--motion-panel) var(--ease-spring) both;
+  animation: chemin-card-in var(--motion-panel) var(--ease-spring) backwards;
 }
 .chemin-card-in-warn {
   animation:
-    chemin-card-in var(--motion-panel) var(--ease-spring) both,
-    chemin-wobble var(--motion-press) ease-in-out both;
+    chemin-card-in var(--motion-panel) var(--ease-spring) backwards,
+    chemin-wobble var(--motion-press) ease-in-out backwards;
 }
 .chemin-card-out {
   animation: chemin-card-out var(--motion-panel) cubic-bezier(0.5, 0, 0.75, 0) forwards;

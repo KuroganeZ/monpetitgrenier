@@ -8,11 +8,12 @@ import { dragLeft } from "./swipe-helpers";
 
 const db = new PrismaClient({ datasources: { db: { url: process.env.E2E_DATABASE_URL } } });
 const tag = Date.now().toString(36).slice(-5);
-const slugs = [`e2e-tri-a-${tag}`, `e2e-tri-b-${tag}`];
+const slugs = [`e2e-tri-a-${tag}`, `e2e-tri-b-${tag}`, `e2e-tri-c-${tag}`];
 let ratedGameId: string | null = null;
 
 test.beforeAll(async () => {
-  // Au moins deux jeux sans note dans la file, quel que soit l'état de la base.
+  // Trois jeux sans note : un à noter, un à passer, et un suivant dont
+  // on vérifie l'arrivée même si tous les autres jeux sont déjà notés.
   for (const slug of slugs) {
     await db.game.create({ data: { name: `Tri ${slug.slice(-7)}`, slug, minPlayers: 2, maxPlayers: 4 } });
   }
@@ -54,6 +55,8 @@ test("noter un jeu fait passer au suivant, et la note est enregistrée", async (
   await page.getByRole("button", { name: /Passer/ }).click();
   await expect(title).not.toHaveText(second);
   await expect(page.getByText("1 noté", { exact: true })).toBeVisible();
+  const skipped = await db.game.findFirstOrThrow({ where: { name: second }, include: { personalNote: true } });
+  expect(skipped.personalNote?.rating ?? null).toBeNull();
 });
 
 

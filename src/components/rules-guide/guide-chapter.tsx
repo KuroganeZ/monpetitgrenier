@@ -490,6 +490,9 @@ function SwipeCard({
   const [dx, setDx] = useState(0);
   // Pendant le geste, la carte colle au doigt (pas de transition).
   const [dragging, setDragging] = useState(false);
+  // Dès le premier glissé, l'entrée laisse la main au doigt. Elle ne se
+  // rejoue pas lorsque le déplacement revient à zéro après annulation.
+  const [hasDragged, setHasDragged] = useState(false);
   // Le geste en cours, et ses deux derniers points : de quoi mesurer l'élan
   // au moment où on lâche (un lancer rapide passe la carte, même court).
   const start = useRef<{
@@ -528,7 +531,10 @@ function SwipeCard({
     // On décide une fois le sens du geste : vertical = on fait défiler.
     if (s.horizontal === null && Math.abs(mx) + Math.abs(my) > 8) {
       s.horizontal = Math.abs(mx) > Math.abs(my);
-      if (s.horizontal) setDragging(true);
+      if (s.horizontal) {
+        setDragging(true);
+        setHasDragged(true);
+      }
     }
     s.prev = s.last;
     s.last = { x: e.clientX, t: e.timeStamp };
@@ -587,7 +593,7 @@ function SwipeCard({
       data-reading-paper={warn ? "warning" : "card"}
       className={cn(
         "relative flex min-h-[28rem] flex-1 flex-col gap-4 rounded-3xl p-6 shadow-[0_14px_28px_-12px_rgb(0_0_0/0.5)] outline-none select-none",
-        leaving ? "chemin-card-out" : warn ? "chemin-card-in-warn" : "chemin-card-in",
+        leaving ? "chemin-card-out" : hasDragged ? undefined : warn ? "chemin-card-in-warn" : "chemin-card-in",
         warn ? "bg-mustard-300 text-ink" : "bg-paper text-paper-foreground",
       )}
     >

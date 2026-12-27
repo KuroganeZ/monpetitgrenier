@@ -13,7 +13,10 @@ test("du rayon à la préparation puis retour à la même recherche", async ({ p
   await expect(timing).toBeVisible();
   await timing.getByRole("checkbox").check();
   await expect(timing.getByRole("checkbox")).toBeChecked();
-  await page.getByRole("link", { name: /^(Préparer la partie|Ajouter les règles)$/ }).click();
+  // Le jeu fixture partagé peut avoir reçu un guide dans les tests précédents.
+  // Dans les deux états, rejoindre les autres sources depuis le vrai ticket.
+  const preparation = page.getByRole("region", { name: "Préparer la partie" });
+  await preparation.getByRole("link", { name: /^(Préparer la partie|Ajouter les règles|Toutes les règles)$/ }).click();
   await expect(page).toHaveURL(/onglet=regles/);
   await page.getByRole("link", { name: "Retour à la ludothèque" }).click();
   await expect(page).toHaveURL(url => url.pathname === "/" && Object.keys(collectionQuery).every(key => url.searchParams.get(key) === collectionQuery[key]));

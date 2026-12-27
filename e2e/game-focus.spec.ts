@@ -165,9 +165,28 @@ test.describe("largeur de bureau et points de rupture", () => {
         expect(tableRect!.y).toBeGreaterThan(shelfRect!.y + shelfRect!.height - 1);
       }
       const grid = page.locator(".library-grid").first();
-      const columns = await grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length);
-      expect(columns).toBeGreaterThanOrEqual(width <= 390 ? 2 : width === 768 ? 3 : width === 1280 ? 5 : width === 1440 ? 6 : 7);
+      const trackWidths = await grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").map(parseFloat));
+      expect(trackWidths.length).toBeGreaterThanOrEqual(width <= 390 ? 2 : width === 768 ? 3 : width === 1280 ? 5 : width === 1440 ? 6 : 7);
+      // Ni boîtes miniatures, ni boîtes étirées pour combler la grille en
+      // desktop. Les mêmes critères s'appliquent avec ou sans le rail.
+      if (width >= 1280) {
+        expect(Math.min(...trackWidths)).toBeGreaterThanOrEqual(163);
+        expect(Math.max(...trackWidths)).toBeLessThanOrEqual(220);
+      }
       await page.screenshot({ path: testInfo.outputPath(`focus-layout-${width}.png`), animations: "disabled" });
+      if (width === 1440) {
+        const toTop = page.getByRole("button", { name: "Navigation PC : en haut" });
+        await toTop.click();
+        await expect(page.locator(".mpg-owner")).toHaveAttribute("data-desktop-nav", "top");
+        await expect.poll(() => grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBeGreaterThanOrEqual(trackWidths.length + 1);
+        const topWidths = await grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").map(parseFloat));
+        expect(Math.min(...topWidths)).toBeGreaterThanOrEqual(163);
+        expect(Math.max(...topWidths)).toBeLessThanOrEqual(220);
+        await page.screenshot({ path: testInfo.outputPath("focus-layout-1440-top.png"), animations: "disabled" });
+        await page.getByRole("button", { name: "Navigation PC : rail" }).click();
+        await expect(page.locator(".mpg-owner")).toHaveAttribute("data-desktop-nav", "rail");
+        await expect.poll(() => grid.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(trackWidths.length);
+      }
       if (width === 390 || width === 2048) {
         await cover.locator("[data-focus-trigger]").click();
         const popup = page.locator("[data-focus-popup]");

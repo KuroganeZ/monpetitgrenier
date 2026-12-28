@@ -13,7 +13,7 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { db } from "@/lib/db";
-import { AVATAR_IMAGES, avatarTraits } from "@/lib/player-avatar";
+import { AVATAR_IMAGES, avatarTraits, avatarPngFile, legacyAvatarImage } from "@/lib/player-avatar";
 import { normalizePlayerName } from "@/lib/player-name";
 
 const FONTS_DIR = join(process.cwd(), "src/app/fonts");
@@ -66,10 +66,16 @@ export async function avatarDataUri(name: string): Promise<string> {
     where: { nameKey: normalizePlayerName(name) },
     select: { avatarDie: true },
   });
-  const image = player?.avatarDie
-    ? AVATAR_IMAGES[player.avatarDie - 1]!
-    : avatarTraits(name).image;
-  const file = image.replace(/^\/avatars\//, "").replace(/\.webp$/, ".png");
-  const buf = await readFile(join(process.cwd(), "public/avatars/png", file));
+  const image = (player?.avatarDie ? AVATAR_IMAGES[player.avatarDie - 1] : undefined)
+    ?? avatarTraits(name).image;
+  let buf: Buffer;
+  try {
+    buf = await readFile(join(process.cwd(), "public", avatarPngFile(image)));
+  } catch (error) {
+    // Une ancienne image reste un secours pour les exports, sans modifier
+    // le dé choisi. Ne masque pas une autre erreur d'accès au disque.
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    buf = await readFile(join(process.cwd(), "public", avatarPngFile(legacyAvatarImage(image))));
+  }
   return `data:image/png;base64,${buf.toString("base64")}`;
 }

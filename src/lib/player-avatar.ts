@@ -8,11 +8,10 @@
 //
 // ── Les dés ─────────────────────────────────────────────────────────────
 //
-// Vingt dés à bras et à jambes, chacun avec son humeur (lunettes noires,
-// yeux en cœur, haut-de-forme…), découpés d'une planche fournie pour le
-// projet. Ils vivent dans public/avatars/ (de-01.webp à de-20.webp, 256 px
-// de côté), cadrés en portrait : le dé et ses bras, les pieds coupés, pour
-// que le visage remplisse la vignette même à 20 px.
+// Vingt dés personnages Club 57, même ordre et mêmes identifiants que la
+// planche d'origine (de-01 à de-20). Les sprites WebP transparents de
+// 256 px contiennent la silhouette entière, conçue pour le disque du jeton.
+// L'ancien jeu d'images reste disponible comme secours (et pour un rollback).
 //
 // Ils remplacent les meeples à initiale, version d'attente, et avant eux
 // des personnages assemblés au hasard (corps, chapeau, yeux, décor tirés
@@ -50,11 +49,30 @@ function pickFrom<T>(seed: string, options: readonly T[]): T {
 /** Nombre de dés sur la planche. */
 export const AVATAR_COUNT = 20;
 
-/** Les images des dés, servies depuis public/avatars/. */
-export const AVATAR_IMAGES = Array.from(
+/** Les anciennes images restent disponibles à leur adresse historique. */
+export const LEGACY_AVATAR_IMAGES = Array.from(
   { length: AVATAR_COUNT },
   (_, i) => `/avatars/de-${String(i + 1).padStart(2, "0")}.webp`,
 );
+
+/** Nouvelle collection, même ordre et même index de sélection. */
+export const AVATAR_IMAGES = LEGACY_AVATAR_IMAGES.map(
+  (image) => image.replace("/avatars/", "/avatars/club57/"),
+);
+
+/** Secours à l'identique, jamais de tirage ni de réattribution. */
+export function legacyAvatarImage(image: string): string {
+  const index = AVATAR_IMAGES.indexOf(image);
+  return index < 0 ? image : LEGACY_AVATAR_IMAGES[index]!;
+}
+
+/** PNG correspondant, pour les exports Satori (pas de WebP pris en charge). */
+export function avatarPngFile(image: string): string {
+  if (!AVATAR_IMAGES.includes(image) && !LEGACY_AVATAR_IMAGES.includes(image)) {
+    throw new Error("Image de dé inconnue");
+  }
+  return image.slice(1).replace(/^avatars\//, "avatars/png/").replace(/\.webp$/, ".png");
+}
 
 export type AvatarTraits = {
   /** Chemin de l'image du dé. */

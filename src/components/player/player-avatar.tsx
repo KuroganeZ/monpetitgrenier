@@ -27,7 +27,7 @@
 
 "use client";
 
-import Image from "next/image";
+import { AvatarDieImage } from "./avatar-die-image";
 import { AVATAR_IMAGES, avatarTraits } from "@/lib/player-avatar";
 import { avatarColorValue, soloInitial } from "@/lib/player-look";
 import { usePlayerLook } from "@/components/player/player-looks";
@@ -39,7 +39,7 @@ const DIE_MIN_SIZE = 40;
  * La part du disque occupée par le rond blanc du dé : le reste fait
  * l'anneau de couleur, assez large pour se lire à 40 px.
  */
-const INNER_RATIO = 0.74;
+const INNER_RATIO = 0.77;
 
 type Props = {
   name: string;
@@ -78,7 +78,7 @@ export function PlayerAvatar({
   const die = forced?.die ?? found?.die ?? null;
   const color = avatarColorValue(forced?.color ?? found?.color);
   const initial = found?.initial ?? soloInitial(name);
-  const image = die ? AVATAR_IMAGES[die - 1]! : avatarTraits(name).image;
+  const image = (die ? AVATAR_IMAGES[die - 1] : undefined) ?? avatarTraits(name).image;
   const crown = !plain && (found?.crown ?? false);
   const streak = plain ? 0 : (found?.streak ?? 0);
 
@@ -126,23 +126,17 @@ export function PlayerAvatar({
           // Le rond blanc : le dé y garde ses couleurs. Sans jeton choisi,
           // il remplit tout le disque, déjà en papier.
           <span
-            className="flex items-center justify-center overflow-hidden rounded-full bg-white"
+            className="flex items-center justify-center overflow-hidden rounded-full bg-paper"
             style={{
               width: color ? `${INNER_RATIO * 100}%` : "100%",
               height: color ? `${INNER_RATIO * 100}%` : "100%",
             }}
           >
-            <Image
+            <AvatarDieImage
               src={image}
               width={size}
               height={size}
-              // Les fichiers font déjà 256 px et une dizaine de Ko.
-              unoptimized
-              alt=""
-              // Pas d'appui long ni de glisser-déposer de l'image sous le
-              // doigt : c'est un visage, pas un fichier.
-              draggable={false}
-              className="size-full object-cover"
+              className="size-full object-contain"
             />
           </span>
         ) : (

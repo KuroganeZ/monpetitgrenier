@@ -74,8 +74,7 @@ export function JournalFilters({ query }: { query: string }) {
             onChange={e => setSearchState(state => editLibrarySearch(state, e.target.value))}
             className="min-h-11 w-full rounded-lg border border-field bg-card py-2 pr-3 pl-9 text-base placeholder:text-muted-foreground" />
         </div>
-        <button type="submit" className="min-h-11 rounded-lg border border-field bg-card px-3 text-sm font-semibold hover:bg-muted"
-          aria-label="Rechercher">Chercher</button>
+        <button type="submit" className="min-h-11 rounded-lg border border-field bg-card px-3 text-sm font-semibold hover:bg-muted">Chercher</button>
       </form>
       <div role="group" aria-label="Filtrer les parties" className="flex flex-wrap gap-2">
         {JOURNAL_FILTERS.map(([id, label]) => (

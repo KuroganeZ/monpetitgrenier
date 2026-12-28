@@ -13,7 +13,6 @@
 
 import { GameImage } from "@/components/game/game-image";
 import { PlayerAvatar } from "@/components/player/player-avatar";
-import { CountUp } from "./count-up";
 import type { RetroCard, RetroTheme } from "@/lib/retro";
 import { cn } from "@/lib/utils";
 
@@ -190,7 +189,7 @@ export function RetroCardView({ card, year, index, total }: Props) {
 
           {card.stats && card.stats.length > 0 ? (
             <dl data-retro="stats" className="mt-[6cqw] grid grid-cols-2 gap-[2.6cqw]">
-              {card.stats.map((s, i) => (
+              {card.stats.map((s) => (
                 <div
                   key={s.label}
                   className={cn("flex flex-col-reverse rounded-[3cqw] px-[3.3cqw] py-[3cqw]", t.band)}
@@ -202,7 +201,7 @@ export function RetroCardView({ card, year, index, total }: Props) {
                       t.accent,
                     )}
                   >
-                    <CountUp value={s.value} delayMs={350 + i * 150} />
+                    {s.value}
                   </dd>
                 </div>
               ))}

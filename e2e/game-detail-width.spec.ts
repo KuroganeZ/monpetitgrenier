@@ -31,17 +31,23 @@ test("fiche Rayons : largeur utile, préparation proportionnée et navigation PC
     await page.emulateMedia({ reducedMotion: "reduce" });
     for (const [width, height] of [[320, 720], [390, 844], [1440, 900], [2048, 671], [2048, 1026], [2560, 1252]]) {
       const desktop = width >= 1024;
-      for (const game of [short, long]) {
-        await page.setViewportSize({ width, height });
-        await page.goto(`/library/${game.id}`);
-        await expect(hero.getByRole("heading", { name: game.name, exact: true })).toBeVisible();
-        const guideAction = ticket.getByRole("link", { name: game.id === short.id ? "Trouver une règle" : "Ajouter les règles", exact: true });
-        await expect(guideAction).toBeVisible();
-        for (const nav of (desktop ? ["rail", "top"] : ["rail"]) as string[]) {
-          if (nav === "top") {
-            await page.getByRole("button", { name: "Navigation PC : en haut" }).click();
-            await expect(shell).toHaveAttribute("data-desktop-nav", "top");
-          }
+      await page.setViewportSize({ width, height });
+      for (const nav of desktop ? (["rail", "top"] as const) : (["rail"] as const)) {
+        // La préférence persiste entre les fiches et les dimensions. Choisir
+        // explicitement le mode évite de mesurer un « rail » en barre haute
+        // après avoir testé la variante haute à l'itération précédente.
+        await page.goto("/settings");
+        const mode = page.getByRole("group", { name: "Navigation sur ordinateur" });
+        const choice = mode.getByRole("button", { name: nav === "rail" ? "Rail" : "En haut", exact: true });
+        await choice.click();
+        await expect(choice).toHaveAttribute("aria-pressed", "true");
+        await expect(shell).toHaveAttribute("data-desktop-nav", nav);
+        for (const game of [short, long]) {
+          await page.goto(`/library/${game.id}`);
+          await expect(hero.getByRole("heading", { name: game.name, exact: true })).toBeVisible();
+          await expect(shell).toHaveAttribute("data-desktop-nav", nav);
+          const guideAction = ticket.getByRole("link", { name: game.id === short.id ? "Trouver une règle" : "Ajouter les règles", exact: true });
+          await expect(guideAction).toBeVisible();
           await page.evaluate(() => scrollTo(0, 0));
           const main = await page.locator("#contenu").boundingBox();
           const identity = await hero.locator("[data-detail-identity]").boundingBox();

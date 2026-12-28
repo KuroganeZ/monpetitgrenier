@@ -4,12 +4,14 @@
 // qui détruisent des données.
 
 import type { ReactNode } from "react";
+import Link from "next/link";
+import { JournalHeading } from "@/components/journal/journal-chrome";
+import { NavigationChoice } from "@/components/settings/navigation-choice";
 import {
   CircleAlert,
   CircleCheck,
   FileJson,
   FileSpreadsheet,
-  Settings,
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -65,8 +67,8 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="space-y-3">
-      <h2 id={`${id}-title`} className="text-lg font-medium">
+    <section id={id} aria-labelledby={`${id}-title`} className="min-w-0 scroll-mt-4 space-y-3">
+      <h2 id={`${id}-title`} className="font-heading text-xl font-extrabold">
         {title}
       </h2>
       {children}
@@ -103,17 +105,14 @@ export default async function SettingsPage() {
   const tokenOk = hasBggToken();
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 py-4 lg:py-6">
-      <header className="space-y-1">
-        <h1 className="flex items-center gap-2 text-title">
-          <Settings className="size-7 text-muted-foreground" />
-          Paramètres
-        </h1>
-        <p className="text-muted-foreground">
-          Personnalise les options globales de l&apos;application.
-        </p>
-      </header>
-
+    <div className="min-w-0 space-y-5 py-4 lg:py-6">
+      <JournalHeading title="Paramètres" description="Apparence, ludothèque, partage et données : personnalise ton grenier."
+        actions={<Link href="/more" className={buttonVariants({ variant: "outline" })}>Retour au menu</Link>} />
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(12rem,.65fr)_minmax(0,2fr)]">
+       <nav aria-label="Sujets de réglages" className="grid grid-cols-2 gap-1 rounded-xl border bg-card p-2 lg:sticky lg:top-4 lg:grid-cols-1">
+          {[ ["apparence", "Apparence"], ["ludotheque", "Ludothèque"], ["partage", "Partage"], ["donnees", "Données / BGG"], ["zone-sensible", "Zone sensible"] ].map(([id,label]) => <a key={id} href={"#"+id} className="flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground">{label}</a>)}
+       </nav>
+       <div className="min-w-0 space-y-7">
       <Section id="apparence" title="Apparence">
         <Card>
           <CardHeader>
@@ -126,26 +125,9 @@ export default async function SettingsPage() {
             <ThemeToggle current={theme} setThemeAction={setThemeAction} />
           </CardContent>
         </Card>
-      </Section>
-
-      <Section id="partage" title="Partage">
         <Card>
-          <CardHeader>
-            <CardTitle>Partager ma ludothèque</CardTitle>
-            <CardDescription>
-              Un lien pour montrer ta collection à des amis, sans compte et
-              sans rien pouvoir modifier. Ils voient les jeux, leurs fiches,
-              règles et vidéos ; jamais tes notes, prix, rangements ni
-              prêts.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <LibraryShareCard
-              shareCode={libraryShareCode}
-              renewAction={renewLibraryShareAction}
-              disableAction={disableLibraryShareAction}
-            />
-          </CardContent>
+          <CardHeader><CardTitle>Navigation sur ordinateur</CardTitle><CardDescription>Choisis entre le rail à gauche et la barre en haut. L’aperçu suit ton choix.</CardDescription></CardHeader>
+          <CardContent><NavigationChoice /></CardContent>
         </Card>
       </Section>
 
@@ -201,8 +183,31 @@ export default async function SettingsPage() {
         </Card>
       </Section>
 
-      <Section id="bgg" title="BoardGameGeek">
+      <Section id="partage" title="Partage">
         <Card>
+          <CardHeader>
+            <CardTitle>Partager ma ludothèque</CardTitle>
+            <CardDescription>
+              Un lien pour montrer ta collection à des amis, sans compte et
+              sans rien pouvoir modifier. Ils voient les jeux, leurs fiches,
+              règles et vidéos ; jamais tes notes, prix, rangements ni
+              prêts.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <LibraryShareCard
+              shareCode={libraryShareCode}
+              renewAction={renewLibraryShareAction}
+              disableAction={disableLibraryShareAction}
+            />
+          </CardContent>
+        </Card>
+      </Section>
+
+      <Section id="donnees" title="Données / BoardGameGeek">
+        <div id="bgg" className="scroll-mt-4" />
+        <Card>
+          <CardHeader><CardTitle>BoardGameGeek</CardTitle><CardDescription>Connexion et synchronisation des informations publiques des jeux.</CardDescription></CardHeader>
           <CardContent className="space-y-4">
             <ul className="space-y-2 text-sm">
               <li className="flex items-start gap-2">
@@ -245,9 +250,6 @@ export default async function SettingsPage() {
             </div>
           </CardContent>
         </Card>
-      </Section>
-
-      <Section id="donnees" title="Données">
         <Card>
           <CardHeader>
             <CardTitle>Exporter la collection</CardTitle>
@@ -316,6 +318,8 @@ export default async function SettingsPage() {
           </CardContent>
         </Card>
       </Section>
+       </div>
+      </div>
     </div>
   );
 }

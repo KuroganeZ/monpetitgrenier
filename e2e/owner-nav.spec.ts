@@ -90,7 +90,7 @@ test("ludothèque, journal, menu et soirées gardent les actions historiques", a
   await expect(page.getByRole("link", { name: "Menu", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.locator("main").getByRole("link", { name: "Partager ma ludothèque" })).toHaveAttribute("href", "/settings#partage");
   await expect(page.locator("main").getByRole("button", { name: "Se déconnecter" })).toBeVisible();
-  await page.locator("main").getByRole("link", { name: "Amis", exact: true }).click();
+  await page.locator("main").getByRole("link", { name: /^Amis Ton entourage/ }).click();
   await expect(page).toHaveURL(/\/amis$/);
   await expect(page.getByRole("link", { name: "Menu", exact: true })).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Jouer" }).click();

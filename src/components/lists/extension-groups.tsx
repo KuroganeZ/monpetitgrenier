@@ -26,7 +26,7 @@ export function ExtensionGroups({ groups }: { groups: ExtensionGroup[] }) {
         return (
           <li
             key={base.id}
-            className="overflow-hidden rounded-xl bg-card shadow-xs"
+            className="overflow-hidden rounded-lg border bg-background"
           >
             <Link
               href={gameHref(base)}
@@ -34,7 +34,7 @@ export function ExtensionGroups({ groups }: { groups: ExtensionGroup[] }) {
             >
               <BoxThumb game={base} px={56} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-heading text-lg font-semibold">
+                <span className="block font-heading text-lg font-semibold wrap-anywhere">
                   {base.name}
                 </span>
                 <span className="block text-xs text-muted-foreground tabular-nums">
@@ -51,7 +51,7 @@ export function ExtensionGroups({ groups }: { groups: ExtensionGroup[] }) {
                     className="flex min-h-14 items-center gap-3 py-2 pr-3 pl-6 transition active:bg-muted/50 md:hover:bg-muted/40"
                   >
                     <BoxThumb game={ext} px={40} />
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                    <span className="min-w-0 flex-1 text-sm font-medium wrap-anywhere">
                       {ext.name}
                     </span>
                   </Link>

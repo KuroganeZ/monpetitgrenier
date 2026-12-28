@@ -83,7 +83,7 @@ export function removeWish(userId: string, id: string) {
 export function ownedBoxes() {
   return db.game.findMany({
     where: { partedAt: null, journalKey: null, parentGameId: null },
-    select: { id: true, name: true, createdAt: true, publisher: true },
+    select: { ...COVER_SELECT, createdAt: true, publisher: true },
     orderBy: { createdAt: "desc" },
   });
 }

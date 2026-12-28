@@ -1,43 +1,27 @@
-// Le remplissage de la barre d'un défi. Il repart de l'avancement vu à
-// la dernière visite et rejoint le nouveau d'un ressort, avec un reflet
-// qui traverse la barre quand elle a avancé.
-
+// Barre statique : sa valeur réelle est présente dès le premier rendu.
+// Une réussite nouvellement observée peut déclencher un toast ponctuel.
 "use client";
 
 import { useEffect } from "react";
+import { toast } from "sonner";
+import { Mascot } from "@/components/shared/mascot";
 import { cn } from "@/lib/utils";
-import { rememberCelebrated, rememberProgress, useSeenProgress } from "./challenge-memory";
+import { recordChallengeProgress } from "./challenge-memory";
 
-export function ChallengeBar({
-  id,
-  progress,
-  target,
-  done,
-}: {
-  id: string;
-  progress: number;
-  target: number;
-  done: boolean;
+export function ChallengeBar({ id, title, progress, target, done }: {
+  id: string; title: string; progress: number; target: number; done: boolean;
 }) {
-  const seen = useSeenProgress(id);
-  const ratio = (n: number) => Math.round(Math.min(1, target > 0 ? n / target : 0) * 100);
-  const pct = ratio(progress);
-  const advanced = seen !== null && seen < progress;
-
+  const pct = Math.round(Math.max(0, Math.min(1, target > 0 ? progress / target : 0)) * 100);
   useEffect(() => {
-    rememberProgress(id, progress);
-    // Les défis ont été vus : les prochains réussis seront fêtés.
-    rememberCelebrated(null);
-  }, [id, progress]);
+    if (!recordChallengeProgress(id, progress, target, done)) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    toast.custom(() => (
+      <div className="flex w-[min(22rem,calc(100vw-2rem))] items-center gap-3 rounded-xl border bg-card p-3 text-card-foreground shadow-lg">
+        <Mascot state="reussir" size={64} />
+        <p className="min-w-0 text-sm leading-snug"><strong className="text-primary">Défi réussi !</strong><br />{title}</p>
+      </div>
+    ), { duration: 4000, id: `defi-${id}` });
+  }, [id, title, progress, target, done]);
 
-  return (
-    <div
-      className={cn(
-        "h-full rounded-full",
-        done ? "bg-sapin-500" : "bg-primary",
-        advanced && "mpg-bar-grow relative overflow-hidden",
-      )}
-      style={{ width: `${pct}%`, ...(advanced ? { "--from": `${ratio(seen)}%` } : null) } as React.CSSProperties}
-    />
-  );
+  return <div className={cn("h-full rounded-full", done ? "bg-teal" : "bg-primary")} style={{ width: `${pct}%` }} />;
 }

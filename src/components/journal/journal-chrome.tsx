@@ -13,7 +13,7 @@ const links = [
 
 /** Sous-navigation des usages du journal. Les URL historiques restent
  * inchangées, y compris l'entrée Amis depuis le menu principal. */
-export function JournalNav({ current }: { current: "/history" | "/amis" | "/leaderboard" }) {
+export function JournalNav({ current }: { current: "/history" | "/amis" | "/leaderboard" | "/bilan" | "/defis" }) {
   return (
     <nav aria-label="Journal et joueurs" className="flex flex-wrap gap-x-2 gap-y-1 border-b">
       {links.map(([href, label]) => (

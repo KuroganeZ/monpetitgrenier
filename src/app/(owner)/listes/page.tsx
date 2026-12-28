@@ -12,15 +12,19 @@ import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { journalLinks, ownedBoxes, wishes, listExtensionGroups, listPartedGames } from "@/server/lists";
 import { changeList } from "./actions";
-import { journalKey } from "@/lib/play-journal";
 import { formatFullDate } from "@/lib/format-date";
 import { loanAge } from "@/lib/loans";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { JournalHeading } from "@/components/journal/journal-chrome";
+import { buttonVariants } from "@/components/ui/button";
+import { ListFilters } from "@/components/lists/list-filters";
+import { BoxThumb } from "@/components/lists/box-thumb";
+import { ChevronRight, Plus, Star, Archive, MapPin, CalendarClock } from "lucide-react";
 import { ExtensionGroups } from "@/components/lists/extension-groups";
 import { LoanList } from "@/components/lists/loan-list";
 import { PartedList } from "@/components/lists/parted-list";
-import { LIST_KEYS, LIST_LABELS, listHref, parseListParam } from "@/lib/lists";
+import { LIST_KEYS, LIST_LABELS, listHref, matchesListText, parseListParam } from "@/lib/lists";
 import { listActiveLoans } from "@/server/loans";
 import {
   bringGameBackAction,
@@ -38,10 +42,11 @@ type Props = {
 export default async function ListsPage({ searchParams }: Props) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
-  const { liste, q, etat } = await searchParams;
+  const { liste, q, etat, retard } = await searchParams;
   const active = parseListParam(liste);
-  const query = typeof q === "string" ? q.trim() : "";
-  const matches = (name: string) => journalKey(name).includes(journalKey(query));
+  const query = typeof q === "string" ? q : "";
+  const overdue = active === "prets" && retard === "1";
+  const matches = (name: string) => matchesListText(name, query);
   // Toutes les listes à chaque fois : leurs compteurs s'affichent sur les
   // onglets. Des requêtes légères, en parallèle.
   const [loans, groups, parted, wanted, boxes, sources] = await Promise.all([
@@ -54,7 +59,9 @@ export default async function ListsPage({ searchParams }: Props) {
   ]);
   const now = new Date();
   const older = loans.filter(l => loanAge(l.lentAt, now).overdue).length;
-  const showSearch = active !== "extensions";
+  const displayedLoans = loans.filter(l => (!overdue || loanAge(l.lentAt, now).overdue) && matches(l.game.name + " " + l.player.name));
+  const displayedGroups = groups.filter(g => matches(g.name + " " + g.extensions.map(e => e.name).join(" ")));
+  const filteredParted = parted.filter(g => matches(g.name));
   const sorted = [...boxes].sort((a,b) => a.name.localeCompare(b.name, "fr"));
   const counts = {
     envies: wanted.length,
@@ -65,22 +72,10 @@ export default async function ListsPage({ searchParams }: Props) {
   };
 
   return (
-    <div className="flex flex-col gap-5 py-4 lg:py-6">
-      <header className="space-y-4 rounded-3xl bg-cherry p-5 text-[#fff9ed]">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="font-serif text-3xl">Mes listes</h1>
-          <Link href="/library/new" className="rounded-xl bg-griotte px-4 py-3 text-sm font-bold text-griotte-foreground">Ajouter un jeu</Link>
-        </div>
-        <p>{boxes.length} jeux de base · {loans.length} prêts en cours</p>
-        {older > 0 && <Link className="block text-cream underline" href="/listes">Prêts de plus de 30 jours ({older})</Link>}
-      </header>
-
-      <section aria-label="Organiser ma collection" className="flex flex-wrap gap-2">
-        <Link href="/tri" className="inline-flex min-h-11 items-center rounded-xl border bg-card px-3 font-semibold hover:bg-muted">Noter mes jeux</Link>
-        <Link href="/?sort=rangement&view=grid&status=owned" className="inline-flex min-h-11 items-center rounded-xl border bg-card px-3 font-semibold hover:bg-muted">Où sont mes jeux ?</Link>
-        <Link href="/oublies" className="inline-flex min-h-11 items-center rounded-xl border bg-card px-3 font-semibold hover:bg-muted">Jeux oubliés</Link>
-      </section>
-      <nav aria-label="Listes" className="rounded-xl border bg-card p-1">
+    <div className="min-w-0 space-y-5 py-4 lg:py-6">
+      <JournalHeading title="Mes listes" description={`${boxes.length} jeux de base · ${loans.length} prêts en cours. Retrouve les boîtes à organiser.`}
+        actions={<Link href="/library/new" className={buttonVariants()}><Plus aria-hidden /> Ajouter un jeu</Link>} />
+      <nav aria-label="Listes" className="rounded-xl border border-field bg-card p-1">
         <ul className="flex flex-wrap gap-1">
           {LIST_KEYS.filter(key => key !== "envies").map((key) => {
             const isActive = key === active;
@@ -94,7 +89,7 @@ export default async function ListsPage({ searchParams }: Props) {
                     // trois compteurs passent sous leur libellé, ensemble.
                     "flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 py-1 text-[13px] font-medium transition max-[359px]:flex-col max-[359px]:gap-0.5 sm:gap-1.5 sm:px-3 sm:text-sm",
                     isActive
-                      ? "bg-mustard-100 text-mustard-900 dark:bg-mustard-300/15 dark:text-mustard-100"
+                      ? "bg-accent text-primary"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground active:bg-muted",
                   )}
                 >
@@ -103,7 +98,7 @@ export default async function ListsPage({ searchParams }: Props) {
                     className={cn(
                       "rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums",
                       isActive
-                        ? "bg-mustard-200 text-mustard-900 dark:bg-mustard-300/25 dark:text-mustard-50"
+                        ? "bg-card text-primary"
                         : "bg-muted text-muted-foreground",
                     )}
                   >
@@ -116,34 +111,32 @@ export default async function ListsPage({ searchParams }: Props) {
         </ul>
       </nav>
 
-      {etat && <p role="status" className="rounded-xl border bg-card p-3">{etat === "ok" ? "Liste mise à jour." : "Modification impossible. Vérifie les informations et réessaie."}</p>}
-      {showSearch && <form action="/listes" method="get" className="flex gap-2">
-        <input type="hidden" name="liste" value={active} />
-        <input key={active + query} name="q" defaultValue={query} aria-label="Rechercher dans la liste" placeholder={active === "prets" ? "Jeu ou emprunteur" : "Nom du jeu"} className="h-11 min-w-0 flex-1 rounded-xl border bg-card px-3" />
-        <button className="rounded-xl border px-3 text-sm font-semibold">Chercher</button>
-      </form>}
-      {query && <Link href={listHref(active)} className="text-sm underline">Effacer la recherche</Link>}
-      <div key={active + query} className="space-y-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1">
-        {active === "prets" && (query && !loans.some(l => matches(l.game.name + " " + l.player.name)) ? <p>Aucun prêt trouvé.</p> :
-          <LoanList loans={loans.filter(l => matches(l.game.name + " " + l.player.name))} returnAction={returnLoanAction} />)}
+      {etat && <p role="status" className="rounded-lg border bg-card p-3">{etat === "ok" ? "Liste mise à jour." : "Modification impossible. Vérifie les informations et réessaie."}</p>}
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.9fr)_minmax(15rem,.9fr)]">
+       <section aria-label={active === "envies" ? "Anciennes envies" : LIST_LABELS[active]} className="min-w-0 space-y-4 rounded-xl border bg-card p-3 sm:p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-heading text-xl font-extrabold">{active === "envies" ? "Anciennes envies" : LIST_LABELS[active]}</h2>
+          {active === "prets" && <p className="text-sm font-semibold text-muted-foreground">{older} prêt{older !== 1 ? "s" : ""} de plus de 30 jours</p>}
+        </div>
+        <ListFilters key={active} active={active} query={query} overdue={overdue} />
+        {active === "prets" && ((query || overdue) && !displayedLoans.length ? <p role="status" className="rounded-lg border bg-secondary p-4 text-sm">Aucun prêt pour cette sélection.</p> :
+          <LoanList loans={displayedLoans} returnAction={returnLoanAction} />)}
         {active === "partis" && <>
-          <h2 className="font-serif text-2xl">Jeux vendus ou donnés</h2>
-          <p className="text-sm text-muted-foreground">Les parties restent dans ton journal. Une boîte de retour peut retrouver sa place dans la ludothèque.</p>
-          {query && !parted.some(g => matches(g.name)) ? <p>Aucun jeu trouvé.</p> :
-            <PartedList games={parted.filter(g => matches(g.name))} bringBackAction={bringGameBackAction} />}
+          <p className="text-sm text-muted-foreground">Les jeux vendus ou donnés restent dans ton journal. Une boîte de retour peut retrouver sa place dans la ludothèque.</p>
+          {query && !filteredParted.length ? <p role="status" className="rounded-lg border bg-secondary p-4 text-sm">Aucun jeu trouvé.</p> :
+            <PartedList games={filteredParted} bringBackAction={bringGameBackAction} />}
         </>}
-        {active === "extensions" && <ExtensionGroups groups={groups} />}
+        {active === "extensions" && (query && !displayedGroups.length ? <p role="status" className="rounded-lg border bg-secondary p-4 text-sm">Aucune extension trouvée.</p> : <ExtensionGroups groups={displayedGroups} />)}
         {active === "envies" && <>
-          <h2 className="font-serif text-2xl">Anciennes envies</h2>
-          <p>Archive privée en lecture seule. Les nouvelles envies se gèrent dans Notion.</p>
-          <ul>{wanted.filter(w => matches(w.title)).map(w => <li key={w.id}>{w.title}</li>)}</ul>
+          <p className="rounded-lg border bg-secondary p-3 text-sm">Archive privée en lecture seule. Les nouvelles envies se gèrent dans Notion.</p>
+          {wanted.some(w => matches(w.title)) ? <ul className="divide-y rounded-lg border px-3">{wanted.filter(w => matches(w.title)).map(w => <li key={w.id} className="py-3 wrap-anywhere">{w.title}</li>)}</ul> : <p className="text-sm text-muted-foreground">Aucun titre à afficher.</p>}
         </>}
         {active === "achats" && <>
-          <h2 className="font-serif text-2xl">Joués hors collection</h2>
+          <h3 className="font-heading text-lg font-bold">Joués hors collection</h3>
           <p className="text-sm text-muted-foreground">Choisis la boîte qui correspond à ton édition. Les parties gardent dates, scores et souvenirs. Tu peux annuler le rattachement ici.</p>
           {!sources.some(s => matches(s.name)) && <p>Aucun titre hors collection à afficher.</p>}
           {sources.filter(s => matches(s.name)).map(s =>
-            <article key={s.id} className="space-y-3 rounded-2xl border bg-card p-4">
+            <article key={s.id} className="min-w-0 space-y-3 rounded-lg border bg-background p-3 sm:p-4">
               <h3 className="font-bold wrap-anywhere">{s.name}</h3>
               {s.count > 0 && <>
                 <Link className="text-sm underline" href={"/library/new?titre=" + encodeURIComponent(s.name)}>Ajouter une nouvelle boîte</Link>
@@ -152,12 +145,12 @@ export default async function ListsPage({ searchParams }: Props) {
                   <input type="hidden" name="source" value={s.id} />
                   <input type="hidden" name="count" value={s.count} />
                   <input type="hidden" name="undo" value="no" />
-                  <select name="target" aria-label="Boîte de destination" required defaultValue="" className="block h-12 w-full rounded-xl border bg-background px-2">
+                  <select name="target" aria-label="Boîte de destination" required defaultValue="" className="block min-h-12 w-full min-w-0 rounded-lg border border-field bg-card px-2">
                     <option disabled value="">Choisir dans ma ludothèque</option>
                     {sorted.map(b => <option key={b.id} value={b.id}>{b.name} · {b.publisher || "Éditeur inconnu"} · {formatFullDate(b.createdAt)} · {b.id.slice(-5)}</option>)}
                   </select>
-                  <label className="block text-sm"><input type="checkbox" required name="confirm" /> Je confirme cette édition</label>
-                  <button className="min-h-11 rounded-xl bg-griotte px-4 font-bold text-griotte-foreground">Rattacher {s.count} partie{s.count > 1 ? "s" : ""}</button>
+                  <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" required name="confirm" className="size-5 shrink-0 accent-primary" /> Je confirme cette édition</label>
+                  <button className={buttonVariants()}>Rattacher {s.count} partie{s.count > 1 ? "s" : ""}</button>
                 </form>}
               </>}
               {s.linked.map(b => <form key={b.id} action={changeList} className="space-y-2 border-t pt-3">
@@ -167,15 +160,31 @@ export default async function ListsPage({ searchParams }: Props) {
                 <input type="hidden" name="undo" value="yes" />
                 <input type="hidden" name="count" value={b.count} />
                 <Link className="block underline" href={"/history?jeu=" + b.id}>{b.name} · {b.count} partie{b.count > 1 ? "s" : ""}</Link>
-                <label className="block text-sm"><input type="checkbox" required name="confirm" /> Remettre ces parties hors collection</label>
-                <button className="min-h-11 rounded-xl border px-3 text-sm">Annuler le rattachement</button>
+                <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" required name="confirm" className="size-5 shrink-0 accent-primary" /> Remettre ces parties hors collection</label>
+                <button className={buttonVariants({ variant: "outline" })}>Annuler le rattachement</button>
               </form>)}
             </article>)}
-          <h2 className="font-serif text-2xl">Derniers ajouts</h2>
-          {boxes.filter(b => matches(b.name)).slice(0, 20).map(b => <Link key={b.id} className="flex flex-wrap justify-between gap-2 border-b pb-3" href={"/library/" + b.id}>
-            <span>{b.name}</span><span className="text-sm text-muted-foreground">{formatFullDate(b.createdAt)}</span>
-          </Link>)}
+          <h3 className="font-heading text-lg font-bold">Derniers ajouts</h3>
+          {!boxes.some(b => matches(b.name)) && <p className="text-sm text-muted-foreground">Aucune boîte à afficher.</p>}
+          <ul className="divide-y">{boxes.filter(b => matches(b.name)).slice(0, 20).map(b => <li key={b.id}>
+            <Link className="grid min-h-14 grid-cols-[2.5rem_minmax(0,1fr)_1rem] items-center gap-3 rounded-md py-2 hover:bg-muted" href={"/library/" + b.id}>
+              <BoxThumb game={b} px={40} /><span className="min-w-0"><span className="block font-semibold wrap-anywhere">{b.name}</span><span className="block text-xs text-muted-foreground">Ajouté le {formatFullDate(b.createdAt)}</span></span><ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+            </Link></li>)}
+          </ul>
         </>}
+       </section>
+       <aside aria-label="Organiser ma collection" className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
+         <h2 className="font-heading text-xl font-extrabold">Organiser</h2>
+         <ul className="divide-y">
+           {([
+             ["/tri", "Noter mes jeux", Star],
+             ["/?sort=rangement&view=grid&status=owned", "Où sont mes jeux ?", MapPin],
+             ["/oublies", "Jeux oubliés", CalendarClock],
+             ["/listes?liste=envies", "Anciennes envies · archive", Archive],
+           ] as const).map(([href, label, Icon]) => <li key={href}><Link href={href} className="flex min-h-11 items-center gap-2 rounded-md py-2 text-sm font-semibold hover:bg-muted"><Icon className="size-4 shrink-0 text-primary" aria-hidden /><span className="min-w-0 flex-1 wrap-anywhere">{label}</span><ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden /></Link></li>)}
+         </ul>
+         <p className="text-xs leading-relaxed text-muted-foreground">Les nouvelles envies restent dans Notion. L’archive est privée et en lecture seule.</p>
+       </aside>
       </div>
     </div>
   );

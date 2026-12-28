@@ -1,11 +1,12 @@
 // Rétrospective de l'année : la page s'ouvre sur ses cartes, et chaque
 // carte existe en image PNG au format story, réservée au propriétaire.
 //
-// Le test pose lui-même une partie dans l'année (et la retire) : il ne
-// dépend pas de ce que les autres parcours ont laissé dans le journal.
+// Le test crée un jeu de l'année déterministe, puis retire ses parties :
+// il ne dépend pas des égalités laissées dans le journal par les autres parcours.
 
 import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
+import { randomUUID } from "node:crypto";
 import { loginAsOwner, seededIds } from "./helpers";
 
 test("ouvrir la rétro de l'année et récupérer une carte en image", async ({
@@ -17,7 +18,24 @@ test("ouvrir la rétro de l'année et récupérer une carte en image", async ({
   const db = new PrismaClient({
     datasources: { db: { url: process.env.E2E_DATABASE_URL } },
   });
-  const play = await db.play.create({ data: { gameId, playedAt: new Date() } });
+  // Créer un vrai concurrent, devant toutes les parties déjà présentes,
+  // puis garantir Catan premier d'une partie. L'ancien fixture d'une
+  // partie rendait le résultat dépendant des égalités du journal.
+  const { rival, fixture } = await db.$transaction(async tx => {
+    const counts = await tx.play.groupBy({ by: ["gameId"], _count: { _all: true } });
+    const target = Math.max(0, ...counts.map(c => c._count._all)) + 1;
+    const rival = await tx.game.create({ data: {
+      name: "AAA Rétro concurrent " + randomUUID().slice(0, 7), slug: randomUUID(), minPlayers: 1, maxPlayers: 4,
+    } });
+    const fixture = await tx.play.createManyAndReturn({
+      data: [
+        ...Array.from({ length: target }, () => ({ gameId: rival.id, playedAt: new Date() })),
+        ...Array.from({ length: target + 1 }, () => ({ gameId, playedAt: new Date() })),
+      ],
+      select: { id: true },
+    });
+    return { rival, fixture };
+  });
 
   try {
     // Sans session, l'image est refusée.
@@ -37,6 +55,7 @@ test("ouvrir la rétro de l'année et récupérer une carte en image", async ({
       await page.getByRole("button", { name: "Carte suivante" }).click();
     }
     await expect(card.getByRole("heading", { name: "E2E Catan" })).toBeVisible();
+    await expect(card.getByRole("listitem").filter({ hasText: rival.name })).toBeVisible();
 
     const res = await page.request.get(`/retro/${year}/carte/jeux`);
     expect(res.status()).toBe(200);
@@ -50,7 +69,8 @@ test("ouvrir la rétro de l'année et récupérer une carte en image", async ({
     // Une carte inconnue n'existe pas.
     expect((await page.request.get(`/retro/${year}/carte/inconnue`)).status()).toBe(404);
   } finally {
-    await db.play.delete({ where: { id: play.id } });
+    await db.play.deleteMany({ where: { id: { in: fixture.map(p => p.id) } } });
+    await db.game.delete({ where: { id: rival.id } });
     await db.$disconnect();
   }
 });

@@ -235,3 +235,14 @@ export async function deletePlay(id: string): Promise<boolean> {
   await db.play.delete({ where: { id } });
   return true;
 }
+
+/** Lecture légère de la synthèse : les durées sont celles du journal,
+ * jamais celles indiquées par l'éditeur sur la fiche. */
+export async function listBilanPlays(): Promise<import("@/lib/bilan").BilanPlay[]> {
+  return db.play.findMany({
+    select: {
+      gameId: true, playedAt: true, durationSeconds: true,
+      game: { select: { name: true, imageUrl: true, thumbnailUrl: true } },
+    },
+  });
+}

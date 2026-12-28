@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { LayoutPanelLeft, PanelTop, ListChecks } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { contextLinks, currentSection } from "@/lib/owner-nav";
 import { libraryUsageOf } from "@/lib/library-usage";
 import { GUIDE_RECENTS_KEY, guideIdFromPath, parseGuideRecents, rememberGuide } from "@/lib/guide-recents";
+import { useDesktopNavigation, setDesktopNavigation } from "@/components/nav/desktop-navigation";
 import { BottomNav, MenuLink, PrimaryLinks } from "@/components/nav/bottom-nav";
 
 // Le rail est une hypothèse de recette. La variante en haut compare les
@@ -17,7 +18,7 @@ export function OwnerShell({ brand, children }: { brand: ReactNode; children: Re
   const path = usePathname();
   const usage = libraryUsageOf(path, useSearchParams());
   const active = currentSection(path, usage);
-  const [rail, setRail] = useState(true);
+  const rail = useDesktopNavigation() === "rail";
   const collection = path === "/" || path === "/library";
   const gameDetail = path !== "/library/new" && /^\/library\/[^/]+\/?$/.test(path);
   useEffect(() => {
@@ -43,7 +44,7 @@ export function OwnerShell({ brand, children }: { brand: ReactNode; children: Re
               <ListChecks className="size-5 shrink-0" aria-hidden /><span className="sr-only sm:not-sr-only">Mes listes</span>
             </Link>}
             <button type="button" aria-pressed={!rail} title="Comparer le rail et la barre haute"
-              onClick={() => setRail(previous => !previous)}
+              onClick={() => setDesktopNavigation(rail ? "top" : "rail")}
               className="hidden min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-medium hover:bg-muted lg:flex">
               {rail ? <PanelTop className="size-5" aria-hidden /> : <LayoutPanelLeft className="size-5" aria-hidden />}
               Navigation PC : {rail ? "en haut" : "rail"}

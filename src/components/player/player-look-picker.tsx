@@ -9,7 +9,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Image from "next/image";
+import { AvatarDieImage } from "./avatar-die-image";
 import { useRouter } from "next/navigation";
 import { Check, Loader2, Palette } from "lucide-react";
 import { toast } from "sonner";
@@ -146,14 +146,11 @@ export function PlayerLookPicker({ playerId, name, current, taken, action }: Pro
                   selected ? "border-ink ring-2 ring-mustard-400" : "border-paper-edge",
                 )}
               >
-                <Image
+                <AvatarDieImage
                   src={src}
                   width={96}
                   height={96}
-                  unoptimized
-                  alt=""
-                  draggable={false}
-                  className="size-full object-cover"
+                  className="size-full object-contain"
                 />
               </button>
             );

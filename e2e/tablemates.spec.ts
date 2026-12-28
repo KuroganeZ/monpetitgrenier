@@ -29,7 +29,10 @@ test("du classement hors collection au profil, puis à la partie commune", async
   await expect(page).toHaveURL(/history\?jeu=.+&partie=.+#partie-.+/);
   const selected = page.locator('li[aria-current="location"]');
   await expect(selected).toHaveAttribute("id", new URL(page.url()).hash.slice(1));
-  await expect(selected).toContainText(right);
+  const detail = page.getByRole("dialog", { name: "Détail de la partie" });
+  await expect(detail).toContainText(right);
+  await expect(detail).toContainText(left);
+  await detail.getByRole("button", { name: "Fermer" }).click();
   await expect(selected).toBeInViewport();
   await page.goto("/amis?q=eloise%20" + suffix);
   await expect(page.getByRole("link", { name: new RegExp(left) })).toBeVisible();

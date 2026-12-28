@@ -15,8 +15,10 @@ test("partie chez des amis, souvenir et réutilisation hors collection", async (
   await page.getByRole("button", { name: "Enregistrer la partie" }).click();
   await expect(page).toHaveURL(/history.*filtre=hors/);
   await page.reload();
-  const card = page.locator("li").filter({ hasText: title }).filter({ hasText: "Un dernier tour mémorable" }).first();
+  await page.getByRole("button", { name: new RegExp("Détail : " + title) }).click();
+  const card = page.getByRole("dialog", { name: "Détail de la partie" });
   await expect(card).toContainText("Ailleurs");
+  await expect(card.locator("blockquote")).toContainText("Un dernier tour mémorable");
   await card.getByRole("link", { name: "Rejouer" }).click();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await page.goto("/parties/nouvelle");

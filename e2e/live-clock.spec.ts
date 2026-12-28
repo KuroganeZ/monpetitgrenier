@@ -51,7 +51,10 @@ test("chrono en pause, reprise et récapitulatif de la partie", async ({ page })
     await button("Enregistrer").click();
     await expect(page.getByRole("dialog")).toContainText(time);
     await page.goto("/history");
-    await expect(page.locator("li").filter({ hasText: note }).first()).toContainText(time);
+    await page.getByRole("button", { name: /Détail : Test chrono/ }).first().click();
+    const detail = page.getByRole("dialog", { name: "Détail de la partie" });
+    await expect(detail.locator("blockquote")).toContainText(note);
+    await expect(detail).toContainText(time);
   } finally {
     await db.game.delete({ where: { id: gameId } });
     await db.$disconnect();

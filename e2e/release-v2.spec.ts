@@ -35,7 +35,8 @@ test("un homonyme hors collection ne modifie pas la boîte possédée", async ({
     await page.getByRole("button", { name: "Enregistrer la partie" }).click();
     await expect(page).toHaveURL(/history.*filtre=hors/);
     await page.reload();
-    await expect(page.locator("blockquote").filter({ hasText: memory })).toBeVisible();
+    await page.getByRole("button", { name: new RegExp("Détail : " + title) }).click();
+    await expect(page.getByRole("dialog", { name: "Détail de la partie" }).locator("blockquote").filter({ hasText: memory })).toBeVisible();
     const play = await db.play.findFirstOrThrow({ where: { memory }, include: { game: true } });
     expect(play.gameId).not.toBe(gameId);
     expect(play.game.journalKey).toBe(title.toLowerCase());

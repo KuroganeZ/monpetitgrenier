@@ -28,38 +28,38 @@ export function SharedPlays({ player, everyone, selected, gameId }: Props) {
   };
 
   return (
-    <section id="ensemble" aria-label="Parties en commun" className="scroll-mt-20 space-y-4 rounded-3xl border bg-card p-4 sm:p-6">
-      <h2 className="font-serif text-2xl">À la même table</h2>
-      <form method="get" action={base + "#ensemble"} className="flex items-end gap-2">
+    <section id="ensemble" aria-label="Parties en commun" className="scroll-mt-20 space-y-4 min-w-0 rounded-xl border bg-card p-3 sm:p-4">
+      <h2 className="font-heading text-lg font-extrabold">À la même table</h2>
+      <form method="get" action={base + "#ensemble"} className="flex flex-wrap items-end gap-2">
         <label className="min-w-0 flex-1 text-sm font-medium">Comparer avec
-          <select name="avec" defaultValue={partner.id} key={partner.id} className="mt-1 block h-11 w-full rounded-xl border bg-background px-2 text-base">
+          <select name="avec" defaultValue={partner.id} key={partner.id} className="mt-1 block h-11 w-full rounded-lg border border-field bg-card px-2 text-base">
             {partners.map(p => <option key={p.id} value={p.id}>{p.name} ({counts.get(p.id)})</option>)}
           </select>
         </label>
-        <button className="min-h-11 rounded-xl bg-griotte px-4 font-semibold text-griotte-foreground">Comparer</button>
+        <button className="min-h-11 rounded-lg bg-primary px-3 font-semibold text-primary-foreground">Comparer</button>
       </form>
       <form method="get" action={base + "#ensemble"} className="flex items-center gap-2">
         <input type="hidden" name="avec" value={partner.id} />
-        <select name="jeu" aria-label="Jeu en commun" defaultValue={filter} key={partner.id + filter} className="h-11 min-w-0 flex-1 rounded-xl border bg-background px-2">
+        <select name="jeu" aria-label="Jeu en commun" defaultValue={filter} key={partner.id + filter} className="h-11 min-w-0 flex-1 rounded-lg border border-field bg-card px-2">
           <option value="">Tous les jeux</option>
           {[...games].map(([id,title]) => <option key={id} value={id}>{title}</option>)}
         </select>
-        <button className="min-h-11 rounded-xl border px-4 font-medium">Filtrer</button>
+        <button className="min-h-11 rounded-lg border border-field px-3 font-semibold">Filtrer</button>
       </form>
       <div key={partner.id + filter} className="space-y-3 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1">
         <p className="text-sm text-muted-foreground">{shared.length} partie{shared.length > 1 ? "s" : ""} en commun</p>
         <div className="grid grid-cols-2 gap-3">
           {[player, partner].map((p,i) => (
-            <Link key={p.id} href={`/amis/${p.id}?avec=${i ? player.id : partner.id}#ensemble`} className="rounded-2xl bg-cherry p-3 text-[#fff9ed]">
-              <span className="block truncate">{p.name}</span>
-              <strong className="block font-serif text-4xl text-cream">{i ? totals.right : totals.left}</strong>
+            <Link key={p.id} href={`/amis/${p.id}?avec=${i ? player.id : partner.id}#ensemble`} className="min-w-0 rounded-lg border bg-secondary p-3 text-foreground hover:bg-accent">
+              <span className="block wrap-anywhere">{p.name}</span>
+              <strong className="block font-display text-4xl font-bold text-primary tabular-nums">{i ? totals.right : totals.left}</strong>
               <span className="text-xs">Victoires sans l’autre</span>
             </Link>
           ))}
         </div>
         <ul className="text-sm">
           {(["both","other","unknown"] as const).map(key => totals[key] > 0 &&
-            <li key={key} className="flex justify-between border-b py-2">{labels[key]}<b>{totals[key]}</b></li>)}
+            <li key={key} className="flex justify-between gap-2 border-b py-2">{labels[key]}<b>{totals[key]}</b></li>)}
         </ul>
         <details>
           <summary className="cursor-pointer py-2 font-semibold">Historique commun</summary>

@@ -38,3 +38,46 @@ it("distingue la fréquence, les jeux et les journées à Paris", () => {
     { gameId: "b", outside: false, playedAt: new Date("2026-10-31T18:00Z") },
   ])).toEqual({ games: 2, days: 2, outside: 2, total: 3 });
 });
+
+import { filterJournal, journalPage, journalResult, journalScope, type JournalPlay } from "./play-journal";
+
+function item(id: string, patch: Partial<JournalPlay> = {}): JournalPlay {
+  return {
+    id, playedAt: new Date("2026-12-27T18:00Z"), gameId: "box", gameName: "Éclipse",
+    outside: false, attached: false, imageUrl: null, thumbnailUrl: null,
+    night: null, context: "MAISON", durationSeconds: null, roundCount: null,
+    playersCount: null, memory: null, scores: [], ...patch,
+  };
+}
+
+it("recherche titres, noms et soirées sans accent AVANT pagination", () => {
+  const games = [
+    item("a", { scores: [{ score: 2, won: true, player: { name: "Éloïse" } }] }),
+    item("b", { night: { id: "n", title: "L'Été" } }),
+    item("c", { gameId: "other", outside: true, gameName: "Root", memory: "Éclipse" }),
+  ];
+  expect(filterJournal(games, "", "", "eclipse Eloise").map(p => p.id)).toEqual(["a"]);
+  expect(filterJournal(games, "soirees", "", "ete").map(p => p.id)).toEqual(["b"]);
+  expect(filterJournal(games, "notes", "", "eclipse")).toEqual([]);
+  expect(filterJournal(games, "hors", "box", "").length).toBe(2); // ancien deep link jeu prioritaire
+  expect(filterJournal(games, "hors", "", "root").map(p => p.id)).toEqual(["c"]);
+  expect(journalScope("inconnu")).toBe("");
+});
+
+it("retrouve le feuillet d'une partie commune en ignorant le numéro erroné", () => {
+  const items = Array.from({ length: 65 }, (_, i) => item(String(i)));
+  expect(journalPage(items, "60", "1")).toMatchObject({ current: 3, pages: 3, target: "60" });
+  expect(journalPage(items, "absent", "999").plays.length).toBe(5);
+  expect(journalPage([], "absent", "-10")).toMatchObject({ current: 1, pages: 0, target: undefined, plays: [] });
+});
+
+it("n'invente aucun vainqueur ni le mode de victoire historique", () => {
+  const scores = [
+    { score: 1, won: true, player: { name: "A" } },
+    { score: 12, won: false, player: { name: "B" } },
+  ];
+  expect(journalResult([])).toBe("Partie enregistrée");
+  expect(journalResult(scores)).toBe("A gagne"); // un score bas peut gagner
+  expect(journalResult(scores.map(s => ({ ...s, won: true })))).toBe("Victoire partagée");
+  expect(journalResult(scores.map(s => ({ ...s, won: false })))).toBe("Partie enregistrée");
+});

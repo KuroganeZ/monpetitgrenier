@@ -144,7 +144,6 @@ export function JournalTimeline({ plays, focusId, action }: { plays: JournalPlay
                   <li id={"partie-" + p.id} key={p.id} aria-current={current ? "location" : undefined}
                     className="min-w-0 scroll-mt-24">
                     <button type="button" aria-pressed={active} data-journal-play={p.id}
-                      aria-label={`Détail : ${p.gameName}, ${formatFullDate(p.playedAt)}`}
                       onClick={e => {
                         trigger.current = e.currentTarget;
                         setSelectedId(p.id);
@@ -158,7 +157,7 @@ export function JournalTimeline({ plays, focusId, action }: { plays: JournalPlay
                       </span>
                       <Cover p={p} />
                       <span className="grid min-w-0 gap-1">
-                        <span className="font-heading leading-snug font-bold wrap-anywhere">{p.gameName}</span>
+                        <span className="font-heading leading-snug font-bold wrap-anywhere"><span className="sr-only">Détail : </span>{p.gameName}</span>
                         <span className="text-xs leading-snug text-muted-foreground wrap-anywhere">
                           {p.night?.title ?? JOURNAL_CONTEXTS[p.context]}
                           {p.durationSeconds !== null && " · " + timeLabel(p.durationSeconds)}

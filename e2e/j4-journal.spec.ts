@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { loginAsOwner } from "./helpers";
@@ -52,6 +53,13 @@ test("J4 : chronologie responsive, recherche, détail, profil et podium partagé
         const row = page.locator(`[data-journal-play="${newest.id}"]`);
         await expect(row).toBeVisible();
         await noOverflow();
+        // Le journal peuplé doit aussi respecter le libellé visible dans le nom accessible.
+        if (width === 390) {
+          const { violations } = await new AxeBuilder({ page })
+            .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+            .analyze();
+          expect(violations, JSON.stringify(violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })))).toEqual([]);
+        }
         await row.click();
         const detail = width < 1024 ? page.getByRole("dialog",{name:"Détail de la partie"}) : page.getByRole("complementary",{name:"Détail de la partie"});
         await expect(detail.locator("blockquote")).toContainText("Souvenir de recette " + suffix);

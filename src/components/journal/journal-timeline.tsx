@@ -62,7 +62,7 @@ function PlayDetail({ p, action, dialog = false }: { p: JournalPlay; action: Del
         <div className="min-w-0 rounded-lg border p-3">
           <dt className="text-xs text-muted-foreground">À table</dt>
           <dd className="mt-1 font-heading text-lg font-bold tabular-nums">{count ?? "—"}</dd>
-          {p.roundCount !== null && <span className="text-xs text-muted-foreground">{p.roundCount} manche{p.roundCount > 1 ? "s" : ""}</span>}
+          {p.roundCount !== null && <dd className="text-xs text-muted-foreground">{p.roundCount} manche{p.roundCount > 1 ? "s" : ""}</dd>}
         </div>
       </dl>
       <section aria-label="Résultat">

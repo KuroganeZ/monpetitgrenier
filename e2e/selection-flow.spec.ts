@@ -71,8 +71,7 @@ test("sélection multiple : deux jeux marqués déjà joués d'un coup", async (
     .getByRole("toolbar")
     .getByRole("button", { name: "Noter" })
     .click();
-  await page.getByRole("textbox", { name: /Note précise/ }).fill("8,5");
-  await page.getByRole("button", { name: "Valider la note précise" }).click();
+  await page.getByRole("slider", { name: "Ajuster la note par demi-point" }).fill("8.5");
   await page.getByRole("button", { name: "Appliquer" }).click();
   await expect(page.getByText("2 jeux notés 8,5/10").first()).toBeVisible();
 

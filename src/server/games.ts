@@ -389,7 +389,7 @@ export async function setPersonalRating(
   });
 }
 
-/** Compare-and-set réservé à la séance de notation. Ne jamais écraser une
+/** Compare-and-set de la note personnelle (séance ou fiche). Ne jamais écraser une
  * note choisie depuis un autre onglet/appareil entre le chargement de la
  * file et le clic, ni effacer une note modifiée après un choix enregistré.
  * Chaque écriture est atomique : une mise à jour conditionnelle ou, pour

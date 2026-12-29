@@ -1,57 +1,69 @@
-// Ma note sur un jeu, posée d'un toucher : la note s'affiche
-// tout de suite, l'enregistrement suit. Sert dans l'appui long sur une
-// boîte (CoverQuickActions) et dans le résumé compact de la fiche.
-//
-// Appelle la Server Action directement : comme PlayedBeforeButton, ce
-// composant ne vit que côté propriétaire.
-
+// La fiche et les actions rapides partagent le même curseur que la séance.
+// Le geste modifie un brouillon ; une validation explicite enregistre la note.
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Popover } from "@base-ui/react/popover";
 import { Pencil } from "lucide-react";
 import { formatRating } from "@/lib/rating";
-
+import { Button } from "@/components/ui/button";
 import { setRatingAction } from "@/app/(owner)/library/[id]/actions";
 import { ScoreRating } from "@/components/game/score-rating";
 
 type Props = {
   gameId: string;
   rating: number | null;
-  /** Fiche Rayons : la valeur est visible, l'éditeur réutilisé s'ouvre au besoin. */
   compact?: boolean;
 };
 
 export function GameRatingInput({ gameId, rating, compact = false }: Props) {
   const router = useRouter();
   const [value, setValue] = useState(rating);
+  const [draft, setDraft] = useState(rating);
+  const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const saving = useRef(false);
+  const dirty = draft !== value;
 
-  function change(next: number | null) {
-    // Un toucher à la fois : deux enregistrements croisés pourraient
-    // arriver dans le désordre. On ne grise pas les contrôles pour autant
-    // (elles clignoteraient à chaque note).
-    if (isPending) return;
-    const previous = value;
-    setValue(next);
+  function changeOpen(next: boolean) {
+    if (next && !saving.current) setDraft(value);
+    setOpen(next);
+  }
+
+  function save() {
+    if (saving.current || !dirty) return;
+    saving.current = true;
+    const next = draft;
     startTransition(async () => {
-      const result = await setRatingAction(gameId, next);
-      if (!result.ok) {
-        setValue(previous);
-        toast.error(result.error);
-        return;
+      try {
+        const result = await setRatingAction(gameId, next, value);
+        if (!result.ok) {
+          toast.error(result.error);
+          return;
+        }
+        setValue(next);
+        if (compact) setOpen(false);
+        router.refresh();
+      } catch {
+        toast.error("La note n'a pas été enregistrée. Réessaie.");
+      } finally {
+        saving.current = false;
       }
-      router.refresh();
     });
   }
 
-  const editor = <ScoreRating value={value} onChange={change} size="lg" />;
+  const editor = (
+    <div className="w-full min-w-0 space-y-2">
+      <ScoreRating value={draft} onChange={setDraft} size="lg" disabled={isPending} />
+      <Button type="button" className="w-full" disabled={!dirty || isPending} loading={isPending} onClick={save}>Valider ma note</Button>
+    </div>
+  );
   if (!compact) return editor;
 
   return (
-    <Popover.Root modal={false}>
+    <Popover.Root modal={false} open={open} onOpenChange={changeOpen}>
       <div className="flex min-w-0 items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-semibold">Ma note personnelle</p>
@@ -72,7 +84,7 @@ export function GameRatingInput({ gameId, rating, compact = false }: Props) {
           <Popover.Popup className="min-w-0 w-72 max-w-[calc(100vw-1rem)] rounded-2xl border bg-card p-3 text-foreground shadow-xl outline-none">
             <Popover.Title className="mb-2 text-sm font-bold">Modifier ma note</Popover.Title>
             {editor}
-            <Popover.Close className="mt-2 min-h-11 w-full rounded-lg border-t text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">Terminé</Popover.Close>
+            <Popover.Close className="mt-2 min-h-11 w-full rounded-lg border-t text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">{dirty ? "Annuler" : "Terminé"}</Popover.Close>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>

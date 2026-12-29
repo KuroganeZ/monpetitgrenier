@@ -58,9 +58,9 @@ test("Catalogue A : retrouver, filtrer, noter, revenir avec la même position et
     await page.getByRole("toolbar", { name: "Actions sur la sélection" }).getByRole("button", { name: "Noter" }).click();
     const rating = page.getByRole("dialog");
     await expect(rating).toBeVisible();
-    // Contrôle existant : entrée native des notes sur 10 (pas de conversion).
-    await rating.getByRole("textbox", { name: /Note précise/ }).fill("9,5");
-    await rating.getByRole("button", { name: "Valider la note précise" }).click();
+    // Le curseur partagé ne modifie la sélection qu’après Appliquer.
+    await rating.getByRole("slider", { name: "Ajuster la note par demi-point" }).fill("9.5");
+    expect((await db.personalGameNote.findUniqueOrThrow({ where: { gameId: games[13].id } })).rating).toBe(8.5);
     await rating.getByRole("button", { name: "Appliquer", exact: true }).click();
     await expect.poll(async () => (await db.personalGameNote.findUnique({ where: { gameId: games[13].id } }))?.rating).toBe(9.5);
     await page.getByRole("button", { name: "Terminé" }).click();

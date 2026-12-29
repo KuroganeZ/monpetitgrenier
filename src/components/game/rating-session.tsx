@@ -13,7 +13,8 @@ import { Check, SkipForward, Undo2 } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { GameImage } from "@/components/game/game-image";
 import { GamePlaceholder } from "@/components/game/game-placeholder";
-import { formatRating, formatRatingValue, RATING_MIN, RATING_MAX, RATING_STEP } from "@/lib/rating";
+import { formatRating, formatRatingValue, RATING_MIN, RATING_MAX } from "@/lib/rating";
+import { RatingSlider } from "./rating-slider";
 
 export type SessionGame = {
   id: string;
@@ -33,7 +34,6 @@ type Props = {
 };
 
 type Choice = { game: SessionGame; note: number | null };
-const INITIAL_VALUE = 7;
 
 export function RatingSession({ games, alreadyRated, ownedCount, rate }: Props) {
   // La Server Action invalide la collection : une nouvelle prop pourrait
@@ -53,7 +53,6 @@ export function RatingSession({ games, alreadyRated, ownedCount, rate }: Props) 
   const last = choices.at(-1);
   const game = queue[index];
   const remaining = queue.length - index;
-  const sliderValue = value ?? INITIAL_VALUE;
 
   // Ne pas voler le focus à l'ouverture, mais l'amener au nouveau titre
   // après un choix, y compris au terme de la séance et lors du retour.
@@ -154,21 +153,7 @@ export function RatingSession({ games, alreadyRated, ownedCount, rate }: Props) 
               </div>
               <span className="rounded-full border bg-card px-2 py-1 text-xs font-semibold text-foreground">Échelle 1–10</span>
             </div>
-            <div className="space-y-1">
-              <label htmlFor="session-rating" className="text-sm font-semibold text-muted-foreground">Ajuster la note par demi-point</label>
-              <input id="session-rating" type="range" min={RATING_MIN} max={RATING_MAX} step={RATING_STEP} value={sliderValue}
-                disabled={busy !== null}
-                aria-valuetext={`${formatRatingValue(sliderValue)} sur 10${value === null ? " (pas encore choisie)" : ""}`}
-                onChange={(event) => updateValue(Number(event.target.value))}
-                onPointerUp={(event) => { if (event.isPrimary && value === null) updateValue(Number(event.currentTarget.value)); }}
-                onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); updateValue(sliderValue); } }}
-                className="block min-h-11 w-full cursor-pointer accent-primary focus-visible:rounded-md focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed" />
-              <div aria-hidden className="flex justify-between text-xs font-semibold text-muted-foreground tabular-nums"><span>1</span><span>5,5</span><span>10</span></div>
-            </div>
-            <div className="flex flex-wrap justify-center gap-2">
-              <Button type="button" variant="outline" className="min-w-20" disabled={busy !== null || sliderValue <= RATING_MIN} onClick={() => updateValue(sliderValue - RATING_STEP)}>− 0,5</Button>
-              <Button type="button" variant="outline" className="min-w-20" disabled={busy !== null || sliderValue >= RATING_MAX} onClick={() => updateValue(sliderValue + RATING_STEP)}>+ 0,5</Button>
-            </div>
+            <RatingSlider id="session-rating" value={value} onChange={updateValue} disabled={busy !== null} />
           </div>
           <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] gap-2">
             <Button type="button" variant="outline" size="lg" onClick={skip} disabled={busy !== null}><SkipForward aria-hidden /> Passer</Button>

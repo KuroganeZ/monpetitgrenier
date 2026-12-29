@@ -9,7 +9,7 @@ import {
   getGameById,
   linkExtensionToGame,
   setGamePlayedBefore,
-  setPersonalRating,
+  setSessionRatingIfUnchanged,
   unlinkExtensionFromGame,
 } from "@/server/games";
 import { createPlay, deletePlay } from "@/server/plays";
@@ -133,29 +133,32 @@ export async function setPlayedBeforeAction(
 }
 
 /**
- * Note perso posée d'un geste (appui long sur une boîte, fiche du jeu).
- * null efface la note. Ne touche ni au commentaire ni au prix.
+ * Note personnelle confirmée depuis la fiche ou les actions rapides.
+ * Refuse une modification concurrente ; null efface uniquement la note.
  */
 export async function setRatingAction(
   gameId: string,
   rating: number | null,
+  expectedRating: number | null,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const session = await auth();
   if (!session?.user?.id) {
     return { ok: false, error: "Non authentifié" };
   }
 
-  const parsed = gameRatingSchema.safeParse({ gameId, rating });
+  const parsed = gameRatingSchema.extend({ expectedRating: gameRatingSchema.shape.rating }).safeParse({ gameId, rating, expectedRating });
   if (!parsed.success) {
     return { ok: false, error: "Note invalide." };
   }
 
   try {
-    await setPersonalRating(
+    const changed = await setSessionRatingIfUnchanged(
       parsed.data.gameId,
+      parsed.data.expectedRating,
       parsed.data.rating,
       session.user.id,
     );
+    if (!changed) return { ok: false, error: "La note a changé depuis un autre écran. Recharge la fiche avant de la modifier." };
     revalidatePath(`/library/${gameId}`);
     revalidatePath("/");
     return { ok: true };

@@ -29,6 +29,9 @@ export function GameFocusControls({ gameId, gameName, focus, compact = false, gu
   const state = focus.play && focus.learn ? "both" : focus.play ? "play" : focus.learn ? "learn" : "none";
   const stateLabel = state === "both" ? "Jouer et apprendre" : state === "play" ? "Jouer" : state === "learn" ? "Apprendre" : "Non sélectionné";
 
+  // The visible compact label must be part of the accessible name (WCAG 2.5.3).
+  const accessibleStateLabel = compact && state === "both" ? "Les 2 : Jouer et apprendre" : stateLabel;
+
   function choose(intent: FocusIntent) {
     if (pending) return;
     const active = !focus[intent];
@@ -48,7 +51,7 @@ export function GameFocusControls({ gameId, gameName, focus, compact = false, gu
         type="button"
         data-focus-trigger
         data-focus-state={state}
-        aria-label={`À explorer bientôt : ${gameName} — ${stateLabel}${guideHref ? " · Guide Griotte disponible" : ""}`}
+        aria-label={`À explorer bientôt : ${gameName} — ${accessibleStateLabel}${guideHref ? " · Guide Griotte disponible" : ""}`}
         title={`À explorer bientôt · ${stateLabel}${guideHref ? " · Guide Griotte disponible" : ""}`}
         className={cn(
           "pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

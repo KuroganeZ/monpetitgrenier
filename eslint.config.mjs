@@ -24,9 +24,9 @@ const eslintConfig = defineConfig([
   ]),
   // scripts/ contient des utilitaires Node autonomes en CommonJS (ex.
   // create-owner.js, lancé via `node scripts/...`). require() y est
-  // légitime — on désactive la règle ESM uniquement pour ce dossier.
+  // légitime, comme pour le manifeste Node autonome transporté sur le NAS.
   {
-    files: ["scripts/**/*.js"],
+    files: ["scripts/**/*.js", "ops/backup-assets-manifest*.cjs"],
     rules: {
       "@typescript-eslint/no-require-imports": "off",
     },

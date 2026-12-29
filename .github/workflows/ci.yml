@@ -1,7 +1,7 @@
 # Intégration continue : garde-fou avant tout déploiement sur le NAS.
 # Sur chaque push sur main et chaque pull request.
 #
-# Deux jobs, en parallèle :
+# Quatre jobs, en parallèle (dont deux recettes sauvegardes) :
 #
 #   check — lint + types + tests unitaires. Rapide, sans base : les tests
 #           Vitest sont de la logique pure. `npm ci` déclenche le
@@ -151,3 +151,25 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  # Garde-fou dédié aux sauvegardes : aucun secret ni NAS en CI. Les tests
+  # réutilisent les vrais points d'entrée et le vrai code d'export privé.
+  backup-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Manifeste du stockage privé
+        run: node --test ops/backup-assets-manifest.test.cjs
+      - name: Recette complète scripts shell (transport simulé)
+        run: bash ops/test-backup-shell.sh
+
+  backup-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recette commande planifiée Windows PowerShell
+        shell: powershell
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File ops/test-backup-windows.ps1

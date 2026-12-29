@@ -16,15 +16,18 @@
 
 set -euo pipefail
 
+: "${ASSET_SOURCE_B64:?Manifeste de sauvegarde absent}"
+
 DB_CONTAINER=monpetitgrenier-postgres
 BACKUP_CONTAINER=monpetitgrenier-postgres-backup
-VERIF=mpg-verif-sauvegarde
+VERIF="mpg-verif-sauvegarde-$$-$RANDOM"
 TABLES="Game Night Play Participant"
 
 echo "-> Sauvegarde de la base..."
 docker exec "$BACKUP_CONTAINER" /backup.sh > /dev/null
 FILE=$(readlink -f backups/last/monpetitgrenier-latest.sql.gz)
 echo "   OK  $(basename "$FILE") ($(du -k "$FILE" | cut -f1) Ko)"
+initial_sha=$(sha256sum "$FILE" | cut -d ' ' -f1)
 
 # Mêmes utilisateur, base et image que la base en service.
 U=$(docker exec "$DB_CONTAINER" printenv POSTGRES_USER)
@@ -32,11 +35,10 @@ DB=$(docker exec "$DB_CONTAINER" printenv POSTGRES_DB)
 IMAGE=$(docker inspect --format '{{.Config.Image}}' "$DB_CONTAINER")
 
 echo "-> Vérification : restauration dans une base temporaire..."
-docker rm -fv "$VERIF" > /dev/null 2>&1 || true
-trap 'docker rm -fv "$VERIF" > /dev/null 2>&1 || true' EXIT
 docker run -d --name "$VERIF" --network none \
   -e POSTGRES_USER="$U" -e POSTGRES_PASSWORD=verif -e POSTGRES_DB=verif \
   "$IMAGE" > /dev/null
+trap 'docker rm -fv "$VERIF" > /dev/null 2>&1 || true' EXIT
 
 # L'image démarre un premier serveur pour s'initialiser, l'arrête, puis
 # lance le vrai : on attend la fin de l'initialisation avant de charger.
@@ -77,4 +79,24 @@ if [ "$fail" -ne 0 ]; then
   exit 6
 fi
 echo "   OK  sauvegarde restaurable, identique à la base en service :$summary"
+# Le manifeste est lu depuis le conteneur app (UID 1001, accès aux
+# WebP 0600) ; les références viennent de la base RESTAURÉE, pas de la
+# base vivante. Un fichier référencé mais absent est un échec.
+echo "-> Vérification du stockage privé (livrets et visuels)..."
+manifest_js=$(printf '%s' "$ASSET_SOURCE_B64" | base64 -d)
+{
+  docker exec "$VERIF" psql -X -U "$U" -d verif -v ON_ERROR_STOP=1 -tAc \
+    "select json_build_object('type','pdf','name',\"storedName\",'bytes',\"sizeBytes\") from public.\"GameRulebook\"" || exit 8
+  docker exec "$VERIF" psql -X -U "$U" -d verif -v ON_ERROR_STOP=1 -tAc \
+    "select json_build_object('type','guide','gameId',\"gameId\",'pack',content->'apprentissageV1') from public.\"RulesGuide\" where content->'apprentissageV1' is not null and content->'apprentissageV1' <> 'null'::jsonb" || exit 8
+} | docker exec -i --user 1001:1001 monpetitgrenier node -e "$manifest_js" -- manifest
+
+# Empreinte du dump vérifié, contrôlée après transfert sur le poste.
+dump_bytes=$(wc -c < "$FILE" | tr -d '[:space:]')
+dump_sha=$(sha256sum "$FILE" | cut -d ' ' -f1)
+if [ "$initial_sha" != "$dump_sha" ]; then
+  echo "ECHEC dump modifié pendant sa vérification"
+  exit 8
+fi
+printf 'DUMP=%s:%s\n' "$dump_bytes" "$dump_sha"
 echo "FICHIER=$FILE"

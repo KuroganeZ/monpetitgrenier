@@ -11,7 +11,7 @@
      si le disque du NAS lâche, l'historique ne part pas avec lui. Les
      30 copies les plus récentes sont gardées.
   3. Copie des livrets PDF et visuels WebP de guide (hors de la base) dans le sous-dossier livrets :
-     seulement ceux qui manquent, aucun n'est jamais supprimé.
+     seulement ceux qui manquent, aucun n'est jamais supprimé. Tous sont vérifiés.
 
   Planifié chaque semaine par backup-planifier.ps1 (tâche Windows).
 
@@ -80,8 +80,11 @@ Write-Host "`n=== Sauvegarde de la base ===" -ForegroundColor Cyan
 
 # Le script bash part en base64 : aucun guillemet abîmé entre PowerShell,
 # ssh.exe et bash (même transport que deploy.ps1).
+. (Join-Path $PSScriptRoot 'ops\backup-assets.ps1')
+$assetSource = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'ops\backup-assets-manifest.cjs')
+$sourceB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($assetSource -replace "`r", "")))
 $script = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'ops\sauvegarde.sh')
-$remote = "cd '$RemoteDir' || exit 4`n" + ($script -replace "`r", "")
+$remote = "cd '$RemoteDir' || exit 4`nASSET_SOURCE_B64='$sourceB64'`n" + ($script -replace "`r", "")
 $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($remote))
 
 # Sortie affichée au fil de l'eau ET gardée pour y lire FICHIER=.
@@ -89,59 +92,46 @@ $lines = New-Object System.Collections.Generic.List[string]
 ssh -p $Port -o ConnectTimeout=10 $NasHost "echo $b64 | base64 -d | bash" 2>&1 | ForEach-Object {
   $line = "$_"
   $lines.Add($line)
-  if ($line -notmatch '^FICHIER=|post-quantum|store now|upgraded') { Write-Host "  $line" }
+  if ($line -notmatch '^FICHIER=|^ASSET=|^ASSET-COUNT=|^ASSET-END=|^DUMP=|post-quantum|store now|upgraded') { Write-Host "  $line" }
 }
 if ($LASTEXITCODE) {
   Write-Host "`nECHEC : la sauvegarde ou sa vérification a échoué (détail au-dessus)." -ForegroundColor Red
   exit 1
 }
 
-$file = ($lines | Where-Object { $_ -like 'FICHIER=*' } | Select-Object -Last 1) -replace '^FICHIER=', ''
-if (-not $file) {
-  Write-Host "`nECHEC : le NAS n'a pas indiqué quel fichier rapatrier." -ForegroundColor Red
+try {
+  $manifest = Read-VerifiedBackupManifest $lines
+  $file = $manifest.DumpPath
+  $name = Split-Path $file -Leaf
+
+  Write-Host "-> Copie vérifiée du dump sur ce PC..."
+  New-Item -ItemType Directory -Force -Path $LocalDir -ErrorAction Stop | Out-Null
+  Copy-VerifiedBackupFile $file $LocalDir $name $manifest.Dump
+  Write-Host "   OK  $LocalDir\$name" -ForegroundColor Green
+
+  # Pas de lecture SCP directe des originaux 0600. L'app exporte les seuls
+  # fichiers manquants dans un dossier privé temporaire de l'utilisateur SSH.
+  # Les fichiers existants sont comparés, jamais écrasés ni supprimés.
+  Write-Host "-> Copie vérifiée des livrets et visuels privés..."
+  $booksDir = Join-Path $LocalDir 'livrets'
+  New-Item -ItemType Directory -Force -Path $booksDir -ErrorAction Stop | Out-Null
+  $copied = Copy-PrivateBackupAssets $manifest.Assets $booksDir $sourceB64
+  Write-BackupManifestReceipt $LocalDir $name $manifest
+  Write-Host "   OK  $copied nouveau(x), $($manifest.Assets.Count) vérifiés : $booksDir" -ForegroundColor Green
+} catch {
+  Write-Host "`nECHEC : sauvegarde incomplète ($($_.Exception.Message)). Le dump déjà copié est conservé ; aucune rotation." -ForegroundColor Red
   exit 1
 }
 
-Write-Host "-> Copie sur ce PC..."
-New-Item -ItemType Directory -Force -Path $LocalDir | Out-Null
-scp -O -q -P $Port "${NasHost}:$file" "$LocalDir\"
-if ($LASTEXITCODE) {
-  Write-Host "`nECHEC : copie sur le PC impossible (la sauvegarde reste sur le NAS)." -ForegroundColor Red
-  exit 1
-}
-$name = Split-Path $file -Leaf
-Write-Host "   OK  $LocalDir\$name" -ForegroundColor Green
-
-# Les livrets PDF et visuels WebP de guide ne sont pas dans la base. On ne recopie que ceux qui
-# manquent ici (leurs noms sont uniques et ne changent jamais), et on ne
-# supprime rien : un livret retiré par erreur reste récupérable. Pas de
-# rsync : celui d'UGOS refuse ce chemin, comme son SFTP (d'où scp -O).
-# Un échec n'annule pas la sauvegarde de la base, qui a réussi.
-Write-Host "-> Copie des livrets de règles..."
-$booksDir = Join-Path $LocalDir 'livrets'
-New-Item -ItemType Directory -Force -Path $booksDir | Out-Null
-$names = ssh -p $Port -o ConnectTimeout=10 $NasHost "ls -1 '$RemoteDir/rulebooks'" 2>$null
-if ($LASTEXITCODE) {
-  Write-Host "   !   livrets non copiés (dossier absent sur le NAS ?)" -ForegroundColor Yellow
-} else {
-  $copied = 0
-  $failed = 0
-  foreach ($book in @($names | Where-Object { $_ -match '^[\w-]+\.pdf$|^guide-[a-f0-9]{64}\.webp$' })) {
-    if (Test-Path (Join-Path $booksDir $book)) { continue }
-    scp -O -q -P $Port "${NasHost}:$RemoteDir/rulebooks/$book" "$booksDir\" 2>$null
-    if ($LASTEXITCODE) { $failed++ } else { $copied++ }
-  }
-  $total = @(Get-ChildItem -Path $booksDir -File | Where-Object { $_.Name -match '^[\w-]+\.pdf$|^guide-[a-f0-9]{64}\.webp$' }).Count
-  if ($failed -eq 0) {
-    Write-Host "   OK  $copied nouveau(x) livret(s), $total en tout : $booksDir" -ForegroundColor Green
-  } else {
-    Write-Host "   !   $failed livret(s) non copié(s)" -ForegroundColor Yellow
-  }
-}
-
-# Rotation locale : les $Keep plus récentes suffisent.
-Get-ChildItem -Path $LocalDir -Filter 'monpetitgrenier-*.sql.gz' |
+# Rotation locale seulement après la réussite du dump ET de ses fichiers.
+# Les preuves de transfert suivent la même rotation que leurs dumps ; les
+# PDF/WebP ne sont jamais concernés.
+Get-ChildItem -LiteralPath $LocalDir -Filter 'monpetitgrenier-*.sql.gz' -File |
   Sort-Object LastWriteTime -Descending |
   Select-Object -Skip $Keep |
-  Remove-Item -Force
+  ForEach-Object {
+    Remove-Item -LiteralPath $_.FullName -Force
+    $receipt = $_.FullName + '.assets.manifest'
+    if (Test-Path -LiteralPath $receipt -PathType Leaf) { Remove-Item -LiteralPath $receipt -Force }
+  }
 exit 0

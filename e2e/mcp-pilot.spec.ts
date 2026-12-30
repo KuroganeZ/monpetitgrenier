@@ -100,6 +100,17 @@ test("MCP : parcours métier étendu avec audit et séparation des liens invité
     const player = (await call("player_list")).items.find((item: { value: { id: string } }) => item.value.id === playerId);
     await write("player_rename", { playerId, version: player.version, name: `${label} 2` });
     await write("journal_create", { gameId, play: { playedAt: "2026-12-20T12:00:00Z", playersCount: "1", context: "SOLO" } });
+    const scoreTool=(await client.listTools()).tools.find(t=>t.name==="scores_record_play");
+    expect(scoreTool).toBeDefined();
+    const publicSchema=scoreTool!.inputSchema.properties?.play as {properties?:Record<string,unknown>};
+    expect(publicSchema.properties).not.toHaveProperty("liveDraftId");
+    expect(publicSchema.properties).not.toHaveProperty("griottePartyId");
+    for(const field of ["liveDraftId","griottePartyId"]){
+      const before=await db.play.count({where:{gameId}});
+      const rejected=await client.callTool({name:"scores_record_play",arguments:{requestId:randomUUID(),gameId,play:{playedAt:"2026-12-21T12:00:00Z",lines:[{name:`${label} 2`,score:"12"}],context:"SOLO",[field]:randomUUID()}}}).then(r=>r.isError===true,()=>true);
+      expect(rejected).toBe(true);
+      expect(await db.play.count({where:{gameId}})).toBe(before);
+    }
     const scored = await write("scores_record_play", { gameId, play: { playedAt: "2026-12-21T12:00:00Z", lines: [{ name: `${label} 2`, score: "12" }], context: "SOLO" } });
     expect(await call("scores_get", { playId: scored.after.id })).toEqual([{ playerId, score: 12, won: true }]);
     expect((await call("journal_list", { gameId })).items).toHaveLength(2);

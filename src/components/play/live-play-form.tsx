@@ -83,6 +83,7 @@ import { useSwipeRelease } from "@/components/motion/use-swipe-release";
 import { PlayerNameOptions, PlayerPicker } from "./player-picker";
 import { addName, tableLines } from "@/lib/player-picks";
 import type { PlayerPicks } from "@/server/players";
+import { registerGriotteParty, abandonDraft } from "@/app/(owner)/parties/en-cours/griotte-actions";
 import { AnimatedList } from "@/components/motion/animated-list";
 
 type ActionResult =
@@ -103,6 +104,10 @@ type Draft = {
   clock?: Clock;
   coopWon?: boolean;
   memory?: string;
+  /** Identité du brouillon, conservée jusqu’à son enregistrement ou abandon. */
+  liveDraftId?: string;
+  /** Indicateur de liaison à Griotte, indépendant de l’identité. */
+  griottePartyId?: string;
   /** Le journal des coups (live-score.ts). */
   events?: ScoreEvent[];
   /** Compteur, par manche, ou feuille du guide. */
@@ -124,6 +129,7 @@ type Props = {
   rules?: PlayRules | null;
   /** Ouverture volontaire depuis le bouton de reprise du hub, jamais depuis le sélecteur. */
   resumeRequested?: boolean;
+  griotteEligible?: boolean;
 };
 
 
@@ -169,6 +175,18 @@ const blankLine = (): Line => ({ key: nextKey(), name: "", score: 0 });
 // La même clé est lue par « Ta partie » dans le guide des règles, pour
 // proposer le nombre de joueurs de la partie en cours.
 const draftKey = liveDraftKey;
+
+// crypto.randomUUID is unavailable on some local-network HTTP origins.
+// getRandomValues is available there and still generates a secure UUID v4.
+function newDraftId():string {
+  const b=crypto.getRandomValues(new Uint8Array(16));
+  b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;
+  const h=Array.from(b,v=>v.toString(16).padStart(2,"0")).join("");
+  return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20);
+}
+const isDraftId=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
+const existingDraftId=(d:Draft)=>isDraftId(d.liveDraftId)?d.liveDraftId:isDraftId(d.griottePartyId)?d.griottePartyId:undefined;
+
 
 /** Lecture brute du brouillon. Tolère un stockage indisponible. */
 function readRawDraft(gameId: string): string | null {
@@ -237,6 +255,7 @@ export function LivePlayForm({
   scoreSheet = null,
   rules = null,
   resumeRequested = false,
+  griotteEligible = false,
 }: Props) {
   const router = useRouter();
   const reduce = useReducedMotion();
@@ -246,6 +265,9 @@ export function LivePlayForm({
   const [sheet, setSheet] = useState<SheetValues>({});
   const [turn, setTurn] = useState<Turn | null>(null);
   const [startedAt, setStartedAt] = useState<string | null>(null);
+  const [liveDraftId,setLiveDraftId]=useState<string|null>(null);
+  const [griottePartyId,setGriottePartyId]=useState<string|null>(null);
+  const [griottePending,setGriottePending]=useState(false);
   const [keepAwake, setKeepAwake] = useState(true);
   const [clock, setClock] = useState<Clock>({ accumulated: 0, since: null });
   const [memory, setMemory] = useState("");
@@ -258,6 +280,7 @@ export function LivePlayForm({
   const [saveError, setSaveError] = useState("");
   const [wasRunningAtEnd, setWasRunningAtEnd] = useState(false);
   const saveLock = useRef(false);
+  const mayCreateDraft = useRef(false);
 
   const [lines, setLines] = useState<Line[]>(() =>
     (suggestedNames.length > 0 ? suggestedNames : [""]).map((name) => ({
@@ -285,13 +308,31 @@ export function LivePlayForm({
   const resumeAttempted = useRef(false);
 
   const resumeDraft = useCallback((saved: Draft) => {
+    // Adopt a pre-H17 draft once. Read current storage at the moment of
+    // resumption (another tab may already have adopted the same old draft).
+    let resumed=saved;
+    const current=parseDraft(readRawDraft(gameId));
+    if(!current||current.startedAt!==saved.startedAt||(existingDraftId(saved)&&existingDraftId(current)&&existingDraftId(saved)!==existingDraftId(current))){
+      toast.error("Ce brouillon a changé dans un autre onglet. Recharge la page.");return;
+    }
+    mayCreateDraft.current=false;
+    if(current&&current.startedAt===saved.startedAt&&existingDraftId(current))resumed={...saved,liveDraftId:existingDraftId(current),griottePartyId:current.griottePartyId??saved.griottePartyId};
+    const id=existingDraftId(resumed)??newDraftId();
+    const timestamp=resumed.startedAt??new Date().toISOString();
+    if(!existingDraftId(resumed)||!resumed.liveDraftId||!resumed.startedAt){
+      try{window.localStorage.setItem(draftKey(gameId),JSON.stringify({...resumed,startedAt:timestamp,liveDraftId:id} satisfies Draft));}
+      catch{toast.error("Impossible de conserver l’identité du brouillon. Réessaie.");return;}
+    }
+    saved=resumed;
     resumeAttempted.current = true;
+    setLiveDraftId(id);
     setLines(saved.lines);
     setDirection(saved.direction);
     setSheet(saved.sheet ?? {});
     const validTurn = saved.turn && Number.isFinite(saved.turn.index) && Number.isFinite(saved.turn.first) && Number.isFinite(saved.turn.round) ? saved.turn : null;
     setTurn(clampTurn(validTurn, saved.lines.filter(l => l.name.trim()).length) ?? startTurn(0));
-    setStartedAt(saved.startedAt ?? new Date().toISOString());
+    setStartedAt(timestamp);
+    setGriottePartyId(typeof saved.griottePartyId==="string"?saved.griottePartyId:null);
     setEvents(Array.isArray(saved.events) ? saved.events : []);
     if (saved.mode && MODE_OPTIONS.some(o => o.value === saved.mode) && (saved.mode !== "decompte" || scoreSheet)) setMode(saved.mode);
     setStep(readStep(gameId));
@@ -323,8 +364,11 @@ export function LivePlayForm({
 
   // Sauvegarde à chaque changement, une fois la partie lancée.
   useEffect(() => {
-    if (!started || podium) return;
+    if (!started || podium || !liveDraftId) return;
     try {
+      const current=parseDraft(readRawDraft(gameId));
+      if((!current&&!mayCreateDraft.current)||(current&&existingDraftId(current)&&existingDraftId(current)!==liveDraftId))return;
+      const linked= current&&existingDraftId(current)===liveDraftId?current.griottePartyId:undefined;
       window.localStorage.setItem(
         draftKey(gameId),
         JSON.stringify({
@@ -333,21 +377,26 @@ export function LivePlayForm({
           sheet,
           turn,
           startedAt: startedAt ?? undefined,
+          liveDraftId,
+          griottePartyId: griottePartyId ?? linked ?? undefined,
           clock, coopWon, memory,
           events,
           mode,
         } satisfies Draft),
       );
+      mayCreateDraft.current=false;
     } catch {
       toast.error("Sauvegarde locale impossible. Garde cet écran ouvert.", { id: "live-storage" });
     }
-  }, [started, gameId, direction, lines, sheet, turn, startedAt, events, mode, clock, coopWon, memory, podium]);
+  }, [started, gameId, direction, lines, sheet, turn, startedAt, events, mode, clock, coopWon, memory, podium, griottePartyId, liveDraftId]);
 
   // L'écran reste allumé pendant la partie (jusqu'au podium).
   const { supported: canKeepAwake } = useWakeLock(started && !podium && keepAwake && clock.since !== null);
 
-  const clearDraft = useCallback(() => {
+  const clearDraft = useCallback((expectedId?:string|null) => {
     try {
+      const current=parseDraft(readRawDraft(gameId));
+      if(expectedId&&current&&existingDraftId(current)!==expectedId)return;
       window.localStorage.removeItem(draftKey(gameId));
     } catch {
       // Sans effet si le stockage est indisponible.
@@ -443,11 +492,35 @@ export function LivePlayForm({
     setCoopWon(false);
     setTurn(startTurn(0));
     setStartedAt(new Date().toISOString());
+    setGriottePartyId(null);
+    mayCreateDraft.current=true;
+    setLiveDraftId(newDraftId());
     setClock({ accumulated: 0, since: Date.now() });
     setMemory("");
   }
 
+  async function openGriotte(){
+    if(!griotteEligible||griottePending||!startedAt||!liveDraftId)return;
+    const id=liveDraftId;
+    // Persist the exact local draft before requesting a server identity, so a
+    // lost response or immediate navigation can be retried with the same ID.
+    try{
+      const current=parseDraft(readRawDraft(gameId));
+      if(!current||existingDraftId(current)!==id){toast.error("Un autre brouillon est actif. Recharge la page.");return;}
+      window.localStorage.setItem(draftKey(gameId),JSON.stringify({direction,lines,sheet,turn,startedAt,clock,coopWon,memory,events,mode,liveDraftId:id,griottePartyId:id} satisfies Draft));
+    }
+    catch{toast.error("Impossible de sauvegarder le lien de la partie sur cet appareil.");return;}
+    setGriottePartyId(id);setGriottePending(true);
+    try{
+      const r=await registerGriotteParty({id,gameId,startedAt,roster:playerNames});
+      if(!r.ok){if(!griottePartyId)setGriottePartyId(null);toast.error(r.error);return;}
+      router.push(`/griotte/arbitrer?party=${r.partyId}`);
+    }catch{toast.error("Connexion incertaine. Réessaie d’ouvrir Griotte avant de terminer la partie.");}
+    finally{setGriottePending(false);}
+  }
+
   function reviewFinish() {
+    if(griottePending)return;
     // Le temps de jeu s'arrête pendant la vérification, pas quand le
     // serveur a fini d'enregistrer. En revenant à la table, on retrouve
     // l'état précédent du chrono (pause ou lecture).
@@ -465,7 +538,7 @@ export function LivePlayForm({
   }
 
   function finish() {
-    if (saveLock.current) return;
+    if (saveLock.current||griottePending||!liveDraftId) return;
     const filled = lines.filter((l) => l.name.trim() !== "");
     if (filled.length === 0) {
       toast.error("Ajoute au moins un joueur.");
@@ -477,6 +550,7 @@ export function LivePlayForm({
     startTransition(async () => {
       const result = await action(gameId, {
         playedAt: startedAt ?? new Date().toISOString(),
+        liveDraftId,
         durationSeconds: seconds,
         roundCount: turn?.round,
         memory,
@@ -494,7 +568,7 @@ export function LivePlayForm({
         toast.error(result.error);
         return;
       }
-      clearDraft();
+      clearDraft(liveDraftId);
       // Une partie à scores : le podium d'abord, le carnet ensuite.
       const players = podiumPlayers();
       if (players) {
@@ -528,9 +602,17 @@ export function LivePlayForm({
                 type="button"
                 variant="outline"
                 className="flex-1"
-                onClick={() => {
+                disabled={griottePending}
+                onClick={async () => {
+                  const id=existingDraftId(draft);
+                  if(id&&draft.startedAt){
+                    setGriottePending(true);
+                    try{const r=await abandonDraft({id,gameId,startedAt:draft.startedAt,roster:draft.lines.map(l=>l.name.trim()).filter(Boolean)});if(!r.ok){toast.error(r.error);return;}}
+                    catch{toast.error("Impossible de clôturer l’ancienne partie liée.");return;}
+                    finally{setGriottePending(false);}
+                  }
                   resumeAttempted.current = true;
-                  clearDraft();
+                  clearDraft(id);
                   setDraftDismissed(true);
                 }}
               >
@@ -629,9 +711,12 @@ export function LivePlayForm({
           type="button"
           size="lg"
           className="w-full text-base"
-          disabled={lines.every((l) => l.name.trim() === "")}
+          disabled={showResume||lines.every((l) => l.name.trim() === "")}
           onClick={() => {
             setStartedAt(new Date().toISOString());
+            setGriottePartyId(null);
+            mayCreateDraft.current=true;
+            setLiveDraftId(newDraftId());
             setClock({ accumulated: 0, since: Date.now() });
             setTurn(startTurn(0));
             setEvents([]);
@@ -786,14 +871,15 @@ export function LivePlayForm({
       )}
 
       </div>
-      <aside className={cn("min-w-0 flex-col gap-3 xl:col-start-2 xl:row-start-1 xl:row-span-2 xl:flex", rules || (scoreSheet && direction !== "COOP" && mode !== "decompte") || canKeepAwake ? "flex" : "hidden")}>
+      <aside className={cn("min-w-0 flex-col gap-3 xl:col-start-2 xl:row-start-1 xl:row-span-2 xl:flex", griotteEligible || rules || (scoreSheet && direction !== "COOP" && mode !== "decompte") || canKeepAwake ? "flex" : "hidden")}>
         <ScoreRankingPanel entries={entries} direction={direction} coopWon={coopWon} />
       {/* Les outils de la table : les règles, la feuille de score du
           guide, l'écran gardé allumé. */}
-      {rules || (scoreSheet && direction !== "COOP" && mode !== "decompte") || canKeepAwake ? (
+      {griotteEligible || rules || (scoreSheet && direction !== "COOP" && mode !== "decompte") || canKeepAwake ? (
         <section aria-label="Outils de table" className="flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3">
           <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Outils de table</h2>
           <div className="grid grid-cols-1 gap-2 empty:hidden sm:grid-cols-2 xl:grid-cols-1">
+            {griotteEligible?<Button type="button" variant="outline" disabled={griottePending} onClick={openGriotte}>{griottePending?"Ouverture…":"Arbitrer cette partie avec Griotte"}</Button>:null}
             {rules ? <PlayRulesButton rules={rules} /> : null}
             {scoreSheet && direction !== "COOP" && mode !== "decompte" ? (
               <ScoreSheetButton

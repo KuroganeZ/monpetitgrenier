@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { browserUUID } from "@/lib/browser-uuid";
 import { Mascot } from "@/components/shared/mascot";
 import { pickRule, type CaseView, type Event, type RuleKey } from "@/lib/griotte/arbiter-engine";
 import type { Fact } from "@/lib/griotte/arbiter-contract";
@@ -63,7 +64,9 @@ export function Arbiter({games,party,parties,initialView,initialId}:{games:Pilot
   }
   function begin(){
     if(!game||!rule)return;
-    const id=resume??crypto.randomUUID();
+    let id: string;
+    try{ id=resume??browserUUID(); }
+    catch{ setError("Impossible de créer une identité sécurisée. Utilise un navigateur compatible.");return; }
     setResume(id);
     // Do not navigate to a guessed case ID before server creation; same physical
     // coordinate may resume an existing case with another ID.

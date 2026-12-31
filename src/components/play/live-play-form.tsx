@@ -51,6 +51,7 @@ import {
 } from "@/lib/score";
 import { cn } from "@/lib/utils";
 import { ChoiceGroup } from "@/components/shared/choice-group";
+import { browserUUID as newDraftId } from "@/lib/browser-uuid";
 import { liveDraftKey } from "@/lib/rules-guide/party-hint";
 import type { SheetValues } from "@/lib/score-sheet";
 import { clampTurn, elapsedMs, previousTurn, resumeClock, timeLabel, toggleClock, type Clock, nextTurn, startTurn, type Turn } from "@/lib/live-turn";
@@ -176,14 +177,6 @@ const blankLine = (): Line => ({ key: nextKey(), name: "", score: 0 });
 // proposer le nombre de joueurs de la partie en cours.
 const draftKey = liveDraftKey;
 
-// crypto.randomUUID is unavailable on some local-network HTTP origins.
-// getRandomValues is available there and still generates a secure UUID v4.
-function newDraftId():string {
-  const b=crypto.getRandomValues(new Uint8Array(16));
-  b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;
-  const h=Array.from(b,v=>v.toString(16).padStart(2,"0")).join("");
-  return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20);
-}
 const isDraftId=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 const existingDraftId=(d:Draft)=>isDraftId(d.liveDraftId)?d.liveDraftId:isDraftId(d.griottePartyId)?d.griottePartyId:undefined;
 

@@ -24,7 +24,7 @@ export type ConsultationResponse =
   | ConsultationArticle
   | {status:"valid"};
 
-export const consultationPath=(game:"root"|"eclipse"|"eternal")=>game==="root"?CONSULTATION_BASE:CONSULTATION_BASE+"/"+game;
+export const consultationPath=(game:"root"|"eclipse"|"eternal"|"arcs")=>game==="root"?CONSULTATION_BASE:CONSULTATION_BASE+"/"+game;
 
 // Presentation only. These labels do not derive one declared fact from
 // another or alter the wire enum. Other editions retain their current copy.

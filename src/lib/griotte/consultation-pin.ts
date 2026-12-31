@@ -36,6 +36,14 @@ export function rawGuideRevision(row: {content: unknown;updatedAt: Date}): strin
 // Candidate corrected after editorial review. The previous deployed guide cannot pass this pin.
 import { tranche, factions, eclipseTranche, eternalTranche } from "./consultation-policy";
 export const CONSULTATION_REGISTRY = {
+ arcs:{
+  bggId:359871,guideId:"arcs",label:"Arcs",
+  edition:"arcs-vf-2024-base",editionText:"Livret de base français d’août 2024 ; Les Confins Dévastés ; variante communautaire LARS V1.1.",
+  guideSha:"0dcd8f6561460602919684e0a28398d39332cb4906f37f7cf0f79dbb90fc6f6e",
+  sourceId:"livret-base",sourceTitle:"Arcs — Livret de règles",
+  sourceSha:"8f6cac68f79bc1c0238e22d67f2d5f98237d1d8f066a4da970d8e5d88897f2c2",
+  pages:24,sourceBytes:3520202,tranche:{},factions:{},total:19,
+ },
  root:{...CONSULTATION_PIN,label:"Root",tranche,factions:{...factions},total:74},
  eclipse:{
   bggId:246900,guideId:"eclipse-second-dawn",label:"Eclipse : Second Dawn",

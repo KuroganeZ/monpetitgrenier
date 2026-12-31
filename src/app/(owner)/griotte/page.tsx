@@ -22,6 +22,7 @@ export default async function GriottePage() {
         </div>
         <Mascot state="chercher" size={64} />
       </header>
+      {await consultationOwnerAllowed(session.user.id,"arcs") && <Link href="/griotte/consulter/arcs" className="flex min-h-12 items-center rounded-xl border bg-card px-4 font-semibold text-primary">Consulter les règles · pilote Arcs</Link>}
       {await consultationOwnerAllowed(session.user.id,"eternal") && <Link href="/griotte/consulter/eternal" className="flex min-h-12 items-center rounded-xl border bg-card px-4 font-semibold text-primary">Consulter les règles · pilote Eternal Decks</Link>}
       {await consultationOwnerAllowed(session.user.id,"eclipse") && <Link href="/griotte/consulter/eclipse" className="flex min-h-12 items-center rounded-xl border bg-card px-4 font-semibold text-primary">Consulter les règles · pilote Eclipse</Link>}
       {await consultationOwnerAllowed(session.user.id) && <Link href="/griotte/consulter" className="flex min-h-12 items-center rounded-xl border bg-card px-4 font-semibold text-primary">Consulter les règles · pilote Root</Link>}

@@ -10,7 +10,7 @@ import { moduleOfFiche } from "@/lib/rules-guide/navigation";
 import { blockTexts, INLINE_LINK_RE } from "@/lib/validation/rules-guide-values";
 import type { GuideBlock, GuideFiche, RulesGuide } from "@/lib/validation/rules-guide";
 import { matchDependencies, type Dependency, type Gate, type FactKey, type Declared } from "@/lib/griotte/consultation-policy";
-import { legacyQualificationPack, legacyQualifiedCard, validQualificationFacts, legacyProjectionSha, qualificationGate, qualificationGuideValid, qualifiedFragments, rootSetupQualificationValid, type AuthorizedPack } from "@/lib/griotte/qualification-pack";
+import { legacyQualificationPack, legacyQualifiedCard, validQualificationFacts, legacyProjectionSha, qualificationGate, qualificationGuideValid, qualifiedFragments, rootSetupQualificationValid, arcsBaseQualificationValid, ARCS_BASE_REQUIRES, type AuthorizedPack } from "@/lib/griotte/qualification-pack";
 import { readApprovedQualification } from "./griotte-qualification";
 import { consultationPath, rootSetupPrompt, type ConsultationResponse, type ConsultationPrompt } from "@/lib/griotte/consultation-view";
 
@@ -37,7 +37,7 @@ async function operatorManifest(ownerId:string,key:ConsultationGame){
   }catch{return null;}
 }
 export async function consultationOwnerAllowed(ownerId:string,key:ConsultationGame="root"){
-  return !!await operatorManifest(ownerId,key)&&!!await db.user.findUnique({where:{id:ownerId},select:{id:true}});
+  return key==="arcs"?!!await scope(ownerId,key):!!await operatorManifest(ownerId,key)&&!!await db.user.findUnique({where:{id:ownerId},select:{id:true}});
 }
 async function scope(ownerId:string,key:ConsultationGame):Promise<Scope|null>{
   const pin=CONSULTATION_REGISTRY[key];
@@ -59,6 +59,7 @@ async function scope(ownerId:string,key:ConsultationGame):Promise<Scope|null>{
   if(!pack)return null;
   const qualification=m.qualification?await readApprovedQualification(m,pin):null;
   if(m.qualification&&!qualification)return null;
+  if(key==="arcs"&&(!qualification||!arcsBaseQualificationValid(qualification)))return null;
   if(qualification){
     // Shared context fields must have identical domains. A pack may narrow
     // individual cards through requirements, not corrupt legacy observations.
@@ -178,6 +179,11 @@ const fields:Record<string,{label:string;help:string}>={
  palier:{label:"Quel palier ?",help:"Vérifie le scénario annoncé avant la partie."}
 };
 function prompt(s:Scope,k:FactKey):ConsultationPrompt|null{
+ if(s.key==="arcs"){
+   if(k==="profil")return {key:k,label:"As-tu vérifié qu’aucune carte ne modifie la règle consultée ?",help:"Vérifie les cartes en jeu, notamment les Guildes et Vox. Réponds Non ou Je ne sais pas si une capacité modifie la règle, ou si tu n’as pas vérifié.",input:{kind:"boolean"}};
+   if(k==="joueurs")return {key:k,label:"Combien de joueurs humains ?",help:"Le guide qualifié couvre les parties de base à 2, 3 ou 4 joueurs.",input:{kind:"integer",min:2,max:4}};
+   if(k==="mode")return {key:k,label:"Quel mode de jeu ?",help:"Confirme le mode effectivement choisi.",input:{kind:"enum",options:[{value:"standard",label:"Session unique sans Héros & Savoirs"},{value:"heros-savoirs",label:"Session unique avec Héros & Savoirs"},{value:"campagne",label:"Campagne Les Confins Dévastés"},{value:"lars",label:"Variante LARS"}]}};
+ }
  const d=fields[k];
  const def=s.qualification?.context.find(c=>c.key===k);
  if(d&&(!def||k!=="mode"&&k!=="palier"))return {key:k,...d};
@@ -194,7 +200,9 @@ function prompt(s:Scope,k:FactKey):ConsultationPrompt|null{
 }
 export async function consultation(ownerId:string,request:ConsultationRequest):Promise<ConsultationResponse>{
  try{
-  const key:ConsultationGame=request.op==="descriptor"?request.game??"root":request.descriptor.edition==="root-vf-2023"?"root":request.descriptor.edition==="eclipse-vf-base"?"eclipse":"eternal";
+  const key:ConsultationGame|undefined=request.op==="descriptor"?request.game??"root":
+    (Object.keys(CONSULTATION_REGISTRY) as ConsultationGame[]).find(k=>CONSULTATION_REGISTRY[k].edition===request.descriptor.edition);
+  if(!key)return blocked();
   const s=await scope(ownerId,key);
   if(!s)return blocked();
   const pin=s.pin;
@@ -204,12 +212,16 @@ export async function consultation(ownerId:string,request:ConsultationRequest):P
     if(c.review.status!=="reviewed"||isTranche(s,c.id))continue;
     (tranche[c.theme]??=[]).push(c.id);
   }
-  if(request.op==="descriptor")return {status:"descriptor",descriptor:{gameId:s.gameId,version:s.revision,edition:pin.edition,...(s.qualificationSha?{packSha:s.qualificationSha}:{})},editionText:pin.editionText,guideHref:`/library/${s.gameId}/guide`,...(s.qualification?{counts:{qualified:new Set(Object.values(tranche).flat()).size,total:s.guide.fiches.length}}:{})};
+  if(request.op==="descriptor")return {status:"descriptor",descriptor:{gameId:s.gameId,version:s.revision,edition:pin.edition,...(s.qualificationSha?{packSha:s.qualificationSha}:{})},editionText:pin.editionText,guideHref:`/library/${s.gameId}/guide`,...(s.qualification?{counts:{qualified:new Set(Object.values(tranche).flat()).size,total:s.key==="arcs"?pin.total:s.guide.fiches.length}}:{})};
   if(request.descriptor.gameId!==s.gameId||request.descriptor.edition!==pin.edition||request.descriptor.version!==s.revision||(request.descriptor.packSha??null)!==s.qualificationSha)return {status:"changed"};
   const facts=request.facts;
   if(!scopeFacts(s,facts))return blocked();
   if(s.key==="root"&&s.qualification&&facts.mode==="standard"&&facts["setup-method"]==="cards")
     return {status:"withheld",state:"incompatible",prompt:null,reason:"Une mise en place globale standard ne peut pas utiliser une carte de mise en place avancée. Corrige le mode ou la méthode d’installation de faction."};
+  if(key==="arcs"){
+    const profileGate=matchDependencies(ARCS_BASE_REQUIRES,facts);
+    if(profileGate.state!=="compatible")return {status:"withheld",state:profileGate.state,prompt:profileGate.state==="inconnu"?prompt(s,profileGate.missing[0]):null};
+  }
   if(key==="eternal"){
     // The profile is mandatory before any theme/title/article/validate output.
     const ds:Dependency[]=[{key:"profil",values:[true]}];

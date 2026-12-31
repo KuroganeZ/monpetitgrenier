@@ -382,6 +382,20 @@ function staticFragments(pack:AuthorizedPack,cid:string,guide:RulesGuide){
   }
   return {f,projected};
 }
+export const ARCS_BASE_REQUIRES = [
+  {key:"joueurs",values:[2,3,4]},
+  {key:"mode",values:["standard"]},
+  {key:"module:options",values:[false]},
+  {key:"module:campagne",values:[false]},
+  {key:"module:lars",values:[false]},
+  {key:"profil",values:[true]},
+] as const;
+export function arcsBaseQualificationValid(pack:AuthorizedPack):boolean {
+  if(!verifiedPacks.has(pack)||pack.edition!=="arcs-vf-2024-base"||pack.format!=="qualification-v1")return false;
+  if(!pack.cards.some(c=>c.review.status==="reviewed")||pack.cards.some(c=>c.module!=="base"||c.faction||c.theme.startsWith("campagne")||c.theme.startsWith("lars")||c.theme==="heros"))return false;
+  return ARCS_BASE_REQUIRES.every(required=>pack.globalRequires.some(actual=>actual.key===required.key&&
+    actual.values.length===required.values.length&&actual.values.every(v=>(required.values as readonly Value[]).includes(v))));
+}
 export function qualificationGuideValid(pack:AuthorizedPack,guide:RulesGuide):boolean{
   return matchesGuide(pack,guide)&&pack.cards.every(c=>c.review.status!=="reviewed"||!!staticFragments(pack,c.id,guide));
 }
@@ -431,7 +445,7 @@ export function legacyQualificationPack(pin:ConsultationPin,guide:RulesGuide):Au
   const context:Context[]=pin.edition==="root-vf-2023"?[
     players,bool("module:riviere"),bool("faction:marquise"),bool("faction:canopee"),bool("faction:culte"),
     {key:"mode",kind:"enum",values:["standard","alternate"]},{key:"palier",kind:"legacy-slug"}
-  ]:pin.edition==="eclipse-vf-base"?[players]:[players,bool("profil")];
+  ]:pin.edition==="eclipse-vf-base"?[players]:pin.edition==="arcs-vf-2024-base"?[]:[players,bool("profil")];
   const known=new Set(Object.values(pin.tranche).flat() as readonly string[]);
   const anchors:Shape["anchors"]=[],cards:Shape["cards"]=[];
   for(const [theme,ids] of Object.entries(pin.tranche)){

@@ -28,7 +28,7 @@ async function request(body:ConsultationRequest):Promise<ConsultationResponse>{
  const r=await fetch("/api/griotte/consulter",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(8_000)});
  return r.json();
 }
-export function ManualConsultation({game}:{game:"root"|"eclipse"|"eternal"}){
+export function ManualConsultation({game}:{game:"root"|"eclipse"|"eternal"|"arcs"}){
  const base=consultationPath(game);
  const storageKey="mpg-griotte-consultation-context-v1"+(game==="root"?"":"-"+game);
  const [playerInput,setPlayerInput]=useState("");
@@ -162,10 +162,11 @@ export function ManualConsultation({game}:{game:"root"|"eclipse"|"eternal"}){
  return <div className="mx-auto max-w-[760px] space-y-4 py-4">
   <Link href="/griotte" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary">← Griotte</Link>
   <header className="flex items-center justify-between gap-3"><div>
-   <p className="text-sm font-bold uppercase tracking-wide text-primary">Pilote · {game==="root"?"Root":game==="eclipse"?"Eclipse : Second Dawn":"Eternal Decks"}</p>
+   <p className="text-sm font-bold uppercase tracking-wide text-primary">Pilote · {game==="root"?"Root":game==="eclipse"?"Eclipse : Second Dawn":game==="arcs"?"Arcs":"Eternal Decks"}</p>
    <h1 className="font-heading text-2xl font-bold sm:text-3xl">Consulter les règles</h1>
    <p className="mt-1 text-sm text-muted-foreground">{descriptor?descriptor.editionText:"Lecture ciblée, sans verdict automatique."}</p>
   {game==="eternal"&&<p className="mt-1 text-xs text-muted-foreground">Palier A · Débutant · coopération 2–4 joueurs ; hors entraînement et autres profils.</p>}
+  {game==="arcs"&&<p className="mt-1 text-xs text-muted-foreground">Session unique standard à 2–4, sans extension ni effet de carte modifiant la règle. Campagne et Héros &amp; Savoirs non qualifiés ici.</p>}
   {game==="eclipse"&&<p className="mt-1 text-xs text-muted-foreground">Jeu de base · règles générales uniquement ; espèces et extensions non couvertes.</p>}
   </div><Mascot state="chercher" size={56}/></header>
   <nav aria-label="Consultation" className="sticky top-0 z-30 rounded-xl border bg-card/95 p-2 shadow-xs backdrop-blur">
@@ -175,7 +176,7 @@ export function ManualConsultation({game}:{game:"root"|"eclipse"|"eternal"}){
     <span className="min-w-0 text-sm text-muted-foreground">{selectedTheme?.title??(route.kind==="article"?"Lien de fiche":"")}{view?.status==="article"?" / "+view.title:""}</span>
    </div>
   </nav>
-  {Object.keys(facts).length>0&&<div className="space-y-1"><p className="text-xs font-semibold text-muted-foreground">Choix déclarés · modifiables</p><div className="flex flex-wrap gap-2">{Object.entries(facts).map(([key,value])=><Button key={key} variant="outline" data-fact={key} onClick={()=>setFact(key as keyof ConsultationFacts,undefined)}>{rootSetupFactLabel(game,key,value)??((names[key]??key)+" : "+(value===true?"Oui":value===false?"Non":value==="unknown"?"Inconnu":key==="setup-method"?value==="standard"?"Standard":"Carte":String(value)))} · Modifier</Button>)}</div></div>}
+  {Object.keys(facts).length>0&&<div className="space-y-1"><p className="text-xs font-semibold text-muted-foreground">Choix déclarés · modifiables</p><div className="flex flex-wrap gap-2">{Object.entries(facts).map(([key,value])=><Button key={key} variant="outline" data-fact={key} onClick={()=>setFact(key as keyof ConsultationFacts,undefined)}>{rootSetupFactLabel(game,key,value)??(((game==="arcs"&&key==="profil"?"Aucun effet modificateur confirmé":names[key]??key))+" : "+(value===true?"Oui":value===false?"Non":value==="unknown"?"Inconnu":key==="setup-method"?value==="standard"?"Standard":"Carte":String(value)))} · Modifier</Button>)}</div></div>}
   {notice&&<p className="text-sm text-muted-foreground" role="status">{notice}</p>}
   {busy&&<p className="text-sm text-muted-foreground" role="status">Vérification en cours…</p>}
   {message&&<p role="status" className="rounded-lg border bg-card p-3 text-sm">{message}</p>}
@@ -199,6 +200,6 @@ export function ManualConsultation({game}:{game:"root"|"eclipse"|"eternal"}){
     <summary className="cursor-pointer rounded min-h-11 py-2 font-semibold">Sources et révision</summary>{view.projectionReview&&<div data-pv-projection-proof className="space-y-1 border-l pl-3"><p>Relecture spécifique du périmètre partiel</p><p className="break-all text-xs">Matrice : {view.projectionReview.statementSha}</p><p className="break-all text-xs">Relecture : {view.projectionReview.scopeReviewSha}</p></div>}{view.proof.map((p,i)=><div key={i} className="space-y-1 border-l pl-3"><p>{p.edition} · {p.section} · {p.printedMapping?"p. imprimée(s) ":"p. "}{p.pages.join(", ")}</p>{p.printedMapping&&<p>Fichier PDF : p. {p.printedMapping.pdfPages.join(", ")} sur {p.printedMapping.physicalTotal} (décalage de +2).</p>}<p className="break-all text-xs">PDF SHA-256 : {p.sha256}</p><p className="break-all text-xs">Révision : {p.revision}</p>{p.packSha&&<p className="break-all text-xs">Qualification : {p.anchorId} · {p.packSha}</p>}</div>)}
    </details>
   </article>}
-  <p className="text-sm text-muted-foreground">{descriptor?.counts?`${descriptor.counts.qualified} fiches sur ${descriptor.counts.total}`:game==="root"?"13 fiches sur 74":game==="eclipse"?"6 fiches sur 22":"6 fiches sur 36"} dans ce pilote. Une fiche absente du parcours n’implique pas que la règle n’existe pas.{descriptor&&<> <Link href={descriptor.guideHref} className={cn(buttonVariants({variant:"link"}),"whitespace-normal px-0")}>Ouvrir le guide général</Link>.</>}</p>
+  <p className="text-sm text-muted-foreground">{descriptor?.counts?`${descriptor.counts.qualified} fiches sur ${descriptor.counts.total}`:game==="root"?"13 fiches sur 74":game==="eclipse"?"6 fiches sur 22":"6 fiches sur 36"} dans ce pilote. Une fiche absente du parcours n’implique pas que la règle n’existe pas.{descriptor&&game!=="arcs"&&<> <Link href={descriptor.guideHref} className={cn(buttonVariants({variant:"link"}),"whitespace-normal px-0")}>Ouvrir le guide général</Link>.</>}</p>
  </div>;
 }

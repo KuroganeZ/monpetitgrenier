@@ -691,3 +691,60 @@ model Wish {
 
   @@unique([userId, key])
 }
+
+// G4 H13 : journal d'arbitrage expérimental, séparé du journal des parties.
+// Aucun score ni événement Play ne peut être muté par ce pilote.
+model GriotteCase {
+  id            String   @id
+  ownerId       String
+  gameId        String
+  guideRevision DateTime
+  ruleVersion   String
+  revision      Int      @default(0)
+  createdAt     DateTime @default(now())
+  events        GriotteCaseEvent[]
+  physicalEventId String? @unique
+  physicalEvent GriottePhysicalEvent? @relation(fields: [physicalEventId], references: [id], onDelete: Restrict)
+  @@index([ownerId, createdAt])
+}
+
+model GriotteCaseEvent {
+  caseId   String
+  revision Int
+  payload  Json
+  entry    GriotteCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  @@id([caseId, revision])
+}
+
+// H15 : autorité serveur d'une partie en direct, sans créer de ligne Play
+// avant la sauvegarde volontaire des scores. L'index SQL partiel garantit
+// une seule partie active par propriétaire et jeu (comme le brouillon local).
+model GriotteParty {
+  id           String @id
+  linked       Boolean @default(true)
+  ownerId      String
+  gameId       String
+  startedAt    DateTime
+  roster       Json
+  closedAt     DateTime?
+  closeReason  String?
+  playId       String? @unique
+  finishHash   String?
+  events       GriottePhysicalEvent[]
+  @@index([ownerId, gameId])
+}
+
+model GriottePhysicalEvent {
+  id                 String @id
+  partyId            String
+  party              GriotteParty @relation(fields: [partyId], references: [id], onDelete: Restrict)
+  kind               String
+  turn               Int
+  actorSeat          Int
+  ordinal            Int
+  dieOrdinal         Int
+  resolvedAt         DateTime?
+  resolutionRevision Int?
+  case               GriotteCase?
+  @@unique([partyId, kind, turn, actorSeat, ordinal, dieOrdinal], map: "Griotte_event_coordinate_key")
+}

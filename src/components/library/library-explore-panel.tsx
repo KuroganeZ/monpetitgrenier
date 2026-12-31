@@ -14,11 +14,11 @@ export function LibraryExploreSummary({ count }: { count: number }) {
   return (
     <section aria-label="À explorer bientôt" className="min-w-0 lg:hidden">
       <div className="flex min-w-0 items-center gap-2">
-        <Link href="/?rayon=bientot" className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border bg-card px-3 py-1.5 font-semibold hover:bg-muted">
+        <Link href="/?rayon=bientot" className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-1 rounded-lg border bg-card px-2 py-1 font-semibold hover:bg-muted md:gap-2 md:px-3 md:py-1.5">
           <span className="min-w-0 text-sm wrap-anywhere">À explorer bientôt</span>
           <span className="flex shrink-0 items-center gap-1 text-sm tabular-nums text-muted-foreground">{count}<ArrowRight className="size-4" aria-hidden /></span>
         </Link>
-        <Link href="/oublies" className="inline-flex min-h-11 shrink-0 items-center gap-1 px-1 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline">
+        <Link href="/oublies" className="inline-flex min-h-11 min-w-0 items-center gap-1 rounded-lg border px-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline md:shrink-0 md:rounded-none md:border-0 md:px-1">
           <Clock className="size-4" aria-hidden />Jeux oubliés
         </Link>
       </div>

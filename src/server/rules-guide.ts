@@ -203,3 +203,13 @@ export async function listOwnerGuideCatalog() {
     }] : [];
   });
 }
+
+/** Root consultation: same raw row and revision algorithm as MCP guide_get.
+ * The parsed guide is used only on the server for content qualification. */
+export async function getRulesGuideWithConsultationRevision(gameId: string) {
+  const { rawGuideRevision } = await import("@/lib/griotte/consultation-pin");
+  const row = await db.rulesGuide.findUnique({ where: { gameId }, select: { content: true, updatedAt: true } });
+  if (!row) return null;
+  const stored = parseStoredGuide(gameId, row);
+  return stored ? { ...stored, revision: rawGuideRevision(row) } : null;
+}

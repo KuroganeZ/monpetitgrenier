@@ -9,10 +9,10 @@ export function LibraryHeading() {
   return (
     <div data-library-heading className="flex items-end justify-between gap-3">
       <div className="min-w-0">
-        <p className="mb-1 text-xs font-bold tracking-widest text-muted-foreground uppercase">
+        <p className="mb-1 hidden text-xs md:block font-bold tracking-widest text-muted-foreground uppercase">
           Mon Petit Grenier
         </p>
-        <h1 className="font-serif text-3xl leading-tight font-bold tracking-tight sm:text-5xl">
+        <h1 className="font-serif text-[1.875rem] leading-none font-bold tracking-tight md:text-5xl md:leading-tight">
           Ma ludothèque
         </h1>
       </div>
@@ -20,7 +20,7 @@ export function LibraryHeading() {
         <Link
           href="/library/new"
           aria-label="Ajouter un jeu"
-          className={cn(buttonVariants({ size: "icon" }), "md:hidden")}
+          className={cn(buttonVariants({ size: "icon" }), "min-h-11 min-w-11 md:hidden")}
         >
           <PackagePlus aria-hidden />
         </Link>

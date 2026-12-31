@@ -61,11 +61,12 @@ ENV HOSTNAME=0.0.0.0
 RUN addgroup --system --gid 1001 nodejs \
  && adduser --system --uid 1001 nextjs
 
-# Installation globale de la CLI Prisma uniquement (pour `migrate deploy`
-# au démarrage du container, cf. docker-entrypoint.sh).
-# La version DOIT matcher celle du devDependency (package.json) pour
-# rester compatible avec le client Prisma déjà inclus dans le standalone.
-RUN npm install -g --no-audit --no-fund prisma@6.19.3
+# CLI de migration dédiée, verrouillée séparément du serveur standalone.
+# La version DOIT matcher le client Prisma du package-lock principal.
+# npm ci applique le lock et les overrides des dépendances de la CLI.
+COPY ops/prisma-cli/package.json ops/prisma-cli/package-lock.json /opt/prisma-cli/
+RUN npm ci --prefix /opt/prisma-cli --omit=dev --no-audit --no-fund
+ENV PATH="/opt/prisma-cli/node_modules/.bin:${PATH}"
 
 # Sortie standalone de Next : server.js minimal + node_modules tracés
 # par @vercel/nft (uniquement ce que l'app utilise réellement, dont

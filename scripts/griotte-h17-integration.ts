@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
+import {db} from "@/lib/db";
+import {registerLiveParty,abandonLiveDraft,finishLiveDraft,finishBoundParty,getLiveParty} from "@/server/griotte-party";
+import {createPlayWithScores,findOrCreatePlayer} from "@/server/players";
+import type {Prisma} from "@prisma/client";
+let tests=0;
+function check(v:unknown,msg:string){assert.ok(v,msg);tests++;console.log("PASS",msg);}
+async function main(){
+  const url=process.env.DATABASE_URL;
+  if(!url||url!==process.env.E2E_DATABASE_URL||!url.includes("h17-audit-only@127.0.0.1:55461")||process.env.MPG_GRIOTTE_H13_DB_TEST!=="1")throw Error("Dedicated H17 test DB only");
+  const owner=await db.user.findUniqueOrThrow({where:{email:"e2e@example.com"}});
+  const game=await db.game.findUniqueOrThrow({where:{bggId:246900}});
+  const other=await db.user.create({data:{email:randomUUID()+"@invalid.test",name:"Other",passwordHash:"never-used"}});
+  const roster=["H17 A","H17 B"],startedAt=new Date();
+  const raw={id:randomUUID(),gameId:game.id,startedAt:startedAt.toISOString(),roster};
+  const input={...raw,startedAt,ownerId:owner.id,payload:{duration:42,score:[1,0]}};
+  const save=async(tx:Prisma.TransactionClient)=>{
+    const a=await findOrCreatePlayer(roster[0],tx),b=await findOrCreatePlayer(roster[1],tx);
+    return createPlayWithScores({gameId:game.id,playedAt:startedAt,context:"MAISON",direction:"HIGHEST",lines:[{playerId:a.id,score:1},{playerId:b.id,score:0}]},tx);
+  };
+  const n=await db.play.count();
+  const normal=await Promise.all([finishLiveDraft(input,save),finishLiveDraft(input,save)]);
+  check(normal[0].id===normal[1].id&&await db.play.count()===n+1,"Two normal tabs, exact retry once");
+  check(!await getLiveParty(owner.id,raw.id),"Normal saved draft never exposes arbitration");
+  check(!(await registerLiveParty(owner.id,raw)).ok,"Cannot link after normal save");
+  await assert.rejects(()=>finishLiveDraft({...input,payload:{duration:43}},save));check(await db.play.count()===n+1,"Different retry fails without duplication");
+  await assert.rejects(()=>finishLiveDraft({...input,ownerId:other.id},save));check(await db.play.count()===n+1,"Foreign owner cannot reuse id");
+  const second={...raw,id:randomUUID()};const sInput={...input,id:second.id};
+  check((await registerLiveParty(owner.id,second)).ok,"Distinct UUID at same instant and roster can link");
+  const fromStale=await finishLiveDraft(sInput,save);
+  check(await db.play.count()===n+2&&!await getLiveParty(owner.id,second.id),"Stale normal client closes actual linked authority");
+  check((await finishBoundParty(sInput,save)).id===fromStale.id,"Linked client sees same saved result");
+  const third={...raw,id:randomUUID()},tInput={...input,id:third.id};
+  const [reg,done]=await Promise.all([registerLiveParty(owner.id,third),finishLiveDraft(tInput,save)]);
+  const row=await db.griotteParty.findUniqueOrThrow({where:{id:third.id}});
+  check(row.playId===done.id&&row.closedAt!==null&&await db.play.count()===n+3,"Concurrent link and normal finish serialize");
+  check(reg.ok?row.linked:!row.linked,"Race never creates competing draft");
+  const rollback={...input,id:randomUUID()};
+  await assert.rejects(()=>finishLiveDraft(rollback,async tx=>{await save(tx);throw Error("Injected after Play");}));
+  check(!await db.griotteParty.findUnique({where:{id:rollback.id}})&&await db.play.count()===n+3,"Normal rollback leaves no registry or Play");
+  await finishLiveDraft(rollback,save);check(await db.play.count()===n+4,"Retry after rollback saves once");
+  const abandoned={...raw,id:randomUUID()};
+  check((await abandonLiveDraft(owner.id,abandoned)).ok,"Abandon normal draft creates tombstone");
+  await assert.rejects(()=>finishLiveDraft({...input,id:abandoned.id},save));
+  check(!(await registerLiveParty(owner.id,abandoned)).ok&&await db.play.count()===n+4,"Abandoned UUID cannot save or link");
+  const f={...raw,id:randomUUID()};
+  check((await registerLiveParty(owner.id,f)).ok,"Linked row active before ordinary separate save");
+  const savedIndependent=await finishLiveDraft({...input,id:randomUUID()},save);
+  check(!!savedIndependent.id&&!!await getLiveParty(owner.id,f.id)&&await db.play.count()===n+5,"Distinct legitimate historical live draft not merged by timestamp");
+  check((await abandonLiveDraft(owner.id,f)).ok,"Abandon linked draft through shared boundary");
+  check(!await getLiveParty(owner.id,f.id),"Abandon invalidates linked authority");
+  console.log(tests+" H17 DB controls passed");
+}
+main().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>db.$disconnect());

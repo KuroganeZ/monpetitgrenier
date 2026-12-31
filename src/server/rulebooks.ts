@@ -238,3 +238,50 @@ export async function rulebookResponse(file: {
     },
   );
 }
+
+/** A private rulebook row is bound to the exact game before reading bytes.
+ * Its storage name never comes from the client. Check the live file, not just
+ * a metadata string, on each guided consultation. */
+export async function verifyRulebookForConsultation(gameId: string, id: string, expectedSha: string, expectedBytes: number) {
+  const { createHash } = await import("node:crypto");
+  const row = await db.gameRulebook.findFirst({
+    where: { gameId, id },
+    select: { id: true, storedName: true, sizeBytes: true },
+  });
+  // Restrict to the private upload naming contract (uuid.pdf); reject malformed legacy paths.
+  if (!row || !/^[a-zA-Z0-9-]+\.pdf$/.test(row.storedName)) return null;
+  const { lstat, open, realpath } = await import("node:fs/promises");
+  const { constants } = await import("node:fs");
+  if (typeof constants.O_NOFOLLOW !== "number" || !Number.isSafeInteger(expectedBytes) || expectedBytes <= 0 || expectedBytes > 32 * 1024 * 1024 || row.sizeBytes !== expectedBytes) return null;
+  let verified = false;
+  try {
+    const dir = await realpath(rulebooksDir());
+    const candidate = path.join(/* turbopackIgnore: true */ dir, row.storedName);
+    if (path.dirname(candidate) !== dir) return null;
+    const before = await lstat(candidate);
+    if (!before.isFile() || before.isSymbolicLink() || before.size !== row.sizeBytes) return null;
+    const fd = await open(candidate, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    try {
+      const first = await fd.stat();
+      if (!first.isFile() || first.dev !== before.dev || first.ino !== before.ino || first.size !== row.sizeBytes) return null;
+      const hash = createHash("sha256");
+      const bytes = Buffer.alloc(Math.min(expectedBytes,256*1024));
+      let offset=0;
+      while(offset<expectedBytes){
+        const {bytesRead}=await fd.read(bytes,0,Math.min(bytes.length,expectedBytes-offset),offset);
+        if(!bytesRead)return null;
+        hash.update(bytes.subarray(0,bytesRead));
+        offset+=bytesRead;
+      }
+      const after = await fd.stat();
+      const named = await lstat(candidate);
+      verified = after.isFile() && named.isFile() && !named.isSymbolicLink() && after.dev === named.dev && after.ino === named.ino &&
+        after.size === first.size && after.mtimeMs === first.mtimeMs && after.ctimeMs === first.ctimeMs &&
+        named.size === after.size && named.mtimeMs === after.mtimeMs && named.ctimeMs === after.ctimeMs &&
+        hash.digest("hex") === expectedSha;
+    } finally { await fd.close(); }
+  } catch { return null; }
+  if (!verified) return null;
+  const still = await db.gameRulebook.findFirst({ where: { gameId, id, storedName: row.storedName, sizeBytes: row.sizeBytes }, select: { id: true } });
+  return still ? { id: still.id, sha256: expectedSha } : null;
+}

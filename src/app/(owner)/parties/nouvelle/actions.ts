@@ -12,6 +12,8 @@ import {
 } from "@/lib/validation/play";
 import { normalizePlayerName } from "@/lib/player-name";
 import { logger } from "@/lib/logger";
+import {finishBoundParty,finishLiveDraft,LiveDraftAlreadyClosed} from "@/server/griotte-party";
+import type {Prisma} from "@prisma/client";
 
 type Result =
   | { ok: true; playId: string }
@@ -47,6 +49,10 @@ export async function logFinishedPlayAction(
   if (outsideTitle && gameId) return { ok: false, error: "Choisis un seul jeu." };
   const game = outsideTitle ? null : await getGameById(gameId);
   if (!outsideTitle && !game) return { ok: false, error: "Jeu introuvable." };
+  const draftId=parsed.data.liveDraftId??parsed.data.griottePartyId;
+  if(parsed.data.liveDraftId&&parsed.data.griottePartyId&&parsed.data.liveDraftId!==parsed.data.griottePartyId)return {ok:false,error:"Identité de partie incohérente. Recharge la page."};
+  if(!draftId&&parsed.data.durationSeconds!==undefined)return {ok:false,error:"Cette partie en cours utilise une ancienne version. Recharge et reprends-la avant d’enregistrer."};
+  if(draftId&&(!game||outsideTitle))return {ok:false,error:"Une partie liée doit conserver son jeu."};
 
   const lines = parsed.data.lines.map(normalizeScoreLine);
 
@@ -63,33 +69,26 @@ export async function logFinishedPlayAction(
   }
 
   try {
-    // Le sens de victoire arrive avec la partie mais s'enregistre sur le
-    // JEU : on ne le redemandera plus la prochaine fois.
-    if (game && parsed.data.scoreDirection !== game.scoreDirection) {
-      await setGameScoreDirection(gameId, parsed.data.scoreDirection);
-    }
-
-    // Rattachement au carnet, en séquence : findOrCreatePlayer gère déjà
-    // la course sur la contrainte d'unicité, mais deux prénoms distincts
-    // n'entrent pas en conflit — c'est donc l'ordre le plus simple à lire.
-    const resolved: { playerId: string; score: number | null }[] = [];
-    for (const line of lines) {
-      const player = await findOrCreatePlayer(line.name);
-      resolved.push({ playerId: player.id, score: line.score });
-    }
-
-    const play = await createPlayWithScores({
-      gameId,
-      outsideTitle,
-      memory: parsed.data.memory,
-      durationSeconds: parsed.data.durationSeconds,
-      roundCount: parsed.data.roundCount,
-      playedAt: new Date(parsed.data.playedAt),
-      context: parsed.data.context,
-      direction: parsed.data.scoreDirection,
-      lines: resolved,
-      coopWon: parsed.data.coopWon,
-    });
+    const makePlay=async(client?:Prisma.TransactionClient)=>{
+      // For a linked party, these operations participate in the same transaction
+      // as registry closure; normal historical entry keeps its existing path.
+      if(game&&parsed.data.scoreDirection!==game.scoreDirection){
+        if(client)await client.game.update({where:{id:gameId},data:{scoreDirection:parsed.data.scoreDirection}});
+        else await setGameScoreDirection(gameId,parsed.data.scoreDirection);
+      }
+      const resolved:{playerId:string;score:number|null}[]=[];
+      for(const line of lines){
+        const player=await findOrCreatePlayer(line.name,client);
+        resolved.push({playerId:player.id,score:line.score});
+      }
+      return createPlayWithScores({gameId,outsideTitle,memory:parsed.data.memory,durationSeconds:parsed.data.durationSeconds,roundCount:parsed.data.roundCount,playedAt:new Date(parsed.data.playedAt),context:parsed.data.context,direction:parsed.data.scoreDirection,lines:resolved,coopWon:parsed.data.coopWon},client);
+    };
+    const {liveDraftId}=parsed.data;
+    const payload={...parsed.data,liveDraftId:undefined,griottePartyId:undefined};
+    const binding=draftId?{id:draftId,ownerId:session.user.id,gameId,startedAt:new Date(parsed.data.playedAt),roster:lines.map(l=>l.name),payload}:null;
+    const play=binding
+      ? await (liveDraftId?finishLiveDraft:finishBoundParty)(binding,makePlay)
+      : await makePlay();
 
     revalidatePath("/");
     revalidatePath("/parties/nouvelle");
@@ -100,6 +99,7 @@ export async function logFinishedPlayAction(
 
     return { ok: true, playId: play.id };
   } catch (err) {
+    if(err instanceof LiveDraftAlreadyClosed)return {ok:false,error:err.reason==="saved"?"Cette partie est déjà enregistrée. Consulte le journal : cet onglet n’a rien modifié.":"Cette partie a été abandonnée depuis un autre onglet. Reviens à Jouer pour en démarrer une nouvelle."};
     logger.error("logFinishedPlayAction", { err });
     return { ok: false, error: "Erreur lors de l'enregistrement." };
   }

@@ -26,7 +26,7 @@ const eslintConfig = defineConfig([
   // create-owner.js, lancé via `node scripts/...`). require() y est
   // légitime, comme pour le manifeste Node autonome transporté sur le NAS.
   {
-    files: ["scripts/**/*.js", "ops/backup-assets-manifest*.cjs"],
+    files: ["scripts/**/*.js", "scripts/griotte-h17-browser.cjs", "scripts/griotte-h17-normal-browser.cjs", "ops/backup-assets-manifest*.cjs"],
     rules: {
       "@typescript-eslint/no-require-imports": "off",
     },

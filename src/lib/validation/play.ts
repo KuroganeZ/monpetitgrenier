@@ -69,6 +69,8 @@ export const scoreLineSchema = z.object({
 });
 
 export const finishedPlaySchema = z.object({
+  liveDraftId: z.uuid().optional(), // stable identity minted when starting live play
+  griottePartyId: z.uuid().optional(), // compatibility with H15 linked clients
   durationSeconds: z.number().int().min(0).max(2147483647).optional(),
   roundCount: z.number().int().positive().max(2147483647).optional(),
   outsideTitle: z.string().trim().min(1, "Indique le nom du jeu.").max(150).optional(),
@@ -91,6 +93,12 @@ export const finishedPlaySchema = z.object({
    */
   scoreDirection: z.enum(["HIGHEST", "LOWEST", "COOP"]).default("HIGHEST"),
 });
+
+/** MCP records a historical result, not a local live draft. Never accept
+ * identities whose journal transaction is only owned by the live form. */
+export const historicalMcpPlaySchema = finishedPlaySchema.omit({
+  outsideTitle: true, scoreDirection: true, liveDraftId: true, griottePartyId: true,
+}).strict();
 
 export type ScoreLineValues = z.infer<typeof scoreLineSchema>;
 export type FinishedPlayValues = z.infer<typeof finishedPlaySchema>;

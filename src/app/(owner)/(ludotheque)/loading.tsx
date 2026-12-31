@@ -19,7 +19,7 @@ export default function LudothequeLoading() {
         <div className="flex items-center gap-2"><Skeleton className="h-11 min-w-0 flex-1 sm:w-48" /><Skeleton className="size-11" /><Skeleton className="size-11" /></div>
       </div>
       <Skeleton className="h-11 w-full lg:hidden" />
-      <Skeleton className="h-11 w-full" />
+      <Skeleton className="hidden h-11 w-full md:block" />
       <div className={LIBRARY_CATALOGUE} aria-hidden="true">
         <div className="min-w-0 space-y-3">
           <Skeleton className="h-11 w-44" />

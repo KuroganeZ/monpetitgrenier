@@ -12,7 +12,7 @@ import { parseBggIdInput } from "@/lib/bgg-search-rank";
 import { suggestTagIds } from "@/lib/bgg-tags";
 import { rulesGuideImportSchema } from "@/lib/validation/rules-guide";
 import { nightFormSchema } from "@/lib/validation/night";
-import { finishedPlaySchema, normalizePlayForDb, normalizeScoreLine, playFormSchema } from "@/lib/validation/play";
+import { historicalMcpPlaySchema, normalizePlayForDb, normalizeScoreLine, playFormSchema } from "@/lib/validation/play";
 import { playerNameSchema } from "@/lib/validation/player";
 import { lendGameSchema, returnLoanSchema } from "@/lib/validation/loan";
 import { normalizePlayerName } from "@/lib/player-name";
@@ -205,7 +205,7 @@ export function registerDomainTools(server: McpServer, ownerId: string, allowed:
     return { after: await tx.play.findUniqueOrThrow({ where: { id: created.id } }) };
   });
   read("scores_get", "Lire les scores et gagnants d'une partie.", ["scores.read"], z.object({ playId: id }), async ({ playId }) => db.playScore.findMany({ where: { playId }, select: { playerId: true, score: true, won: true } }));
-  write("scores_record_play", "Enregistrer une partie avec joueurs existants et scores. Les gagnants suivent le sens de victoire enregistré sur le jeu.", ["journal.read", "journal.write", "scores.read", "scores.write", "players.read"], z.object({ requestId, gameId: id, play: finishedPlaySchema.omit({ outsideTitle: true, scoreDirection: true }) }), async (tx, input) => {
+  write("scores_record_play", "Enregistrer une partie avec joueurs existants et scores. Les gagnants suivent le sens de victoire enregistré sur le jeu.", ["journal.read", "journal.write", "scores.read", "scores.write", "players.read"], z.object({ requestId, gameId: id, play: historicalMcpPlaySchema }), async (tx, input) => {
     const game = found(await tx.game.findUnique({ where: { id: input.gameId }, select: { scoreDirection: true } }));
     const lines: { playerId: string; score: number | null }[] = [];
     for (const raw of input.play.lines) {

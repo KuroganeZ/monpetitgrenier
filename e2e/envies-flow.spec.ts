@@ -10,6 +10,7 @@ import { expect, test } from "@playwright/test";
 import { E2E_OWNER } from "./global-setup";
 
 test("une envie se pose, compte juste, puis se retire", async ({ page }) => {
+  await page.setViewportSize({width:1280,height:900});
   await page.goto("/login");
   await page.getByLabel("Email").fill(E2E_OWNER.email);
   await page.getByLabel("Mot de passe").fill(E2E_OWNER.password);

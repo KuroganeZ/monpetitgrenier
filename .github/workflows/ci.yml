@@ -99,8 +99,13 @@ jobs:
       # Avant le build, pas dans globalSetup : Playwright démarre le
       # serveur AVANT globalSetup (cf. playwright.config.ts). globalSetup
       # relance `migrate deploy`, sans effet sur une base déjà à jour.
+      - name: Install locked migration CLI
+        run: |
+          node -e "const a=require('./package-lock.json').packages,b=require('./ops/prisma-cli/package-lock.json').packages; const versions=[a['node_modules/prisma'].version,a['node_modules/@prisma/client'].version,b['node_modules/prisma'].version]; if(new Set(versions).size!==1) throw Error('Prisma CLI and client version mismatch');"
+          npm ci --prefix ops/prisma-cli --omit=dev
+
       - name: Apply migrations
-        run: npx prisma migrate deploy
+        run: ops/prisma-cli/node_modules/.bin/prisma migrate deploy
 
       - name: Version du build
         run: |

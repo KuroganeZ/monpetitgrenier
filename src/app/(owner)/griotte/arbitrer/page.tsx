@@ -7,7 +7,7 @@ export default async function ArbiterPage({searchParams}:{searchParams:Promise<{
   if (!arbiterEnabled()) notFound();
   const ownerId=(await auth())?.user?.id;
   if (!ownerId) redirect("/login");
-  const games=await pilotGames();
+  const games=await pilotGames(ownerId);
   const sp=await searchParams;
   const saved=sp.case?await readArbiter(ownerId,sp.case):null;
   if(sp.case&&!saved?.ok)notFound();

@@ -3,6 +3,7 @@ import {createHash} from "node:crypto";
 import {Prisma} from "@prisma/client";
 import {db} from "@/lib/db";
 import {RULES} from "@/lib/griotte/arbiter-engine";
+import {isRootAtomic} from "@/lib/griotte/root-atomic-rules";
 import {partySchema,rosterSchema,sameRoster,type LivePartyView} from "@/lib/griotte/live-identity";
 import {parseStoredGuide} from "@/server/rules-guide";
 import {z} from "zod";
@@ -51,7 +52,7 @@ export async function getLiveParty(ownerId:string,id:string):Promise<LivePartyVi
   try{return await db.$transaction(async tx=>{
     const p=await activeParty(tx,ownerId,id);if(!p)return null;
     const es=await tx.griottePhysicalEvent.findMany({where:{partyId:id},orderBy:[{turn:"asc"},{actorSeat:"asc"},{ordinal:"asc"},{dieOrdinal:"asc"}],include:{case:{select:{id:true}}}});
-    return {id,gameId:p.game.id,gameName:p.game.name,rule:p.rule.key,startedAt:p.row.startedAt.toISOString(),roster:p.roster,events:es.flatMap(e=>e.case?[{caseId:e.case.id,turn:e.turn,actorSeat:e.actorSeat,ordinal:e.ordinal,dieOrdinal:e.dieOrdinal,resolved:e.resolvedAt!==null}]:[])};
+    return {id,gameId:p.game.id,gameName:p.game.name,rule:p.rule.key,startedAt:p.row.startedAt.toISOString(),roster:p.roster,events:es.flatMap(e=>e.case?[{caseId:e.case.id,...(isRootAtomic(e.kind)?{ruleVersion:e.kind}:{}),turn:e.turn,actorSeat:e.actorSeat,ordinal:e.ordinal,dieOrdinal:e.dieOrdinal,resolved:e.resolvedAt!==null}]:[])};
   },serializable);}catch{return null;}
 }
 export async function listLiveParties(ownerId:string):Promise<LivePartyView[]>{

@@ -82,6 +82,17 @@ async function scope(ownerId:string,key:ConsultationGame):Promise<Scope|null>{
     guide:stored.guide,sourceSha:source.sha256,pin,key,pack,qualification,qualificationSha};
 }
 
+// New arbitrations share the exact owner/source/guide/operator authority as
+// consultation. Separate explicit opt-in means edited code alone grants nothing.
+export async function rootAtomicAuthority(ownerId:string,gameId:string):Promise<string|null>{
+  const approved=process.env.MPG_GRIOTTE_ROOT_ATOMIC_AUTHORITY;
+  if(!approved||!/^([a-f0-9]{64})$/.test(approved))return null;
+  const s=await scope(ownerId,"root");
+  if(!s||s.gameId!==gameId||!s.qualificationSha)return null;
+  const digest=canonicalGuideSha({gameId:s.gameId,sourceSha:s.sourceSha,guideSha:canonicalGuideSha(s.guide),packSha:s.qualificationSha});
+  return digest===approved?canonicalGuideSha({digest,revision:s.revision}):null;
+}
+
 const isTranche=(s:Scope,id:string)=>s.pack.cards.some(c=>c.id===id&&c.review.status==="legacy-h24");
 const v1Card=(s:Scope,id:string)=>s.qualification?.cards.find(c=>c.id===id&&c.review.status==="reviewed");
 const filterFacts=(pack:AuthorizedPack,facts:Declared):Declared=>Object.fromEntries(Object.entries(facts).filter(([k])=>pack.context.some(c=>c.key===k)));

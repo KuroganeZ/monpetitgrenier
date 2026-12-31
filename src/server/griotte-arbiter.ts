@@ -4,6 +4,8 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { parseStoredGuide } from "@/server/rules-guide";
 import { RULES, pickVersion, pickEdition, caseIdSchema, commandSchema, startSchema, replay, transition, result, initial, type CaseView, type Projection, type RuleKey } from "@/lib/griotte/arbiter-engine";
+import {isRootAtomic, ROOT_ATOMIC_VERSIONS} from "@/lib/griotte/root-atomic-rules";
+import {rootAtomicAuthority} from "./griotte-consultation";
 import type { Rule } from "@/lib/griotte/arbiter-contract";
 import { activeParty, retryable } from "./griotte-party";
 import { eventCoordinate, orientedRoster, type BindingView, type BindingInput } from "@/lib/griotte/live-identity";
@@ -12,14 +14,14 @@ export function arbiterEnabled() { return process.env.MPG_GRIOTTE_PILOT === "1";
 type Response = { ok: true; view: CaseView } | { ok: false; error: string };
 const unavailable = (): Response => ({ok:false,error:"Arbitrage indisponible ou situation inconnue."});
 const changed = (): Response => ({ok:false,error:"La situation a changé ; actualise avant de réessayer."});
-export type PilotGame={id:string;name:string;rule:RuleKey};
-export async function pilotGames():Promise<PilotGame[]> {
+export type PilotGame={id:string;name:string;rule:RuleKey;atomicVersions?:readonly string[]};
+export async function pilotGames(ownerId?:string):Promise<PilotGame[]> {
   if (!arbiterEnabled()) return [];
   const games=await db.game.findMany({where:{bggId:{in:RULES.map(r=>r.bggId)},parentGameId:null,partedAt:null},select:{id:true,name:true,bggId:true,rulesGuide:{select:{updatedAt:true,content:true}}}});
-  return RULES.flatMap(rule=>{
+  return (await Promise.all(RULES.map(async rule=>{
     const game=games.find(g=>g.bggId===rule.bggId);
-    return game?.rulesGuide&&parseStoredGuide(game.id,game.rulesGuide)?[{id:game.id,name:game.name,rule:rule.key}]:[];
-  });
+    return game?.rulesGuide&&parseStoredGuide(game.id,game.rulesGuide)?[{id:game.id,name:game.name,rule:rule.key,...(rule.key==="root"&&ownerId&&await rootAtomicAuthority(ownerId,game.id)?{atomicVersions:ROOT_ATOMIC_VERSIONS}:{})}]:[];
+  }))).flat();
 }
 async function ownerExists(tx:Prisma.TransactionClient,ownerId:string){
   return !!await tx.user.findUnique({where:{id:ownerId},select:{id:true}});
@@ -39,29 +41,31 @@ function sameBinding(a:BindingView|undefined,b:BindingInput|undefined){
 async function read(tx:Prisma.TransactionClient,ownerId:string,id:string){
   if(!await ownerExists(tx,ownerId))return null;
   const row=await tx.griotteCase.findFirst({where:{id,ownerId},include:{events:{orderBy:{revision:"asc"}},physicalEvent:true}});
-  const rule=row&&pickVersion(row.ruleVersion);
+  const rule=row&&pickVersion(row.ruleVersion.split("@")[0]);
   if(!row||!rule)return null;
   const current=await scope(tx,row.gameId,rule);
   if(!current||current.updatedAt.getTime()!==row.guideRevision.getTime())return null;
+  const authority=isRootAtomic(rule.version)?await rootAtomicAuthority(ownerId,row.gameId):null;
+  if(row.ruleVersion!==(isRootAtomic(rule.version)?authority&&rule.version+"@"+authority:rule.version))return null;
   const state=replay(rule,row.revision,row.events);
   if(!state)return null;
   let binding:BindingView|undefined;
   if(row.physicalEvent){
     const e=row.physicalEvent,p=await activeParty(tx,ownerId,e.partyId);
-    if(!p||p.game.id!==row.gameId||p.rule.key!==rule.key||e.kind!==rule.key||
+    if(!p||p.game.id!==row.gameId||p.rule.key!==rule.key||e.kind!==(isRootAtomic(rule.version)?rule.version:rule.key)||
        !eventCoordinate(rule.key,{partyId:e.partyId,turn:e.turn,actorSeat:e.actorSeat,ordinal:e.ordinal,dieOrdinal:e.dieOrdinal},p.roster))return null;
     if((state.phase==="resolved")!==(e.resolvedAt!==null)||(e.resolvedAt!==null&&e.resolutionRevision!==row.revision))return null;
-    if(rule.key==="root"&&state.facts.length>0&&state.facts[0]!=="unknown"&&state.facts[0]!==p.roster.length)return null;
+    if(rule.key==="root"&&!isRootAtomic(rule.version)&&state.facts.length>0&&state.facts[0]!=="unknown"&&state.facts[0]!==p.roster.length)return null;
     binding=makeBinding(e,p.roster,p.row.startedAt);
   }else if(row.physicalEventId)return null;
   return {row,state,rule,binding};
 }
-type ScopeRow={id:string;gameId:string;guideRevision:Date;revision:number};
+type ScopeRow={id:string;gameId:string;guideRevision:Date;revision:number;ruleVersion:string};
 function view(row:ScopeRow,rule:Rule,state:Projection,binding?:BindingView):CaseView{
   const decision=result(rule,state);
-  const base:CaseView={id:row.id,gameId:row.gameId,rule:rule.key,revision:row.revision,state:{facts:state.facts,phase:state.phase},result:decision,...(binding?{binding}:{})};
+  const base:CaseView={id:row.id,gameId:row.gameId,rule:rule.key,...(isRootAtomic(rule.version)?{ruleVersion:rule.version}:{}),revision:row.revision,state:{facts:state.facts,phase:state.phase},result:decision,...(binding?{binding}:{})};
   if(decision.status!=="verdict"||state.confirmedAt===null)return base;
-  const body={caseId:row.id,gameId:row.gameId,revision:row.revision,ruleVersion:rule.version,guideRevision:row.guideRevision.toISOString(),observations:state.active,confirmedAt:state.confirmedAt,decision,...(binding?{binding}:{})};
+  const body={caseId:row.id,gameId:row.gameId,revision:row.revision,ruleVersion:row.ruleVersion,guideRevision:row.guideRevision.toISOString(),observations:state.active,confirmedAt:state.confirmedAt,decision,...(binding?{binding}:{})};
   const seal=createHash("sha256").update(JSON.stringify(body)).digest("hex");
   return {...base,proof:{seal,revision:body.revision,ruleVersion:body.ruleVersion,observations:body.observations,confirmedAt:body.confirmedAt,guideRevision:body.guideRevision,...(binding?{binding}:{})}};
 }
@@ -69,8 +73,8 @@ const serial={isolationLevel:Prisma.TransactionIsolationLevel.Serializable} as c
 export async function startArbiter(ownerId:string,raw:unknown):Promise<Response>{
   const p=startSchema.safeParse(raw);
   if(!arbiterEnabled()||!p.success)return unavailable();
-  const rule=pickEdition(p.data.edition);
-  if(!rule)return unavailable();
+  const rule=p.data.ruleVersion?pickVersion(p.data.ruleVersion):pickEdition(p.data.edition);
+  if(!rule||rule.edition!==p.data.edition)return unavailable();
   // A serializable predicate read can conflict even for distinct case IDs.
   // Safe retry: same request ID, edition and owner, never a new write identity.
   for(let attempt=0;attempt<3;attempt++)try{
@@ -80,12 +84,16 @@ export async function startArbiter(ownerId:string,raw:unknown):Promise<Response>
       if(existing)return existing.row.gameId===p.data.gameId&&existing.rule.version===rule.version&&sameBinding(existing.binding,p.data.binding)?{ok:true,view:view(existing.row,existing.rule,existing.state,existing.binding)}:unavailable();
       const current=await scope(tx,p.data.gameId,rule);
       if(!current)return unavailable();
+      const authority=isRootAtomic(rule.version)?await rootAtomicAuthority(ownerId,p.data.gameId):null;
+      if(isRootAtomic(rule.version)&&!authority)return unavailable();
+      const storedVersion=authority?rule.version+"@"+authority:rule.version;
       let binding:BindingView|undefined;
       if(p.data.binding){
         const party=await activeParty(tx,ownerId,p.data.binding.partyId);
         if(!party||party.game.id!==p.data.gameId||party.rule.key!==rule.key)return unavailable();
-        const key=eventCoordinate(rule.key,p.data.binding,party.roster);
-        if(!key)return unavailable();
+        const coord=eventCoordinate(rule.key,p.data.binding,party.roster);
+        if(!coord)return unavailable();
+        const key={...coord,kind:isRootAtomic(rule.version)?rule.version:coord.kind};
         const lock=await tx.griotteParty.updateMany({where:{id:party.row.id,ownerId,closedAt:null},data:{startedAt:party.row.startedAt}});
         if(lock.count!==1)return changed();
         const prior=await tx.griottePhysicalEvent.findUnique({where:{partyId_kind_turn_actorSeat_ordinal_dieOrdinal:key},include:{case:{select:{id:true}}}});
@@ -94,10 +102,14 @@ export async function startArbiter(ownerId:string,raw:unknown):Promise<Response>
           const c=await read(tx,ownerId,prior.case.id);
           return c&&sameBinding(c.binding,p.data.binding)?{ok:true,view:view(c.row,c.rule,c.state,c.binding)}:unavailable();
         }
+        // A second snapshot of the same Root decision family cannot be
+        // opened until the preceding identified consultation is closed.
+        // This is a consultation receipt, not proof that pieces were moved.
+        if(isRootAtomic(rule.version)&&await tx.griottePhysicalEvent.findFirst({where:{partyId:party.row.id,kind:rule.version,resolvedAt:null},select:{id:true}}))return {ok:false,error:"Une autre vérification de cette famille est ouverte. Reprends-la et clôture-la avant le prochain événement."};
         const e=await tx.griottePhysicalEvent.create({data:{id:randomUUID(),...key}});
         binding=makeBinding(e,party.roster,party.row.startedAt);
       }
-      const row=await tx.griotteCase.create({data:{id:p.data.id,ownerId,gameId:p.data.gameId,guideRevision:current.updatedAt,ruleVersion:rule.version,physicalEventId:binding?.eventId}});
+      const row=await tx.griotteCase.create({data:{id:p.data.id,ownerId,gameId:p.data.gameId,guideRevision:current.updatedAt,ruleVersion:storedVersion,physicalEventId:binding?.eventId}});
       return {ok:true,view:view(row,rule,initial(),binding)};
     },serial);
   }catch(error){
@@ -121,7 +133,7 @@ export async function commandArbiter(ownerId:string,raw:unknown):Promise<Respons
     if(!c)return unavailable();
     if(c.row.revision!==p.data.revision)return changed();
     if(c.binding){
-      if(c.rule.key==="root"&&p.data.event.type==="answer"&&p.data.event.step===0&&p.data.event.value!=="unknown"&&p.data.event.value!==c.binding.roster.length)return unavailable();
+      if(c.rule.key==="root"&&!isRootAtomic(c.rule.version)&&p.data.event.type==="answer"&&p.data.event.step===0&&p.data.event.value!=="unknown"&&p.data.event.value!==c.binding.roster.length)return unavailable();
       // Common row lock with closure of the live party, including retries.
       const partyLock=await tx.griotteParty.updateMany({where:{id:c.binding.partyId,ownerId,closedAt:null},data:{startedAt:new Date(c.binding.startedAt)}});
       if(partyLock.count!==1)return changed();

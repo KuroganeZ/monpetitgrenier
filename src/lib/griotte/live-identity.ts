@@ -6,7 +6,7 @@ export const partySchema=z.strictObject({id:z.uuid(),gameId:z.string().min(1).ma
 export const bindingSchema=z.strictObject({partyId:z.uuid(),turn:z.number().int().min(1).max(1000),actorSeat:z.number().int().min(1).max(12),ordinal:z.number().int().min(1).max(1000),dieOrdinal:z.number().int().min(0).max(1000)});
 export type BindingInput=z.infer<typeof bindingSchema>;
 export type BindingView=BindingInput&{eventId:string;roster:string[];actor:string;orientedRoster:string[];startedAt:string;};
-export type LivePartyView={id:string;gameId:string;gameName:string;rule:"eclipse"|"root"|"eternal";startedAt:string;roster:string[];events:{caseId:string;turn:number;actorSeat:number;ordinal:number;dieOrdinal:number;resolved:boolean}[]};
+export type LivePartyView={id:string;gameId:string;gameName:string;rule:"eclipse"|"root"|"eternal";startedAt:string;roster:string[];events:{caseId:string;ruleVersion?:string;turn:number;actorSeat:number;ordinal:number;dieOrdinal:number;resolved:boolean}[]};
 export function sameRoster(left:readonly string[],right:readonly string[]){return left.length===right.length&&left.every((v,i)=>normalizePlayerName(v)===normalizePlayerName(right[i]));}
 export function eventCoordinate(kind:"eclipse"|"root"|"eternal",input:BindingInput,roster:string[]){
   if(!bindingSchema.safeParse(input).success||!rosterSchema.safeParse(roster).success||input.actorSeat>roster.length||((kind==="eclipse")!==(input.dieOrdinal>0)))return null;

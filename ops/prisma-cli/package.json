@@ -1,0 +1,13 @@
+{
+  "name": "mpg-prisma-migration-cli",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "prisma": "6.19.3"
+  },
+  "overrides": {
+    "@prisma/config@6.19.3": {
+      "effect": "3.22.1"
+    }
+  }
+}

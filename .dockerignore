@@ -3,6 +3,7 @@
 
 # Dépendances : réinstallées par `npm ci` dans le stage deps.
 node_modules
+ops/prisma-cli/node_modules
 
 # Sortie de build local : régénérée par `next build` dans le stage builder.
 .next

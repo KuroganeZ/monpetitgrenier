@@ -2,6 +2,7 @@
 
 # dependencies
 /node_modules
+/ops/prisma-cli/node_modules/
 /.pnp
 .pnp.*
 .yarn/*

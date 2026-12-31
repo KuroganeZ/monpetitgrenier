@@ -8,9 +8,9 @@
 #   (le build se fait en isolation). Faire les migrations au démarrage
 #   garantit que le schéma est à jour à chaque déploiement.
 #
-# Note : `prisma` est installé globalement dans l'image runner (cf.
-# Dockerfile, stage runner). On peut donc l'appeler directement, sans
-# passer par `npx`.
+# Note : `prisma` est installé via le lock CLI dédié dans /opt/prisma-cli
+# (cf. Dockerfile, stage runner). Son binaire est dans PATH ; aucune
+# installation globale non verrouillée ni recours à `npx`.
 set -e
 
 echo "→ Application des migrations Prisma..."

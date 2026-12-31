@@ -2,14 +2,14 @@
 //
 // Mise en page (pensée d'abord pour le téléphone) : la page sert d'abord
 // à parcourir sa collection, alors la barre tient sur UNE ligne.
-//   - Ligne 1 : recherche, « Filtres » (avec le nombre de filtres actifs),
-//     la vue (grille / liste / étagère, dans un menu) et, dès la
-//     tablette, le tri.
+//   - Ligne 1 : recherche et « Filtres » (nombre de critères actifs).
+//     Étagère, tri, vue et envies sont dans le brouillon sur téléphone ; les
+//     commandes directes du catalogue restent présentes dès md.
 //   - Ligne 2, seulement s'il y en a : les filtres actifs, à l'encre,
 //     avec une croix pour les retirer d'un geste ; toucher leur libellé
 //     rouvre le panneau sur leur section.
-//   - Panneau « Filtres » : joueurs, durée, complexité, note, tags, extensions, tri
-//     (téléphone) — monte du bas de l'écran sur mobile.
+//   - Panneau « Filtres » : joueurs, durée, complexité, note, tags, extensions,
+//     et les commandes de parcours sur téléphone — monte du bas de l'écran.
 //     Chaque section s'y replie (<details>) et son titre dit la valeur
 //     choisie (« Joueurs · 4 ») : on voit tout le réglage d'un coup d'œil.
 //
@@ -52,6 +52,7 @@ import {
 import type { GameTypeCategory } from "@prisma/client";
 import { Input } from "@/components/ui/input";
 import { LIBRARY_TOOLBAR, LIBRARY_CONTROLS } from "@/components/library/library-layout";
+import { buildEnvies } from "@/lib/envies";
 import { isFocusShelf, SHELVES, type ShelfKey } from "@/lib/library-shelves";
 import { Button } from "@/components/ui/button";
 import {
@@ -124,7 +125,7 @@ function formatComplexity(n: number): string {
   return n.toLocaleString("fr-FR");
 }
 
-/** Ce que le panneau modifie (tout sauf la recherche et la vue). */
+/** Critères et commandes de parcours éditables dans le brouillon R41. */
 type PanelDraft = Pick<
   LibraryFilterValues,
   | "players"
@@ -133,6 +134,7 @@ type PanelDraft = Pick<
   | "minRating"
   | "typeIds"
   | "hideExtensions"
+  | "shelf" | "sort" | "view" | "minComplexity" | "knownOnly" | "incomplete"
 >;
 
 const EMPTY_DRAFT: PanelDraft = {
@@ -142,6 +144,8 @@ const EMPTY_DRAFT: PanelDraft = {
   minRating: null,
   typeIds: [],
   hideExtensions: false,
+  shelf: undefined, sort: DEFAULT_LIBRARY_SORT, view: "grid",
+  minComplexity: null, knownOnly: false, incomplete: false,
 };
 
 function draftFrom(v: LibraryFilterValues): PanelDraft {
@@ -152,11 +156,15 @@ function draftFrom(v: LibraryFilterValues): PanelDraft {
     minRating: v.minRating,
     typeIds: v.typeIds,
     hideExtensions: v.hideExtensions,
+    shelf: v.shelf, sort: v.sort, view: v.view,
+    minComplexity: v.minComplexity, knownOnly: v.knownOnly, incomplete: v.incomplete,
   };
 }
 
 function sameDraft(a: PanelDraft, b: PanelDraft): boolean {
   return (
+    a.shelf === b.shelf && a.sort === b.sort && a.view === b.view &&
+    a.minComplexity === b.minComplexity && a.knownOnly === b.knownOnly && a.incomplete === b.incomplete &&
     a.players === b.players &&
     a.maxDuration === b.maxDuration &&
     a.maxComplexity === b.maxComplexity &&
@@ -174,7 +182,8 @@ type Props = {
    * Les jeux qui passent la recherche, réduits à ce que
    * lisent les filtres : le panneau les compte en direct.
    */
-  facets: FilterFacet[];
+  facets: Record<ShelfKey, FilterFacet[]>;
+  incompleteCount: number;
   /** Résultats confirmés par le serveur, sous le champ et non dans le titre. */
   statusLabel: string;
 };
@@ -183,6 +192,7 @@ export function LibraryFilters({
   initial,
   availableTypes,
   facets,
+  incompleteCount,
   statusLabel,
 }: Props) {
   const router = useRouter();
@@ -261,11 +271,11 @@ export function LibraryFilters({
   const searchPending = q !== initial.q || requestedParams !== queryString;
   // Le compte du bouton suit le brouillon. La recherche est déjà
   // appliquée aux facettes : on la neutralise ici.
-  const draftCount = applyLibraryFilters(facets, {
-    ...initial,
-    ...draft,
-    q: "",
-  }).length;
+  const draftValues = { ...initial, ...draft, q: "" };
+  const draftFacets = facets[draft.shelf ?? "collection"];
+  const draftCount = applyLibraryFilters(draftFacets, draftValues).length;
+  const draftEnvies = panelOpen ? buildEnvies(draftFacets, availableTypes, draftValues) : [];
+  const resetDraft = { ...EMPTY_DRAFT, shelf: draft.shelf, sort: draft.sort, view: draft.view };
 
   function openPanel(section: PanelSection | null = null, trigger: HTMLButtonElement | null = null) {
     // Une confirmation de filtre peut encore être en vol : réouvrir son
@@ -314,7 +324,13 @@ export function LibraryFilters({
         minRating: draft.minRating,
         tags: draft.typeIds,
         hideExt: draft.hideExtensions,
-      });
+        minComplexity: draft.minComplexity,
+        knownOnly: draft.knownOnly,
+        incomplet: draft.incomplete,
+        ...(draft.shelf !== panelStart.shelf ? { shelf: draft.shelf ?? null } : {}),
+        ...(draft.sort !== panelStart.sort ? { sort: draft.sort } : {}),
+        ...(draft.view !== panelStart.view ? { view: draft.view } : {}),
+      }, draft.shelf !== panelStart.shelf ? "push" : "replace");
     }
   }
 
@@ -336,6 +352,7 @@ export function LibraryFilters({
       minRating: number | null;
       tags: string[];
       incomplet: boolean;
+      knownOnly: boolean;
       hideExt: boolean;
       view: "grid" | "table";
       sort: LibrarySort;
@@ -380,6 +397,7 @@ export function LibraryFilters({
     if ("incomplet" in next) apply("incomplet", next.incomplet);
     // « connus » ne précise que la durée max et la complexité max : sans
     // elles, il ne reste pas dans l'adresse (cf. libraryHref).
+    if ("knownOnly" in next) apply("connus", next.knownOnly);
     if (!sp.has("maxDuration") && !sp.has("maxComplexity")) sp.delete("connus");
     if ("hideExt" in next) apply("hideExt", next.hideExt);
     // Tri par défaut → param omis, comme pour la vue.
@@ -435,8 +453,13 @@ export function LibraryFilters({
     label: string;
     section: PanelSection | null;
     onRemove: () => void;
+    mobileOnly?: boolean;
   };
   const chips: Chip[] = [];
+  if (initial.shelf && initial.shelf !== "collection") chips.push({
+    key: "shelf", label: SHELVES[initial.shelf], section: null, mobileOnly: true,
+    onRemove: () => pushParams({ shelf: null }, "push"),
+  });
   if (initial.players != null) {
     chips.push({
       key: "players",
@@ -522,6 +545,7 @@ export function LibraryFilters({
   const scope = isFocusShelf(requested.shelf) ? "bientot" : requested.shelf ?? "collection";
 
   const filterCount = chips.length;
+  const desktopFilterCount = chips.filter(c => !c.mobileOnly).length;
 
   return (
     <>
@@ -571,10 +595,10 @@ export function LibraryFilters({
               rétrécit pas quand le dernier filtre arrive ou est retiré. */}
           <span aria-hidden={filterCount === 0} className={cn(
             "inline-flex min-w-6 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground tabular-nums",
-            filterCount === 0 && "invisible",
+            filterCount === 0 && "invisible", desktopFilterCount === 0 && "md:invisible",
           )}>
-            {filterCount}
-            <span className="sr-only">{filterCount > 1 ? " actifs" : " actif"}</span>
+            <span className="md:hidden">{filterCount}<span className="sr-only">{filterCount > 1 ? " actifs" : " actif"}</span></span>
+            <span className="hidden md:inline">{desktopFilterCount}<span className="sr-only">{desktopFilterCount > 1 ? " actifs" : " actif"}</span></span>
           </span>
         </button>
 
@@ -584,13 +608,14 @@ export function LibraryFilters({
           pastilles défilent du pouce, bord à bord ; dès la tablette, elles
           s'enroulent. */}
       {chips.length > 0 ? (
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden">
+        <div className={cn("-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden", desktopFilterCount === 0 && "md:hidden")}>
           {chips.map((chip) => (
             <span
               key={chip.key}
               className={cn(
                 CHIP,
                 "gap-0 border-foreground bg-foreground p-0 text-background",
+                chip.mobileOnly && "md:hidden",
               )}
             >
               <button
@@ -615,7 +640,7 @@ export function LibraryFilters({
             <button
               type="button"
               onClick={resetFilters}
-              className="min-h-11 shrink-0 px-2 text-sm text-muted-foreground underline-offset-4 hover:underline"
+              className={cn("min-h-11 shrink-0 px-2 text-sm text-muted-foreground underline-offset-4 hover:underline", desktopFilterCount <= 1 && "md:hidden")}
             >
               Effacer les filtres
             </button>
@@ -668,11 +693,50 @@ export function LibraryFilters({
           finalFocus={() => panelTrigger.current?.isConnected ? panelTrigger.current : filterTrigger.current}
         >
           <DialogHeader className="shrink-0 border-b px-4 py-3">
-            <DialogTitle>Filtres</DialogTitle>
+            <DialogTitle>Filtres<span className="md:hidden"> et affichage</span></DialogTitle>
             <DialogDescription className="sr-only">Modifie les critères puis valide pour voir les jeux. Annuler conserve les filtres actuels.</DialogDescription>
           </DialogHeader>
 
           <div className="min-h-0 flex-1 divide-y overflow-y-auto overscroll-contain px-4">
+            <section className="space-y-3 py-3 md:hidden" aria-label="Affichage du catalogue">
+              <label className="block space-y-1">
+                <span className="block text-sm font-semibold">Étagère</span>
+                <select aria-label="Étagère" value={draft.shelf ?? "collection"} className={SELECT_CLASS}
+                  onChange={event => {
+                    const shelf = event.target.value as ShelfKey;
+                    editDraft({ shelf: shelf === "collection" ? undefined : shelf,
+                      ...(shelf === "extensions" || isFocusShelf(shelf) ? { hideExtensions: false } : {}),
+                      ...(isFocusShelf(shelf) ? { view: "grid" } : {}) });
+                  }}>
+                  {Object.entries(SHELVES).map(([key,label]) => <option key={key} value={key}>{key === "ressortir" ? "Jeux oubliés / à ressortir" : label}</option>)}
+                </select>
+              </label>
+              <label className="block space-y-1">
+                <span className="block text-sm font-semibold">Tri</span>
+                <select aria-label="Trier les jeux" value={draft.sort} className={SELECT_CLASS} onChange={event => editDraft({ sort:event.target.value as LibrarySort })}>
+                  {Object.entries(SORT_LABELS).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </label>
+              <div role="group" aria-label="Affichage" className="grid grid-cols-2 gap-2">
+                {([["grid","Vue grille",LayoutGrid],["table","Vue liste",Rows3]] as const).map(([value,label,Icon]) => (
+                  <Button key={value} type="button" variant="outline" aria-label={label} aria-pressed={draft.view === value}
+                    onClick={() => editDraft({ view:value })} className={cn("min-h-11", draft.view === value && "border-primary bg-primary text-primary-foreground")}>
+                    <Icon aria-hidden />{value === "grid" ? "Grille" : "Liste"}
+                  </Button>
+                ))}
+              </div>
+              {draftEnvies.length > 0 && <div>
+                <p className="mb-2 text-sm font-semibold">Une envie ?</p>
+                <div role="group" aria-label="Une envie ?" className="flex flex-wrap gap-1.5">
+                  {draftEnvies.map(e => <button key={e.key} type="button" aria-pressed={e.active} className={cn(OPTION, e.active ? OPTION_ON : OPTION_OFF)}
+                    onClick={() => setDraft(draftFrom(e.target))}>{e.emoji ? `${e.emoji} ` : ""}{e.label}{!e.active && !searchPending ? ` · ${e.count}` : ""}</button>)}
+                </div>
+              </div>}
+              {incompleteCount > 0 && <label className="flex min-h-11 items-center gap-2">
+                <input type="checkbox" checked={draft.incomplete} className="size-4 accent-primary" onChange={e => editDraft({ incomplete:e.target.checked, ...(e.target.checked ? {hideExtensions:true} : {}) })} />
+                Fiches à compléter ({incompleteCount})
+              </label>}
+            </section>
             {/* Ensuite, ce qu'on règle le plus souvent (combien on est,
                 combien de temps). */}
             <NumberChoice
@@ -839,12 +903,13 @@ export function LibraryFilters({
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => setDraft(EMPTY_DRAFT)}
-                disabled={sameDraft(draft, EMPTY_DRAFT)}
-                className="text-muted-foreground"
+                onClick={() => setDraft(resetDraft)}
+                disabled={sameDraft(draft, resetDraft)}
+                className="hidden text-muted-foreground md:inline-flex"
               >
                 Tout effacer
               </Button>
+              <Button type="button" variant="ghost" onClick={() => setDraft(EMPTY_DRAFT)} disabled={sameDraft(draft, EMPTY_DRAFT)} className="min-h-11 text-muted-foreground md:hidden">Tout effacer</Button>
               <Button type="button" variant="ghost" onClick={cancelPanel}>
                 Annuler
               </Button>

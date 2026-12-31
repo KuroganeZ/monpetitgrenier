@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { E2E_OWNER } from "./global-setup";
-import { loginAsOwner } from "./helpers";
+import { loginAsOwner, openLibraryControls } from "./helpers";
 
 // Le vrai moteur de catalogue sur la base de recette, pas les fixtures JS
 // du laboratoire. Les titres, notes et intentions ne touchent aucune donnée
@@ -38,9 +38,11 @@ test("Catalogue A : retrouver, filtrer, noter, revenir avec la même position et
     await expect(page).toHaveURL(url => url.searchParams.get("q") === prefix);
     await expect(catalogue.locator("a[data-cover-id]")).toHaveCount(14);
     await expect(page.getByRole("region", { name: "À explorer bientôt", exact: true })).toHaveCount(0);
+    const initialControls = await openLibraryControls(page);
     await scope.selectOption("disponibles");
-    await expect(page).toHaveURL(url => url.searchParams.get("rayon") === "disponibles");
     await sort.selectOption("nom");
+    await initialControls.commit();
+    await expect(page).toHaveURL(url => url.searchParams.get("rayon") === "disponibles");
     await expect(page).toHaveURL(url => url.searchParams.get("sort") === "nom");
     await expect(field).toHaveValue(prefix);
     await expect(card).toBeVisible();
@@ -73,8 +75,10 @@ test("Catalogue A : retrouver, filtrer, noter, revenir avec la même position et
     await expect(page).toHaveURL(url => url.pathname === `/library/${games[13].id}` && url.searchParams.has("retour"));
     await page.goBack();
     await expect(field).toHaveValue(prefix);
+    const backControls = await openLibraryControls(page);
     await expect(scope).toHaveValue("disponibles");
     await expect(sort).toHaveValue("nom");
+    await backControls.cancel();
     await expect.poll(async () => Math.abs(await page.evaluate(() => scrollY) - scrollBefore)).toBeLessThan(80);
     // Le retour explicite n'est pas un back aveugle (les onglets de fiche
     // peuvent avoir ajouté des entrées), mais retrouve aussi le défilement.
@@ -88,7 +92,9 @@ test("Catalogue A : retrouver, filtrer, noter, revenir avec la même position et
     // titre recherchés par q. Le retour explicite transporte le contexte.
     await field.fill(`${prefix} L’île 50% + cœur`);
     await expect(catalogue.locator("a[data-cover-id]")).toHaveCount(1);
-    await page.getByRole("button", { name: "Vue liste" }).click();
+    const listControls = await openLibraryControls(page);
+    await listControls.controls.getByRole("button", { name: "Vue liste" }).click();
+    await listControls.commit();
     await expect(page).toHaveURL(url => url.searchParams.get("view") === "table");
     const row = catalogue.locator(`tr[data-cover-id="${games[13].id}"]`);
     await expect(row).toBeVisible();
@@ -96,9 +102,11 @@ test("Catalogue A : retrouver, filtrer, noter, revenir avec la même position et
     await expect(page).toHaveURL(url => url.pathname === `/library/${games[13].id}`);
     await page.getByRole("link", { name: "Retour à la ludothèque" }).click();
     await expect(field).toHaveValue(`${prefix} L’île 50% + cœur`);
+    const returnedList = await openLibraryControls(page);
     await expect(scope).toHaveValue("disponibles");
     await expect(sort).toHaveValue("nom");
-    await expect(page.getByRole("button", { name: "Vue liste" })).toHaveAttribute("aria-pressed", "true");
+    await expect(returnedList.controls.getByRole("button", { name: "Vue liste" })).toHaveAttribute("aria-pressed", "true");
+    await returnedList.cancel();
     await expect(row).toBeVisible();
     await field.fill(`${prefix} sans résultat`);
     await expect(page.getByText("Aucun jeu ne correspond", { exact: true })).toBeVisible();

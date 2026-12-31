@@ -14,6 +14,7 @@ import { getGameRecord, getPlayerPicks, suggestPlayersForGame } from "@/server/p
 import { logFinishedPlayAction } from "../nouvelle/actions";
 import { getRulesGuide } from "@/server/rules-guide";
 import { plainText } from "@/lib/rules-guide/inline";
+import { RULES } from "@/lib/griotte/arbiter-engine";
 
 export const metadata = {
   title: "Partie en cours — Mon Petit Grenier",
@@ -90,6 +91,7 @@ export default async function LivePlayPage({ searchParams }: Props) {
         action={logFinishedPlayAction}
         scoreSheet={guide?.jeu.decompte ?? null}
         rules={rules}
+        griotteEligible={process.env.MPG_GRIOTTE_PILOT==="1"&&!!guide&&RULES.some(r=>r.bggId===game.bggId)}
       />
     </div>
   );

@@ -76,3 +76,22 @@ export async function ownerScreens() {
     `/retro/${new Date().getFullYear()}`,
   ];
 }
+
+/** R41 : les mêmes commandes sont dans le brouillon sur téléphone, et
+ * directement sur le catalogue sur desktop. Aucun changement de viewport
+ * pour contourner les parcours de recette. */
+export async function openLibraryControls(page: Page) {
+  const mobile = (page.viewportSize()?.width ?? 390) < 768;
+  if (mobile) {
+    await page.getByRole("button", { name: /^Filtres/ }).click();
+    const dialog = page.getByRole("dialog", { name: /^Filtres/ });
+    await expect(dialog).toBeVisible();
+    return { controls: dialog, commit: () => dialog.getByRole("button", {name:/^(Voir \d+ jeux?|Aucun jeu|Appliquer les filtres)$/}).click(), cancel: async () => { await dialog.getByRole("button", {name:"Annuler"}).click(); await expect(dialog).not.toBeVisible(); await expect(page.getByRole("button",{name:/^Filtres/})).toBeFocused(); } };
+  }
+  return { controls: page.getByRole("navigation", {name:"Rayons de la ludothèque"}), commit: async () => {}, cancel: async () => {} };
+}
+export async function chooseLibraryShelf(page: Page, shelf: string) {
+  const {controls,commit} = await openLibraryControls(page);
+  await controls.getByRole("combobox",{name:"Étagère"}).selectOption(shelf);
+  await commit();
+}

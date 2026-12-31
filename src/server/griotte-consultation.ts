@@ -10,9 +10,9 @@ import { moduleOfFiche } from "@/lib/rules-guide/navigation";
 import { blockTexts, INLINE_LINK_RE } from "@/lib/validation/rules-guide-values";
 import type { GuideBlock, GuideFiche, RulesGuide } from "@/lib/validation/rules-guide";
 import { matchDependencies, type Dependency, type Gate, type FactKey, type Declared } from "@/lib/griotte/consultation-policy";
-import { legacyQualificationPack, legacyQualifiedCard, validQualificationFacts, legacyProjectionSha, qualificationGate, qualificationGuideValid, qualifiedFragments, type AuthorizedPack } from "@/lib/griotte/qualification-pack";
+import { legacyQualificationPack, legacyQualifiedCard, validQualificationFacts, legacyProjectionSha, qualificationGate, qualificationGuideValid, qualifiedFragments, rootSetupQualificationValid, type AuthorizedPack } from "@/lib/griotte/qualification-pack";
 import { readApprovedQualification } from "./griotte-qualification";
-import { consultationPath, type ConsultationResponse, type ConsultationPrompt } from "@/lib/griotte/consultation-view";
+import { consultationPath, rootSetupPrompt, type ConsultationResponse, type ConsultationPrompt } from "@/lib/griotte/consultation-view";
 
 export const consultationEnabled=()=>process.env.MPG_GRIOTTE_CONSULTATION==="1";
 const blocked=():ConsultationResponse=>({status:"blocked"});
@@ -65,13 +65,11 @@ async function scope(ownerId:string,key:ConsultationGame):Promise<Scope|null>{
     if(qualification.context.some(c=>pack.context.some(old=>old.key===c.key&&canonicalGuideSha(old)!==canonicalGuideSha(c))))return null;
     // Root overlay must declare the faction setup method if qualified setup
     // cards are present. No ambiguous interpretation of the global mode.
-    if(key==="root"){
-      const setups=qualification.cards.filter(c=>c.review.status==="reviewed"&&c.id.endsWith("-mise-en-place"));
-      if(setups.length&&(!qualification.context.some(c=>c.key==="setup-method"&&c.kind==="enum"&&c.values.includes("standard")&&c.values.includes("cards"))||
-        setups.some(c=>![...qualification.globalRequires,...c.requires].some(r=>r.key==="setup-method"&&r.values.length===1&&r.values[0]==="standard"))))return null;
-    }
+    if(key==="root"&&!rootSetupQualificationValid(qualification,stored.guide))return null;
     // Only the pinned guide supplies actual category titles.
     if(!qualificationGuideValid(qualification,stored.guide))return null;
+    // New labels cannot shadow a historical H24 card or its proof.
+    if(qualification.cards.some(c=>c.scopeTitle&&pack.cards.some(old=>old.id===c.id)))return null;
   }
   // Detect guide or operator selection changed during source/pack verification.
   const current=await getRulesGuideWithConsultationRevision(game.id);
@@ -168,7 +166,7 @@ function gate(s:Scope,f:GuideFiche,facts:Declared,seen=new Set<string>()):Gate{
   }
   return initial;
 }
-const nav=(s:Scope,f:GuideFiche)=>({id:f.id,title:v1Card(s,f.id)?.pvIsolation?.projectionTitle??f.titre,href:`${consultationPath(s.key)}/fiche/${f.id}`});
+const nav=(s:Scope,f:GuideFiche)=>({id:f.id,title:v1Card(s,f.id)?.pvIsolation?.projectionTitle??v1Card(s,f.id)?.scopeTitle?.title??f.titre,href:`${consultationPath(s.key)}/fiche/${f.id}`});
 const fields:Record<string,{label:string;help:string}>={
  "module:riviere":{label:"L’extension Compagnie de la Rivière est-elle utilisée ?",help:"Vérifie si les éléments de cette extension sont sortis pour cette partie."},
  "faction:marquise":{label:"La Marquise de Chat participe-t-elle ?",help:"Vérifie si son plateau de faction est installé à la table."},
@@ -184,6 +182,8 @@ function prompt(s:Scope,k:FactKey):ConsultationPrompt|null{
  const def=s.qualification?.context.find(c=>c.key===k);
  if(d&&(!def||k!=="mode"&&k!=="palier"))return {key:k,...d};
  if(!def)return null;
+ const setupPrompt=def.kind==="enum"?rootSetupPrompt(s.key,k,def.values):null;
+ if(setupPrompt)return setupPrompt;
  if(k==="setup-method"&&def.kind==="enum")return {key:k,label:"Quelle méthode d’installation de faction utilisez-vous ?",help:"Vérifie si vous suivez les instructions du plateau ou une carte de mise en place avancée. C’est distinct du mode général choisi.",input:{kind:"enum",options:def.values.map(value=>({value,label:value==="standard"?"Instructions standard":"Carte de mise en place"}))}};
  const selectedModule=k.startsWith("module:")?s.guide.modules.find(m=>m.id===k.slice(7)):null;
  const faction=k.startsWith("faction:")?s.guide.categories.find(c=>c.id===k.slice(8)&&c.faction):null;

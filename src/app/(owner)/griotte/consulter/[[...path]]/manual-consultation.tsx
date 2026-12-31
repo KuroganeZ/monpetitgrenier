@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Mascot } from "@/components/shared/mascot";
 import { GuideBlocks } from "@/components/rules-guide/guide-content";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { consultationPath, type ConsultationResponse, type ConsultationPrompt } from "@/lib/griotte/consultation-view";
+import { consultationPath, rootSetupFactLabel, type ConsultationResponse, type ConsultationPrompt } from "@/lib/griotte/consultation-view";
 import { parseConsultationFacts, type ConsultationDescriptor, type ConsultationFacts, type ConsultationRequest } from "@/lib/validation/griotte-consultation";
 import { cn } from "@/lib/utils";
 
@@ -175,7 +175,7 @@ export function ManualConsultation({game}:{game:"root"|"eclipse"|"eternal"}){
     <span className="min-w-0 text-sm text-muted-foreground">{selectedTheme?.title??(route.kind==="article"?"Lien de fiche":"")}{view?.status==="article"?" / "+view.title:""}</span>
    </div>
   </nav>
-  {Object.keys(facts).length>0&&<div className="space-y-1"><p className="text-xs font-semibold text-muted-foreground">Choix déclarés · modifiables</p><div className="flex flex-wrap gap-2">{Object.entries(facts).map(([key,value])=><Button key={key} variant="outline" data-fact={key} onClick={()=>setFact(key as keyof ConsultationFacts,undefined)}>{names[key]??key} : {value===true?"Oui":value===false?"Non":value==="unknown"?"Inconnu":key==="setup-method"?value==="standard"?"Standard":"Carte":String(value)} · Modifier</Button>)}</div></div>}
+  {Object.keys(facts).length>0&&<div className="space-y-1"><p className="text-xs font-semibold text-muted-foreground">Choix déclarés · modifiables</p><div className="flex flex-wrap gap-2">{Object.entries(facts).map(([key,value])=><Button key={key} variant="outline" data-fact={key} onClick={()=>setFact(key as keyof ConsultationFacts,undefined)}>{rootSetupFactLabel(game,key,value)??((names[key]??key)+" : "+(value===true?"Oui":value===false?"Non":value==="unknown"?"Inconnu":key==="setup-method"?value==="standard"?"Standard":"Carte":String(value)))} · Modifier</Button>)}</div></div>}
   {notice&&<p className="text-sm text-muted-foreground" role="status">{notice}</p>}
   {busy&&<p className="text-sm text-muted-foreground" role="status">Vérification en cours…</p>}
   {message&&<p role="status" className="rounded-lg border bg-card p-3 text-sm">{message}</p>}

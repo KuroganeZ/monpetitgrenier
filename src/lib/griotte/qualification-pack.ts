@@ -44,6 +44,9 @@ const link = z.strictObject({target:id, kind:z.enum(["normative","navigation"])}
 // R46C: an unresolved point never becomes globally resolved. This matrix
 // qualifies an exact projection only, with a separate semantic review.
 const locator=z.strictObject({level:z.enum(["essentiel","detail"]),index:z.number().int().min(0).max(999),sha256:hash});
+// A title is only a visible label for an already signed projected paragraph.
+// It never grants authority or resolves an outstanding PV.
+const scopeTitle=z.strictObject({title:z.string().min(2).max(100).refine(s=>s.trim()===s&&!/[\[\]<>*=]/.test(s)),fragment:locator});
 const pvExclusion=z.strictObject({
   pointId:id,pointSha:hash,fragment:locator,
   disposition:z.enum(["outside-selected-clause","unavailable-value-not-claimed"]),
@@ -77,7 +80,7 @@ const review = z.discriminatedUnion("status", [
 const card = z.strictObject({
   id, theme:id, module:id, faction:id.optional(),
   review, anchors:z.array(id).max(50), fragments:z.array(fragment).max(100),
-  pvIsolation:pvIsolation.optional(),
+  pvIsolation:pvIsolation.optional(),scopeTitle:scopeTitle.optional(),
   requires:z.array(requirement).max(100), links:z.array(link).max(100),
 });
 const shape = z.strictObject({
@@ -95,6 +98,7 @@ type Locator=z.infer<typeof locator>;
 type Isolation=z.infer<typeof pvIsolation>;
 const coord=(l:Locator)=>l.level+":"+l.index;
 const sameLocator=(a:Locator,b:Locator)=>coord(a)===coord(b)&&a.sha256===b.sha256;
+const firstRendered=(c:Card)=>[...c.fragments].sort((a,b)=>a.level===b.level?a.index-b.index:a.level==="essentiel"?-1:1)[0];
 export function pvIsolationStatementSha(scope:Pick<Isolation,"parentSha"|"projectionTitle"|"titleFragment"|"exclusions">):string{
   return canonicalGuideSha({parentSha:scope.parentSha,projectionTitle:scope.projectionTitle,titleFragment:scope.titleFragment,exclusions:scope.exclusions});
 }
@@ -145,6 +149,10 @@ function checkShape(p:Shape):string|null {
     if(!unique(c.anchors)||c.anchors.some(a=>!anchors.has(a))||!validRequirements(c.requires))return "invalid card authority";
     if(!unique(c.fragments.map(f=>f.level+":"+f.index))||c.fragments.some(f=>!unique(f.anchors)||f.anchors.some(a=>!c.anchors.includes(a))))return "invalid fragment authority";
     if(!unique(c.links.map(l=>l.target))||c.links.some(l=>!cards.has(l.target)))return "undeclared link";
+    if(c.scopeTitle){
+      const first=firstRendered(c);
+      if(p.format!=="qualification-v1"||c.pvIsolation||!["pending","reviewed"].includes(c.review.status)||!first||!sameLocator(first,c.scopeTitle.fragment)||!sameLocator(c.fragments[0],c.scopeTitle.fragment))return "invalid scope title locator";
+    }
     if(c.pvIsolation){
       const iso=c.pvIsolation;
       if(p.format!=="qualification-v1"||c.links.length||pvIsolationStatementSha(iso)!==iso.statementSha||
@@ -276,7 +284,7 @@ function validPvIsolationStructure(c:Card,f:GuideFiche,guide:RulesGuide,pack:Qua
   const iso=c.pvIsolation;
   if(!ids.length)return !iso;
   if(!iso||canonicalGuideSha(f)!==iso.parentSha||pvIsolationStatementSha(iso)!==iso.statementSha||iso.exclusions.length!==ids.length*c.fragments.length)return false;
-  const first=[...c.fragments].sort((a,b)=>a.level===b.level?a.index-b.index:a.level==="essentiel"?-1:1)[0];
+  const first=firstRendered(c);
   if(!first||!sameLocator(first,iso.titleFragment))return false;
   const titleBlock=f[first.level][first.index];
   if(!titleBlock||titleBlock.t!=="p"||canonicalGuideSha(titleBlock)!==first.sha256||splitLead(titleBlock.x)?.term!==iso.projectionTitle)return false;
@@ -313,9 +321,26 @@ export function pvIsolationProposalValid(raw:unknown,cid:string,guide:RulesGuide
     !!c&&c.review.status==="pending"&&!!c.pvIsolation&&!c.pvIsolation.scopeReviewSha&&!c.pvIsolation.scopeReviewStatementSha&&!!f&&!f.spoiler&&f.cat===c.theme&&
     moduleOfFiche(guide,f)?.id===c.module&&validPvIsolationStructure(c,f,guide,p);
 }
+function validScopeTitle(c:Card,f:GuideFiche,guide:RulesGuide):boolean{
+  if(!c.scopeTitle)return true;
+  if(c.pvIsolation||f.pv.length||guide.pointsAVerifier.some(p=>p.fiches.includes(f.id)))return false;
+  const first=firstRendered(c);
+  if(!first||!sameLocator(first,c.scopeTitle.fragment)||!sameLocator(c.fragments[0],c.scopeTitle.fragment))return false;
+  const block=f[first.level][first.index];
+  return !!block&&block.t==="p"&&canonicalGuideSha(block)===first.sha256&&splitLead(block.x)?.term===c.scopeTitle.title;
+}
+// Authoring diagnostic only. This boolean cannot promote a PENDING title.
+export function scopeTitleProposalValid(raw:unknown,cid:string,guide:RulesGuide):boolean{
+  const parsed=qualificationPackSchema.safeParse(raw);if(!parsed.success)return false;
+  const p=parsed.data,c=p.cards.find(c=>c.id===cid),f=guide.fiches.find(f=>f.id===cid);
+  return p.format==="qualification-v1"&&guide.jeu.id===p.guideId&&canonicalGuideSha(guide)===p.guideSha&&
+    p.sources.every(s=>guide.sources.some(g=>g.id===s.id&&g.titre===s.title&&g.pages===s.printedPages))&&
+    !!c&&c.review.status==="pending"&&!!c.scopeTitle&&!!f&&!f.spoiler&&f.cat===c.theme&&
+    moduleOfFiche(guide,f)?.id===c.module&&validScopeTitle(c,f,guide);
+}
 function staticFragments(pack:AuthorizedPack,cid:string,guide:RulesGuide){
   const c=pack.cards.find(x=>x.id===cid),f=guide.fiches.find(x=>x.id===cid);
-  if(!c||c.review.status!=="reviewed"||!f||f.cat!==c.theme||moduleOfFiche(guide,f)?.id!==c.module||f.spoiler||!validPvIsolation(c,f,guide,pack))return null;
+  if(!c||c.review.status!=="reviewed"||!f||f.cat!==c.theme||moduleOfFiche(guide,f)?.id!==c.module||f.spoiler||!validPvIsolation(c,f,guide,pack)||!validScopeTitle(c,f,guide))return null;
   const category=guide.categories.find(x=>x.id===f.cat);
   if(!category||((category.faction?category.id:undefined)!==c.faction)||!f.refs.length||f.refs.some(r=>{
     const source=pack.sources.find(s=>s.id===r.doc);
@@ -339,7 +364,7 @@ function staticFragments(pack:AuthorizedPack,cid:string,guide:RulesGuide){
     // An explicit label could bypass the projected title, or leak a title
     // when the destination's context is not met. For PV projections, only
     // unlabeled, fact-gated navigation is supported.
-    if(pack.cards.some(target=>target.id===m[1]&&!!target.pvIsolation)&&m[2]!==undefined)return null;
+    if(pack.cards.some(target=>target.id===m[1]&&(!!target.pvIsolation||!!target.scopeTitle))&&m[2]!==undefined)return null;
   }
   return {f,projected};
 }

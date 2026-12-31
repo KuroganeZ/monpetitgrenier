@@ -72,6 +72,8 @@ async function scope(ownerId:string,key:ConsultationGame):Promise<Scope|null>{
     }
     // Only the pinned guide supplies actual category titles.
     if(!qualificationGuideValid(qualification,stored.guide))return null;
+    // New labels cannot shadow a historical H24 card or its proof.
+    if(qualification.cards.some(c=>c.scopeTitle&&pack.cards.some(old=>old.id===c.id)))return null;
   }
   // Detect guide or operator selection changed during source/pack verification.
   const current=await getRulesGuideWithConsultationRevision(game.id);
@@ -168,7 +170,7 @@ function gate(s:Scope,f:GuideFiche,facts:Declared,seen=new Set<string>()):Gate{
   }
   return initial;
 }
-const nav=(s:Scope,f:GuideFiche)=>({id:f.id,title:v1Card(s,f.id)?.pvIsolation?.projectionTitle??f.titre,href:`${consultationPath(s.key)}/fiche/${f.id}`});
+const nav=(s:Scope,f:GuideFiche)=>({id:f.id,title:v1Card(s,f.id)?.pvIsolation?.projectionTitle??v1Card(s,f.id)?.scopeTitle?.title??f.titre,href:`${consultationPath(s.key)}/fiche/${f.id}`});
 const fields:Record<string,{label:string;help:string}>={
  "module:riviere":{label:"L’extension Compagnie de la Rivière est-elle utilisée ?",help:"Vérifie si les éléments de cette extension sont sortis pour cette partie."},
  "faction:marquise":{label:"La Marquise de Chat participe-t-elle ?",help:"Vérifie si son plateau de faction est installé à la table."},

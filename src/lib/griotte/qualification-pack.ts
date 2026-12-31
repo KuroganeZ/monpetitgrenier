@@ -10,6 +10,7 @@ import { matchDependencies, type Declared, type FactKey, type Gate, type Value }
 import type { GuideFiche, RulesGuide } from "@/lib/validation/rules-guide";
 import { moduleOfFiche } from "@/lib/rules-guide/navigation";
 import { blockTexts, INLINE_LINK_RE } from "@/lib/validation/rules-guide-values";
+import { splitLead } from "@/lib/rules-guide/inline";
 
 const id = z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/);
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
@@ -40,6 +41,31 @@ const fragment = z.strictObject({
   sha256:hash, anchors:z.array(id).min(1).max(50),
 });
 const link = z.strictObject({target:id, kind:z.enum(["normative","navigation"])});
+// R46C: an unresolved point never becomes globally resolved. This matrix
+// qualifies an exact projection only, with a separate semantic review.
+const locator=z.strictObject({level:z.enum(["essentiel","detail"]),index:z.number().int().min(0).max(999),sha256:hash});
+const pvExclusion=z.strictObject({
+  pointId:id,pointSha:hash,fragment:locator,
+  disposition:z.enum(["outside-selected-clause","unavailable-value-not-claimed"]),
+  affected:z.array(locator).max(100),
+  justification:z.string().min(12).max(500).refine(s=>s.trim()===s),
+  boundary:z.string().min(12).max(500).refine(s=>s.trim()===s&&!/[\[\]<>*]/.test(s)),
+  anchors:z.array(id).min(1).max(50),
+  // These support the exclusion rationale, not the projected rule itself.
+  // Kept private: their text is never injected into the article's proof/body.
+  pointAnchors:z.array(z.strictObject({sourceId:id,section:label,subclause:label.optional(),pages:z.array(z.number().int().min(1).max(10_000)).min(1).max(30)})).min(1).max(30),
+});
+const pvIsolation=z.strictObject({
+  parentSha:hash,projectionTitle:z.string().min(2).max(100).refine(s=>s.trim()===s&&!/[\[\]<>*]/.test(s)),titleFragment:locator,
+  exclusions:z.array(pvExclusion).min(1).max(512),
+  statementSha:hash,
+  // PENDING may have the exact proposed matrix without claiming a review.
+  // The trusted operator must verify the separate scope review signs the
+  // statementSha before a reviewed pack is admitted.
+  scopeReviewSha:hash.optional(),
+  scopeReviewStatementSha:hash.optional(),
+});
+
 const review = z.discriminatedUnion("status", [
   z.strictObject({status:z.literal("legacy-h24")}),
   z.strictObject({status:z.literal("pending")}),
@@ -51,6 +77,7 @@ const review = z.discriminatedUnion("status", [
 const card = z.strictObject({
   id, theme:id, module:id, faction:id.optional(),
   review, anchors:z.array(id).max(50), fragments:z.array(fragment).max(100),
+  pvIsolation:pvIsolation.optional(),
   requires:z.array(requirement).max(100), links:z.array(link).max(100),
 });
 const shape = z.strictObject({
@@ -64,6 +91,13 @@ const shape = z.strictObject({
 type Shape=z.infer<typeof shape>;
 type Context=z.infer<typeof context>;
 type Card=z.infer<typeof card>;
+type Locator=z.infer<typeof locator>;
+type Isolation=z.infer<typeof pvIsolation>;
+const coord=(l:Locator)=>l.level+":"+l.index;
+const sameLocator=(a:Locator,b:Locator)=>coord(a)===coord(b)&&a.sha256===b.sha256;
+export function pvIsolationStatementSha(scope:Pick<Isolation,"parentSha"|"projectionTitle"|"titleFragment"|"exclusions">):string{
+  return canonicalGuideSha({parentSha:scope.parentSha,projectionTitle:scope.projectionTitle,titleFragment:scope.titleFragment,exclusions:scope.exclusions});
+}
 export type QualificationPack=Shape;
 export type QualificationCard=Card;
 
@@ -111,6 +145,22 @@ function checkShape(p:Shape):string|null {
     if(!unique(c.anchors)||c.anchors.some(a=>!anchors.has(a))||!validRequirements(c.requires))return "invalid card authority";
     if(!unique(c.fragments.map(f=>f.level+":"+f.index))||c.fragments.some(f=>!unique(f.anchors)||f.anchors.some(a=>!c.anchors.includes(a))))return "invalid fragment authority";
     if(!unique(c.links.map(l=>l.target))||c.links.some(l=>!cards.has(l.target)))return "undeclared link";
+    if(c.pvIsolation){
+      const iso=c.pvIsolation;
+      if(p.format!=="qualification-v1"||c.links.length||pvIsolationStatementSha(iso)!==iso.statementSha||
+        !c.fragments.some(f=>sameLocator(f,iso.titleFragment))||
+        !unique(iso.exclusions.map(e=>e.pointId+"/"+coord(e.fragment))))return "invalid PV isolation";
+      for(const e of iso.exclusions){
+        const f=c.fragments.find(f=>sameLocator(f,e.fragment));
+        if(!f||!unique(e.anchors)||e.anchors.length!==f.anchors.length||e.anchors.some(a=>!f.anchors.includes(a))||
+          !unique(e.affected.map(coord))||e.affected.some(a=>c.fragments.some(f=>coord(f)===coord(a)))||
+          e.disposition==="outside-selected-clause"&&!e.affected.length||!unique(e.pointAnchors.map(canonicalGuideSha))||
+          e.pointAnchors.some(a=>{const src=sources.get(a.sourceId);return !src||!unique(a.pages)||a.pages.some(n=>n>src.printedPages);}))return "invalid PV exclusion locator or point source";
+      }
+      if((iso.scopeReviewSha===undefined)!==(iso.scopeReviewStatementSha===undefined)||iso.scopeReviewStatementSha!==undefined&&iso.scopeReviewStatementSha!==iso.statementSha)return "PV review statement binding stale";
+      if(c.review.status==="reviewed"&&(!iso.scopeReviewSha||iso.scopeReviewStatementSha!==iso.statementSha||[c.review.reviewSha,c.review.devSha,c.review.holdoutSha,iso.statementSha].includes(iso.scopeReviewSha)))return "missing separate PV review";
+      if(c.review.status==="reviewed"&&p.cards.some(other=>other.review.status==="reviewed"&&other.links.some(l=>l.kind==="normative"&&l.target===c.id)))return "partial PV normative dependency";
+    }
     if(p.format==="legacy-h24"){
       if(c.review.status!=="legacy-h24"||!c.anchors.length||!c.fragments.length)return "invalid legacy card";
     }else{
@@ -216,9 +266,56 @@ function matchesGuide(pack:AuthorizedPack,guide:RulesGuide):boolean{
   return verifiedPacks.has(pack)&&pack.format==="qualification-v1"&&guide.jeu.id===pack.guideId&&canonicalGuideSha(guide)===pack.guideSha&&
     pack.sources.every(s=>guide.sources.some(g=>g.id===s.id&&g.titre===s.title&&g.pages===s.printedPages));
 }
+function validPvIsolationStructure(c:Card,f:GuideFiche,guide:RulesGuide,pack:QualificationPack):boolean{
+  // A point can be declared in either direction by imported metadata. A
+  // mismatch is not absence of uncertainty. Only v1 reviewed projections
+  // with exact bidirectional identity can use the isolation contract.
+  const reverse=guide.pointsAVerifier.filter(p=>p.fiches.includes(f.id));
+  const ids=f.pv;
+  if(!unique(ids)||!unique(reverse.map(p=>p.id))||ids.length!==reverse.length||ids.some(id=>!reverse.some(p=>p.id===id)))return false;
+  const iso=c.pvIsolation;
+  if(!ids.length)return !iso;
+  if(!iso||canonicalGuideSha(f)!==iso.parentSha||pvIsolationStatementSha(iso)!==iso.statementSha||iso.exclusions.length!==ids.length*c.fragments.length)return false;
+  const first=[...c.fragments].sort((a,b)=>a.level===b.level?a.index-b.index:a.level==="essentiel"?-1:1)[0];
+  if(!first||!sameLocator(first,iso.titleFragment))return false;
+  const titleBlock=f[first.level][first.index];
+  if(!titleBlock||titleBlock.t!=="p"||canonicalGuideSha(titleBlock)!==first.sha256||splitLead(titleBlock.x)?.term!==iso.projectionTitle)return false;
+  for(const id of ids){
+    const points=guide.pointsAVerifier.filter(p=>p.id===id);
+    if(points.length!==1)return false;
+    const p=points[0];
+    if(!unique(p.fiches)||!unique(p.sources)||!p.sources.length||p.sources.some(s=>!pack.sources.some(src=>src.id===s)))return false;
+    for(const fragment of c.fragments){
+      const matches=iso.exclusions.filter(e=>e.pointId===id&&sameLocator(e.fragment,fragment));
+      if(matches.length!==1)return false;
+      const e=matches[0],block=f[fragment.level][fragment.index];
+      if(e.pointSha!==canonicalGuideSha(p)||!block||canonicalGuideSha(block)!==fragment.sha256||!blockTexts(block).some(text=>text.includes(e.boundary))||
+        e.anchors.length!==fragment.anchors.length||e.anchors.some(a=>!fragment.anchors.includes(a))||
+        e.pointAnchors.some(a=>!p.sources.includes(a.sourceId))||p.sources.some(src=>!e.pointAnchors.some(a=>a.sourceId===src)))return false;
+      for(const affected of e.affected){
+        const b=f[affected.level][affected.index];
+        if(!b||canonicalGuideSha(b)!==affected.sha256||c.fragments.some(fr=>coord(fr)===coord(affected)))return false;
+      }
+    }
+  }
+  return true;
+}
+function validPvIsolation(c:Card,f:GuideFiche,guide:RulesGuide,pack:AuthorizedPack):boolean{
+  return (!c.pvIsolation||c.review.status==="reviewed"&&!!c.pvIsolation.scopeReviewSha&&c.pvIsolation.scopeReviewStatementSha===c.pvIsolation.statementSha)&&validPvIsolationStructure(c,f,guide,pack);
+}
+// Authoring diagnostic only: a PENDING proposal has no review and cannot
+// yield a fragment, theme, title or proof through this boolean helper.
+export function pvIsolationProposalValid(raw:unknown,cid:string,guide:RulesGuide):boolean{
+  const parsed=qualificationPackSchema.safeParse(raw);if(!parsed.success)return false;
+  const p=parsed.data,c=p.cards.find(c=>c.id===cid),f=guide.fiches.find(f=>f.id===cid);
+  return p.format==="qualification-v1"&&guide.jeu.id===p.guideId&&canonicalGuideSha(guide)===p.guideSha&&
+    p.sources.every(s=>guide.sources.some(g=>g.id===s.id&&g.titre===s.title&&g.pages===s.printedPages))&&
+    !!c&&c.review.status==="pending"&&!!c.pvIsolation&&!c.pvIsolation.scopeReviewSha&&!c.pvIsolation.scopeReviewStatementSha&&!!f&&!f.spoiler&&f.cat===c.theme&&
+    moduleOfFiche(guide,f)?.id===c.module&&validPvIsolationStructure(c,f,guide,p);
+}
 function staticFragments(pack:AuthorizedPack,cid:string,guide:RulesGuide){
   const c=pack.cards.find(x=>x.id===cid),f=guide.fiches.find(x=>x.id===cid);
-  if(!c||c.review.status!=="reviewed"||!f||f.cat!==c.theme||moduleOfFiche(guide,f)?.id!==c.module||f.spoiler||f.pv.length)return null;
+  if(!c||c.review.status!=="reviewed"||!f||f.cat!==c.theme||moduleOfFiche(guide,f)?.id!==c.module||f.spoiler||!validPvIsolation(c,f,guide,pack))return null;
   const category=guide.categories.find(x=>x.id===f.cat);
   if(!category||((category.faction?category.id:undefined)!==c.faction)||!f.refs.length||f.refs.some(r=>{
     const source=pack.sources.find(s=>s.id===r.doc);
@@ -239,6 +336,10 @@ function staticFragments(pack:AuthorizedPack,cid:string,guide:RulesGuide){
   }
   for(const {block} of projected)for(const text of blockTexts(block))for(const m of text.matchAll(INLINE_LINK_RE)){
     if(!c.links.some(l=>l.target===m[1]))return null;
+    // An explicit label could bypass the projected title, or leak a title
+    // when the destination's context is not met. For PV projections, only
+    // unlabeled, fact-gated navigation is supported.
+    if(pack.cards.some(target=>target.id===m[1]&&!!target.pvIsolation)&&m[2]!==undefined)return null;
   }
   return {f,projected};
 }

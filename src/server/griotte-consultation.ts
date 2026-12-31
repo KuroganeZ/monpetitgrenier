@@ -168,7 +168,7 @@ function gate(s:Scope,f:GuideFiche,facts:Declared,seen=new Set<string>()):Gate{
   }
   return initial;
 }
-const nav=(s:Scope,f:GuideFiche)=>({id:f.id,title:f.titre,href:`${consultationPath(s.key)}/fiche/${f.id}`});
+const nav=(s:Scope,f:GuideFiche)=>({id:f.id,title:v1Card(s,f.id)?.pvIsolation?.projectionTitle??f.titre,href:`${consultationPath(s.key)}/fiche/${f.id}`});
 const fields:Record<string,{label:string;help:string}>={
  "module:riviere":{label:"L’extension Compagnie de la Rivière est-elle utilisée ?",help:"Vérifie si les éléments de cette extension sont sortis pour cette partie."},
  "faction:marquise":{label:"La Marquise de Chat participe-t-elle ?",help:"Vérifie si son plateau de faction est installé à la table."},
@@ -238,7 +238,7 @@ export async function consultation(ownerId:string,request:ConsultationRequest):P
     const card=v1Card(s,f.id)!;
     const titles=Object.fromEntries(card.links.flatMap(l=>{
       const target=s.guide.fiches.find(x=>x.id===l.target);
-      return target&&qualifiedFragments(p,target.id,observed,s.guide)?[[target.id,target.titre]]:[];
+      return target&&qualifiedFragments(p,target.id,observed,s.guide)?[[target.id,nav(s,target).title]]:[];
     }));
     const anchorIds=new Set(fragments.flatMap(x=>x.fragment.anchors));
     const proof=p.anchors.filter(a=>anchorIds.has(a.id)).map(a=>{
@@ -246,7 +246,7 @@ export async function consultation(ownerId:string,request:ConsultationRequest):P
       return {edition:pin.editionText,revision:s.revision,doc:source.title,section:a.section+(a.subclause?" · "+a.subclause:""),pages:a.pages,sha256:source.sha256,packSha:s.qualificationSha!,anchorId:a.id,...(source.offset?{printedMapping:{pdfPages:a.pages.map(n=>n+source.offset),physicalTotal:source.physicalPages}}:{})};
     });
     if(!proof.length)return blocked();
-    return {status:"article",...nav(s,f),themeId:f.cat,qualification:"v1",...setupNotice(s,f),body:{
+    return {status:"article",...nav(s,f),themeId:f.cat,qualification:"v1",...(card.pvIsolation?{notice:"Lecture partielle : les points à vérifier du guide restent hors périmètre.",projectionReview:{statementSha:card.pvIsolation.statementSha,scopeReviewSha:card.pvIsolation.scopeReviewSha!}}:setupNotice(s,f)),body:{
       essentiel:fragments.filter(x=>x.fragment.level==="essentiel").sort((a,b)=>a.fragment.index-b.fragment.index).map(x=>x.block),
       detail:fragments.filter(x=>x.fragment.level==="detail").sort((a,b)=>a.fragment.index-b.fragment.index).map(x=>x.block),
     },titles,proof};

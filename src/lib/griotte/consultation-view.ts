@@ -9,6 +9,7 @@ export type ConsultationArticle = ConsultationItem & {
   status:"article";
   themeId:string;
   qualification?:"v1";
+  projectionReview?:{statementSha:string;scopeReviewSha:string};
   notice?:string;
   body:{essentiel:GuideBlock[];detail:GuideBlock[]};
   titles:Record<string,string>;

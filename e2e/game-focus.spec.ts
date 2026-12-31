@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { loginAsOwner } from "./helpers";
+import { loginAsOwner, chooseLibraryShelf } from "./helpers";
 import { E2E_OWNER } from "./global-setup";
 
 for (const width of [360, 1280]) {
@@ -63,7 +63,7 @@ for (const width of [360, 1280]) {
       await page.goto("/");
       await expect(page.getByRole("region", { name: "À ressortir", exact: true })).toHaveCount(0);
       await expect(page.getByRole("region", { name: "À explorer bientôt", exact: true })).toBeVisible();
-      await page.getByRole("combobox", { name: "Étagère" }).selectOption("bientot");
+      await chooseLibraryShelf(page, "bientot");
       await expect(page).toHaveURL(/rayon=bientot/);
       const intents = page.getByRole("navigation", { name: "Intentions à explorer" });
       await intents.getByRole("link", { name: /^Jouer/ }).click();
@@ -246,7 +246,7 @@ test("rayon mixte : six cartes alignées, guide intégré et quatre états disti
       await expect(summary).toBeVisible();
       if (width >= 1440) await expect(summary.locator("[data-library-explore-game]")).toHaveCount(6);
       else await expect(summary.locator("[data-library-explore-game]")).toHaveCount(0);
-      await page.getByRole("combobox", { name: "Étagère" }).selectOption("bientot");
+      await chooseLibraryShelf(page, "bientot");
       await expect(page).toHaveURL(/rayon=bientot/);
       const shelf = page.locator("[data-library-catalogue]");
       const cards = shelf.locator("[data-game-card]");

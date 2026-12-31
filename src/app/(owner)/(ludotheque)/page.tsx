@@ -160,9 +160,19 @@ export default async function LudothequePage({ searchParams }: Props) {
   const detailHref = (id: string) => libraryGameHref(id, filters);
   // Ce que le panneau « Filtres » compte en direct : les jeux qui passent
   // la recherche et le segment, réduits aux champs que lisent ses filtres.
-  const filterFacets = toFilterFacets(
-    applyLibraryFilters(scope, withoutPanelFilters(filters)),
-  );
+  const searchOnly = { ...withoutPanelFilters(filters), minComplexity: null, incomplete: false };
+  const searchable = applyLibraryFilters(allGames, searchOnly);
+  // Les facettes sont partagées entre les rayons : une boîte n'est pas
+  // envoyée plusieurs fois avec tous ses tags. La recherche texte n'est
+  // calculée qu'une fois, avant le brouillon de critères.
+  const facets = toFilterFacets(searchable);
+  const facetById = new Map(searchable.map((game, index) => [game.id, facets[index]]));
+  const filterFacets = Object.fromEntries((Object.keys(SHELVES) as ShelfKey[]).map(key => [
+    key, shelves[key].flatMap(game => {
+      const facet = facetById.get(game.id);
+      return facet ? [facet] : [];
+    }),
+  ])) as Record<ShelfKey, ReturnType<typeof toFilterFacets>>;
   // Extensions dont le jeu de base est visible : repliées sous lui (pas
   // d'entrée séparée). Le tri vient APRÈS le repli : seuls les jeux
   // réellement affichés participent à l'ordre.
@@ -332,6 +342,7 @@ export default async function LudothequePage({ searchParams }: Props) {
               initial={filters}
               availableTypes={allTypes}
               facets={filterFacets}
+              incompleteCount={incompleteCount}
               statusLabel={hasAnyFilter
                 ? `${filtered.length} sur ${allGames.length} jeu${allGames.length > 1 ? "x" : ""}`
                 : `${owned.length} jeu${owned.length > 1 ? "x" : ""} · ${totalPlays} partie${totalPlays > 1 ? "s" : ""}`}
@@ -377,7 +388,7 @@ export default async function LudothequePage({ searchParams }: Props) {
               filtrent, lui classe les jeux pour ce soir. Elles défilent du
               pouce au téléphone, s'enroulent dès la tablette. */}
           {owned.length > 0 && filtered.length > 0 && filters.q === "" && (discovery || envies.length > 0) ? (
-            <nav aria-label="Une envie ?" className="min-w-0">
+            <nav aria-label="Une envie ?" className="hidden min-w-0 md:block">
               <details open={envies.some(e => e.active)} className="group/envies rounded-lg border bg-card px-3">
               <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-semibold">
                 <span>Filtres rapides · Une envie ?</span>

@@ -43,6 +43,8 @@ export function GuideText({ text, links }: { text: string; links: GuideLinks }) 
         const node =
           seg.kind === "text" ? (
             seg.text
+          ) : links.restrictToTitles && !Object.hasOwn(links.titles,seg.id) ? (
+            <span className="text-muted-foreground" title="Fiche associée non vérifiée">{seg.label ?? "Fiche associée (indisponible)"}</span>
           ) : (
             <Link
               href={ficheHref(links, seg.id)}

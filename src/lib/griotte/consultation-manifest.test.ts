@@ -64,3 +64,17 @@ describe("consultation manifest scoped collision fail-closed",()=>{
   ])expect(consultationOperatorSchema.safeParse(bad).success).toBe(false);
  });
 });
+
+describe("R45 bounded optional qualification authority",()=>{
+ it("accepts only a basename and exact hashes, keeps legacy entry valid",()=>{
+   const q={packFile:"root-private.json",packSha:"c".repeat(64),legacyCompatibilitySha:"d".repeat(64)};
+   const m=consultationOperatorSchema.parse({ownerId,guides:[{...fixtures[0],qualification:q},fixtures[1]]});
+   expect(selectConsultationManifestEntry(m,editions[0])?.qualification).toEqual(q);
+   expect(selectConsultationManifestEntry(m,editions[1])?.qualification).toBeUndefined();
+   for(const packFile of ["../evil.json","/root.json","a/b.json","a\\b.json","https://bad.example/x.json","a..json","A.json","x.json.bak"]){
+     expect(consultationOperatorSchema.safeParse({...fixtures[0],ownerId,qualification:{...q,packFile}}).success).toBe(false);
+   }
+   expect(consultationOperatorSchema.safeParse({...fixtures[0],ownerId,qualification:{...q,packSha:"not-a-hash"}}).success).toBe(false);
+   expect(consultationOperatorSchema.safeParse({...fixtures[0],ownerId,qualification:{...q,extra:true}}).success).toBe(false);
+ });
+});

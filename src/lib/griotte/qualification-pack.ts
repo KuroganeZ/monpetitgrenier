@@ -1,0 +1,335 @@
+/**
+ * R44 — qualification is an authority, not a document inventory.
+ * A guide can contain many more cards than a qualification pack. Only a
+ * verified, explicitly approved pack can grant permission to read fragments.
+ * This module contains no rule text or private data.
+ */
+import { z } from "zod";
+import { canonicalGuideSha, type ConsultationPin } from "./consultation-pin";
+import { matchDependencies, type Declared, type FactKey, type Gate, type Value } from "./consultation-policy";
+import type { GuideFiche, RulesGuide } from "@/lib/validation/rules-guide";
+import { moduleOfFiche } from "@/lib/rules-guide/navigation";
+import { blockTexts, INLINE_LINK_RE } from "@/lib/validation/rules-guide-values";
+
+const id = z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/);
+const hash = z.string().regex(/^[a-f0-9]{64}$/);
+const label = z.string().min(1).max(500).refine(s=>s.trim().length>0);
+const key = z.string().regex(/^(?:profil|joueurs|mode|palier|setup-method|(?:module|faction):[a-z0-9][a-z0-9-]{0,99})$/);
+const value = z.union([z.boolean(), z.number().int().safe(), z.string().min(1).max(100)]);
+const unique = <T>(xs: readonly T[]) => new Set(xs).size === xs.length;
+const context = z.discriminatedUnion("kind", [
+  z.strictObject({ key, kind: z.literal("boolean") }),
+  z.strictObject({ key, kind: z.literal("integer"), min: z.number().int().safe(), max: z.number().int().safe() }),
+  z.strictObject({ key, kind: z.literal("enum"), values: z.array(z.string().regex(/^[a-z0-9-]{1,100}$/)).min(1).max(100) }),
+  // The old wire contract accepted a bounded palier slug. Never allow this
+  // broad compatibility type in a new reviewed qualification.
+  z.strictObject({ key: z.literal("palier"), kind: z.literal("legacy-slug") }),
+]);
+const requirement = z.strictObject({key, values:z.array(value).min(1).max(100)});
+const source = z.strictObject({
+  id, sha256:hash, title:label, printedPages:z.number().int().min(1).max(10_000),
+  physicalPages:z.number().int().min(1).max(10_000), offset:z.number().int().min(0).max(100),
+});
+const anchor = z.strictObject({
+  id, sourceId:id, section:label, subclause:label.optional(),
+  pages:z.array(z.number().int().min(1).max(10_000)).min(1).max(30),
+  precision:z.enum(["atomic","legacy-reference"]),
+});
+const fragment = z.strictObject({
+  level:z.enum(["essentiel","detail"]), index:z.number().int().min(0).max(999),
+  sha256:hash, anchors:z.array(id).min(1).max(50),
+});
+const link = z.strictObject({target:id, kind:z.enum(["normative","navigation"])});
+const review = z.discriminatedUnion("status", [
+  z.strictObject({status:z.literal("legacy-h24")}),
+  z.strictObject({status:z.literal("pending")}),
+  z.strictObject({status:z.literal("blocked"), reason:label}),
+  // IDs identify separate evidence artifacts, not statements supplied by the
+  // requester. The trusted external pack digest is still mandatory.
+  z.strictObject({status:z.literal("reviewed"), reviewSha:hash, devSha:hash, holdoutSha:hash}),
+]);
+const card = z.strictObject({
+  id, theme:id, module:id, faction:id.optional(),
+  review, anchors:z.array(id).max(50), fragments:z.array(fragment).max(100),
+  requires:z.array(requirement).max(100), links:z.array(link).max(100),
+});
+const shape = z.strictObject({
+  format:z.enum(["legacy-h24","qualification-v1"]),
+  edition:id, guideId:id, gameBggId:z.number().int().positive(),
+  guideSha:hash, sources:z.array(source).min(1).max(20),
+  context:z.array(context).max(100), globalRequires:z.array(requirement).max(100),
+  modules:z.array(id).min(1).max(100), factions:z.array(z.strictObject({id,module:id})).max(100),
+  anchors:z.array(anchor).max(5000), cards:z.array(card).max(512),
+});
+type Shape=z.infer<typeof shape>;
+type Context=z.infer<typeof context>;
+type Card=z.infer<typeof card>;
+export type QualificationPack=Shape;
+export type QualificationCard=Card;
+
+function permits(def:Context, input:unknown, unknownAllowed:boolean): boolean {
+  if(input==="unknown")return unknownAllowed;
+  if(def.kind==="boolean")return typeof input==="boolean";
+  if(def.kind==="integer")return typeof input==="number"&&Number.isSafeInteger(input)&&input>=def.min&&input<=def.max;
+  if(def.kind==="enum")return typeof input==="string"&&def.values.includes(input);
+  return typeof input==="string"&&/^[a-z0-9-]{1,30}$/.test(input);
+}
+function checkShape(p:Shape):string|null {
+  const sources=new Map(p.sources.map(s=>[s.id,s]));
+  const contexts=new Map(p.context.map(d=>[d.key,d]));
+  const anchors=new Map(p.anchors.map(a=>[a.id,a]));
+  const cards=new Map(p.cards.map(c=>[c.id,c]));
+  const factions=new Map(p.factions.map(f=>[f.id,f.module]));
+  if(sources.size!==p.sources.length||contexts.size!==p.context.length||anchors.size!==p.anchors.length||
+    cards.size!==p.cards.length||factions.size!==p.factions.length||!unique(p.modules))return "duplicate identity";
+  if(p.sources.some(s=>s.offset+s.printedPages>s.physicalPages)||!p.modules.includes("base"))return "source/module bounds";
+  if(p.factions.some(f=>!p.modules.includes(f.module)))return "unknown faction module";
+  for(const d of p.context){
+    if(d.kind==="integer"&&d.min>d.max)return "invalid integer domain";
+    if(d.key==="joueurs"&&(d.kind!=="integer"||d.min<1||d.max>100))return "invalid player domain";
+    if(d.key==="profil"&&d.kind!=="boolean")return "invalid profile domain";
+    if(d.key==="mode"&&d.kind!=="enum")return "invalid mode domain";
+    if(d.key==="setup-method"&&(d.kind!=="enum"||d.values.some(v=>!["standard","cards"].includes(v))))return "invalid setup method domain";
+    if(d.key==="palier"&&d.kind!=="enum"&&d.kind!=="legacy-slug")return "invalid level domain";
+    if(d.kind==="enum"&&(!unique(d.values)||d.values.includes("unknown")))return "invalid enum domain";
+    if(d.kind==="legacy-slug"&&p.format!=="legacy-h24")return "legacy domain in new pack";
+    if(d.key.startsWith("module:")&&(!p.modules.includes(d.key.slice(7))||d.kind!=="boolean"||p.format==="qualification-v1"&&d.key==="module:base"))return "foreign or implicit base module";
+    if(d.key.startsWith("faction:")&&(!factions.has(d.key.slice(8))||d.kind!=="boolean"))return "foreign faction";
+  }
+  for(const a of p.anchors){
+    const s=sources.get(a.sourceId);
+    if(!s||!unique(a.pages)||a.pages.some(n=>n>s.printedPages)||p.format==="qualification-v1"&&a.precision!=="atomic")return "anchor outside authority";
+  }
+  function validRequirements(rs:Shape["globalRequires"]){
+    return unique(rs.map(r=>r.key))&&rs.every(r=>{
+      const d=contexts.get(r.key);return !!d&&unique(r.values)&&r.values.every(v=>permits(d,v,false));
+    });
+  }
+  if(!validRequirements(p.globalRequires))return "invalid global requirement";
+  for(const c of p.cards){
+    if(!p.modules.includes(c.module)||c.faction&&factions.get(c.faction)!==c.module)return "foreign card scope";
+    if(!unique(c.anchors)||c.anchors.some(a=>!anchors.has(a))||!validRequirements(c.requires))return "invalid card authority";
+    if(!unique(c.fragments.map(f=>f.level+":"+f.index))||c.fragments.some(f=>!unique(f.anchors)||f.anchors.some(a=>!c.anchors.includes(a))))return "invalid fragment authority";
+    if(!unique(c.links.map(l=>l.target))||c.links.some(l=>!cards.has(l.target)))return "undeclared link";
+    if(p.format==="legacy-h24"){
+      if(c.review.status!=="legacy-h24"||!c.anchors.length||!c.fragments.length)return "invalid legacy card";
+    }else{
+      if(c.review.status==="legacy-h24")return "legacy review in new pack";
+      if(c.review.status==="reviewed"){
+        if(!c.anchors.length||!c.fragments.length||!unique([c.review.reviewSha,c.review.devSha,c.review.holdoutSha]))return "missing independent review";
+        const requiredTrue=(k:string)=>c.requires.some(r=>r.key===k&&r.values.length===1&&r.values[0]===true)||
+          p.globalRequires.some(r=>r.key===k&&r.values.length===1&&r.values[0]===true);
+        if(c.module!=="base"&&!requiredTrue("module:"+c.module)||c.faction&&!requiredTrue("faction:"+c.faction))return "unconfirmed card scope";
+      }
+    }
+  }
+  return null;
+}
+// Do not allow special prototype keys, non-JSON values, cycles or pathological
+// object graphs to reach a schema parser. The v1 pack remains closed even if
+// a parser normalizes an unknown property.
+function plainJson(raw:unknown):boolean{
+  let nodes=0;
+  const seen=new Set<object>();
+  function visit(x:unknown,depth:number):boolean{
+    if(++nodes>250_000||depth>32)return false;
+    if(x===null||typeof x==="string"||typeof x==="boolean"||typeof x==="number"&&Number.isFinite(x))return true;
+    if(!x||typeof x!=="object"||seen.has(x))return false;
+    if(!Array.isArray(x)&&![null,Object.prototype].includes(Object.getPrototypeOf(x)))return false;
+    seen.add(x);
+    // Shared references used by the local adapter are acyclic; only active
+    // ancestry is rejected, not a repeated identical value at another path.
+    const ok=Object.entries(x).every(([k,v])=>!["__proto__","prototype","constructor"].includes(k)&&visit(v,depth+1));
+    seen.delete(x);return ok;
+  }
+  try{return visit(raw,0);}catch{return false;}
+}
+export const qualificationPackSchema=z.preprocess(raw=>plainJson(raw)?raw:undefined,shape.superRefine((p,ctx)=>{
+  const error=checkShape(p);if(error)ctx.addIssue({code:"custom",message:error});
+}));
+
+// A runtime authority must carry the exact digest from a trusted registration.
+// No user-supplied digest/edition can authorize a different pack.
+export type PackAuthority={edition:string;gameBggId:number;guideId:string;guideSha:string;packSha:string;sources:readonly {id:string;sha256:string}[]};
+const verifiedPacks=new WeakSet<object>();
+declare const authorized: unique symbol;
+export type AuthorizedPack=QualificationPack&{readonly [authorized]:true};
+function freeze<T>(x:T):T{
+  if(x&&typeof x==="object"){Object.values(x).forEach(freeze);Object.freeze(x);}
+  return x;
+}
+export function authorizeQualificationPack(raw:unknown, authority:PackAuthority):AuthorizedPack|null{
+  const result=qualificationPackSchema.safeParse(raw);if(!result.success)return null;
+  const p=result.data;
+  if(p.format!=="qualification-v1"||p.edition!==authority.edition||p.gameBggId!==authority.gameBggId||
+    p.guideId!==authority.guideId||p.guideSha!==authority.guideSha||canonicalGuideSha(p)!==authority.packSha||
+    p.sources.length!==authority.sources.length||!unique(authority.sources.map(s=>s.id))||
+    !p.sources.every(s=>authority.sources.some(a=>a.id===s.id&&a.sha256===s.sha256)))return null;
+  const verified=freeze(p);verifiedPacks.add(verified);return verified as AuthorizedPack;
+}
+
+// Closed vocabulary *per edition*. Unknown values are only observations,
+// never an affirmative authorization. No object/prototype keys are admitted.
+export function validQualificationFacts(pack:QualificationPack,facts:unknown):facts is Declared {
+  if(!facts||typeof facts!=="object"||Array.isArray(facts)||![null,Object.prototype].includes(Object.getPrototypeOf(facts)))return false;
+  return Object.entries(facts).every(([k,v])=>{
+    const d=pack.context.find(c=>c.key===k);return !!d&&permits(d,v,true);
+  });
+}
+const incompatible=():Gate=>({state:"incompatible",missing:[]});
+function deps(rs:Shape["globalRequires"]){return rs.map(r=>({key:r.key as FactKey,values:r.values as Value[]}));}
+export function qualificationGate(pack:AuthorizedPack, cardId:string, facts:unknown):Gate{
+  // Legacy keeps its H24 graph and projection, not this new all-fragments gate.
+  if(!verifiedPacks.has(pack)||pack.format!=="qualification-v1"||!validQualificationFacts(pack,facts))return incompatible();
+  if(pack.factions.some(f=>f.module!=="base"&&facts["faction:"+f.id as FactKey]===true&&facts["module:"+f.module as FactKey]===false))return incompatible();
+  const declared=facts;
+  const seen=new Set<string>(), missing=new Set<FactKey>();
+  let bad=false;
+  const domains=new Map<FactKey,readonly Value[]>();
+  const inspectRequirements=(rs:Shape["globalRequires"])=>{
+    const ds=deps(rs);
+    for(const d of ds){
+      const prior=domains.get(d.key);
+      const intersection=prior?prior.filter(v=>d.values.includes(v)):d.values;
+      if(!intersection.length)bad=true;
+      domains.set(d.key,intersection);
+    }
+    const g=matchDependencies(ds,declared);
+    if(g.state==="incompatible")bad=true;g.missing.forEach(k=>missing.add(k));
+  };
+  inspectRequirements(pack.globalRequires);
+  function visit(cid:string){
+    if(seen.has(cid))return;seen.add(cid);
+    const c=pack.cards.find(x=>x.id===cid);
+    if(!c||c.review.status!=="reviewed"){bad=true;return;}
+    inspectRequirements(c.requires);
+    // Navigation is not an implicit authorization, nor a normative blocker.
+    c.links.filter(l=>l.kind==="normative").forEach(l=>visit(l.target));
+  }
+  visit(cardId);
+  return bad?incompatible():missing.size?{state:"inconnu",missing:[...missing]}:{state:"compatible",missing:[]};
+}
+// Static binding before a v1 theme/title/count is even emitted. The same
+// check is reused immediately before rendering and never substitutes for
+// per-request fact gating or the server's live source/owner checks.
+function matchesGuide(pack:AuthorizedPack,guide:RulesGuide):boolean{
+  return verifiedPacks.has(pack)&&pack.format==="qualification-v1"&&guide.jeu.id===pack.guideId&&canonicalGuideSha(guide)===pack.guideSha&&
+    pack.sources.every(s=>guide.sources.some(g=>g.id===s.id&&g.titre===s.title&&g.pages===s.printedPages));
+}
+function staticFragments(pack:AuthorizedPack,cid:string,guide:RulesGuide){
+  const c=pack.cards.find(x=>x.id===cid),f=guide.fiches.find(x=>x.id===cid);
+  if(!c||c.review.status!=="reviewed"||!f||f.cat!==c.theme||moduleOfFiche(guide,f)?.id!==c.module||f.spoiler||f.pv.length)return null;
+  const category=guide.categories.find(x=>x.id===f.cat);
+  if(!category||((category.faction?category.id:undefined)!==c.faction)||!f.refs.length||f.refs.some(r=>{
+    const source=pack.sources.find(s=>s.id===r.doc);
+    return !source||!r.section.trim()||!r.pages?.length||r.pages.some(page=>page<1||page>source.printedPages);
+  }))return null;
+  const projected=c.fragments.map(x=>({fragment:x,block:f[x.level][x.index]}));
+  if(projected.some(({fragment,block})=>!block||canonicalGuideSha(block)!==fragment.sha256))return null;
+  // A block-specific scope in the guide must be modeled explicitly by the
+  // pack rather than asking a question only after promoting an unseen title.
+  for(const x of [f,...projected.map(x=>x.block)]){
+    for(const [k,allowed] of [["joueurs",x.joueurs],["mode",x.modes]] as const){
+      if(!allowed)continue;
+      const rs=[...pack.globalRequires,...c.requires].filter(r=>r.key===k);
+      if(!rs.length)return null;
+      const values=rs.reduce<readonly Value[]>((values,r)=>values.filter(v=>r.values.includes(v)),rs[0].values);
+      if(!values.length||values.some(v=>!(allowed as readonly Value[]).includes(v)))return null;
+    }
+  }
+  for(const {block} of projected)for(const text of blockTexts(block))for(const m of text.matchAll(INLINE_LINK_RE)){
+    if(!c.links.some(l=>l.target===m[1]))return null;
+  }
+  return {f,projected};
+}
+export function qualificationGuideValid(pack:AuthorizedPack,guide:RulesGuide):boolean{
+  return matchesGuide(pack,guide)&&pack.cards.every(c=>c.review.status!=="reviewed"||!!staticFragments(pack,c.id,guide));
+}
+export function qualifiedFragments(pack:AuthorizedPack,cardId:string,facts:unknown,guide:RulesGuide){
+  if(qualificationGate(pack,cardId,facts).state!=="compatible"||!matchesGuide(pack,guide)||!validQualificationFacts(pack,facts))return null;
+  const seen=new Set<string>();
+  const check=(cid:string):{fragment:Shape["cards"][number]["fragments"][number];block:GuideFiche["essentiel"][number]}[]|null=>{
+    const c=pack.cards.find(x=>x.id===cid),bound=staticFragments(pack,cid,guide);
+    if(!c||!bound)return null;
+    const {f,projected}=bound;
+    for(const x of [f,...projected.map(x=>x.block)]){
+      if(x.joueurs&&matchDependencies([{key:"joueurs",values:x.joueurs}],facts).state!=="compatible")return null;
+      if(x.modes&&matchDependencies([{key:"mode",values:x.modes}],facts).state!=="compatible")return null;
+    }
+    if(!seen.has(cid)){
+      seen.add(cid);
+      for(const l of c.links)if(l.kind==="normative"&&!seen.has(l.target)&&!check(l.target))return null;
+    }
+    return projected;
+  };
+  return check(cardId);
+}
+export function qualificationNavigation(pack:AuthorizedPack,cardId:string,facts:unknown,guide:RulesGuide):readonly string[]{
+  if(!qualifiedFragments(pack,cardId,facts,guide))return [];
+  const c=pack.cards.find(x=>x.id===cardId)!;
+  return c.links.filter(l=>l.kind==="navigation"&&!!qualifiedFragments(pack,l.target,facts,guide)).map(l=>l.target);
+}
+
+// Compatibility adapter for the already-pinned H24 pilot. Its references
+// include ranges rather than atomic clauses; do not pretend these are v1
+// semantic reviews. No card outside the old tranche can be granted.
+export function legacyProjectionSha(pin:ConsultationPin,guide:RulesGuide):string|null{
+  const ids=Object.values(pin.tranche).flat() as readonly string[];
+  const cards=ids.map(id=>guide.fiches.find(f=>f.id===id));
+  if(cards.some(c=>!c))return null;
+  const scoped=cards as GuideFiche[];
+  const categories=guide.categories.filter(c=>scoped.some(f=>f.cat===c.id));
+  const modules=guide.modules.filter(m=>categories.some(c=>(c.module??"base")===m.id));
+  const sources=guide.sources.filter(s=>s.id===pin.sourceId);
+  if(categories.length!==Object.keys(pin.tranche).length||scoped.some(f=>!moduleOfFiche(guide,f))||sources.length!==1)return null;
+  return canonicalGuideSha({edition:pin.edition,guideId:guide.jeu.id,editionText:guide.jeu.editionConnue,tranche:pin.tranche,cards:scoped,categories,modules,sources});
+}
+const bool=(key:string)=>({key,kind:"boolean" as const});
+const players={key:"joueurs",kind:"integer" as const,min:2,max:6};
+export function legacyQualificationPack(pin:ConsultationPin,guide:RulesGuide):AuthorizedPack|null{
+  if(guide.jeu.id!==pin.guideId||canonicalGuideSha(guide)!==pin.guideSha)return null;
+  const context:Context[]=pin.edition==="root-vf-2023"?[
+    players,bool("module:riviere"),bool("faction:marquise"),bool("faction:canopee"),bool("faction:culte"),
+    {key:"mode",kind:"enum",values:["standard","alternate"]},{key:"palier",kind:"legacy-slug"}
+  ]:pin.edition==="eclipse-vf-base"?[players]:[players,bool("profil")];
+  const known=new Set(Object.values(pin.tranche).flat() as readonly string[]);
+  const anchors:Shape["anchors"]=[],cards:Shape["cards"]=[];
+  for(const [theme,ids] of Object.entries(pin.tranche)){
+    for(const fid of ids as readonly string[]){
+      const f=guide.fiches.find(x=>x.id===fid&&x.cat===theme),category=guide.categories.find(x=>x.id===theme);
+      const mod=f&&moduleOfFiche(guide,f);
+      if(!f||!category||!mod||f.refs.length===0||f.refs.some(r=>r.doc!==pin.sourceId||!r.pages?.length))return null;
+      const refIds=f.refs.map((r,i)=>{
+        const id=f.id+"-ref-"+(i+1);
+        anchors.push({id,sourceId:r.doc,section:r.section,pages:r.pages!,precision:"legacy-reference"});return id;
+      });
+      const links:Shape["cards"][number]["links"]=[];
+      // Legacy normative links are evaluated by H24 with block projection at
+      // request time. Record only known targets here; H24 still refuses any
+      // inline link outside the tranche. Navigation links never grant access.
+      for(const text of [f.titre,f.accroche??"",...f.essentiel.flatMap(blockTexts),...f.detail.flatMap(blockTexts)]){
+        for(const ref of text.matchAll(INLINE_LINK_RE)){
+          if(known.has(ref[1])&&!links.some(l=>l.target===ref[1]&&l.kind==="normative"))links.push({target:ref[1],kind:"normative"});
+        }
+      }
+      cards.push({id:f.id,theme:f.cat,module:mod.id,...(category.faction?{faction:category.id}:{}),review:{status:"legacy-h24"},
+        anchors:refIds,fragments:(["essentiel","detail"] as const).flatMap(level=>f[level].map((b,index)=>({level,index,sha256:canonicalGuideSha(b),anchors:refIds}))),
+        requires:[],links});
+    }
+  }
+  const p=qualificationPackSchema.safeParse({
+    format:"legacy-h24",edition:pin.edition,guideId:pin.guideId,gameBggId:pin.bggId,guideSha:pin.guideSha,
+    sources:[{id:pin.sourceId,sha256:pin.sourceSha,title:pin.sourceTitle,printedPages:pin.pages,physicalPages:"pdfPages" in pin?pin.pdfPages:pin.pages,offset:"pdfPageOffset" in pin?pin.pdfPageOffset:0}],
+    context,globalRequires:[],modules:guide.modules.map(m=>m.id),
+    factions:guide.categories.filter(c=>c.faction).map(c=>({id:c.id,module:c.module??"base"})),
+    cards,anchors,
+  });
+  if(!p.success||p.data.cards.length!==known.size)return null;
+  const verified=freeze(p.data);verifiedPacks.add(verified);return verified as AuthorizedPack;
+}
+export function legacyQualifiedCard(pack:AuthorizedPack,f:GuideFiche):boolean{
+  if(!verifiedPacks.has(pack)||pack.format!=="legacy-h24")return false;
+  const c=pack.cards.find(x=>x.id===f.id&&x.theme===f.cat);
+  return !!c&&c.review.status==="legacy-h24"&&c.fragments.length===f.essentiel.length+f.detail.length&&
+    c.fragments.every(x=>f[x.level][x.index]&&canonicalGuideSha(f[x.level][x.index])===x.sha256);
+}

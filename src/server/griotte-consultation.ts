@@ -10,11 +10,13 @@ import { moduleOfFiche } from "@/lib/rules-guide/navigation";
 import { blockTexts, INLINE_LINK_RE } from "@/lib/validation/rules-guide-values";
 import type { GuideBlock, GuideFiche, RulesGuide } from "@/lib/validation/rules-guide";
 import { matchDependencies, type Dependency, type Gate, type FactKey, type Declared } from "@/lib/griotte/consultation-policy";
+import { legacyQualificationPack, legacyQualifiedCard, validQualificationFacts, legacyProjectionSha, qualificationGate, qualificationGuideValid, qualifiedFragments, type AuthorizedPack } from "@/lib/griotte/qualification-pack";
+import { readApprovedQualification } from "./griotte-qualification";
 import { consultationPath, type ConsultationResponse, type ConsultationPrompt } from "@/lib/griotte/consultation-view";
 
 export const consultationEnabled=()=>process.env.MPG_GRIOTTE_CONSULTATION==="1";
 const blocked=():ConsultationResponse=>({status:"blocked"});
-type Scope={gameId:string;revision:string;guide:RulesGuide;sourceSha:string;pin:ConsultationPin;key:ConsultationGame};
+type Scope={gameId:string;revision:string;guide:RulesGuide;sourceSha:string;pin:ConsultationPin;key:ConsultationGame;pack:AuthorizedPack;qualification:AuthorizedPack|null;qualificationSha:string|null};
 
 async function operatorManifest(ownerId:string,key:ConsultationGame){
   const pin=CONSULTATION_REGISTRY[key];
@@ -30,7 +32,7 @@ async function operatorManifest(ownerId:string,key:ConsultationGame){
     if(doc.ownerId!==ownerId)return null;
     const m=selectConsultationManifestEntry(doc,pin.edition);
     if(!m)return null;
-    if(!m.gameId||!m.rulebookId||m.ownerId!==ownerId||m.edition!==pin.edition||m.guideSha!==pin.guideSha||m.sourceSha!==pin.sourceSha)return null;
+    if(!m.gameId||!m.rulebookId||m.ownerId!==ownerId||m.edition!==pin.edition||(!m.qualification&&m.guideSha!==pin.guideSha)||m.sourceSha!==pin.sourceSha)return null;
     return m;
   }catch{return null;}
 }
@@ -47,13 +49,58 @@ async function scope(ownerId:string,key:ConsultationGame):Promise<Scope|null>{
   if(!stored||stored.guide.jeu.id!==pin.guideId||stored.guide.jeu.editionConnue!==pin.editionText||stored.guide.formatVersion!=="3"||canonicalGuideSha(stored.guide)!==m.guideSha)return null;
   const source=await verifyRulebookForConsultation(game.id,m.rulebookId,m.sourceSha,pin.sourceBytes);
   if(!source)return null;
-  // Detect a revision changed while the PDF was being verified.
+  // Reactivate the old thirteen only with an operator-pinned compatibility
+  // proof equal to the canonical projection of the original Root guide.
+  // Never repin another edition or trust a pack to claim legacy privileges.
+  const baselineRootProjection="dc2eb61ef65e5c6674a518f0d67695973822d11383b372c3c4c791713d535163";
+  if(m.guideSha!==pin.guideSha&&(key!=="root"||m.qualification?.legacyCompatibilitySha!==baselineRootProjection||
+    legacyProjectionSha(pin,stored.guide)!==baselineRootProjection))return null;
+  const pack=legacyQualificationPack({...pin,guideSha:m.guideSha} as ConsultationPin,stored.guide);
+  if(!pack)return null;
+  const qualification=m.qualification?await readApprovedQualification(m,pin):null;
+  if(m.qualification&&!qualification)return null;
+  if(qualification){
+    // Shared context fields must have identical domains. A pack may narrow
+    // individual cards through requirements, not corrupt legacy observations.
+    if(qualification.context.some(c=>pack.context.some(old=>old.key===c.key&&canonicalGuideSha(old)!==canonicalGuideSha(c))))return null;
+    // Root overlay must declare the faction setup method if qualified setup
+    // cards are present. No ambiguous interpretation of the global mode.
+    if(key==="root"){
+      const setups=qualification.cards.filter(c=>c.review.status==="reviewed"&&c.id.endsWith("-mise-en-place"));
+      if(setups.length&&(!qualification.context.some(c=>c.key==="setup-method"&&c.kind==="enum"&&c.values.includes("standard")&&c.values.includes("cards"))||
+        setups.some(c=>![...qualification.globalRequires,...c.requires].some(r=>r.key==="setup-method"&&r.values.length===1&&r.values[0]==="standard"))))return null;
+    }
+    // Only the pinned guide supplies actual category titles.
+    if(!qualificationGuideValid(qualification,stored.guide))return null;
+  }
+  // Detect guide or operator selection changed during source/pack verification.
   const current=await getRulesGuideWithConsultationRevision(game.id);
-  if(!current||current.revision!==stored.revision)return null;
-  return {gameId:game.id,revision:stored.revision,guide:stored.guide,sourceSha:source.sha256,pin,key};
+  const manifestNow=await operatorManifest(ownerId,key);
+  if(!current||current.revision!==stored.revision||!manifestNow||canonicalGuideSha(manifestNow)!==canonicalGuideSha(m))return null;
+  const qualificationSha=m.qualification?.packSha??null;
+  return {gameId:game.id,revision:qualificationSha?canonicalGuideSha({revision:stored.revision,qualificationSha,sourceSha:source.sha256}):stored.revision,
+    guide:stored.guide,sourceSha:source.sha256,pin,key,pack,qualification,qualificationSha};
 }
 
-const isTranche=(s:Scope,id:string)=>Object.values(s.pin.tranche).some(ids=>(ids as readonly string[]).includes(id));
+const isTranche=(s:Scope,id:string)=>s.pack.cards.some(c=>c.id===id&&c.review.status==="legacy-h24");
+const v1Card=(s:Scope,id:string)=>s.qualification?.cards.find(c=>c.id===id&&c.review.status==="reviewed");
+const filterFacts=(pack:AuthorizedPack,facts:Declared):Declared=>Object.fromEntries(Object.entries(facts).filter(([k])=>pack.context.some(c=>c.key===k)));
+function scopeFacts(s:Scope,facts:Declared):boolean{
+  if(!s.qualification)return validQualificationFacts(s.pack,facts);
+  return Object.keys(facts).every(k=>s.pack.context.some(c=>c.key===k)||s.qualification!.context.some(c=>c.key===k))&&
+    validQualificationFacts(s.pack,filterFacts(s.pack,facts))&&validQualificationFacts(s.qualification,filterFacts(s.qualification,facts));
+}
+const legacySetup=new Set(["marquise-mise-en-place","canopee-mise-en-place","culte-mise-en-place"]);
+function setupNotice(s:Scope,f:GuideFiche){
+  return s.key==="root"&&s.qualification?.context.some(c=>c.key==="setup-method")&&f.id.endsWith("-mise-en-place")&&s.guide.categories.some(c=>c.id===f.cat&&c.faction)?
+    {notice:"Instructions standard de faction ; pour choisir une clairière, vérifie les restrictions du plateau et de la situation."}:{};
+}
+function v1Gate(s:Scope,f:GuideFiche,facts:Declared):Gate{
+  if(!s.qualification)return {state:"incompatible",missing:[]};
+  const v=filterFacts(s.qualification,facts);
+  const g=qualificationGate(s.qualification,f.id,v);
+  return g.state==="compatible"&&!qualifiedFragments(s.qualification,f.id,v,s.guide)?{state:"incompatible",missing:[]}:g;
+}
 // This is an editorially closed exception for the two pinned Joyaux blocks, never a generic
 // "ignore incompatible blocks" policy. A change to guide bytes or these two markers fails closed.
 function joyauxProjectedBlock(s:Scope,f:GuideFiche,b:GuideBlock):boolean{
@@ -77,6 +124,7 @@ function dependencies(s:Scope,f:GuideFiche):Dependency[]{
   const deps:Dependency[]=[];
   if(mod&&mod.id!=="base")deps.push({key:`module:${mod.id}`,values:[true]});
   if(cat?.faction)deps.push({key:`faction:${cat.id}`,values:[true]});
+  if(s.key==="root"&&s.qualification?.context.some(c=>c.key==="setup-method")&&legacySetup.has(f.id))deps.push({key:"setup-method",values:["standard"]});
   if(s.key==="eternal"&&f.id==="joyaux")deps.push({key:"joueurs",values:[2,3,4]});
   for(const x of [f,...f.essentiel.filter(b=>!joyauxProjectedBlock(s,f,b)),...f.detail.filter(b=>!joyauxProjectedBlock(s,f,b))]){
     if(x.joueurs)deps.push({key:"joueurs",values:x.joueurs});
@@ -91,7 +139,7 @@ function provenance(s:Scope,f:GuideFiche){
 }
 function baseGate(s:Scope,f:GuideFiche,facts:Declared):Gate{
   const cat=s.guide.categories.find(c=>c.id===f.cat),mod=moduleOfFiche(s.guide,f);
-  if(!cat||!mod||!Object.hasOwn(s.pin.tranche,f.cat)||!((s.pin.tranche as Record<string,readonly string[]>)[f.cat]).includes(f.id)||!provenance(s,f)||!hasExactProjection(s,f))return {state:"incompatible",missing:[]};
+  if(!legacyQualifiedCard(s.pack,f)||!cat||!mod||!Object.hasOwn(s.pin.tranche,f.cat)||!((s.pin.tranche as Record<string,readonly string[]>)[f.cat]).includes(f.id)||!provenance(s,f)||!hasExactProjection(s,f))return {state:"incompatible",missing:[]};
   return matchDependencies(dependencies(s,f),facts);
 }
 function gate(s:Scope,f:GuideFiche,facts:Declared,seen=new Set<string>()):Gate{
@@ -120,43 +168,85 @@ const fields:Record<string,{label:string;help:string}>={
  mode:{label:"Quel mode de jeu ?",help:"Vérifie le mode du livret utilisé."},
  palier:{label:"Quel palier ?",help:"Vérifie le scénario annoncé avant la partie."}
 };
-function prompt(k:FactKey):ConsultationPrompt|null{const d=fields[k];return d?{key:k,...d}:null;}
+function prompt(s:Scope,k:FactKey):ConsultationPrompt|null{
+ const d=fields[k];
+ const def=s.qualification?.context.find(c=>c.key===k);
+ if(d&&(!def||k!=="mode"&&k!=="palier"))return {key:k,...d};
+ if(!def)return null;
+ if(k==="setup-method"&&def.kind==="enum")return {key:k,label:"Quelle méthode d’installation de faction utilisez-vous ?",help:"Vérifie si vous suivez les instructions du plateau ou une carte de mise en place avancée. C’est distinct du mode général choisi.",input:{kind:"enum",options:def.values.map(value=>({value,label:value==="standard"?"Instructions standard":"Carte de mise en place"}))}};
+ const selectedModule=k.startsWith("module:")?s.guide.modules.find(m=>m.id===k.slice(7)):null;
+ const faction=k.startsWith("faction:")?s.guide.categories.find(c=>c.id===k.slice(8)&&c.faction):null;
+ if(def.kind==="boolean")return {key:k,label:selectedModule?selectedModule.titre+" est-il utilisé ?":faction?faction.titre+" participe à cette partie ?":"Ce contexte est-il confirmé ?",help:"Vérifie les éléments réellement sélectionnés pour cette partie.",input:{kind:"boolean"}};
+ if(def.kind==="integer")return {key:k,label:"Quelle valeur est observée ?",help:"Saisis uniquement la valeur réellement vérifiée.",input:{kind:"integer",min:def.min,max:def.max}};
+ if(def.kind==="enum")return {key:k,label:k==="mode"?"Quel mode de jeu ?":"Quel contexte est utilisé ?",help:"Confirme le choix indiqué au début de la partie.",input:{kind:"enum",options:def.values.map(value=>({value,label:value}))}};
+ return null;
+}
 export async function consultation(ownerId:string,request:ConsultationRequest):Promise<ConsultationResponse>{
  try{
   const key:ConsultationGame=request.op==="descriptor"?request.game??"root":request.descriptor.edition==="root-vf-2023"?"root":request.descriptor.edition==="eclipse-vf-base"?"eclipse":"eternal";
   const s=await scope(ownerId,key);
   if(!s)return blocked();
   const pin=s.pin;
-  const tranche=pin.tranche as Record<string,readonly string[]>;
-  if(request.op==="descriptor")return {status:"descriptor",descriptor:{gameId:s.gameId,version:s.revision,edition:pin.edition},editionText:pin.editionText,guideHref:`/library/${s.gameId}/guide`};
-  if(request.descriptor.gameId!==s.gameId||request.descriptor.edition!==pin.edition||request.descriptor.version!==s.revision)return {status:"changed"};
+  const tranche:Record<string,string[]>=Object.create(null);
+  for(const [theme,ids] of Object.entries(pin.tranche))tranche[theme]=[...ids];
+  for(const c of s.qualification?.cards??[]){
+    if(c.review.status!=="reviewed"||isTranche(s,c.id))continue;
+    (tranche[c.theme]??=[]).push(c.id);
+  }
+  if(request.op==="descriptor")return {status:"descriptor",descriptor:{gameId:s.gameId,version:s.revision,edition:pin.edition,...(s.qualificationSha?{packSha:s.qualificationSha}:{})},editionText:pin.editionText,guideHref:`/library/${s.gameId}/guide`,...(s.qualification?{counts:{qualified:new Set(Object.values(tranche).flat()).size,total:s.guide.fiches.length}}:{})};
+  if(request.descriptor.gameId!==s.gameId||request.descriptor.edition!==pin.edition||request.descriptor.version!==s.revision||(request.descriptor.packSha??null)!==s.qualificationSha)return {status:"changed"};
   const facts=request.facts;
-  if(key==="root"&&Object.hasOwn(facts,"profil")||key==="eclipse"&&Object.keys(facts).some(k=>k!=="joueurs")||key==="eternal"&&Object.keys(facts).some(k=>k!=="joueurs"&&k!=="profil"))return blocked();
+  if(!scopeFacts(s,facts))return blocked();
+  if(s.key==="root"&&s.qualification&&facts.mode==="standard"&&facts["setup-method"]==="cards")
+    return {status:"withheld",state:"incompatible",prompt:null,reason:"Une mise en place globale standard ne peut pas utiliser une carte de mise en place avancée. Corrige le mode ou la méthode d’installation de faction."};
   if(key==="eternal"){
     // The profile is mandatory before any theme/title/article/validate output.
     const ds:Dependency[]=[{key:"profil",values:[true]}];
     if(typeof facts.joueurs==="number")ds.push({key:"joueurs",values:[2,3,4]});
     const profileGate=matchDependencies(ds,facts);
-    if(profileGate.state!=="compatible")return {status:"withheld",state:profileGate.state,prompt:profileGate.state==="inconnu"?prompt(profileGate.missing[0]):null};
+    if(profileGate.state!=="compatible")return {status:"withheld",state:profileGate.state,prompt:profileGate.state==="inconnu"?prompt(s,profileGate.missing[0]):null};
   }
-  if(request.op==="home")return {status:"home",themes:Object.keys(tranche).map(k=>({id:k,title:s.guide.categories.find(c=>c.id===k)!.titre,group:k in pin.factions?"faction":"general"}))};
+  if(request.op==="home")return {status:"home",themes:Object.keys(tranche).map(k=>({id:k,title:s.guide.categories.find(c=>c.id===k)!.titre,group:s.guide.categories.find(c=>c.id===k)?.faction?"faction":"general"}))};
   if(request.op==="theme"){
     if(!Object.hasOwn(tranche,request.id))return blocked();
     const fs=(tranche[request.id]).map(k=>s.guide.fiches.find(x=>x.id===k)).filter((f):f is GuideFiche=>!!f);
-    const states=fs.map(f=>({f,g:gate(s,f,facts)}));
+    const states=fs.map(f=>({f,g:isTranche(s,f.id)?gate(s,f,facts):v1Gate(s,f,facts)}));
     const items=states.filter(x=>x.g.state==="compatible").map(x=>nav(s,x.f));
     const missing=states.find(x=>x.g.state==="inconnu")?.g.missing[0];
-    return {status:"theme",items,state:items.length?"compatible":missing?"inconnu":"incompatible",prompt:missing?prompt(missing):null};
+    return {status:"theme",items,state:items.length?"compatible":missing?"inconnu":"incompatible",prompt:missing?prompt(s,missing):null};
   }
-  if(!isTranche(s,request.id))return blocked();
+  if(!isTranche(s,request.id)&&!v1Card(s,request.id))return blocked();
   const f=s.guide.fiches.find(x=>x.id===request.id);if(!f)return blocked();
+  if(!isTranche(s,request.id)){
+    const p=s.qualification;if(!p)return blocked();
+    const g=v1Gate(s,f,facts);
+    if(g.state!=="compatible")return {status:"withheld",state:g.state,prompt:g.state==="inconnu"?prompt(s,g.missing[0]):null};
+    const observed=filterFacts(p,facts),fragments=qualifiedFragments(p,f.id,observed,s.guide);
+    if(!fragments)return blocked();
+    if(request.op==="validate")return {status:"valid"};
+    const card=v1Card(s,f.id)!;
+    const titles=Object.fromEntries(card.links.flatMap(l=>{
+      const target=s.guide.fiches.find(x=>x.id===l.target);
+      return target&&qualifiedFragments(p,target.id,observed,s.guide)?[[target.id,target.titre]]:[];
+    }));
+    const anchorIds=new Set(fragments.flatMap(x=>x.fragment.anchors));
+    const proof=p.anchors.filter(a=>anchorIds.has(a.id)).map(a=>{
+      const source=p.sources.find(doc=>doc.id===a.sourceId)!;
+      return {edition:pin.editionText,revision:s.revision,doc:source.title,section:a.section+(a.subclause?" · "+a.subclause:""),pages:a.pages,sha256:source.sha256,packSha:s.qualificationSha!,anchorId:a.id,...(source.offset?{printedMapping:{pdfPages:a.pages.map(n=>n+source.offset),physicalTotal:source.physicalPages}}:{})};
+    });
+    if(!proof.length)return blocked();
+    return {status:"article",...nav(s,f),themeId:f.cat,qualification:"v1",...setupNotice(s,f),body:{
+      essentiel:fragments.filter(x=>x.fragment.level==="essentiel").sort((a,b)=>a.fragment.index-b.fragment.index).map(x=>x.block),
+      detail:fragments.filter(x=>x.fragment.level==="detail").sort((a,b)=>a.fragment.index-b.fragment.index).map(x=>x.block),
+    },titles,proof};
+  }
   const g=gate(s,f,facts);
-  if(g.state!=="compatible")return {status:"withheld",state:g.state,prompt:g.state==="inconnu"?prompt(g.missing[0]):null};
+  if(g.state!=="compatible")return {status:"withheld",state:g.state,prompt:g.state==="inconnu"?prompt(s,g.missing[0]):null};
   const projected=project(s,f,facts);if(!projected)return blocked();
   if(request.op==="validate")return {status:"valid"};
   const referenced=new Set([...projected.essentiel,...projected.detail].flatMap(blockTexts).flatMap(text=>[...text.matchAll(INLINE_LINK_RE)].map(m=>m[1])));
   const titles=Object.fromEntries(s.guide.fiches.filter(x=>referenced.has(x.id)&&gate(s,x,facts).state==="compatible").map(x=>[x.id,x.titre]));
-  return {status:"article",...nav(s,f),themeId:f.cat,body:{essentiel:projected.essentiel,detail:projected.detail},titles,
+  return {status:"article",...nav(s,f),themeId:f.cat,...setupNotice(s,f),body:{essentiel:projected.essentiel,detail:projected.detail},titles,
    proof:f.refs.map(r=>({edition:pin.editionText,revision:s.revision,doc:pin.sourceTitle,section:r.section,pages:r.pages!,sha256:s.sourceSha,...("pdfPageOffset" in pin?{printedMapping:{pdfPages:r.pages!.map(p=>p+pin.pdfPageOffset),physicalTotal:pin.pdfPages}}:{})}))};
  }catch{return blocked();}
 }

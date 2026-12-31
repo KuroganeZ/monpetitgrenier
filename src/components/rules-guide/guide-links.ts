@@ -12,6 +12,8 @@ export type GuideLinks = {
   base: string;
   /** Titres des fiches par id (libellé des liens [[id]] sans libellé). */
   titles: Record<string, string>;
+  /** In qualified consultation, an unverified target must not be a link. */
+  restrictToTitles?: boolean;
   searchQuery?: string;
   returnOrigin?: "intro" | "griotte" | "partie";
 };

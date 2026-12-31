@@ -27,3 +27,16 @@ describe("guided consultation pin",()=>{
   expect(matchDependencies(deps,{"module:riviere":true,"faction:culte":true}).state).toBe("compatible");
  });
 });
+
+describe("R45 wire compatibility",()=>{
+ it("keeps dynamic declared setup context behind a pack descriptor",()=>{
+   const descriptor={gameId:"g",version:"a".repeat(64),edition:"root-vf-2023"};
+   const facts={"setup-method":"standard","faction:alliance":true};
+   const body={op:"article",id:"alliance-mise-en-place",descriptor,facts};
+   expect(consultationRequestSchema.safeParse(body).success).toBe(false);
+   expect(consultationRequestSchema.safeParse({...body,descriptor:{...descriptor,packSha:"b".repeat(64)}}).success).toBe(true);
+   for(const bad of [{alien:true},JSON.parse('{"__proto__":{}}'),{"setup-method":{obj:true}},{"joueurs":2.5}]){
+     expect(consultationRequestSchema.safeParse({...body,descriptor:{...descriptor,packSha:"b".repeat(64)},facts:bad}).success).toBe(false);
+   }
+ });
+});

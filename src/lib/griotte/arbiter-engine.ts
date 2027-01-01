@@ -6,8 +6,9 @@ import { eternalRule } from "./eternal-rule";
 import { validAnswer, type Fact, type Result, type Rule } from "./arbiter-contract";
 
 import {rootAtomicRules, ROOT_ATOMIC_VERSIONS,isRootAtomic} from "./root-atomic-rules";
+import {eclipseR47PrototypeRules, ECLIPSE_ATOMIC_VERSIONS} from "./eclipse-r47-private-rules";
 export const RULES = [eclipseRule,rootRule,eternalRule] as const;
-export const ALL_RULES = [...RULES,...rootAtomicRules] as const;
+export const ALL_RULES = [...RULES,...rootAtomicRules,...eclipseR47PrototypeRules] as const;
 export type RuleKey=Rule["key"];
 export function pickRule(key:string):Rule|undefined{return RULES.find(r=>r.key===key);}
 export function pickVersion(version:string):Rule|undefined{return ALL_RULES.find(r=>r.version===version);}
@@ -21,7 +22,7 @@ const eventSchema=z.discriminatedUnion("type",[
 ]);
 export type Event=z.infer<typeof eventSchema>;
 export const commandSchema=z.strictObject({id:z.uuid(),revision:z.number().int().min(0).max(150),event:eventSchema});
-export const startSchema=z.strictObject({id:z.uuid(),gameId:z.string().min(1).max(100),edition:z.enum(["second-dawn-vf","root-vf-2023","eternal-vf-livret1"]),binding:bindingSchema.optional(),ruleVersion:z.enum(ROOT_ATOMIC_VERSIONS).optional()});
+export const startSchema=z.strictObject({id:z.uuid(),gameId:z.string().min(1).max(100),edition:z.enum(["second-dawn-vf","root-vf-2023","eternal-vf-livret1"]),binding:bindingSchema.optional(),ruleVersion:z.enum([...ROOT_ATOMIC_VERSIONS,...ECLIPSE_ATOMIC_VERSIONS]).optional()});
 export const caseIdSchema=z.uuid();
 export type Receipt={revision:number;step:number;value:Fact};
 export type Projection={facts:Fact[];active:Receipt[];phase:"draft"|"confirmed"|"resolved";confirmedAt:number|null};

@@ -69,7 +69,7 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
   if (!night || !game) notFound();
   const protectedRules=await rawRulesQuarantined(gameId);
   const [rulebooks, videos, storedGuide] = await Promise.all([
-    listRulebooks(game.id),
+    listRulebooks(game.id,"guest"),
     listGameVideos(game.id),
     game.hasRulesGuide ? getRulesGuideForGuest(shareCode, gameId) : null,
   ]);

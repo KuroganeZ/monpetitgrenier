@@ -4,7 +4,8 @@ import Link from "next/link";
 import { browserUUID } from "@/lib/browser-uuid";
 import { Mascot } from "@/components/shared/mascot";
 import { pickRule, pickVersion, type CaseView, type Event, type RuleKey } from "@/lib/griotte/arbiter-engine";
-import {isRootAtomic, type RootAtomicVersion} from "@/lib/griotte/root-atomic-rules";
+import {isEclipseAtomic} from "@/lib/griotte/eclipse-r47-private-rules";
+import {isRootAtomic} from "@/lib/griotte/root-atomic-rules";
 import type { Fact } from "@/lib/griotte/arbiter-contract";
 import type { PilotGame } from "@/server/griotte-arbiter";
 import type {LivePartyView} from "@/lib/griotte/live-identity";
@@ -73,7 +74,7 @@ export function Arbiter({games,party,parties,initialView,initialId}:{games:Pilot
     // Do not navigate to a guessed case ID before server creation; same physical
     // coordinate may resume an existing case with another ID.
     const binding=party?{partyId:party.id,turn:Number(eventTurn),actorSeat:Number(actor),ordinal:Number(ordinal),dieOrdinal:rule.key==="eclipse"?Number(dieOrdinal):0}:undefined;
-    return run(()=>startCase({id,gameId:game.id,edition:rule.edition,...(atomic&&isRootAtomic(atomic)?{ruleVersion:atomic as RootAtomicVersion}:{}),...(binding?{binding}:{})}));
+    return run(()=>startCase({id,gameId:game.id,edition:rule.edition,...(atomic&&(isRootAtomic(atomic)||isEclipseAtomic(atomic))?{ruleVersion:atomic}:{}),...(binding?{binding}:{})}));
   }
   function send(event:Event){if(view)return run(()=>commandCase({id:view.id,revision:view.revision,event}));}
   function answer(value:Fact){if(view)return send({type:"answer",step:view.state.facts.length,value});}
@@ -84,7 +85,7 @@ export function Arbiter({games,party,parties,initialView,initialId}:{games:Pilot
     if(value==="unknown")return "Je ne sais pas";
     const question=rule?.next(view?.state.facts.slice(0,step)??[]);
     // Preserve the familiar raw face number for Eclipse breadcrumbs.
-    if(rule?.key==="eclipse"&&step===1)return String(value);
+    if(rule?.key==="eclipse"&&!isEclipseAtomic(rule.version)&&step===1)return String(value);
     return question?.input.type==="choices"?question.input.choices.find(c=>c.value===value)?.label??String(value):String(value);
   }
   const validPositive=(s:string)=>/^\d{1,4}$/.test(s)&&Number(s)>=1&&Number(s)<=1000;
@@ -104,7 +105,7 @@ export function Arbiter({games,party,parties,initialView,initialId}:{games:Pilot
       </div>}
       {!party&&<p className="text-sm text-muted-foreground">Essai hors partie : aucune identité d’événement réel, aucun enregistrement au journal.</p>}
       {!game||!rule?<><h2 className="font-heading text-xl">Quel jeu ?</h2>{games.length===0?<p>Aucun jeu et guide compatible n’est disponible dans cette ludothèque.</p>:<div className="grid gap-2">{games.map(g=><button key={g.id} className={button} disabled={busy} onClick={()=>{setSelected(g.rule);setAtomic(null);setResume(null);}}>{g.name}</button>)}</div>}</>:<>
-      {game.atomicVersions&&<div className="grid gap-2"><h3 className="font-heading">Situation à vérifier</h3><button className={button} aria-pressed={!atomic} disabled={busy} onClick={()=>{setAtomic(null);setResume(null);}}>Coalition du Vagabond</button>{game.atomicVersions.map(v=><button key={v} className={button} aria-pressed={atomic===v} disabled={busy} onClick={()=>{setAtomic(v);setResume(null);}}>{pickVersion(v)?.question}</button>)}</div>}
+      {game.atomicVersions&&(!party||game.rule!=="eclipse")&&<div className="grid gap-2"><h3 className="font-heading">Situation à vérifier</h3><button className={button} aria-pressed={!atomic} disabled={busy} onClick={()=>{setAtomic(null);setResume(null);}}>{game.rule==="eclipse"?"Toucher avec un dé":"Coalition du Vagabond"}</button>{game.atomicVersions.map(v=><button key={v} className={button} aria-pressed={atomic===v} disabled={busy} onClick={()=>{setAtomic(v);setResume(null);}}>{pickVersion(v)?.question}</button>)}</div>}
       <h2 className="font-heading text-xl">{rule.question}</h2><p>{rule.description}</p><p className="text-sm text-muted-foreground">Édition : {rule.editionLabel}</p>
       {resume&&<button className={button} disabled={busy} onClick={()=>run(()=>readCase(resume))}>Reprendre la situation</button>}
       <button className={primary} disabled={busy||!validCoordinate} onClick={begin}>Commencer · édition confirmée</button>

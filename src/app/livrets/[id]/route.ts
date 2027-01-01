@@ -13,6 +13,6 @@ export async function GET(
 
   const { id } = await params;
   const file = await getRulebookFile(id);
-  if (!file) return new Response("Livret introuvable", { status: 404 });
+  if (!file) return new Response("Livret introuvable", { status: 404, headers:{"Cache-Control":"private, no-store"} });
   return rulebookResponse(file);
 }

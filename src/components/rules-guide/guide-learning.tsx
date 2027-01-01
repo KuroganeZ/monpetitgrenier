@@ -45,8 +45,8 @@ function focusLearning(selector: string) {
   });
 }
 
-export function GuideLearningPath({ pack, base, gameName, initialContext, knownRules }: {
-  pack: GuideLearning; base: string; gameName: string; initialContext?: GuideContext; knownRules?: KnownRules | null;
+export function GuideLearningPath({ pack, base, gameName, initialContext, knownRules, rulesHref }: {
+  pack: GuideLearning; base: string; gameName: string; initialContext?: GuideContext; knownRules?: KnownRules | null; rulesHref?: string;
 }) {
   const chooseKey = learningKey(base, pack.version);
   const selected = useLocal(chooseKey);
@@ -57,20 +57,20 @@ export function GuideLearningPath({ pack, base, gameName, initialContext, knownR
       {!config || changing ? (
         <LearningSetup
           key={config?.id ?? "new"}
-          pack={pack} gameName={gameName} initialPlayers={config?.joueurs ?? initialContext?.joueurs ?? null}
+          pack={pack} gameName={gameName} rulesHref={rulesHref} initialPlayers={config?.joueurs ?? initialContext?.joueurs ?? null}
           onSelect={id => { write(chooseKey, id); setChanging(false); focusLearning("#learning-material-title, #learning-step"); }}
           onCancel={config ? () => { setChanging(false); focusLearning("#learning-config-change"); } : undefined}
         />
       ) : (
-        <LearningJourney key={config.id} config={config} base={base} version={pack.version} knownRules={knownRules} onChange={() => { setChanging(true); focusLearning("#learning-setup-title"); }} />
+        <LearningJourney key={config.id} config={config} base={base} version={pack.version} knownRules={knownRules} rulesHref={rulesHref} onChange={() => { setChanging(true); focusLearning("#learning-setup-title"); }} />
       )}
     </section>
   );
 }
 
-function LearningSetup({ pack, gameName, initialPlayers, onSelect, onCancel }: {
+function LearningSetup({ pack, gameName, initialPlayers, onSelect, onCancel, rulesHref }: {
   pack: GuideLearning; gameName: string; initialPlayers: number | null;
-  onSelect: (id: string) => void; onCancel?: () => void;
+  onSelect: (id: string) => void; onCancel?: () => void; rulesHref?: string;
 }) {
   const counts = [...new Set(pack.configurations.map(c => c.joueurs))].sort((a, b) => a - b);
   const [players, setPlayers] = useState<number | null>(counts.includes(initialPlayers ?? -1) ? initialPlayers : counts.length === 1 ? counts[0] : null);
@@ -106,7 +106,7 @@ function LearningSetup({ pack, gameName, initialPlayers, onSelect, onCancel }: {
           ))}
         </fieldset>
       ) : <p className="mt-3 text-sm text-muted-foreground">Sélectionne le nombre de joueurs pour afficher les configurations couvertes.</p>}
-      <p className="mt-3 text-xs text-muted-foreground">Si ta configuration n&apos;est pas proposée, utilise les fiches du guide et le livret. Ce parcours n&apos;invente pas de préparation hors périmètre. Les filtres à table se règlent séparément dans Ma partie.</p>
+      <p className="mt-3 text-xs text-muted-foreground">{rulesHref ? <>Ce parcours est réservé au jeu de base. Pour un autre mode, <Link href={rulesHref} prefetch={false} className="underline">consulte les règles vérifiées avec Griotte</Link>.</> : <>Si ta configuration n&apos;est pas proposée, utilise les fiches du guide et le livret. Ce parcours n&apos;invente pas de préparation hors périmètre. Les filtres à table se règlent séparément dans Ma partie.</>}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" className={action} disabled={!chosen} onClick={() => chosen && onSelect(chosen.id)}><Boxes aria-hidden /> Sortir le matériel</button>
         {onCancel ? <button type="button" className={outline} onClick={onCancel}>Annuler</button> : null}
@@ -115,7 +115,7 @@ function LearningSetup({ pack, gameName, initialPlayers, onSelect, onCancel }: {
   );
 }
 
-function LearningJourney({ config, base, version, onChange, knownRules }: { config: LearningConfiguration; base: string; version: string; onChange: () => void; knownRules?: KnownRules | null }) {
+function LearningJourney({ config, base, version, onChange, knownRules, rulesHref }: { config: LearningConfiguration; base: string; version: string; onChange: () => void; knownRules?: KnownRules | null; rulesHref?: string }) {
   const key = learningKey(base, version, config.id);
   const raw = useLocal(key);
   const progress = useMemo(() => parseLearningProgress(raw, config), [raw, config]);
@@ -209,7 +209,7 @@ function LearningJourney({ config, base, version, onChange, knownRules }: { conf
                 <p className="mt-1 text-sm text-muted-foreground">Toutes les étapes sont validées. Tu peux les revoir ou consulter les règles à la table.</p>
               </LearningMascot>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Link href={base + "#consulter"} className={action}>Retour aux règles <ArrowRight aria-hidden /></Link>
+                <Link href={rulesHref ?? base + "#consulter"} prefetch={rulesHref ? false : undefined} className={action}>Retour aux règles <ArrowRight aria-hidden /></Link>
               </div>
               {knownRules ? <div className="mt-4"><KnownRulesButton knownRules={knownRules} /></div> : null}
             </section>
@@ -228,7 +228,7 @@ function LearningJourney({ config, base, version, onChange, knownRules }: { conf
               <nav className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3" aria-label="Navigation des étapes">
                 <button type="button" className={outline} onClick={() => index > 0 && jump(config.etapes[index - 1].id)} disabled={index === 0}><ArrowLeft aria-hidden /> Précédent</button>
                 {allDone && index === config.etapes.length - 1 ? (
-                  <Link href={base + "#consulter"} className={action}>Retour aux règles <ArrowRight aria-hidden /></Link>
+                  <Link href={rulesHref ?? base + "#consulter"} prefetch={rulesHref ? false : undefined} className={action}>Retour aux règles <ArrowRight aria-hidden /></Link>
                 ) : (
                   <button type="button" className={action}
                     disabled={!!active.exercice && !active.exercice.choix.some(c => c.correct && c.id === progress.answers[active.id])}

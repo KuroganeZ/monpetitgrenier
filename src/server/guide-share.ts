@@ -8,12 +8,14 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
+import {rawRulesQuarantined,quarantinedRawContent} from "./griotte-raw-quarantine";
 import { parseStoredGuide, type StoredRulesGuide } from "@/server/rules-guide";
 
 export type GuestGuideShare = { code: string | null; etapes: string[] };
 
 /** Le lien et les étapes gardées d'un guide (propriétaire), ou null sans guide. */
 export async function getGuestGuideShare(gameId: string): Promise<GuestGuideShare | null> {
+  if(await rawRulesQuarantined(gameId))return null;
   const row = await db.rulesGuide.findUnique({
     where: { gameId },
     select: { guestShareCode: true, guestEtapes: true },
@@ -50,6 +52,7 @@ export async function saveGuestGuideShare(gameId: string, etapes: string[]): Pro
 
 /** Nouveau code : l'ancien lien cesse de marcher. Les étapes restent. */
 export async function renewGuestGuideCode(gameId: string): Promise<string> {
+  if(await rawRulesQuarantined(gameId))throw new Error("Guide temporairement protégé.");
   const code = await freshCode();
   await db.rulesGuide.update({ where: { gameId }, data: { guestShareCode: code } });
   return code;
@@ -78,7 +81,7 @@ export async function getGuideByGuestCode(
       game: { select: { name: true } },
     },
   });
-  if (!row) return null;
+  if (!row||quarantinedRawContent(row.content)||await rawRulesQuarantined(row.gameId)) return null;
   const stored = parseStoredGuide(row.gameId, row);
   return stored ? { ...stored, gameId: row.gameId, gameName: row.game.name, etapes: row.guestEtapes } : null;
 }

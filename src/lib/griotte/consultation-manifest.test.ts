@@ -55,7 +55,7 @@ describe("consultation manifest scoped collision fail-closed",()=>{
   for(const bad of [
    {guides:fixtures},
    {ownerId,guides:[]},
-   {ownerId,guides:[...fixtures,fixtures[0]]},
+   {ownerId,guides:[...fixtures,fixtures[0],fixtures[1]]},
    {ownerId,guides:[fixtures[0],{...fixtures[1],edition:"unreviewed"}]},
    {ownerId,guides:[fixtures[0],{...fixtures[1],ownerId:"another"}]},
    {ownerId,guides:[fixtures[0],{...fixtures[1],rulebookId:"../file"}]},

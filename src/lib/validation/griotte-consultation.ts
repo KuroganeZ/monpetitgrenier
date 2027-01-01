@@ -3,8 +3,8 @@ import type { Value } from "@/lib/griotte/consultation-policy";
 
 export const consultationId = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 export const consultationVersion = z.string().regex(/^[a-f0-9]{64}$/);
-export const consultationGameSchema = z.enum(["root","eclipse","eternal"]);
-export const consultationEditionSchema = z.enum(["root-vf-2023","eclipse-vf-base","eternal-vf-a-debutant"]);
+export const consultationGameSchema = z.enum(["root","eclipse","eternal","arcs"]);
+export const consultationEditionSchema = z.enum(["root-vf-2023","eclipse-vf-base","eternal-vf-a-debutant","arcs-vf-2024-base"]);
 export const consultationDescriptorSchema = z.strictObject({
   gameId: consultationId, version: consultationVersion, edition: consultationEditionSchema, packSha:consultationVersion.optional(),
 });
@@ -20,7 +20,7 @@ export const consultationFactsSchema = z.strictObject({
 });
 // New wire fields are accepted only on a descriptor carrying a pack digest;
  // the server then validates the closed vocabulary of that verified pack.
-const qualifiedWireRecord=z.record(z.string().regex(/^(?:profil|joueurs|mode|palier|setup-method|(?:module|faction):[a-z0-9][a-z0-9-]{0,99})$/),
+const qualifiedWireRecord=z.record(z.string().regex(/^(?:profil|joueurs|mode|palier|setup-method|(?:module|faction|card):[a-z0-9][a-z0-9-]{0,99})$/),
   z.union([z.boolean(),z.number().int().min(-100).max(1000),z.string().regex(/^[a-z0-9-]{1,100}$/)]));
 export const qualificationFactsWireSchema=z.preprocess(raw=>{
   if(!raw||typeof raw!=="object"||Array.isArray(raw)||Object.keys(raw).some(k=>["__proto__","prototype","constructor"].includes(k)))return null;
@@ -35,7 +35,7 @@ export const consultationRequestSchema = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("article"), id: cardId, ...context }),
   z.strictObject({ op: z.literal("validate"), id: cardId, ...context }),
 ]).superRefine((request,ctx)=>{
-  if(request.op!=="descriptor"&&(!request.descriptor.packSha&&!consultationFactsSchema.safeParse(request.facts).success||Object.keys(request.facts).length>100))
+  if(request.op!=="descriptor"&&(!request.descriptor.packSha&&(request.descriptor.edition==="arcs-vf-2024-base"||!consultationFactsSchema.safeParse(request.facts).success)||Object.keys(request.facts).length>100))
     ctx.addIssue({code:"custom",message:"Contexte non déclaré."});
 });
 export type ConsultationDescriptor = z.infer<typeof consultationDescriptorSchema>;
@@ -57,7 +57,7 @@ export const consultationManifestSchema = z.strictObject({
   }).optional(),
 });
 
-export const consultationOperatorSchema = z.union([consultationManifestSchema,z.strictObject({ownerId:consultationId,guides:z.array(consultationManifestSchema.omit({ownerId:true})).min(1).max(3)})]);
+export const consultationOperatorSchema = z.union([consultationManifestSchema,z.strictObject({ownerId:consultationId,guides:z.array(consultationManifestSchema.omit({ownerId:true})).min(1).max(4)})]);
 
 // The envelope and every entry still require strict validation. Collision handling is local
 // to the requested entry: never pick one among candidates and never expose either side of

@@ -78,6 +78,8 @@ model User {
   gameNotes PersonalGameNote[]
   gameFocus GameFocus[]
   mcpGrants McpGrant[]
+  griotteSafeSessions GriotteSafeSession[]
+  griotteSafeAuthorities GriotteSafeAuthority[]
 }
 
 model McpGrant {
@@ -198,6 +200,9 @@ model Game {
   videos       GameVideo[]
 
   @@index([parentGameId])
+  griotteSafeSessions GriotteSafeSession[]
+  griotteSafeAuthorities GriotteSafeAuthority[]
+
 }
 
 /// Un livret de règles en PDF. Le fichier est sur le disque, sous storedName
@@ -747,4 +752,42 @@ model GriottePhysicalEvent {
   resolutionRevision Int?
   case               GriotteCase?
   @@unique([partyId, kind, turn, actorSeat, ordinal, dieOrdinal], map: "Griotte_event_coordinate_key")
+}
+
+
+// R49H private candidate. Only trusted operator tooling can create a session;
+// no client API exists to register authority or reveal campaign facts.
+model GriotteSafeSession {
+  id String @id @default(cuid())
+  ownerId String
+  gameId String
+  revision Int @default(1)
+  active Boolean @default(true)
+  state Json
+  authority Json
+  pack Json
+  // Legacy candidates without these proofs fail closed. No auto-backfill.
+  editorialSha String?
+  registrationProof String?
+  stateProof String?
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([ownerId, gameId, active])
+  @@index([ownerId, gameId, active, createdAt, id], map: "griotte_safe_session_owner_game_created_idx")
+}
+
+// Operator-pinned editorial registry. Never installed or mutated by a player.
+model GriotteSafeAuthority {
+  digest String @id
+  ownerId String
+  gameId String
+  edition String
+  authority Json
+  pack Json
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@index([ownerId, gameId, edition])
 }

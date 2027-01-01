@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { db } from "@/lib/db";
+import {rawRulesQuarantined} from "./griotte-raw-quarantine";
 import { logger } from "@/lib/logger";
 import { MAX_RULEBOOKS_PER_GAME } from "@/lib/validation/rulebook";
 import { compressPdf } from "@/server/pdf-compress";
@@ -33,6 +34,7 @@ function filePath(storedName: string): string {
 }
 
 export async function listRulebooks(gameId: string) {
+  if(await rawRulesQuarantined(gameId))return [];
   return db.gameRulebook.findMany({
     where: { gameId },
     orderBy: { uploadedAt: "asc" },
@@ -49,6 +51,7 @@ export async function addRulebook(input: {
   bytes: Uint8Array;
 }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const { gameId, title, fileName, bytes } = input;
+  if(await rawRulesQuarantined(gameId))return {ok:false,error:"Règles temporairement protégées."};
   const game = await db.game.findUnique({
     where: { id: gameId },
     select: { _count: { select: { rulebooks: true } } },
@@ -131,7 +134,7 @@ export async function deleteRulebook(
     where: { id },
     select: { gameId: true, storedName: true },
   });
-  if (!row) return null;
+  if (!row||await rawRulesQuarantined(row.gameId)) return null;
   await db.gameRulebook.delete({ where: { id } });
   await rm(filePath(row.storedName), { force: true });
   return { gameId: row.gameId };
@@ -154,18 +157,21 @@ export async function removeRulebookFiles(
   );
 }
 
-const FILE_SELECT = { fileName: true, storedName: true } as const;
+const FILE_SELECT = { fileName: true, storedName: true, gameId:true } as const;
+async function allowedRulebook(row:{gameId:string;fileName:string;storedName:string}|null){
+ return row&&!await rawRulesQuarantined(row.gameId)?{fileName:row.fileName,storedName:row.storedName}:null;
+}
 
 export async function getRulebookFile(id: string) {
-  return db.gameRulebook.findUnique({ where: { id }, select: FILE_SELECT });
+  return allowedRulebook(await db.gameRulebook.findUnique({ where: { id }, select: FILE_SELECT }));
 }
 
 /** Un livret, seulement si son jeu est proposé à cette soirée. */
 export async function getRulebookFileForGuest(id: string, shareCode: string) {
-  return db.gameRulebook.findFirst({
+  return allowedRulebook(await db.gameRulebook.findFirst({
     where: { id, game: { nightGames: { some: { night: { shareCode } } } } },
     select: FILE_SELECT,
-  });
+  }));
 }
 
 /**
@@ -178,10 +184,10 @@ export async function getRulebookFileForLibraryShare(id: string, shareCode: stri
     select: { id: true },
   });
   if (!owner) return null;
-  return db.gameRulebook.findFirst({
+  return allowedRulebook(await db.gameRulebook.findFirst({
     where: { id, game: { partedAt: null } },
     select: FILE_SELECT,
-  });
+  }));
 }
 
 /**
@@ -189,6 +195,7 @@ export async function getRulebookFileForLibraryShare(id: string, shareCode: stri
  * puis ceux de ses extensions possédées. Le plus ancien d'abord.
  */
 export async function listRulebooksForBot(gameId: string, take: number) {
+  if(await rawRulesQuarantined(gameId))return [];
   const books = await db.gameRulebook.findMany({
     where: {
       OR: [
@@ -206,7 +213,8 @@ export async function listRulebooksForBot(gameId: string, take: number) {
     },
   });
   // Le jeu de base avant ses extensions.
-  return books
+  const visible=(await Promise.all(books.map(async book=>await rawRulesQuarantined(book.gameId)?null:book))).filter(book=>book!==null);
+  return visible
     .sort((a, b) => Number(b.gameId === gameId) - Number(a.gameId === gameId))
     .slice(0, take);
 }
@@ -232,7 +240,7 @@ export async function rulebookResponse(file: {
         "Content-Type": "application/pdf",
         "Content-Length": String(info.size),
         "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
-        "Cache-Control": "private, max-age=3600",
+        "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
       },
     },

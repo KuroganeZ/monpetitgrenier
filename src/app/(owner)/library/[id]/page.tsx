@@ -7,6 +7,8 @@ import { GameFocusControls } from "@/components/library/game-focus-controls";
 import { GameDetailView } from "@/components/game/game-detail-view";
 import { getRulesGuide } from "@/server/rules-guide";
 import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
+import {rawRulesQuarantined} from "@/server/griotte-raw-quarantine";
+import {OwnerQuarantineNotice} from "@/components/rules-guide/owner-quarantine-notice";
 import { incompleteCoverage } from "@/lib/validation/rules-guide";
 import { findSetupFiche } from "@/lib/rules-guide/navigation";
 import {
@@ -137,6 +139,7 @@ export default async function LibraryGameDetailPage({
       getRulesGuide(id),
       game.partedAt ? Promise.resolve(null) : getGameFocus(ownerId, id),
     ]);
+  const protectedRules=await rawRulesQuarantined(id);
   const activeLoan = game.loans[0];
 
   // « Ma partie » sur la carte du guide : le réglage gardé pour ce jeu
@@ -181,7 +184,7 @@ export default async function LibraryGameDetailPage({
           setupHref: setupFiche ? `/library/${id}/guide/fiche/${setupFiche.id}` : null,
           videoUrl: firstVideo?.url ?? null,
         }}
-        rulesBadge={rulesGuide !== null || rulebooks.length > 0 || videos.length > 0}
+        rulesBadge={protectedRules || rulesGuide !== null || rulebooks.length > 0 || videos.length > 0}
         activeTab={activeTab}
         pathname={pathname}
         searchParams={sp}
@@ -254,13 +257,13 @@ export default async function LibraryGameDetailPage({
           ) : null
         }
         guidePanel={
-          rulesGuide ? null : (
+          protectedRules ? <OwnerQuarantineNotice gameId={id}/> : rulesGuide ? null : (
             <RulesGuideCard base={null} importHref={`/library/${id}/guide/importer`} />
           )
         }
         botPanel={
           // Le bot de règles : seulement si une clé est configurée.
-          isRulesBotConfigured() ? (
+          !protectedRules && isRulesBotConfigured() ? (
             <RulesBot
               gameId={game.id}
               gameName={game.name}
@@ -276,14 +279,14 @@ export default async function LibraryGameDetailPage({
           ) : null
         }
         rulebooksPanel={
-          <RulebookLinks
+          protectedRules ? null : <RulebookLinks
             rulebooks={rulebooks}
             hrefFor={(bookId) => `/livrets/${bookId}`}
             manageHref={rulebooksHref}
             prominent
           />
         }
-        videosPanel={
+        videosPanel={protectedRules ? null : 
           <RuleVideosManager
             gameId={game.id}
             gameName={game.name}

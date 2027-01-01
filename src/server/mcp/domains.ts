@@ -18,6 +18,7 @@ import { lendGameSchema, returnLoanSchema } from "@/lib/validation/loan";
 import { normalizePlayerName } from "@/lib/player-name";
 import { createGame, linkExtensionToGame, listTagsForBgg, updateGame } from "@/server/games";
 import { saveRulesGuide, parseStoredGuide } from "@/server/rules-guide";
+import {rawRulesQuarantined,quarantinedRawContent} from "../griotte-raw-quarantine";
 import { createNight, setNightRecap } from "@/server/nights";
 import { createPlay } from "@/server/plays";
 import { createPlayWithScores, findOrCreatePlayer, renamePlayer } from "@/server/players";
@@ -168,7 +169,9 @@ export function registerDomainTools(server: McpServer, ownerId: string, allowed:
 
   const guide = async (tx: Tx, gameId: string) => tx.rulesGuide.findUnique({ where: { gameId }, select: { content: true, updatedAt: true } });
   read("guide_get", "Lire le guide des règles et sa version (null si absent).", ["guides.read"], z.object({ gameId: id }), async ({ gameId }) => {
+    if(await rawRulesQuarantined(gameId))throw new Error("Guide temporairement protégé.");
     const row = await guide(db, gameId);
+    if(row&&quarantinedRawContent(row.content))throw new Error("Guide temporairement protégé.");
     return { guide: row ? parseStoredGuide(gameId, row) : null, version: hash(row) };
   });
   write("guide_save", "Importer ou remplacer un guide validé par le schéma métier.", ["guides.read", "guides.write"], z.object({ requestId, gameId: id, version, guide: rulesGuideImportSchema }), async (tx, input) => {

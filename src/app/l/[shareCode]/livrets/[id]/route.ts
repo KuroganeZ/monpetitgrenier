@@ -17,6 +17,6 @@ export async function GET(
   if (!rl.allowed) return new Response("Trop de requêtes", { status: 429 });
 
   const file = await getRulebookFileForLibraryShare(id, shareCode);
-  if (!file) return new Response("Livret introuvable", { status: 404 });
+  if (!file) return new Response("Livret introuvable", { status: 404, headers:{"Cache-Control":"private, no-store"} });
   return rulebookResponse(file);
 }

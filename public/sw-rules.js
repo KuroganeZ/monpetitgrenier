@@ -11,6 +11,8 @@ var CACHE_PREFIX = "grenier-";
 
 /** L'en-tête ajouté à une page mise en cache : sa date (ISO), pour le bandeau « données du JJ/MM ». */
 var CACHED_AT_HEADER = "x-grenier-cached-at";
+var CLASSIFIED_HEADER = "x-grenier-offline-classified";
+var CLASSIFIED_POLICY = "classified-v1";
 
 /** La page de repli, servie pour toute page jamais ouverte quand le réseau manque. */
 var OFFLINE_PAGE = "/hors-ligne";
@@ -58,6 +60,7 @@ function isCacheablePage(pathname) {
  */
 function isCacheableUrl(href, origin) {
   var url = new URL(href, origin || "http://localhost");
+  if (origin && url.origin !== origin) return false;
   if (!isCacheablePage(url.pathname)) return false;
   return !(/\/guide$/.test(url.pathname) && url.searchParams.has("q"));
 }
@@ -90,7 +93,18 @@ function strategyFor(request, origin) {
   var path = url.pathname;
 
   if (path.indexOf("/_next/static/") === 0) return "static";
-  if (path === "/_next/image") return "image";
+  if (path === "/_next/image") {
+    // Only public BGG cover images are cacheable, never an optimizer proxy to
+    // a private guide/asset (including old cache entries).
+    try {
+      var source = new URL(url.searchParams.get("url") || "");
+      if (source.origin === "https://cf.geekdo-images.com" && !source.username && !source.password) return "image";
+    } catch {}
+    return "uncached";
+  }
+  // Old HTTP-cache entries for guest PDF or raw guide visuals must not
+  // be reused once this worker is active. The server decides access.
+  if (/^\/(?:n|l)\/[^/]+\/livrets\/[^/]+$/.test(path) || /\/(?:guide|regles)\/visuels\//.test(path)) return "uncached";
 
   // Jamais : l'authentification, les API, les pages invitées en direct.
   if (
@@ -156,12 +170,12 @@ function isLoginRedirect(response) {
 /** Les noms des caches de cette version, et ceux qui survivent à un déploiement. */
 function cacheNames(version) {
   return {
-    pages: CACHE_PREFIX + "pages-" + version,
+    pages: CACHE_PREFIX + "pages-classified-v1-" + version,
     static: CACHE_PREFIX + "static-" + version,
     // Une boîte BGG ou un livret ne changent pas avec le code : on les
     // garde d'une version à l'autre (la déconnexion les efface).
-    images: CACHE_PREFIX + "images",
-    livrets: CACHE_PREFIX + "livrets",
+    images: CACHE_PREFIX + "images-public-v1",
+    livrets: CACHE_PREFIX + "livrets-classified-v1",
   };
 }
 
@@ -185,6 +199,8 @@ function isFresh(cachedAtIso, nowMs, maxAgeMs) {
 var GRENIER_OFFLINE_RULES = {
   CACHE_PREFIX: CACHE_PREFIX,
   CACHED_AT_HEADER: CACHED_AT_HEADER,
+  CLASSIFIED_HEADER: CLASSIFIED_HEADER,
+  CLASSIFIED_POLICY: CLASSIFIED_POLICY,
   OFFLINE_PAGE: OFFLINE_PAGE,
   OFFLINE_IMAGE: OFFLINE_IMAGE,
   MAX_IMAGES: MAX_IMAGES,

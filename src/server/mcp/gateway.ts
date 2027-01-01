@@ -1,3 +1,4 @@
+import {rawRulesQuarantined,quarantinedRawContent,quarantinedGuideReplay} from "../griotte-raw-quarantine";
 import { RulesGuideLearningConflict } from "@/server/rules-guide";
 import "server-only";
 import { createHash } from "node:crypto";
@@ -101,6 +102,10 @@ export function createGateway(grant: Grant, oauth = false) {
         const requestId = z.object({ requestId: z.uuid() }).parse(input).requestId;
         const fingerprint = digest(JSON.stringify(input));
         const authorize = async (tx: Client) => {
+          if(name==="guide_save"){
+           const guideInput=input as {gameId?:string;guide?:unknown};
+           if(!guideInput.gameId||quarantinedRawContent(guideInput.guide)||await rawRulesQuarantined(guideInput.gameId,tx))throw new Error("Guide temporairement protégé.");
+          }
           const current = await tx.mcpGrant.findFirst({ where: { id: grant.id, ...activeGrant(grant.tokenHash) } });
           if (!current || !required.every(scope => current.scopes.includes(scope)) || await tx.user.count() !== 1) {
             throw new Error("Accès révoqué.");
@@ -108,6 +113,7 @@ export function createGateway(grant: Grant, oauth = false) {
         };
         const findPrior = async (tx: Client) => {
           const prior = await tx.mcpChange.findUnique({ where: { grantId_requestId: { grantId: grant.id, requestId } } });
+          if(prior&&name==="guide_save"&&quarantinedGuideReplay(prior.result))throw new Error("Guide temporairement protégé.");
           if (prior && (prior.tool !== name || prior.fingerprint !== fingerprint)) throw new Error("UUID déjà utilisé.");
           return prior;
         };

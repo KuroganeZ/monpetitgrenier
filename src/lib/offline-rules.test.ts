@@ -12,7 +12,8 @@ type Strategy =
   | "asset"
   | "image"
   | "livret"
-  | "pass";
+  | "pass"
+  | "uncached";
 
 type Rules = {
   OFFLINE_IMAGE: string;
@@ -131,13 +132,15 @@ describe("strategyFor", () => {
     expect(strategy("/setup")).toBe("pass");
     expect(strategy("/api/auth/session", { mode: "cors" })).toBe("pass");
     expect(strategy("/n/CODE")).toBe("pass");
-    expect(strategy("/n/CODE/livrets/b1")).toBe("pass");
+    expect(strategy("/n/CODE/livrets/b1")).toBe("uncached");
+    expect(strategy("/l/CODE/livrets/b1")).toBe("uncached");
+    expect(strategy("/library/abc/guide/visuels/v1/asset")).toBe("uncached");
     expect(strategy("/n/CODE/revision", { mode: "cors" })).toBe("pass");
   });
 
   it("fichiers de build, icônes, boîtes et livrets", () => {
     expect(strategy("/_next/static/chunks/app.js", { mode: "no-cors" })).toBe("static");
-    expect(strategy("/_next/image?url=x&w=384&q=75", { mode: "no-cors" })).toBe("image");
+    expect(strategy("/_next/image?url=https%3A%2F%2Fcf.geekdo-images.com%2Fcover.png&w=384&q=75", { mode: "no-cors" })).toBe("image");
     expect(strategy("/icon.svg", { mode: "no-cors" })).toBe("asset");
     expect(strategy("/pwa/icon-192.png", { mode: "no-cors" })).toBe("asset");
     expect(strategy("/mascotte/dodo.webp", { mode: "no-cors" })).toBe("asset");
@@ -217,20 +220,26 @@ describe("caches et versions", () => {
     const names = [
       "grenier-pages-old",
       "grenier-static-old",
-      "grenier-pages-v2",
+      "grenier-pages-classified-v1-v2",
       "grenier-static-v2",
       "grenier-images",
+      "grenier-images-public-v1",
       "grenier-livrets",
+      "grenier-livrets-classified-v1",
       "autre-site",
     ];
     expect(rules.obsoleteCaches(names, "v2")).toEqual([
       "grenier-pages-old",
       "grenier-static-old",
+      "grenier-images",
+      "grenier-livrets",
     ]);
   });
 
   it("boîtes et livrets survivent aux déploiements", () => {
     expect(rules.cacheNames("v1").images).toBe(rules.cacheNames("v2").images);
+    expect(rules.cacheNames("v1").livrets).toBe("grenier-livrets-classified-v1");
+    expect(strategy("/_next/image?url=%2Flibrary%2Fabc%2Fguide%2Fvisuels%2F1%2Fhidden", {mode:"no-cors"})).toBe("uncached");
     expect(rules.cacheNames("v1").pages).not.toBe(rules.cacheNames("v2").pages);
   });
 

@@ -11,6 +11,8 @@ import { EmptyState } from "@/components/shared/empty-state";
 import type { GuideFrame } from "@/components/rules-guide/guide-route";
 import { getGameById } from "@/server/games";
 import { getRulesGuide } from "@/server/rules-guide";
+import {rawRulesQuarantined} from "@/server/griotte-raw-quarantine";
+import {OwnerQuarantineNotice} from "@/components/rules-guide/owner-quarantine-notice";
 import { isRulesBotConfigured } from "@/server/rules-bot";
 import { getUpcomingNightYesForGame } from "@/server/nights";
 import { hasContextFilters } from "@/lib/rules-guide/context";
@@ -23,6 +25,7 @@ export async function loadOwnerGuide(
   const game = await getGameById(id);
   if (!game) notFound();
 
+  if(await rawRulesQuarantined(id))return {missing:<><Link href={`/library/${id}?onglet=regles`} className="text-sm">Retour à la fiche</Link><OwnerQuarantineNotice gameId={id}/></>};
   const stored = await getRulesGuide(id);
   const ficheHref = `/library/${id}?onglet=regles`;
   if (!stored) {

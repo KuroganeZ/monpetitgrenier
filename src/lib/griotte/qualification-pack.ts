@@ -15,7 +15,7 @@ import { splitLead } from "@/lib/rules-guide/inline";
 const id = z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/);
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const label = z.string().min(1).max(500).refine(s=>s.trim().length>0);
-const key = z.string().regex(/^(?:profil|joueurs|mode|palier|setup-method|(?:module|faction):[a-z0-9][a-z0-9-]{0,99})$/);
+const key = z.string().regex(/^(?:profil|joueurs|mode|palier|setup-method|(?:module|faction|card):[a-z0-9][a-z0-9-]{0,99})$/);
 const value = z.union([z.boolean(), z.number().int().safe(), z.string().min(1).max(100)]);
 const unique = <T>(xs: readonly T[]) => new Set(xs).size === xs.length;
 const context = z.discriminatedUnion("kind", [
@@ -147,6 +147,7 @@ function checkShape(p:Shape):string|null {
     if(d.kind==="legacy-slug"&&p.format!=="legacy-h24")return "legacy domain in new pack";
     if(d.key.startsWith("module:")&&(!p.modules.includes(d.key.slice(7))||d.kind!=="boolean"||p.format==="qualification-v1"&&d.key==="module:base"))return "foreign or implicit base module";
     if(d.key.startsWith("faction:")&&(!factions.has(d.key.slice(8))||d.kind!=="boolean"))return "foreign faction";
+    if(d.key.startsWith("card:")&&(!cards.has(d.key.slice(5))||d.kind!=="boolean"))return "foreign card observation";
   }
   for(const a of p.anchors){
     const s=sources.get(a.sourceId);
@@ -395,6 +396,44 @@ export function arcsBaseQualificationValid(pack:AuthorizedPack):boolean {
   if(!pack.cards.some(c=>c.review.status==="reviewed")||pack.cards.some(c=>c.module!=="base"||c.faction||c.theme.startsWith("campagne")||c.theme.startsWith("lars")||c.theme==="heros"))return false;
   return ARCS_BASE_REQUIRES.every(required=>pack.globalRequires.some(actual=>actual.key===required.key&&
     actual.values.length===required.values.length&&actual.values.every(v=>(required.values as readonly Value[]).includes(v))));
+}
+// R49G: separate consultation scopes share one exact guide/source authority.
+// No base fragment becomes qualified in a Héros & Savoirs game implicitly.
+export const ARCS_HS_COMMON = [
+  {key:"joueurs",values:[2,3,4]},
+  {key:"mode",values:["standard","heros-savoirs"]},
+  {key:"module:campagne",values:[false]},
+  {key:"module:lars",values:[false]},
+  {key:"profil",values:[true]},
+] as const;
+const ARCS_STANDARD_CARD_REQUIRES=[{key:"mode",values:["standard"]},{key:"module:options",values:[false]}] as const;
+const ARCS_HS_CARD_REQUIRES=[{key:"mode",values:["heros-savoirs"]},{key:"module:options",values:[true]}] as const;
+type ExactRequirements=readonly {key:string,values:readonly Value[]}[];
+function exactRequirements(actual:QualificationPack["globalRequires"],expected:ExactRequirements):boolean{
+  return actual.length===expected.length&&expected.every(r=>actual.some(a=>a.key===r.key&&a.values.length===r.values.length&&a.values.every(v=>r.values.includes(v))));
+}
+const arcsBaseIds=new Set(["but","mener","declarer","suivre","initiative","installation","materiel-base","plateau","actions-couleurs","economie","mouvement","cour","prelude","combattre","raid","outrage","score-ambitions","fin-chapitre","precisions"]);
+export function arcsHsQualificationValid(pack:AuthorizedPack):boolean{
+  if(!verifiedPacks.has(pack)||pack.format!=="qualification-v1"||pack.edition!=="arcs-vf-2024-base"||!exactRequirements(pack.globalRequires,ARCS_HS_COMMON))return false;
+  if(pack.context.filter(c=>c.key.startsWith("card:")).length!==1||!pack.context.some(c=>c.key==="card:mystique"&&c.kind==="boolean"))return false;
+  if(!pack.cards.some(c=>c.module==="options"&&c.review.status==="reviewed"))return false;
+  return pack.cards.every(c=>{
+    if(c.faction||c.links.some(l=>l.kind==="normative"))return false;
+    if(c.module==="base")return arcsBaseIds.has(c.id)&&exactRequirements(c.requires,ARCS_STANDARD_CARD_REQUIRES);
+    if(c.module!=="options"||c.theme!=="heros")return false;
+    if(c.id==="choisir-heros")return exactRequirements(c.requires,ARCS_HS_CARD_REQUIRES);
+    if(c.id==="mystique")return exactRequirements(c.requires,[...ARCS_HS_CARD_REQUIRES,{key:"card:mystique",values:[true]}]);
+    return false;
+  })&&pack.cards.filter(c=>c.module==="base"&&c.review.status==="reviewed").length===arcsBaseIds.size;
+}
+export function arcsProfileGate(pack:AuthorizedPack,facts:Declared):Gate{
+  if(!arcsHsQualificationValid(pack))return matchDependencies(ARCS_BASE_REQUIRES,facts);
+  const common=matchDependencies(ARCS_HS_COMMON,facts);if(common.state!=="compatible")return common;
+  return matchDependencies(facts.mode==="standard"?ARCS_STANDARD_CARD_REQUIRES:ARCS_HS_CARD_REQUIRES,facts);
+}
+export function arcsCardVisibleInMode(pack:AuthorizedPack,id:string,facts:Declared):boolean{
+ const c=pack.cards.find(c=>c.id===id&&c.review.status==="reviewed");
+ return !!c&&arcsProfileGate(pack,facts).state==="compatible"&&(c.module==="base"?facts.mode==="standard":c.module==="options"&&facts.mode==="heros-savoirs");
 }
 export function qualificationGuideValid(pack:AuthorizedPack,guide:RulesGuide):boolean{
   return matchesGuide(pack,guide)&&pack.cards.every(c=>c.review.status!=="reviewed"||!!staticFragments(pack,c.id,guide));

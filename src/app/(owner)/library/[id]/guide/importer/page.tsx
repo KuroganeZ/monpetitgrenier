@@ -7,6 +7,8 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { getGameById } from "@/server/games";
+import {rawRulesQuarantined} from "@/server/griotte-raw-quarantine";
+import {RulesQuarantineNotice} from "@/components/rules-guide/rules-quarantine-notice";
 import { getRulesGuide } from "@/server/rules-guide";
 import { GuideImportForm } from "@/components/rules-guide/guide-import-form";
 import { deleteRulesGuideAction, importRulesGuideAction } from "./actions";
@@ -30,6 +32,7 @@ export default async function ImportRulesGuidePage({ params }: Props) {
   const { id } = await params;
   const game = await getGameById(id);
   if (!game) notFound();
+  if(await rawRulesQuarantined(id))return <RulesQuarantineNotice/>;
   const existing = await getRulesGuide(id);
 
   return (

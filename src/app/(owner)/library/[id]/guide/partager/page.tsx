@@ -21,6 +21,8 @@ import {
 import { pageTitle } from "@/lib/page-title";
 import { recommendedEtapes, shareScope } from "@/lib/rules-guide/premiere-partie";
 import { getGameById } from "@/server/games";
+import {rawRulesQuarantined} from "@/server/griotte-raw-quarantine";
+import {RulesQuarantineNotice} from "@/components/rules-guide/rules-quarantine-notice";
 import { getGuestGuideShare } from "@/server/guide-share";
 import { ownerGameName } from "@/server/page-titles";
 import { getRulesGuide } from "@/server/rules-guide";
@@ -56,6 +58,7 @@ export default async function GuestGuideSharePage({ params, searchParams }: Prop
   const sp = await searchParams;
   const game = await getGameById(id);
   if (!game) notFound();
+  if(await rawRulesQuarantined(id))return <RulesQuarantineNotice/>;
   const [stored, share] = await Promise.all([getRulesGuide(id), getGuestGuideShare(id)]);
   const back = (
     <Link

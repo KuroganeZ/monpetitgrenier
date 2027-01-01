@@ -39,6 +39,53 @@ var NETWORK_TIMEOUT_MS = 6000;
 // Une page gardée il y a moins de 2 minutes n'est pas rechargée quand la
 // page signale une navigation (voir le message « cache-page »).
 var FRESH_MS = 2 * 60 * 1000;
+var cacheEpoch = 0;
+
+// The only public exemption is the catalogue and neutral offline screen.
+// Unknown/malformed/server-denied paths never acquire a cache permission.
+function sensitive(url) {
+  var path = new URL(url, self.location.origin).pathname;
+  return path !== "/" && path !== R.OFFLINE_PAGE;
+}
+async function classify(url) {
+  var path = new URL(url, self.location.origin);
+  if (path.origin !== self.location.origin) return "denied";
+  if (!sensitive(path.href)) return "allowed";
+  var controller = new AbortController();
+  var timer = setTimeout(function () { controller.abort(); }, NETWORK_TIMEOUT_MS);
+  try {
+    var response;
+    try {
+      response = await fetch("/api/offline/classification?path=" + encodeURIComponent(path.pathname), {
+        credentials: "same-origin", cache: "no-store", redirect: "manual", signal: controller.signal,
+        headers: { Accept: "application/json" },
+      });
+    } catch {
+      // Only a failed network request can use an already classified copy.
+      // A server error, redirect, or classification timeout is a denial.
+      return controller.signal.aborted ? "denied" : "unavailable";
+    }
+    if (!response.ok || response.redirected) return "denied";
+    try {
+      var data = await response.json();
+      return data.allowed === true && data.policy === R.CLASSIFIED_POLICY ? "allowed" : "denied";
+    } catch {
+      return "denied";
+    }
+  } finally { clearTimeout(timer); }
+}
+async function erasePath(cacheName, url) {
+  var cache = await caches.open(cacheName);
+  var target = new URL(url, self.location.origin);
+  for (var key of await cache.keys()) {
+    var candidate = new URL(key.url);
+    if (candidate.origin === target.origin && candidate.pathname === target.pathname) await cache.delete(key);
+  }
+}
+function classifiedCopy(response) {
+  return response && response.headers.get(R.CLASSIFIED_HEADER) === R.CLASSIFIED_POLICY ? response : undefined;
+}
+
 
 // ── Installation et activation ─────────────────────────────────────────
 
@@ -118,7 +165,7 @@ self.addEventListener("message", function (event) {
 // Une copie de guide à la fois : naviguer de fiche en fiche redemande la
 // même copie, qui se rejoint au lieu de repartir ; les guides d'une soirée
 // passent l'un après l'autre, dans une seule file.
-var guideRuns = {};
+var guideRuns = Object.create(null);
 var guideQueue = Promise.resolve();
 
 /** Garde les pages d'un guide, une à la fois (pas de rafale au serveur). */
@@ -166,39 +213,52 @@ self.addEventListener("fetch", function (event) {
   else if (strategy === "image") event.respondWith(handleImage(request));
   else if (strategy === "asset") event.respondWith(staleWhileRevalidate(request));
   else if (strategy === "livret") event.respondWith(handleLivret(request));
+  else if (strategy === "uncached") event.respondWith(fetch(request, {cache:"no-store"}));
   // "pass" : le navigateur s'en charge, comme sans service worker.
 });
 
 /** Page de la liste blanche : réseau d'abord, copie gardée sinon. */
-async function handlePage(event) {
-  var request = event.request;
-  var network = fetch(request).then(async function (response) {
-    if (R.isLoginRedirect(response)) {
-      await purgeAll();
-    } else if (R.isStorablePage(describe(response))) {
-      await storePage(request.url, response.clone());
-    }
+function handlePage(event) {
+  var request = event.request, url = request.url, epoch = cacheEpoch;
+  var permission = classify(url).then(async function (value) {
+    if (value === "denied") await erasePath(CACHES.pages, url);
+    return value;
+  });
+  var copy;
+  var network = permission.then(async function (allowed) {
+    var response = await fetch(request, {cache:"no-store"});
+    if (allowed === "allowed" && R.isStorablePage(describe(response))) copy = response.clone();
     return response;
   });
-  // Le cache se met à jour même si l'on a déjà répondu avec la copie.
-  event.waitUntil(network.catch(function () {}));
-
-  try {
-    var winner = await Promise.race([network, timeout(NETWORK_TIMEOUT_MS)]);
-    if (winner) return winner;
-    // Délai dépassé : la copie gardée s'il y en a une, sinon on attend.
-    var slow = await matchPage(request.url);
-    return slow || (await network);
-  } catch {
-    var cached = await matchPage(request.url);
-    return cached || (await offlinePage());
-  }
+  var update = Promise.all([permission, network]).then(async function (values) {
+    var allowed = values[0], response = values[1];
+    if (R.isLoginRedirect(response)) return purgeAll();
+    if (allowed === "allowed" && R.isStorablePage(describe(response))) {
+      if (await classify(url) === "allowed" && epoch === cacheEpoch) {
+        await storePage(url, copy, epoch);
+      } else { if (copy && copy.body) void copy.body.cancel().catch(function () {}); await erasePath(CACHES.pages, url); }
+    } else if (response.status !== 200 || response.redirected) await erasePath(CACHES.pages, url);
+  });
+  event.waitUntil(update.catch(function () {}));
+  return (async function () {
+    // No timeout fallback before classification has settled.
+    var allowed = await permission;
+    try {
+      var winner = await Promise.race([network, timeout(NETWORK_TIMEOUT_MS)]);
+      if (winner) return winner;
+      var slow = allowed !== "denied" && epoch === cacheEpoch ? await matchPage(url) : undefined;
+      return slow || (await network);
+    } catch {
+      var cached = allowed !== "denied" && epoch === cacheEpoch ? await matchPage(url) : undefined;
+      return cached || (await offlinePage());
+    }
+  })();
 }
 
 /** Autre page : réseau seul, page de repli sans réseau. */
 async function handleNavigate(request) {
   try {
-    var response = await fetch(request);
+    var response = await fetch(request,{cache:"no-store"});
     if (R.isLoginRedirect(response)) await purgeAll();
     return response;
   } catch {
@@ -213,6 +273,13 @@ async function refreshPage(url, options) {
   var isOffline = absolute.pathname === R.OFFLINE_PAGE;
   if (!isOffline && !R.isCacheableUrl(absolute.href, self.location.origin)) return;
 
+  var epoch = cacheEpoch;
+  var permission = await classify(absolute.href);
+  if (permission === "denied") {
+    await erasePath(CACHES.pages, absolute.href);
+    return;
+  }
+  if (permission !== "allowed") return;
   if (!options.force) {
     var current = await matchPage(absolute.href, { exact: true });
     var maxAge = options.freshMs || FRESH_MS;
@@ -223,22 +290,29 @@ async function refreshPage(url, options) {
 
   var response = await fetch(absolute.href, {
     credentials: "same-origin",
+    cache: "no-store",
     headers: { Accept: "text/html" },
   });
   if (R.isLoginRedirect(response)) return purgeAll();
-  if (R.isStorablePage(describe(response))) await storePage(absolute.href, response);
+  if (R.isStorablePage(describe(response)) && await classify(absolute.href) === "allowed" && epoch === cacheEpoch)
+    await storePage(absolute.href, response, epoch);
+  else await erasePath(CACHES.pages, absolute.href);
 }
 
 /** Garde une page avec sa date, puis les fichiers de build qu'elle charge. */
-async function storePage(url, response) {
+async function storePage(url, response, epoch) {
   var html = await response.text();
   var headers = new Headers(response.headers);
   // Le corps est déjà décompressé : ces en-têtes mentiraient.
   headers.delete("content-encoding");
   headers.delete("content-length");
   headers.set(R.CACHED_AT_HEADER, new Date().toISOString());
+  headers.set(R.CLASSIFIED_HEADER, R.CLASSIFIED_POLICY);
+  if (epoch !== cacheEpoch) return;
   var cache = await caches.open(CACHES.pages);
+  if (epoch !== cacheEpoch) return;
   await cache.put(url, new Response(html, { status: 200, headers: headers }));
+  if (epoch !== cacheEpoch) { await cache.delete(url); return; }
 
   var assets = R.extractStaticAssets(html);
   var statics = await caches.open(CACHES.static);
@@ -257,17 +331,20 @@ async function storePage(url, response) {
 
 /** La copie gardée d'une page : adresse exacte, ou la même page avec d'autres filtres. */
 async function matchPage(url, options) {
+  var candidate = new URL(url, self.location.origin);
+  if (candidate.origin !== self.location.origin || (!R.isCacheableUrl(candidate.href,self.location.origin) && candidate.pathname !== R.OFFLINE_PAGE)) return undefined;
   var cache = await caches.open(CACHES.pages);
   var exact = await cache.match(url);
-  if (exact || (options && options.exact)) return exact;
-  return cache.match(url, { ignoreSearch: true });
+  if (classifiedCopy(exact)) return exact;
+  if (options && options.exact) return undefined;
+  return classifiedCopy(await cache.match(url, { ignoreSearch: true }));
 }
 
 async function offlinePage() {
   var cache = await caches.open(CACHES.pages);
   var page = await cache.match(R.OFFLINE_PAGE);
   return (
-    page ||
+    classifiedCopy(page) ||
     new Response("Hors ligne : cette page n'a pas encore été ouverte sur cet appareil.", {
       status: 503,
       headers: { "Content-Type": "text/plain; charset=utf-8" },
@@ -312,17 +389,27 @@ async function handleImage(request) {
 
 async function handleLivret(request) {
   var cache = await caches.open(CACHES.livrets);
+  var epoch = cacheEpoch, permission = await classify(request.url);
+  if (permission === "denied") await erasePath(CACHES.livrets, request.url);
   try {
-    var response = await fetch(request);
-    if (R.isLoginRedirect(response)) {
-      await purgeAll();
-    } else if (response.ok && !response.redirected) {
-      await cache.put(request.url, response.clone());
-      await trim(cache, R.MAX_LIVRETS);
-    }
+    var response = await fetch(request, {cache:"no-store"});
+    if (R.isLoginRedirect(response)) await purgeAll();
+    else if (permission === "allowed" && response.status === 200 && !response.redirected &&
+      (response.headers.get("content-type") || "").startsWith("application/pdf") &&
+      await classify(request.url) === "allowed" && epoch === cacheEpoch) {
+      var body = await response.clone().arrayBuffer(), headers = new Headers(response.headers);
+      headers.delete("content-encoding");
+      headers.delete("content-length");
+      headers.set(R.CLASSIFIED_HEADER, R.CLASSIFIED_POLICY);
+      if (epoch === cacheEpoch) {
+        await cache.put(request.url, new Response(body, {status:200, headers:headers}));
+        if (epoch !== cacheEpoch) await cache.delete(request.url);
+        else await trim(cache, R.MAX_LIVRETS);
+      }
+    } else if (response.status !== 206) await erasePath(CACHES.livrets, request.url);
     return response;
   } catch {
-    var cached = await cache.match(request.url);
+    var cached = permission !== "denied" && epoch === cacheEpoch ? classifiedCopy(await cache.match(request.url)) : undefined;
     return cached || offlinePage();
   }
 }
@@ -338,6 +425,7 @@ async function trim(cache, max) {
  * remet la page de repli, qui ne contient rien de privé.
  */
 async function purgeAll() {
+  cacheEpoch++;
   var names = await caches.keys();
   await Promise.all(
     names

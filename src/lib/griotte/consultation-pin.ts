@@ -39,7 +39,7 @@ export const CONSULTATION_REGISTRY = {
  arcs:{
   bggId:359871,guideId:"arcs",label:"Arcs",
   edition:"arcs-vf-2024-base",editionText:"Livret de base français d’août 2024 ; Les Confins Dévastés ; variante communautaire LARS V1.1.",
-  guideSha:"0dcd8f6561460602919684e0a28398d39332cb4906f37f7cf0f79dbb90fc6f6e",
+  guideSha:"795a14c5959f8edafc3942399a0f662ae01dd64fc29a6a28d1f1ff46c9938688",
   sourceId:"livret-base",sourceTitle:"Arcs — Livret de règles",
   sourceSha:"8f6cac68f79bc1c0238e22d67f2d5f98237d1d8f066a4da970d8e5d88897f2c2",
   pages:24,sourceBytes:3520202,tranche:{},factions:{},total:19,

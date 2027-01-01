@@ -9,6 +9,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { isDeepStrictEqual } from "node:util";
 import { db } from "@/lib/db";
+import {rawRulesQuarantined,quarantinedRawContent} from "./griotte-raw-quarantine";
 import { logger } from "@/lib/logger";
 import type { GuideLearning } from "@/lib/validation/guide-learning";
 import {
@@ -36,11 +37,12 @@ export function parseStoredGuide(
 
 /** Guide d'un jeu (propriétaire), ou null si absent / invalide. */
 export async function getRulesGuide(gameId: string): Promise<StoredRulesGuide | null> {
+  if(await rawRulesQuarantined(gameId))return null;
   const row = await db.rulesGuide.findUnique({
     where: { gameId },
     select: { content: true, updatedAt: true },
   });
-  return row ? parseStoredGuide(gameId, row) : null;
+  return row&&!quarantinedRawContent(row.content) ? parseStoredGuide(gameId, row) : null;
 }
 
 /**
@@ -60,7 +62,7 @@ export async function getRulesGuideForGuest(
     },
     select: { content: true, updatedAt: true, game: { select: { name: true } } },
   });
-  if (!row) return null;
+  if (!row||quarantinedRawContent(row.content)||await rawRulesQuarantined(gameId)) return null;
   const stored = parseStoredGuide(gameId, row);
   return stored ? { ...stored, gameName: row.game.name } : null;
 }
@@ -83,7 +85,7 @@ export async function getRulesGuideForLibraryShare(
     where: { gameId, game: { partedAt: null } },
     select: { content: true, updatedAt: true, game: { select: { name: true } } },
   });
-  if (!row) return null;
+  if (!row||quarantinedRawContent(row.content)||await rawRulesQuarantined(gameId)) return null;
   const stored = parseStoredGuide(gameId, row);
   return stored ? { ...stored, gameName: row.game.name } : null;
 }
@@ -97,6 +99,7 @@ export const normalizedGuideIdentity = (value: string) => value.normalize("NFD")
  * L'attachement / remplacement est réservé au CLI à manifeste vérifié.
  * Une édition incompatible nécessite un détachement explicitement confirmé. */
 export async function saveRulesGuide(gameId: string, guide: RulesGuide, client: Prisma.TransactionClient = db): Promise<void> {
+  if(quarantinedRawContent(guide)||await rawRulesQuarantined(gameId,client))throw new RulesGuideLearningConflict("Guide temporairement protégé.");
   const prior = await client.rulesGuide.findUnique({ where: { gameId }, select: { content: true, updatedAt: true } });
   const raw = prior?.content;
   const hasPack = raw !== null && typeof raw === "object" && !Array.isArray(raw) && Object.hasOwn(raw, "apprentissageV1");
@@ -163,6 +166,7 @@ export async function detachGuideLearning(gameId: string, expected: Date): Promi
 }
 
 export async function deleteRulesGuide(gameId: string): Promise<void> {
+  if(await rawRulesQuarantined(gameId))throw new RulesGuideLearningConflict("Guide temporairement protégé.");
   await db.rulesGuide.deleteMany({ where: { gameId } });
 }
 

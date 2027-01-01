@@ -48,6 +48,7 @@ import { guideExcerpt, guideOverview } from "@/lib/rules-guide/bot-excerpt";
 import { db } from "@/lib/db";
 import { listGameVideos } from "@/server/game-videos";
 import { listRulebooksForBot, readRulebookBytes } from "@/server/rulebooks";
+import {rawRulesQuarantined} from "./griotte-raw-quarantine";
 import { BOT_MAX_PDF_BYTES } from "@/lib/validation/rulebook";
 import { getRulesGuide } from "@/server/rules-guide";
 
@@ -613,6 +614,7 @@ export async function askRulesBot(input: {
   /** Le cookie de la partie réglée pour ce jeu, tel quel (lu par la route). */
   partyCookie?: string;
 }): Promise<BotStream> {
+  if(await rawRulesQuarantined(input.gameId))return {ok:false,error:"Règles temporairement protégées."};
   const key = apiKey();
   const text = textProvider();
   if (!key && !text) return { ok: false, error: "Le bot de règles n'est pas configuré." };

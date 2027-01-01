@@ -10,7 +10,7 @@ export const tranche={
 } as const;
 export type Theme=keyof typeof tranche;
 export const factions={marquise:"base",canopee:"base",culte:"riviere"} as const;
-export type FactKey="profil"|"joueurs"|"mode"|"palier"|"setup-method"|`module:${string}`|`faction:${string}`;
+export type FactKey="profil"|"joueurs"|"mode"|"palier"|"setup-method"|`module:${string}`|`faction:${string}`|`card:${string}`;
 export type Value=boolean|number|string;
 export type Declared=Partial<Record<FactKey,Value>>;
 export type Dependency={key:FactKey;values:readonly Value[]};

@@ -22,6 +22,7 @@ import { TagBadge } from "@/components/game/tag-badge";
 import { ExpandableText } from "@/components/shared/expandable-text";
 import { RulebookLinks } from "@/components/rulebook/rulebook-links";
 import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
+import {RulesQuarantineNotice} from "@/components/rules-guide/rules-quarantine-notice";
 import { GUEST_TAB_KEYS, type GameTabKey } from "@/lib/game-detail-tabs";
 import { hasContextFilters } from "@/lib/rules-guide/context";
 import { findSetupFiche } from "@/lib/rules-guide/navigation";
@@ -44,6 +45,7 @@ type Props = {
    */
   guideBase?: string | null;
   guide?: RulesGuide | null;
+  protectedRules?:boolean;
   activeTab: GameTabKey;
   pathname: string;
   searchParams: Record<string, string | string[] | undefined>;
@@ -58,6 +60,7 @@ export function GuestGameView({
   rulebookHref,
   guideBase = null,
   guide = null,
+  protectedRules=false,
   activeTab,
   pathname,
   searchParams: sp,
@@ -129,13 +132,13 @@ export function GuestGameView({
       {/* La fiche étiquetée, comme côté propriétaire, sans le rangement. */}
       <div className={cn("flex flex-col gap-4", guideBase && "lg:grid lg:grid-cols-2 lg:items-start")}>
         <GameStatsBand game={game} showStorage={false} />
-        <RulesGuideCard
+        {protectedRules?<RulesQuarantineNotice/>:<RulesGuideCard
           base={guideBase}
           learningHref={guideBase && guide?.apprentissageV1 ? `${guideBase}/decouvrir` : undefined}
           summary={guide ? { fiches: guide.fiches.length, draft: guide.statut !== "valide", partial: incompleteCoverage(guide).length > 0 } : null}
           partySetup={guide ? hasContextFilters(guide) : false}
           setupHref={guideBase && setupFiche ? `${guideBase}/fiche/${setupFiche.id}` : null}
-        />
+        />}
       </div>
 
       <GameDetailTabs
@@ -143,7 +146,7 @@ export function GuestGameView({
         active={activeTab}
         pathname={pathname}
         searchParams={sp}
-        hasRulesBadge={guideBase != null || rulebooks.length > 0}
+        hasRulesBadge={protectedRules || guideBase != null || rulebooks.length > 0}
       />
 
       <div className="animate-fade-up flex flex-col gap-6">

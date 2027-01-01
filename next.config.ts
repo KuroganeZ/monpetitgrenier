@@ -62,6 +62,7 @@ const nextConfig: NextConfig = {
   // Doc : node_modules/next/dist/docs/01-app/03-api-reference/02-components/image.md
   images: {
     remotePatterns: [new URL("https://cf.geekdo-images.com/**")],
+    localPatterns: [], // local mascot/avatar assets are unoptimized; no private route proxy
     // Obligatoire depuis Next 16 : la liste des qualités autorisées.
     qualities: [75],
     // Une image BGG ne change jamais à adresse égale : on garde la version

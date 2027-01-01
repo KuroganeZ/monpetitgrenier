@@ -8,7 +8,7 @@ import path from "node:path";
 import { learningVisuals } from "@/lib/rules-guide/learning";
 import { webpDimensions } from "@/lib/rules-guide/webp";
 import { guideLearningSchema, learningManifestSchema, type GuideLearning } from "@/lib/validation/guide-learning";
-import { getRulesGuide, attachGuideLearning, detachGuideLearning, normalizedGuideIdentity, type StoredRulesGuide } from "./rules-guide";
+import { getRulesGuideWithConsultationRevision, attachGuideLearning, detachGuideLearning, normalizedGuideIdentity, type StoredRulesGuide } from "./rules-guide";
 
 export const MAX_GUIDE_VISUAL_BYTES = 8 * 1024 * 1024;
 const MAX_PACK_BYTES = 4 * 1024 * 1024;
@@ -53,6 +53,16 @@ export async function learningVisualResponse(gameId: string, stored: StoredRules
   } });
 }
 
+// Owner-only protected route: serve exactly the reviewed bytes, never fall
+// back to the raw visual accessor if the independent publication pin fails.
+export async function verifiedLearningVisualResponse(gameId:string,version:string,assetId:string,expected:{sha256:string;bytes:number;largeur:number;hauteur:number}):Promise<Response>{
+ const file=await boundedRead(assetFile(gameId,version,assetId),MAX_GUIDE_VISUAL_BYTES);
+ const dims=file&&webpDimensions(file);
+ if(!file||!dims||file.length!==expected.bytes||createHash("sha256").update(file).digest("hex")!==expected.sha256||
+  dims.width!==expected.largeur||dims.height!==expected.hauteur)return missingVisual();
+ return new Response(new Uint8Array(file),{headers:{"Content-Type":"image/webp","Content-Length":String(file.length),"Cache-Control":"private, no-store, max-age=0","Vary":"Cookie","X-Content-Type-Options":"nosniff"}});
+}
+
 type ImportOptions = { apply?: boolean; expectGuide?: string; expectPack?: string; expectManifest?: string; expectRevision?: string; confirmTarget?: string };
 const hash = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 const normalized = normalizedGuideIdentity;
@@ -61,7 +71,7 @@ const normalized = normalizedGuideIdentity;
  * sur la révision relue par l'opérateur, pour le jeu/édition confirmé.
  * Le verrou évite deux imports concurrents de la même fiche. */
 export async function importGuideLearning(gameId: string, packFolder: string, options: ImportOptions = {}) {
-  const before = await getRulesGuide(gameId);
+  const before = await getRulesGuideWithConsultationRevision(gameId);
   if (!before) throw new Error("Guide existant introuvable ; importe d'abord les règles.");
   const raw = await boundedRead(path.join(packFolder, "apprentissage.json"), MAX_PACK_BYTES);
   const rawManifest = await boundedRead(path.join(packFolder, "manifest.json"), MAX_PACK_BYTES);
@@ -108,7 +118,7 @@ export async function importGuideLearning(gameId: string, packFolder: string, op
   const lock = await open(lockPath, "wx");
   try {
     // Révision à nouveau contrôlée sous le verrou avant d'écrire.
-    const current = await getRulesGuide(gameId);
+    const current = await getRulesGuideWithConsultationRevision(gameId);
     if (!current || current.updatedAt.getTime() !== before.updatedAt.getTime() || hash(JSON.stringify(current.guide)) !== guideHash)
       throw new Error("Guide modifié depuis le dry-run.");
     for (const [assetId, visual] of visuals) {
@@ -144,7 +154,7 @@ export async function importGuideLearning(gameId: string, packFolder: string, op
 /** Procédure locale explicite, dry-run puis confirmation de la cible et de
  * sa version. Les WebP immuables sont gardés pour sauvegarde/réinstallation. */
 export async function detachLearningPack(gameId: string, options: ImportOptions = {}) {
-  const before = await getRulesGuide(gameId);
+  const before = await getRulesGuideWithConsultationRevision(gameId);
   if (!before?.guide.apprentissageV1) throw new Error("Aucun parcours pédagogique installé.");
   const guideSha256 = hash(JSON.stringify(before.guide));
   const revision = before.updatedAt.toISOString();

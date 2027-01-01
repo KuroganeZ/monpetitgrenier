@@ -20,7 +20,7 @@ export const consultationFactsSchema = z.strictObject({
 });
 // New wire fields are accepted only on a descriptor carrying a pack digest;
  // the server then validates the closed vocabulary of that verified pack.
-const qualifiedWireRecord=z.record(z.string().regex(/^(?:profil|joueurs|mode|palier|setup-method|(?:module|faction):[a-z0-9][a-z0-9-]{0,99})$/),
+const qualifiedWireRecord=z.record(z.string().regex(/^(?:profil|joueurs|mode|palier|setup-method|(?:module|faction|card):[a-z0-9][a-z0-9-]{0,99})$/),
   z.union([z.boolean(),z.number().int().min(-100).max(1000),z.string().regex(/^[a-z0-9-]{1,100}$/)]));
 export const qualificationFactsWireSchema=z.preprocess(raw=>{
   if(!raw||typeof raw!=="object"||Array.isArray(raw)||Object.keys(raw).some(k=>["__proto__","prototype","constructor"].includes(k)))return null;

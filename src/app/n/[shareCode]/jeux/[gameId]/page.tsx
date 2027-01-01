@@ -19,6 +19,7 @@ import { GUEST_TAB_KEYS, parseGameTab } from "@/lib/game-detail-tabs";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { RateLimited } from "@/components/shared/rate-limited";
 import { listRulebooks } from "@/server/rulebooks";
+import {rawRulesQuarantined} from "@/server/griotte-raw-quarantine";
 import { listGameVideos } from "@/server/game-videos";
 import { getGameForGuest } from "@/server/games";
 import { getNightForGuest } from "@/server/nights";
@@ -66,6 +67,7 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
     loadGame(shareCode, gameId),
   ]);
   if (!night || !game) notFound();
+  const protectedRules=await rawRulesQuarantined(gameId);
   const [rulebooks, videos, storedGuide] = await Promise.all([
     listRulebooks(game.id),
     listGameVideos(game.id),
@@ -78,6 +80,7 @@ export default async function GuestGamePage({ params, searchParams }: Props) {
   return (
     <GuestGameView
       game={game}
+      protectedRules={protectedRules}
       rulebooks={rulebooks}
       videos={videos}
       backHref={`/n/${shareCode}/jeux`}

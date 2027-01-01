@@ -11,6 +11,7 @@ import { blockTexts, INLINE_LINK_RE } from "@/lib/validation/rules-guide-values"
 import type { GuideBlock, GuideFiche, RulesGuide } from "@/lib/validation/rules-guide";
 import { matchDependencies, type Dependency, type Gate, type FactKey, type Declared } from "@/lib/griotte/consultation-policy";
 import { legacyQualificationPack, legacyQualifiedCard, validQualificationFacts, legacyProjectionSha, qualificationGate, qualificationGuideValid, qualifiedFragments, rootSetupQualificationValid, arcsBaseQualificationValid, arcsHsQualificationValid, arcsProfileGate, arcsCardVisibleInMode, type AuthorizedPack } from "@/lib/griotte/qualification-pack";
+import { eclipseV1Allowed, eclipseV1LegacyPin, eclipseV1ProfileGate } from "@/lib/griotte/eclipse-qualification";
 import { readApprovedQualification } from "./griotte-qualification";
 import { rawQuarantineEnabled } from "./griotte-raw-quarantine";
 import { consultationPath, rootSetupPrompt, type ConsultationResponse, type ConsultationPrompt } from "@/lib/griotte/consultation-view";
@@ -38,7 +39,7 @@ async function operatorManifest(ownerId:string,key:ConsultationGame){
   }catch{return null;}
 }
 export async function consultationOwnerAllowed(ownerId:string,key:ConsultationGame="root"){
-  return key==="arcs"?!!await scope(ownerId,key):!!await operatorManifest(ownerId,key)&&!!await db.user.findUnique({where:{id:ownerId},select:{id:true}});
+  return (key==="arcs"||key==="eclipse")?!!await scope(ownerId,key):!!await operatorManifest(ownerId,key)&&!!await db.user.findUnique({where:{id:ownerId},select:{id:true}});
 }
 async function scope(ownerId:string,key:ConsultationGame):Promise<Scope|null>{
   const pin=CONSULTATION_REGISTRY[key];
@@ -55,12 +56,14 @@ async function scope(ownerId:string,key:ConsultationGame):Promise<Scope|null>{
   // Never repin another edition or trust a pack to claim legacy privileges.
   const baselineRootProjection="dc2eb61ef65e5c6674a518f0d67695973822d11383b372c3c4c791713d535163";
   const oldArcs=key==="arcs"&&m.guideSha==="0dcd8f6561460602919684e0a28398d39332cb4906f37f7cf0f79dbb90fc6f6e";
-  if(m.guideSha!==pin.guideSha&&!oldArcs&&(key!=="root"||m.qualification?.legacyCompatibilitySha!==baselineRootProjection||
+  const newEclipse=key==="eclipse"&&m.guideSha!==pin.guideSha;
+  if(m.guideSha!==pin.guideSha&&!oldArcs&&!newEclipse&&(key!=="root"||m.qualification?.legacyCompatibilitySha!==baselineRootProjection||
     legacyProjectionSha(pin,stored.guide)!==baselineRootProjection))return null;
-  const pack=legacyQualificationPack({...pin,guideSha:m.guideSha} as ConsultationPin,stored.guide);
+  const pack=legacyQualificationPack(newEclipse?eclipseV1LegacyPin(pin,m.guideSha):{...pin,guideSha:m.guideSha} as ConsultationPin,stored.guide);
   if(!pack)return null;
   const qualification=m.qualification?await readApprovedQualification(m,pin):null;
   if(m.qualification&&!qualification)return null;
+  if(newEclipse&&(m.qualification?.legacyCompatibilitySha||!eclipseV1Allowed(game.id,stored.guide,qualification,process.env.MPG_GRIOTTE_ECLIPSE_V1_AUTHORITY)))return null;
   if(key==="arcs"&&(!qualification||(!arcsBaseQualificationValid(qualification)&&(oldArcs||!arcsHsQualificationValid(qualification)))))return null;
   if(qualification){
     // Shared context fields must have identical domains. A pack may narrow
@@ -78,6 +81,7 @@ async function scope(ownerId:string,key:ConsultationGame):Promise<Scope|null>{
   const current=await getRulesGuideWithConsultationRevision(game.id);
   const manifestNow=await operatorManifest(ownerId,key);
   if(!current||current.revision!==stored.revision||!manifestNow||canonicalGuideSha(manifestNow)!==canonicalGuideSha(m))return null;
+  if(newEclipse&&!eclipseV1Allowed(game.id,current.guide,qualification,process.env.MPG_GRIOTTE_ECLIPSE_V1_AUTHORITY))return null;
   const qualificationSha=m.qualification?.packSha??null;
   return {gameId:game.id,revision:qualificationSha?canonicalGuideSha({revision:stored.revision,qualificationSha,sourceSha:source.sha256}):stored.revision,
     guide:stored.guide,sourceSha:source.sha256,pin,key,pack,qualification,qualificationSha};
@@ -181,6 +185,11 @@ const fields:Record<string,{label:string;help:string}>={
  palier:{label:"Quel palier ?",help:"Vérifie le scénario annoncé avant la partie."}
 };
 function prompt(s:Scope,k:FactKey):ConsultationPrompt|null{
+ if(s.key==="eclipse"&&s.qualification&&s.pack.cards.length===0){
+   if(k==="profil")return {key:k,label:"Jouez-vous exclusivement avec les Terriens, sans portails ni modules facultatifs ?",help:"Vérifie les plateaux de tous les joueurs et le matériel retenu. Réponds Non ou Je ne sais pas si une espèce extraterrestre ou un module est utilisé.",input:{kind:"boolean"}};
+   if(k==="joueurs")return {key:k,label:"Combien de joueurs humains ?",help:"Compte les humains, pas les vaisseaux non-joueurs.",input:{kind:"integer",min:2,max:6}};
+   if(k==="mode")return {key:k,label:"Quel mode utilisez-vous ?",help:"Vérifie qu’il s’agit du jeu de base standard.",input:{kind:"enum",options:[{value:"standard",label:"Jeu de base standard"}]}};
+ }
  if(s.key==="arcs"){
    if(k==="profil")return {key:k,label:"As-tu vérifié qu’aucune autre carte ne modifie la règle consultée ?",help:"Vérifie les cartes en jeu. Réponds Non ou Je ne sais pas si une capacité extérieure à la règle consultée la modifie, ou si tu n’as pas vérifié.",input:{kind:"boolean"}};
    if(k==="card:mystique")return {key:k,label:"As-tu vérifié la carte Mystique VF de la boîte de base ?",help:"Compare-la à la carte Mystique du livret français d’août 2024 (page 21). Les autres éditions et cartes ne sont pas couvertes ici.",input:{kind:"boolean"}};
@@ -210,7 +219,7 @@ export async function consultation(ownerId:string,request:ConsultationRequest):P
   if(!s)return blocked();
   const pin=s.pin;
   const tranche:Record<string,string[]>=Object.create(null);
-  for(const [theme,ids] of Object.entries(pin.tranche))tranche[theme]=[...ids];
+  for(const c of s.pack.cards)if(c.review.status==="legacy-h24")(tranche[c.theme]??=[]).push(c.id);
   for(const c of s.qualification?.cards??[]){
     if(c.review.status!=="reviewed"||isTranche(s,c.id))continue;
     (tranche[c.theme]??=[]).push(c.id);
@@ -224,6 +233,11 @@ export async function consultation(ownerId:string,request:ConsultationRequest):P
   if(key==="arcs"){
     const profileGate=s.qualification?arcsProfileGate(s.qualification,facts):{state:"incompatible" as const,missing:[]};
     if(profileGate.state!=="compatible")return {status:"withheld",state:profileGate.state,prompt:profileGate.state==="inconnu"?prompt(s,profileGate.missing[0]):null};
+  }
+  if(key==="eclipse"&&s.qualification&&s.pack.cards.length===0){
+    const profile=eclipseV1ProfileGate(s.qualification,facts);
+    if(profile.state!=="compatible")return {status:"withheld",state:profile.state,prompt:profile.state==="inconnu"?prompt(s,profile.missing[0]):null};
+    for(const theme of Object.keys(tranche)){tranche[theme]=tranche[theme].filter(id=>{const f=s.guide.fiches.find(x=>x.id===id);return !!f&&v1Gate(s,f,facts).state==="compatible";});if(!tranche[theme].length)delete tranche[theme];}
   }
   if(key==="eternal"){
     // The profile is mandatory before any theme/title/article/validate output.

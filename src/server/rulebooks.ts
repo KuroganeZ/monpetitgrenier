@@ -33,10 +33,15 @@ function filePath(storedName: string): string {
   return path.join(/* turbopackIgnore: true */ rulebooksDir(), storedName);
 }
 
-export async function listRulebooks(gameId: string) {
+// Secondary reference sources installed by the private operator must not
+// expand existing guest sharing or upload bytes to a legacy external bot.
+// The name is assigned server-side; ordinary uploads are UUIDs.
+export const INTERNAL_REFERENCE_PREFIX="griotte-reference-";
+export const isInternalReference=(storedName:string)=>storedName.startsWith(INTERNAL_REFERENCE_PREFIX);
+export async function listRulebooks(gameId: string, audience:"owner"|"guest"="owner") {
   if(await rawRulesQuarantined(gameId))return [];
   return db.gameRulebook.findMany({
-    where: { gameId },
+    where: { gameId, ...(audience==="guest"?{NOT:{storedName:{startsWith:INTERNAL_REFERENCE_PREFIX}}}:{}) },
     orderBy: { uploadedAt: "asc" },
     select: { id: true, title: true, sizeBytes: true },
   });
@@ -95,7 +100,7 @@ export async function compressRulebook(id: string): Promise<void> {
     where: { id },
     select: { storedName: true },
   });
-  if (!before) return;
+  if (!before||isInternalReference(before.storedName)) return;
   const bytes = await readRulebookBytes(before.storedName);
   if (!bytes) return;
 
@@ -158,8 +163,8 @@ export async function removeRulebookFiles(
 }
 
 const FILE_SELECT = { fileName: true, storedName: true, gameId:true } as const;
-async function allowedRulebook(row:{gameId:string;fileName:string;storedName:string}|null){
- return row&&!await rawRulesQuarantined(row.gameId)?{fileName:row.fileName,storedName:row.storedName}:null;
+async function allowedRulebook(row:{gameId:string;fileName:string;storedName:string}|null,guest=false){
+ return row&&(!guest||!isInternalReference(row.storedName))&&!await rawRulesQuarantined(row.gameId)?{fileName:row.fileName,storedName:row.storedName}:null;
 }
 
 export async function getRulebookFile(id: string) {
@@ -171,7 +176,7 @@ export async function getRulebookFileForGuest(id: string, shareCode: string) {
   return allowedRulebook(await db.gameRulebook.findFirst({
     where: { id, game: { nightGames: { some: { night: { shareCode } } } } },
     select: FILE_SELECT,
-  }));
+  }),true);
 }
 
 /**
@@ -187,7 +192,7 @@ export async function getRulebookFileForLibraryShare(id: string, shareCode: stri
   return allowedRulebook(await db.gameRulebook.findFirst({
     where: { id, game: { partedAt: null } },
     select: FILE_SELECT,
-  }));
+  }),true);
 }
 
 /**
@@ -198,6 +203,7 @@ export async function listRulebooksForBot(gameId: string, take: number) {
   if(await rawRulesQuarantined(gameId))return [];
   const books = await db.gameRulebook.findMany({
     where: {
+      NOT:{storedName:{startsWith:INTERNAL_REFERENCE_PREFIX}},
       OR: [
         { gameId },
         { game: { parentGameId: gameId, partedAt: null } },

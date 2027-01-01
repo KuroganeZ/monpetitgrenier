@@ -121,7 +121,7 @@ export function ManualConsultation({game}:{game:"root"|"eclipse"|"eternal"|"arcs
 
  function setFact(key:string,value:boolean|string|number|undefined){
   if(!current.current.d)return;
-  const next:Record<string,unknown>={...current.current.f};if(game==="arcs"&&key==="mode"){delete next["module:options"];delete next["card:mystique"];delete next.profil;}if(value===undefined)delete next[key];else Object.assign(next,{[key]:value});
+  const next:Record<string,unknown>={...current.current.f};if(game==="arcs"&&key==="mode"){delete next["module:options"];delete next["card:mystique"];delete next.profil;}if(game==="eclipse"&&(key==="mode"||key==="joueurs"))delete next.profil;if(value===undefined)delete next[key];else Object.assign(next,{[key]:value});
   const parsed=parseConsultationFacts(current.current.d.descriptor,next);
   if(!parsed.success)return;
   current.current.f=parsed.data;setFacts(parsed.data);persist();void renderRoute();
@@ -167,7 +167,7 @@ export function ManualConsultation({game}:{game:"root"|"eclipse"|"eternal"|"arcs
    <p className="mt-1 text-sm text-muted-foreground">{descriptor?descriptor.editionText:"Lecture ciblée, sans verdict automatique."}</p>
   {game==="eternal"&&<p className="mt-1 text-xs text-muted-foreground">Palier A · Débutant · coopération 2–4 joueurs ; hors entraînement et autres profils.</p>}
   {game==="arcs"&&<p className="mt-1 text-xs text-muted-foreground">{descriptor?.counts?.total===21?"Session unique à 2–4 : choisissez le jeu de base ou les règles Héros & Savoirs disponibles. Les cartes non vérifiées et la campagne restent hors périmètre.":"Session unique standard à 2–4, sans extension ni effet de carte modifiant la règle. Campagne et Héros & Savoirs non qualifiés ici."}</p>}
-  {game==="eclipse"&&<p className="mt-1 text-xs text-muted-foreground">Jeu de base · règles générales uniquement ; espèces et extensions non couvertes.</p>}
+  {game==="eclipse"&&<p className="mt-1 text-xs text-muted-foreground">{descriptor?.counts?"Jeu de base standard · Terriens uniquement, sans Portails ni modules facultatifs. Les autres espèces restent hors périmètre.":"Jeu de base · règles générales uniquement ; espèces et extensions non couvertes."}</p>}
   </div><Mascot state="chercher" size={56}/></header>
   <nav aria-label="Consultation" className="sticky top-0 z-30 rounded-xl border bg-card/95 p-2 shadow-xs backdrop-blur">
    <div className="flex flex-wrap items-center gap-2">
@@ -176,7 +176,7 @@ export function ManualConsultation({game}:{game:"root"|"eclipse"|"eternal"|"arcs
     <span className="min-w-0 text-sm text-muted-foreground">{selectedTheme?.title??(route.kind==="article"?"Lien de fiche":"")}{view?.status==="article"?" / "+view.title:""}</span>
    </div>
   </nav>
-  {Object.keys(facts).length>0&&<div className="space-y-1"><p className="text-xs font-semibold text-muted-foreground">Choix déclarés · modifiables</p><div className="flex flex-wrap gap-2">{Object.entries(facts).map(([key,value])=><Button key={key} variant="outline" data-fact={key} onClick={()=>setFact(key as keyof ConsultationFacts,undefined)}>{rootSetupFactLabel(game,key,value)??(((game==="arcs"&&key==="profil"?"Aucun effet modificateur externe confirmé":game==="arcs"&&key==="card:mystique"?"Carte Mystique VF vérifiée":names[key]??key))+" : "+(value===true?"Oui":value===false?"Non":value==="unknown"?"Inconnu":key==="setup-method"?value==="standard"?"Standard":"Carte":String(value)))} · Modifier</Button>)}</div></div>}
+  {Object.keys(facts).length>0&&<div className="space-y-1"><p className="text-xs font-semibold text-muted-foreground">Choix déclarés · modifiables</p><div className="flex flex-wrap gap-2">{Object.entries(facts).map(([key,value])=><Button key={key} variant="outline" data-fact={key} onClick={()=>setFact(key as keyof ConsultationFacts,undefined)}>{rootSetupFactLabel(game,key,value)??(((game==="eclipse"&&key==="profil"?"Terriens sans portails ni modules facultatifs":game==="arcs"&&key==="profil"?"Aucun effet modificateur externe confirmé":game==="arcs"&&key==="card:mystique"?"Carte Mystique VF vérifiée":names[key]??key))+" : "+(value===true?"Oui":value===false?"Non":value==="unknown"?"Inconnu":key==="setup-method"?value==="standard"?"Standard":"Carte":String(value)))} · Modifier</Button>)}</div></div>}
   {notice&&<p className="text-sm text-muted-foreground" role="status">{notice}</p>}
   {busy&&<p className="text-sm text-muted-foreground" role="status">Vérification en cours…</p>}
   {message&&<p role="status" className="rounded-lg border bg-card p-3 text-sm">{message}</p>}

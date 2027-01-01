@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import { parseStoredGuide } from "@/server/rules-guide";
 import { RULES, pickVersion, pickEdition, caseIdSchema, commandSchema, startSchema, replay, transition, result, initial, type CaseView, type Projection, type RuleKey } from "@/lib/griotte/arbiter-engine";
 import {isRootAtomic, ROOT_ATOMIC_VERSIONS} from "@/lib/griotte/root-atomic-rules";
+import {isEclipseAtomic,ECLIPSE_ATOMIC_VERSIONS} from "@/lib/griotte/eclipse-r47-private-rules";
+import {eclipseAtomicAuthority} from "./griotte-eclipse-atomic";
 import {rootAtomicAuthority} from "./griotte-consultation";
 import type { Rule } from "@/lib/griotte/arbiter-contract";
 import { activeParty, retryable } from "./griotte-party";
@@ -12,6 +14,8 @@ import { eventCoordinate, orientedRoster, type BindingView, type BindingInput } 
 
 export function arbiterEnabled() { return process.env.MPG_GRIOTTE_PILOT === "1"; }
 type Response = { ok: true; view: CaseView } | { ok: false; error: string };
+const isAtomic=(version:string)=>isRootAtomic(version)||isEclipseAtomic(version);
+const atomicAuthority=(ownerId:string,gameId:string,version:string)=>isRootAtomic(version)?rootAtomicAuthority(ownerId,gameId):isEclipseAtomic(version)?eclipseAtomicAuthority(ownerId,gameId):Promise.resolve(null);
 const unavailable = (): Response => ({ok:false,error:"Arbitrage indisponible ou situation inconnue."});
 const changed = (): Response => ({ok:false,error:"La situation a changé ; actualise avant de réessayer."});
 export type PilotGame={id:string;name:string;rule:RuleKey;atomicVersions?:readonly string[]};
@@ -20,7 +24,7 @@ export async function pilotGames(ownerId?:string):Promise<PilotGame[]> {
   const games=await db.game.findMany({where:{bggId:{in:RULES.map(r=>r.bggId)},parentGameId:null,partedAt:null},select:{id:true,name:true,bggId:true,rulesGuide:{select:{updatedAt:true,content:true}}}});
   return (await Promise.all(RULES.map(async rule=>{
     const game=games.find(g=>g.bggId===rule.bggId);
-    return game?.rulesGuide&&parseStoredGuide(game.id,game.rulesGuide)?[{id:game.id,name:game.name,rule:rule.key,...(rule.key==="root"&&ownerId&&await rootAtomicAuthority(ownerId,game.id)?{atomicVersions:ROOT_ATOMIC_VERSIONS}:{})}]:[];
+    return game?.rulesGuide&&parseStoredGuide(game.id,game.rulesGuide)?[{id:game.id,name:game.name,rule:rule.key,...(rule.key==="root"&&ownerId&&await rootAtomicAuthority(ownerId,game.id)?{atomicVersions:ROOT_ATOMIC_VERSIONS}:rule.key==="eclipse"&&ownerId&&await eclipseAtomicAuthority(ownerId,game.id)?{atomicVersions:ECLIPSE_ATOMIC_VERSIONS}:{})}]:[];
   }))).flat();
 }
 async function ownerExists(tx:Prisma.TransactionClient,ownerId:string){
@@ -45,8 +49,9 @@ async function read(tx:Prisma.TransactionClient,ownerId:string,id:string){
   if(!row||!rule)return null;
   const current=await scope(tx,row.gameId,rule);
   if(!current||current.updatedAt.getTime()!==row.guideRevision.getTime())return null;
-  const authority=isRootAtomic(rule.version)?await rootAtomicAuthority(ownerId,row.gameId):null;
-  if(row.ruleVersion!==(isRootAtomic(rule.version)?authority&&rule.version+"@"+authority:rule.version))return null;
+  if(isEclipseAtomic(rule.version)&&(row.physicalEventId||row.physicalEvent))return null;
+  const authority=await atomicAuthority(ownerId,row.gameId,rule.version);
+  if(row.ruleVersion!==(isAtomic(rule.version)?authority&&rule.version+"@"+authority:rule.version))return null;
   const state=replay(rule,row.revision,row.events);
   if(!state)return null;
   let binding:BindingView|undefined;
@@ -63,7 +68,7 @@ async function read(tx:Prisma.TransactionClient,ownerId:string,id:string){
 type ScopeRow={id:string;gameId:string;guideRevision:Date;revision:number;ruleVersion:string};
 function view(row:ScopeRow,rule:Rule,state:Projection,binding?:BindingView):CaseView{
   const decision=result(rule,state);
-  const base:CaseView={id:row.id,gameId:row.gameId,rule:rule.key,...(isRootAtomic(rule.version)?{ruleVersion:rule.version}:{}),revision:row.revision,state:{facts:state.facts,phase:state.phase},result:decision,...(binding?{binding}:{})};
+  const base:CaseView={id:row.id,gameId:row.gameId,rule:rule.key,...(isAtomic(rule.version)?{ruleVersion:rule.version}:{}),revision:row.revision,state:{facts:state.facts,phase:state.phase},result:decision,...(binding?{binding}:{})};
   if(decision.status!=="verdict"||state.confirmedAt===null)return base;
   const body={caseId:row.id,gameId:row.gameId,revision:row.revision,ruleVersion:row.ruleVersion,guideRevision:row.guideRevision.toISOString(),observations:state.active,confirmedAt:state.confirmedAt,decision,...(binding?{binding}:{})};
   const seal=createHash("sha256").update(JSON.stringify(body)).digest("hex");
@@ -74,7 +79,7 @@ export async function startArbiter(ownerId:string,raw:unknown):Promise<Response>
   const p=startSchema.safeParse(raw);
   if(!arbiterEnabled()||!p.success)return unavailable();
   const rule=p.data.ruleVersion?pickVersion(p.data.ruleVersion):pickEdition(p.data.edition);
-  if(!rule||rule.edition!==p.data.edition)return unavailable();
+  if(!rule||rule.edition!==p.data.edition||(isEclipseAtomic(rule.version)&&p.data.binding))return unavailable();
   // A serializable predicate read can conflict even for distinct case IDs.
   // Safe retry: same request ID, edition and owner, never a new write identity.
   for(let attempt=0;attempt<3;attempt++)try{
@@ -84,8 +89,8 @@ export async function startArbiter(ownerId:string,raw:unknown):Promise<Response>
       if(existing)return existing.row.gameId===p.data.gameId&&existing.rule.version===rule.version&&sameBinding(existing.binding,p.data.binding)?{ok:true,view:view(existing.row,existing.rule,existing.state,existing.binding)}:unavailable();
       const current=await scope(tx,p.data.gameId,rule);
       if(!current)return unavailable();
-      const authority=isRootAtomic(rule.version)?await rootAtomicAuthority(ownerId,p.data.gameId):null;
-      if(isRootAtomic(rule.version)&&!authority)return unavailable();
+      const authority=await atomicAuthority(ownerId,p.data.gameId,rule.version);
+      if(isAtomic(rule.version)&&!authority)return unavailable();
       const storedVersion=authority?rule.version+"@"+authority:rule.version;
       let binding:BindingView|undefined;
       if(p.data.binding){

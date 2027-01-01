@@ -51,7 +51,7 @@ export default async function SharedLibraryGamePage({ params, searchParams }: Pr
   if (!game) notFound();
   const protectedRules=await rawRulesQuarantined(gameId);
   const [rulebooks, videos, storedGuide] = await Promise.all([
-    listRulebooks(game.id),
+    listRulebooks(game.id,"guest"),
     listGameVideos(game.id),
     game.hasRulesGuide ? getRulesGuideForLibraryShare(shareCode, gameId) : null,
   ]);

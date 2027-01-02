@@ -1,3 +1,4 @@
+import { GriotteModeStrip } from "@/components/rules-guide/griotte-unified-nav";
 import { notFound } from "next/navigation";
 import { CATALOGUE_QUERY_MAX } from "@/lib/griotte/qualified-navigation";
 import { resolveLibraryAccess } from "@/server/library-share";
@@ -16,10 +17,13 @@ export default async function WorkspaceGuestReferencePage({ params, searchParams
   if (!game?.workspace) notFound();
   const query = (await searchParams).q;
   const base = `/l/${shareCode}/griotte`;
-  return <section className="mx-auto max-w-5xl min-w-0 space-y-4 pb-4">
-    <a className="inline-flex min-h-11 items-center text-sm font-semibold text-primary underline underline-offset-4" href={base}>← Griotte</a>
-    <h1 className="font-heading text-2xl font-bold">Vérifier une règle</h1>
-    <p className="text-sm text-muted-foreground">{game.name} · Référence documentaire vérifiée, pas un arbitrage automatique. Tes choix de contexte restent sur cette page, sans modifier la partie ou les données de l’hôte.</p>
+  const current = await resolveLibraryAccess(shareCode);
+  if (!current?.workspace || current.ownerId !== access.ownerId) notFound();
+  return <section className="mx-auto max-w-5xl min-w-0 space-y-4 py-4">
+    <nav aria-label="Fil d’Ariane" className="flex flex-wrap gap-2 text-sm"><a className="font-semibold text-primary" href={base}>Griotte</a><span aria-hidden>›</span><a href={base+"/jeu/"+encodeURIComponent(gameId)}>{game.name}</a><span aria-hidden>›</span><span>Consulter</span></nav>
+    <h1 className="font-heading text-2xl font-bold">Consulter les règles</h1>
+    <p className="text-sm text-muted-foreground">{game.name} · Consultation documentaire : seules les réponses dont les sources sont vérifiées sont présentées comme telles. Aucun arbitrage automatique. Tes choix de contexte restent sur cette page, sans modifier la partie ou les données de l’hôte.</p>
+    <GriotteModeStrip gameId={gameId} mode="consulter" guestBase={`/l/${shareCode}`}/>
     <CatalogueReference gameId={gameId} initialQuery={(typeof query === "string" ? query : query?.[0] ?? "").slice(0,CATALOGUE_QUERY_MAX)} guestEndpoint={`${base}/reference/api`} />
   </section>;
 }

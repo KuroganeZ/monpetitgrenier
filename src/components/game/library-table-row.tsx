@@ -42,7 +42,8 @@ export function LibraryTableRow({
         if (target.closest("a, button, summary, details")) return;
         // Une sélection de texte n'est pas un clic.
         if (window.getSelection()?.toString()) return;
-        router.push(href);
+        if (href.startsWith("/l/")) window.location.assign(href);
+        else router.push(href);
       }}
     >
       {children}

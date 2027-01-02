@@ -10,7 +10,6 @@
 
 import { isShelf, SHELVES, type ShelfKey } from "./library-shelves";
 import { formatRating, parseRating } from "./rating";
-import type { GameWithNote } from "@/server/games";
 
 /**
  * Ordres d'affichage de la bibliothèque.
@@ -39,6 +38,11 @@ export const LIBRARY_SORTS = [
   "rangement",
 ] as const;
 export type LibrarySort = (typeof LIBRARY_SORTS)[number];
+export const GUEST_LIBRARY_SORTS = ["note", "nom", "bgg", "joueurs", "duree", "complexite", "age"] as const satisfies readonly LibrarySort[];
+export function isGuestLibrarySort(sort: LibrarySort) {
+  return (GUEST_LIBRARY_SORTS as readonly LibrarySort[]).includes(sort);
+}
+
 
 /**
  * Le tri à l'ouverture de la ludothèque : on retrouve ses préférés tout
@@ -171,6 +175,14 @@ export function parseLibraryFilters(
   };
 }
 
+/** Les paramètres propriétaires n'ont aucune sémantique dans le catalogue
+ * invité: ne pas fabriquer de statut, ni de prix, ni de compteur de parties. */
+export function parseGuestLibraryFilters(sp: Record<string, string | string[] | undefined>): LibraryFilterValues {
+  const f = parseLibraryFilters(sp);
+  return { ...f, q: f.q.trim().slice(0,100), shelf: f.shelf === "extensions" ? "extensions" : undefined,
+    sort: isGuestLibrarySort(f.sort) ? f.sort : DEFAULT_LIBRARY_SORT, incomplete: false };
+}
+
 /**
  * Ce que le filtrage lit d'un jeu. Un GameWithNote convient tel quel ;
  * le panneau « Filtres » reçoit des FilterFacet, beaucoup plus légers,
@@ -282,14 +294,16 @@ export function applyLibraryFilters<G extends FilterableGame>(
  * qu'on sort le plus est sans doute celui qu'on préfère. Les non notés
  * restent en ordre alphabétique, pour s'y retrouver.
  */
-export function sortLibraryGames(
-  games: GameWithNote[],
+export type LibrarySortableGame = { id: string; name: string; minPlayers: number; maxPlayers: number; durationMin: number | null; durationMax: number | null; complexity: number | null; bggRating: number | null; minAge: number | null; personalNote: { rating: number | null; priceCents?: number | null } | null; storageLocation?: string | null; playedBefore?: boolean };
+
+export function sortLibraryGames<T extends LibrarySortableGame>(
+  games: T[],
   sort: LibrarySort,
   stats: PlayStatsByGame,
-): GameWithNote[] {
+): T[] {
   if (sort === "nom") return games;
 
-  const byName = (a: GameWithNote, b: GameWithNote) =>
+  const byName = (a: T, b: T) =>
     a.name.localeCompare(b.name, "fr");
 
   return [...games].sort((a, b) => {
@@ -371,7 +385,7 @@ export function sortLibraryGames(
 }
 
 /** Durée de référence d'un jeu : la plus longue annoncée. */
-function duration(game: GameWithNote): number | null {
+function duration(game: LibrarySortableGame): number | null {
   return game.durationMax ?? game.durationMin;
 }
 
@@ -384,7 +398,7 @@ function ascending(a: number | null, b: number | null): number {
 }
 
 /** 0 = jamais sorti, 1 = déjà joué sans date, 2 = dernière partie datée. */
-function dormancyRank(game: GameWithNote, lastPlayedAt: Date | null): number {
+function dormancyRank(game: LibrarySortableGame, lastPlayedAt: Date | null): number {
   if (lastPlayedAt != null) return 2;
   return game.playedBefore ? 1 : 0;
 }
@@ -395,9 +409,9 @@ function dormancyRank(game: GameWithNote, lastPlayedAt: Date | null): number {
  * au lieu d'une entrée indépendante. Une extension dont le parent est
  * filtré/absent garde son entrée propre (sinon elle serait introuvable).
  */
-export function foldExtensionsUnderParents(
-  games: GameWithNote[],
-): GameWithNote[] {
+export function foldExtensionsUnderParents<T extends { id: string; parentGame: { id: string } | null }>(
+  games: T[],
+): T[] {
   const visibleIds = new Set(games.map((g) => g.id));
   return games.filter(
     (g) => !(g.parentGame && visibleIds.has(g.parentGame.id)),

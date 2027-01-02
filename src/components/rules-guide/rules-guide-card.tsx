@@ -90,29 +90,29 @@ export function RulesGuideCard({
         </div>
       </div>
       <div className={cn("grid gap-2 min-[380px]:grid-cols-2", embedded && "grid-cols-2 [&>a]:px-2 [&>a]:text-xs [&>a]:sm:text-sm")}>
-        <Link href={learningHref ?? base} className={cn(buttonVariants({ size: "lg" }), "h-auto min-h-11 min-w-0 w-full whitespace-normal text-center leading-tight")}>
+        <Link prefetch={base.startsWith("/l/")?false:undefined} href={learningHref ?? base} className={cn(buttonVariants({ size: "lg" }), "h-auto min-h-11 min-w-0 w-full whitespace-normal text-center leading-tight")}>
           <Compass aria-hidden />
           {learningHref ? "Apprendre avec Griotte" : "Apprendre"}
         </Link>
-        <Link href={consultationHref ?? `${base}/partie`} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-auto min-h-11 min-w-0 w-full whitespace-normal bg-card text-center leading-tight")}>
+        <Link prefetch={base.startsWith("/l/")?false:undefined} href={consultationHref ?? `${base}/partie`} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-auto min-h-11 min-w-0 w-full whitespace-normal bg-card text-center leading-tight")}>
           <Search aria-hidden />
           Trouver une règle
         </Link>
       </div>
       <div className="flex flex-wrap items-center gap-x-4">
       {unifiedHref&&<Link href={unifiedHref} prefetch={false} className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary">Ouvrir Griotte</Link>}
-      <Link href={learningHref ? base : `${base}/decouvrir`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Link prefetch={base.startsWith("/l/")?false:undefined} href={learningHref ? base : `${base}/decouvrir`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {learningHref ? <BookOpenText className="size-4" aria-hidden /> : <Dices className="size-4" aria-hidden />}
         {learningHref ? "Sommaire du guide" : "Parcours complet"}
       </Link>
       {setupHref ? (
-        <Link href={setupHref} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Link prefetch={base.startsWith("/l/")?false:undefined} href={setupHref} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <Boxes className="size-4" aria-hidden />
           Mise en place
         </Link>
       ) : null}
       {rulesHref && (
-        <Link href={rulesHref} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Link prefetch={base.startsWith("/l/")?false:undefined} href={rulesHref} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <BookOpenText className="size-4" aria-hidden />
           Toutes les règles
         </Link>
@@ -120,7 +120,7 @@ export function RulesGuideCard({
       </div>
       {partySetup ? (
         <Link
-          href={`${base}?regler=1`}
+          prefetch={base.startsWith("/l/")?false:undefined} href={`${base}?regler=1`}
           className="flex min-h-11 items-center gap-2 rounded-xl border border-dashed border-mustard-500 bg-card px-3 text-sm transition hover:border-solid dark:border-mustard-300/50"
         >
           <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground" aria-hidden />

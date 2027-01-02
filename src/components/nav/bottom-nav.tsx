@@ -8,17 +8,18 @@ import { currentSection, menuSection, sections, type OwnerSection } from "@/lib/
 
 const icons = { "/": Library, "/jouer": Play, "/griotte": BookOpen, "/history": History };
 
-export function PrimaryLinks({ active, rail = false }: { active: OwnerSection; rail?: boolean }) {
+export function PrimaryLinks({ active, rail = false, guestBase }: { active: OwnerSection; rail?: boolean; guestBase?: string }) {
+  const visible = guestBase ? sections.filter(item => item.href === "/" || item.href === "/griotte") : sections;
   return (
-    <nav aria-label="Navigation principale" className={cn(
-      "grid min-w-0 grid-cols-4 gap-1",
+    <nav aria-label={guestBase ? "Navigation invitée" : "Navigation principale"} className={cn(
+      "grid min-w-0 gap-1", guestBase ? "grid-cols-2" : "grid-cols-4",
       rail && "lg:grid-cols-1 lg:gap-1.5",
     )}>
-      {sections.map(item => {
+      {visible.map(item => {
         const Icon = icons[item.href];
         const selected = active === item.href;
         return (
-          <Link key={item.href} href={item.href} aria-current={selected ? "page" : undefined}
+          <Link key={item.href} href={guestBase ? guestBase + (item.href === "/" ? "" : item.href) : item.href} prefetch={guestBase ? false : undefined} aria-current={selected ? "page" : undefined}
             className={cn("flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] min-[400px]:text-xs font-semibold touch-manipulation transition-colors md:min-h-11 md:flex-row md:gap-2 md:px-2 md:text-sm",
               rail && "lg:justify-start lg:px-3",
               selected ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
@@ -44,10 +45,10 @@ export function MenuLink({ rail = false }: { rail?: boolean }) {
   );
 }
 
-export function BottomNav({ active }: { active: OwnerSection }) {
+export function BottomNav({ active, guestBase }: { active: OwnerSection; guestBase?: string }) {
   return (
     <div className="mpg-dock fixed inset-x-0 bottom-0 z-50 border-t bg-card px-1 pt-1 pb-[calc(.25rem+env(safe-area-inset-bottom))] shadow-[0_-5px_24px_#381a1410] md:hidden">
-      <PrimaryLinks active={active} />
+      <PrimaryLinks active={active} guestBase={guestBase} />
     </div>
   );
 }

@@ -35,7 +35,7 @@ import {
   formatPlayers,
   formatPrice,
 } from "@/lib/format-game";
-import type { LibrarySort } from "@/lib/library-filters";
+import type { LibrarySort, LibrarySortableGame } from "@/lib/library-filters";
 import {
   COLUMN_SORTS,
   LIBRARY_COLUMNS,
@@ -47,11 +47,13 @@ import type { LibraryGroup } from "@/lib/library-groups";
 import { cn } from "@/lib/utils";
 import type { GameWithNote } from "@/server/games";
 
+type LibraryTableGame = LibrarySortableGame & Pick<GameWithNote, "imageUrl" | "thumbnailUrl" | "parentGame"> & { types: Pick<GameWithNote["types"][number], "id" | "name" | "category" | "emoji">[]; extensions: { id: string; name: string }[] };
+
 type PlayStats = { playCount: number; lastPlayedAt: Date | null };
 
 type Props = {
   /** Jeux déjà rangés en sections selon le tri (cf. groupLibraryGames). */
-  groups: LibraryGroup[];
+  groups: LibraryGroup<LibraryTableGame>[];
   columns: LibraryColumn[];
   /** Parties enregistrées par jeu (journal Play). */
   playStats: Map<string, PlayStats>;
@@ -61,6 +63,7 @@ type Props = {
   /** L'adresse de la ludothèque triée ainsi (un second clic inverse). */
   sortHref: (sort: LibrarySort) => string;
   detailHref: (gameId: string) => string;
+  guest?: boolean;
 };
 
 /** Le sens naturel de chaque tri, pour aria-sort. */
@@ -88,6 +91,7 @@ function SortHeader({
   return (
     <Link
       href={href}
+      prefetch={href.startsWith("/l/") ? false : undefined}
       scroll={false}
       tabIndex={ghost ? -1 : undefined}
       className={cn(
@@ -126,8 +130,9 @@ export function LibraryTable({
   reverse,
   sortHref,
   detailHref,
+  guest = false,
 }: Props) {
-  const shown = LIBRARY_COLUMNS.filter((c) => columns.includes(c.id));
+  const shown = LIBRARY_COLUMNS.filter((c) => columns.includes(c.id) && (!guest || !["parties","derniere","prix","rangement"].includes(c.id)));
   const minWidth = `${libraryTableMinWidthRem(columns)}rem`;
 
   // La ligne d'en-tête, pour le tableau et pour sa copie collante (ghost) :
@@ -235,6 +240,7 @@ export function LibraryTable({
                     key={g.id}
                     game={g}
                     detailHref={detailHref(g.id)}
+                    extensionHref={guest ? detailHref : undefined}
                     columns={shown.map((c) => c.id)}
                     stats={playStats.get(g.id) ?? null}
                   />
@@ -252,9 +258,11 @@ function GameRow({
   columns,
   stats,
   detailHref,
+  extensionHref,
 }: {
-  game: GameWithNote;
+  game: LibraryTableGame;
   detailHref: string;
+  extensionHref?: (id: string) => string;
   columns: LibraryColumn[];
   stats: PlayStats | null;
 }) {
@@ -291,6 +299,7 @@ function GameRow({
           <div className="min-w-0 flex-1">
             <Link
               href={detailHref}
+              prefetch={detailHref.startsWith("/l/") ? false : undefined}
               className="flex min-w-0 items-center gap-1.5 font-medium group-hover:text-mustard-700 dark:group-hover:text-mustard-400"
             >
               {game.parentGame ? (
@@ -322,7 +331,7 @@ function GameRow({
                   {game.extensions.map((ext) => (
                     <li key={ext.id}>
                       <Link
-                        href={`/library/${ext.id}`}
+                        href={extensionHref ? extensionHref(ext.id) : `/library/${ext.id}`} prefetch={extensionHref ? false : undefined}
                         className="inline-flex items-center gap-1.5 text-xs underline-offset-2 hover:underline"
                       >
                         {ext.name}
@@ -351,7 +360,7 @@ function Cell({
   stats,
 }: {
   column: LibraryColumn;
-  game: GameWithNote;
+  game: LibraryTableGame;
   stats: PlayStats | null;
 }) {
   switch (column) {

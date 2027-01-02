@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../e2e/fixtures/guide-exemple.json";
-const m = vi.hoisted(() => ({ user: vi.fn(), users: vi.fn(), update: vi.fn(), games: vi.fn(), notes: vi.fn(), guides: vi.fn(), guide: vi.fn(), game: vi.fn() }));
+const m = vi.hoisted(() => ({ user: vi.fn(), users: vi.fn(), update: vi.fn(), games: vi.fn(), notes: vi.fn(), guides: vi.fn(), guide: vi.fn(), game: vi.fn(), gameDetail: vi.fn(), note: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db", () => ({ db: {
   user: { findUnique: m.user, findMany: m.users, update: m.update },
-  game: { findMany: m.games, findUnique: m.game }, personalGameNote: { findMany: m.notes },
+  game: { findMany: m.games, findUnique: m.game, findFirst: m.gameDetail }, personalGameNote: { findMany: m.notes, findFirst: m.note },
   rulesGuide: { findMany: m.guides, findFirst: m.guide },
 } }));
-import { getSharedLibrary, getWorkspaceGuestCode, resolveLibraryAccess, renewWorkspaceGuestCode, disableWorkspaceGuest } from "./library-share";
+import { getWorkspaceGuestCatalogue, getSharedLibrary, getWorkspaceGuestCode, resolveLibraryAccess, renewWorkspaceGuestCode, disableWorkspaceGuest } from "./library-share";
+import { getGameForLibraryShare } from "./games";
 import { getRulesGuideForLibraryShare, listWorkspaceGuestGuides } from "./rules-guide";
 const code = "g56_" + "A".repeat(43), legacy = "AbCdEf123456";
 const owner = { id: "owner", name: "Owner fixture", workspaceGuestCode: code };
@@ -16,6 +17,7 @@ const guideRow = { gameId: "game", content: fixture, updatedAt: new Date(), game
 beforeEach(() => {
   vi.resetAllMocks(); m.user.mockImplementation(async ({ where }) => where.libraryShareCode === legacy ? owner : null); m.users.mockResolvedValue([owner]);
   m.games.mockResolvedValue([{ id: "game", name: "Verger" }]); m.notes.mockResolvedValue([{ gameId: "game", rating: 7.5 }]);
+  m.gameDetail.mockResolvedValue({...baseGame,id:"game",rulesGuide:{id:"guide"}}); m.note.mockResolvedValue({rating:8,comment:"Test"});
   m.guides.mockResolvedValue([guideRow]); m.guide.mockResolvedValue(guideRow); m.game.mockResolvedValue({ ...baseGame, rulesGuide: { content: fixture } });
 });
 describe("R56 revocable guest scopes", () => {
@@ -39,9 +41,18 @@ describe("R56 revocable guest scopes", () => {
     m.users.mockResolvedValue([]); expect(await getSharedLibrary(code)).toBeNull();
   });
   it("catalogue returns safe titles, not guide content or source; legacy link cannot access it",async()=>{
-    expect(await listWorkspaceGuestGuides(code,"récolter")).toEqual([{id:"game",name:"Verger fictif",imageUrl:null,thumbnailUrl:null,learning:false,hits:["Récolter","Verger"]}]);
+    expect(await listWorkspaceGuestGuides(code,"récolter")).toEqual([{id:"game",name:"Verger fictif",imageUrl:null,thumbnailUrl:null,learning:false,updatedAt:guideRow.updatedAt.toISOString(),hits:["Récolter","Verger"]}]);
     expect(await listWorkspaceGuestGuides(legacy,"")).toBeNull();expect(m.guides).toHaveBeenCalledTimes(1);
     m.users.mockResolvedValue([]);expect(await listWorkspaceGuestGuides(code,"récolter")).toBeNull();
+  });
+  it("R58 catalogue selects only authorized public fields/owner rating and rechecks authorization",async()=>{
+    expect(await getWorkspaceGuestCatalogue(legacy)).toBeNull();expect(m.games).not.toHaveBeenCalled();
+    expect(await getWorkspaceGuestCatalogue(code)).toMatchObject([{id:"game",personalNote:{rating:7.5}}]);
+    expect(m.games.mock.lastCall?.[0].where).toEqual({partedAt:null});
+    const select=m.games.mock.lastCall?.[0].select;
+    for(const key of ["personalNote","loans","playedBefore","storageLocation","nightGames","rulesGuide","plays","partedAt","gameFocuses"])expect(select).not.toHaveProperty(key);
+    expect(m.notes.mock.lastCall?.[0]).toMatchObject({where:{userId:"owner"},select:{gameId:true,rating:true}});
+    m.users.mockResolvedValueOnce([owner]).mockResolvedValueOnce([]);expect(await getWorkspaceGuestCatalogue(code)).toBeNull();
   });
   it("denies Arcs family in catalogue and direct workspace guide even with legacy quarantine disabled", async () => {
     const p={...baseGame,name:"Arcs R56"}; m.guides.mockResolvedValue([{...guideRow,game:p}]);m.game.mockResolvedValue({...p,rulesGuide:{content:fixture}});
@@ -51,6 +62,15 @@ describe("R56 revocable guest scopes", () => {
     m.users.mockResolvedValue([owner,{id:"other",workspaceGuestCode:code}]);
     expect(await getSharedLibrary(code)).toBeNull();expect(await listWorkspaceGuestGuides(code,"récolter")).toBeNull();expect(await getRulesGuideForLibraryShare(code,"game")).toBeNull();expect(await getWorkspaceGuestCode(owner.id)).toBeNull();
     await expect(renewWorkspaceGuestCode(owner.id)).rejects.toThrow();expect(m.update).not.toHaveBeenCalled();expect(m.games).not.toHaveBeenCalled();expect(m.guides).not.toHaveBeenCalled();await disableWorkspaceGuest(owner.id);expect(m.update).toHaveBeenCalledTimes(1);
+  });
+  it("withholds a game and note if the workspace is revoked during their reads",async()=>{
+    expect(await getGameForLibraryShare(code,"game")).toMatchObject({workspace:true,workspaceNote:{rating:8,comment:"Test"}});
+    m.users.mockResolvedValueOnce([owner]).mockResolvedValueOnce([]);expect(await getGameForLibraryShare(code,"game")).toBeNull();
+    expect(m.note.mock.lastCall?.[0]).toEqual({where:{userId:"owner",gameId:"game"},select:{rating:true,comment:true}});
+  });
+  it("withholds guide and guide catalogue revoked during their reads",async()=>{
+    m.users.mockResolvedValueOnce([owner]).mockResolvedValueOnce([]);expect(await getRulesGuideForLibraryShare(code,"game")).toBeNull();
+    m.users.mockResolvedValueOnce([owner]).mockResolvedValueOnce([]);expect(await listWorkspaceGuestGuides(code,"récolter")).toBeNull();
   });
   it("checks revocation on every guide request",async()=>{
     expect(await getRulesGuideForLibraryShare(code,"game")).not.toBeNull();m.users.mockResolvedValue([]);expect(await getRulesGuideForLibraryShare(code,"game")).toBeNull();expect(m.guide).toHaveBeenCalledTimes(1);

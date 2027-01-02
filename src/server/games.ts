@@ -1063,5 +1063,7 @@ export async function getGameForLibraryShare(
     where: { userId: access.ownerId, gameId },
     select: { rating: true, comment: true },
   });
+  const current = await resolveLibraryAccess(shareCode);
+  if (!current?.workspace || current.ownerId !== access.ownerId) return null;
   return { ...game, hasRulesGuide: rulesGuide !== null, workspace: true, workspaceNote };
 }

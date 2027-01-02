@@ -5,7 +5,7 @@
 // la gestion personnelle, visible directement depuis chacun des onglets.
 
 import { ExpandableText } from "@/components/shared/expandable-text";
-import type { GameWithNote } from "@/server/games";
+import type { GameWithNote, GuestGame } from "@/server/games";
 
 type Props = {
   game: GameWithNote;
@@ -13,8 +13,19 @@ type Props = {
 };
 
 export function GameTabOverview({ game, showPersonalNote = true }: Props) {
-  const note = game.personalNote;
+  return <GameAbout game={game} comment={showPersonalNote ? game.personalNote?.comment : null} commentTitle="Mon commentaire" emptyMessage="Aucune description pour ce jeu. Édite-le pour en ajouter une." />;
+}
 
+export function WorkspaceGameOverview({ game, comment }: { game: GuestGame; comment?: string | null }) {
+  return <GameAbout game={game} comment={comment} commentTitle="Commentaire de l’hôte" emptyMessage="Aucune description pour ce jeu." />;
+}
+
+function GameAbout({ game, comment, commentTitle, emptyMessage }: {
+  game: Pick<GuestGame, "designer" | "publisher" | "description">;
+  comment?: string | null;
+  commentTitle: string;
+  emptyMessage: string;
+}) {
   return (
     <section className="min-w-0 space-y-4">
       <div className="min-w-0 space-y-3">
@@ -29,14 +40,14 @@ export function GameTabOverview({ game, showPersonalNote = true }: Props) {
           {game.description ? (
             <ExpandableText text={game.description} className="max-w-[72ch] text-foreground [overflow-wrap:anywhere]" />
           ) : (
-            <p className="italic text-muted-foreground">Aucune description pour ce jeu. Édite-le pour en ajouter une.</p>
+            <p className="italic text-muted-foreground">{emptyMessage}</p>
           )}
         </div>
       </div>
-      {showPersonalNote && note?.comment ? (
+      {comment ? (
         <div className="min-w-0 space-y-3">
-          <h2 className="font-heading text-xl font-bold tracking-tight">Mon commentaire</h2>
-          <p className="rounded-xl border bg-card p-4 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{note.comment}</p>
+          <h2 className="font-heading text-xl font-bold tracking-tight">{commentTitle}</h2>
+          <p className="rounded-xl border bg-card p-4 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{comment}</p>
         </div>
       ) : null}
     </section>

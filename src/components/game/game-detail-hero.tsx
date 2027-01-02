@@ -1,6 +1,7 @@
 // Carte d'identité Rayons commune aux trois onglets du propriétaire.
 // Les actions de gestion et les rebonds collection sont séparés du ticket.
 import Link from "next/link";
+import type { ReactNode } from "react";
 import {
   Clock,
   ChevronDown,
@@ -22,7 +23,7 @@ import { GameIdentityFacts } from "@/components/game/game-stats-band";
 import styles from "./game-detail.module.css";
 import { isFavorite } from "@/lib/rating";
 import { formatLoanAge, loanAge } from "@/lib/loans";
-import type { GameWithNote } from "@/server/games";
+import type { GameWithNote, GuestGame } from "@/server/games";
 
 type Props = {
   game: GameWithNote;
@@ -47,63 +48,19 @@ export function GameDetailHero({
   const neverPlayed = totalPlayed === 0 && !game.playedBefore;
   // Prêt en cours : affaire du propriétaire, pas des invités.
   const loan = game.loans[0];
-  const coverSrc = game.imageUrl ?? game.thumbnailUrl;
-  // Via l'optimiseur : l'original BGG pèse souvent 1 à 3 Mo.
-  const coverSizes = "(min-width: 1024px) 400px, (min-width: 640px) 160px, 104px";
-  // Coup de cœur (10/10) : ma note, donc jamais côté invité.
   const favorite = isFavorite(game.personalNote?.rating);
 
   return (
-    // La boîte conserve son animation d'arrivée depuis le catalogue ;
-    // le reste de l'identité reste stable pour la consultation à table.
-    <section data-detail-identity aria-label="Identité du jeu" className={`${styles.identity} rounded-xl border bg-card p-3 sm:p-4${game.name.length > 32 || game.parentGame ? " " + styles.longTitle : ""}`}>
-        {/* La boîte entière, sans rogner l'image, dans le cadre papier. */}
-        <CoverArrival gameId={game.id} className={`${styles.cover} relative min-w-0`}>
-          <div className="rounded-lg border border-paper-edge bg-paper p-1.5">
-            <div className={`${styles.coverImage} relative overflow-hidden rounded-md bg-paper-tint`}>
-              <PlayedStamp gameId={game.id} gameName={game.name} totalPlayed={totalPlayed} />
-              {/* Arrivée en vol depuis la ludothèque (CoverFlight). */}
-              <CoverFlight gameId={game.id}>
-                <div className="absolute inset-0">
-                  {coverSrc ? (
-                    <GameImage
-                      imageUrl={game.imageUrl}
-                      thumbnailUrl={game.thumbnailUrl}
-                      sizes={coverSizes}
-                      fit="contain"
-                    />
-                  ) : (
-                    <GamePlaceholder name={game.name} className="size-full" />
-                  )}
-                </div>
-              </CoverFlight>
-            </div>
-          </div>
-          {favorite ? (
-            // Collé de travers et débordant du cadre, comme une étiquette
-            // de vidéoclub.
-            <span className="absolute top-2 -left-1 -rotate-[4deg] bg-mustard-300 px-1.5 py-0.5 font-heading text-[10px] font-extrabold tracking-wide text-paper-foreground shadow-sm sm:top-4 sm:px-2.5 sm:text-sm">
-              Coup de cœur
-            </span>
-          ) : null}
-        </CoverArrival>
-        {/* Identité */}
-        <div className={`${styles.heading} min-w-0 space-y-1`}>
-            <p className="text-xs font-semibold tracking-wide text-teal uppercase">{game.partedAt ? "Hors collection" : game.parentGame ? "Extension" : "Dans ma ludothèque"}</p>
-            <h1 className={`text-title ${styles.title}`}>{game.name}</h1>
-            {game.publisher || game.designer ? (
-              <p className="hidden text-sm text-muted-foreground [overflow-wrap:anywhere] sm:block">
-                {game.designer ? <>de {game.designer}</> : null}
-                {game.designer && game.publisher ? " · " : null}
-                {game.publisher ? <>{game.publisher}</> : null}
-              </p>
-            ) : null}
-          </div>
-          <div className={`${styles.facts} ${styles.themedFacts} min-w-0`}>
-            <GameIdentityFacts game={game} compact />
-          </div>
-          <div className={`${styles.meta} min-w-0 space-y-2`}>
-            {game.description && <p className="line-clamp-1 text-sm leading-relaxed text-muted-foreground min-[360px]:line-clamp-2 sm:line-clamp-3">{game.description}</p>}
+    <GameIdentityFrame
+      game={game}
+      collectionLabel={game.partedAt ? "Hors collection" : game.parentGame ? "Extension" : "Dans ma ludothèque"}
+      coverBadge={<PlayedStamp gameId={game.id} gameName={game.name} totalPlayed={totalPlayed} />}
+      coverOverlay={favorite ? (
+        <span className="absolute top-2 -left-1 -rotate-[4deg] bg-mustard-300 px-1.5 py-0.5 font-heading text-[10px] font-extrabold tracking-wide text-paper-foreground shadow-sm sm:top-4 sm:px-2.5 sm:text-sm">
+          Coup de cœur
+        </span>
+      ) : null}
+    >
           {/* Statuts : une étiquette par fait, icône + libellé. */}
           {loan ||
           neverPlayed ||
@@ -176,12 +133,83 @@ export function GameDetailHero({
               Déjà joué, avant le journal
             </Link>
           ) : null}
+    </GameIdentityFrame>
+  );
+}
+
+// Public presentation only. Private owner memory/status overlays are passed
+// as already-rendered slots by the owner wrapper, never as guest data.
+type IdentityGame = Pick<GuestGame,
+  "id" | "name" | "imageUrl" | "thumbnailUrl" | "designer" | "publisher" |
+  "parentGame" | "description" | "minPlayers" | "maxPlayers" | "bestPlayers" |
+  "durationMin" | "durationMax" | "complexity" | "minAge" | "bggRating" |
+  "setupMinutes" | "explainMinutes"
+>;
+
+function GameIdentityFrame({ game, collectionLabel, coverBadge, coverOverlay, children, guest = false }: {
+  game: IdentityGame;
+  collectionLabel: string;
+  coverBadge?: ReactNode;
+  coverOverlay?: ReactNode;
+  guest?: boolean;
+  children?: ReactNode;
+}) {
+  const coverSrc = game.imageUrl ?? game.thumbnailUrl;
+  const coverSizes = "(min-width: 1024px) 400px, (min-width: 640px) 160px, 104px";
+  const coverClass = `${styles.cover} relative min-w-0`;
+  const cover = <>
+        <div className="rounded-lg border border-paper-edge bg-paper p-1.5">
+          <div className={`${styles.coverImage} relative overflow-hidden rounded-md bg-paper-tint`}>
+            {coverBadge}
+            <CoverFlight gameId={game.id}>
+              <div className="absolute inset-0">
+                {coverSrc ? <GameImage imageUrl={game.imageUrl} thumbnailUrl={game.thumbnailUrl} sizes={coverSizes} fit="contain" /> : <GamePlaceholder name={game.name} className="size-full" />}
+              </div>
+            </CoverFlight>
+          </div>
         </div>
+        {coverOverlay}
+  </>;
+  return (
+    <section data-detail-identity aria-label="Identité du jeu" className={`${styles.identity} rounded-xl border bg-card p-3 sm:p-4${game.name.length > 32 || game.parentGame ? " " + styles.longTitle : ""}`}>
+      {guest ? <div className={coverClass}>{cover}</div> : <CoverArrival gameId={game.id} className={coverClass}>{cover}</CoverArrival>}
+
+      <div className={`${styles.heading} min-w-0 space-y-1`}>
+        <p className="text-xs font-semibold tracking-wide text-teal uppercase">{collectionLabel}</p>
+        <h1 className={`text-title ${styles.title}`}>{game.name}</h1>
+        {game.publisher || game.designer ? (
+          <p className="hidden text-sm text-muted-foreground [overflow-wrap:anywhere] sm:block">
+            {game.designer ? <>de {game.designer}</> : null}
+            {game.designer && game.publisher ? " · " : null}
+            {game.publisher ? <>{game.publisher}</> : null}
+          </p>
+        ) : null}
+      </div>
+      <div className={`${styles.facts} ${styles.themedFacts} min-w-0`}><GameIdentityFacts game={game} compact /></div>
+      <div className={`${styles.meta} min-w-0 space-y-2`}>
+        {game.description && <p className="line-clamp-1 text-sm leading-relaxed text-muted-foreground min-[360px]:line-clamp-2 sm:line-clamp-3">{game.description}</p>}
+        {children}
+      </div>
     </section>
   );
 }
 
-export function GameSimilarLinks({ game }: { game: GameWithNote }) {
+/** Strict guest DTO, same identity frame without owner status/memory. */
+export function WorkspaceGameIdentity({ game }: { game: GuestGame }) {
+  return (
+    <GameIdentityFrame guest game={game} collectionLabel={game.parentGame ? "Extension" : "Dans la ludothèque"}>
+      {game.parentGame || game.extensions.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5 [&_[data-slot=badge]]:h-auto [&_[data-slot=badge]]:max-w-full [&_[data-slot=badge]]:whitespace-normal [&_[data-slot=badge]]:[overflow-wrap:anywhere]">
+          {game.parentGame && <Badge variant="extension"><Puzzle aria-hidden />Extension de {game.parentGame.name}</Badge>}
+          {game.extensions.length > 0 && <Badge variant="extension"><Puzzle aria-hidden />{game.extensions.length} extension{game.extensions.length > 1 ? "s" : ""}</Badge>}
+        </div>
+      ) : null}
+    </GameIdentityFrame>
+  );
+}
+
+export function GameSimilarLinks({ game, guestBase }: { game: Pick<GuestGame,"types"|"maxPlayers"|"durationMax"|"durationMin"> & {source?: GameWithNote["source"]}; guestBase?: string }) {
+  const base = guestBase ?? "/";
   return (
         <details className="group w-full min-w-0 border-t pt-1">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
@@ -192,7 +220,7 @@ export function GameSimilarLinks({ game }: { game: GameWithNote }) {
             {game.types.map((t) =>
                 <Link
                   key={t.id}
-                  href={`/?tags=${t.id}`}
+                  href={`${base}?tags=${encodeURIComponent(t.id)}`} prefetch={guestBase ? false : undefined}
                   title={`Voir les jeux « ${t.name} »`}
                   className="min-w-0 max-w-full rounded-full transition hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
@@ -201,7 +229,7 @@ export function GameSimilarLinks({ game }: { game: GameWithNote }) {
             )}
             <>
                 <Link
-                  href={`/?players=${game.maxPlayers}`}
+                  href={`${base}?players=${game.maxPlayers}`} prefetch={guestBase ? false : undefined}
                   title={`Voir les jeux jouables à ${game.maxPlayers}`}
                   className="inline-flex items-center gap-1 rounded-full border border-input bg-background px-2.5 py-0.5 text-xs font-normal text-muted-foreground transition hover:bg-muted hover:text-foreground"
                 >
@@ -215,7 +243,7 @@ export function GameSimilarLinks({ game }: { game: GameWithNote }) {
                         [15, 30, 45, 60, 90, 120].find((b) => b >= d) ?? 120;
                       return (
                         <Link
-                          href={`/?maxDuration=${bucket}`}
+                          href={`${base}?maxDuration=${bucket}`} prefetch={guestBase ? false : undefined}
                           title={`Voir les jeux en ${bucket} min ou moins`}
                           className="inline-flex items-center gap-1 rounded-full border border-input bg-background px-2.5 py-0.5 text-xs font-normal text-muted-foreground transition hover:bg-muted hover:text-foreground"
                         >

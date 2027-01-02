@@ -73,6 +73,8 @@ test("Griotte unifiée : accès matériel sans valider le parcours",async({page}
     await page.setViewportSize({width:390,height:844});
     await page.goto(`/griotte/jeu/${game.id}?mode=materiel`);
     await expect(page.getByRole("heading",{name:"Préparons Port fictif R50"})).toBeVisible();
+    await expect(page.getByText(/Ce parcours couvre les configurations proposées/)).toBeVisible();
+    await expect(page.getByText(/Ce parcours est réservé au jeu de base/)).toHaveCount(0);
     await page.getByRole("button",{name:"2",exact:true}).click();
     await page.getByRole("button",{name:"Sortir le matériel"}).click();
     await expect(page.getByText("2 navires",{exact:true})).toBeVisible();

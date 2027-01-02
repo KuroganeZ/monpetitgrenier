@@ -8,6 +8,7 @@ import { getRulesGuide } from "@/server/rules-guide";
 import { rawRulesFamilyProtected } from "@/server/griotte-raw-quarantine";
 import { getSafeBaseLearning, getSafeSessionModes } from "@/server/griotte-safe-store";
 import { consultationOwnerGameId } from "@/server/griotte-consultation";
+import { catalogueRegistered } from "@/server/griotte-catalogue-authority";
 import { eclipseReferenceEnabled, eclipseReferenceOwnerGameId } from "@/server/griotte-eclipse-reference";
 import { pilotGames } from "@/server/griotte-arbiter";
 import { getLiveParty } from "@/server/griotte-party";
@@ -46,6 +47,7 @@ export default async function GriotteGame({params,searchParams}:{params:Promise<
   const selectedKey=game.parentGameId===null?(Object.keys(CONSULTATION_REGISTRY) as ConsultationGame[]).find(k=>CONSULTATION_REGISTRY[k].bggId===game.bggId):undefined;
   const qualifiedId=selectedKey&&!protectedRules?(selectedKey==="eclipse"&&eclipseReferenceEnabled()?await eclipseReferenceOwnerGameId(ownerId):await consultationOwnerGameId(ownerId,selectedKey)):null;
   const reference=qualifiedId===id&&selectedKey?`/griotte/consulter${selectedKey==="root"?"":"/"+selectedKey}`:null;
+  const catalogueReference=!protectedRules&&!selectedKey&&await catalogueRegistered(ownerId,id)?`/griotte/catalogue/${encodeURIComponent(id)}`:null;
   const pilot=protectedRules?null:(await pilotGames(ownerId)).find(g=>g.id===id);
   const setup=guide?findSetupFiche(guide):null;
   const href=(m:NonNullable<typeof mode>)=>griotteGameHref(id,m)+(party?`&party=${encodeURIComponent(party.id)}`:"")+(m==="materiel"?"#materiel":"");
@@ -53,10 +55,11 @@ export default async function GriotteGame({params,searchParams}:{params:Promise<
     objectif:guide?href("objectif"):safeLearning?href("objectif"):undefined,
     materiel:guide?.apprentissageV1||setup||safeLearning?href("materiel"):undefined,
     apprendre:guide||safeLearning?href("apprendre"):undefined,
-    consulter:reference??(protectedModes.length?protectedHref:guide?base+"/partie":undefined),
+    consulter:reference??(catalogueReference?catalogueReference+(party?`?party=${encodeURIComponent(party.id)}`:""):undefined)??(protectedModes.length?protectedHref:guide?base+"/partie":undefined),
     arbitrer:pilot?griotteArbiterHref(id,party?.id):undefined,
   };
   if(mode==="consulter"&&destinations.consulter&&!query)redirect(destinations.consulter);
+  if(mode==="consulter"&&query&&catalogueReference)redirect(catalogueReference+"?q="+encodeURIComponent(query)+(party?`&party=${encodeURIComponent(party.id)}`:""));
   if(mode==="consulter"&&query&&reference&&selectedKey==="eclipse")redirect(reference+"?q="+encodeURIComponent(query));
   const matches=query&&guide?griotteSearchHits(guide,query):[];
   if(mode==="arbitrer"&&destinations.arbitrer)redirect(destinations.arbitrer);

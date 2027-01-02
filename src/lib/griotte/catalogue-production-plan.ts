@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { canonicalGuideSha } from "./consultation-pin";
 import { MAX_PRIVATE_REFERENCE_PDF_BYTES } from "@/lib/validation/rulebook";
+import { MAX_PRIVATE_ARCHIVE_BYTES } from "./catalogue-authority";
 
 export const R53_BGG_IDS = [248562, 337627, 358661, 415845, 446893] as const;
 export const r53Sha = z.string().regex(/^[a-f0-9]{64}$/);
@@ -13,7 +14,7 @@ export const r53Revision = z.union([r53Sha,z.literal("absent")]);
 export const r53Folder = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/);
 const pdfName = z.string().regex(/^[^\x00-\x1f\x7f/\\:]+\.pdf$/i).max(255);
 const exactFiles = z.strictObject({
-  guide: r53Sha, learning: r53Sha, manifest: r53Sha, sources: r53Sha,
+  guide: r53Sha, learning: r53Sha, manifest: r53Sha, sources: r53Sha, archives: r53Sha.optional(),
 });
 export const r53InputEntry = z.strictObject({
   folder: r53Folder, gameId: r53Id, bggId: z.number().int().positive(),
@@ -48,6 +49,7 @@ export const r53Batch = z.strictObject({
   const bad=(message:string)=>ctx.addIssue({code:"custom",message});
   for(const key of ["folder","gameId","bggId","guideId"] as const)if(!unique(m.entries.map(e=>e[key])))bad("Duplicate batch target");
   if(JSON.stringify(m.entries.map(e=>e.bggId).sort((a,b)=>a-b))!==JSON.stringify(R53_BGG_IDS))bad("Batch must target exactly the approved five identities");
+  if(m.entries.filter(e=>!!e.files.archives).length!==1)bad("Exactly one pinned non-paginated archive is required");
   if(m.backup.restoredSnapshotSha!==m.expectedSnapshotSha)bad("Restored snapshot differs");
   if(m.backup.dump.file===m.backup.rulebooks.file)bad("Backup artifacts must be distinct");
 });
@@ -65,6 +67,8 @@ export const r53Sources = z.strictObject({
   if(!m.sources.some(s=>s.gameId===m.gameId&&s.module===null))bad("Missing base source");
   if(m.sources.some(s=>s.gameId!==m.gameId&&!s.module||s.module==="base"||s.offset+s.printedPages>s.physicalPages))bad("Invalid source scope or page mapping");
 });
+export const r53Archive = z.strictObject({id:slug,gameId:r53Id,kind:z.literal("html-snapshot"),file:z.string().regex(/^[a-z0-9][a-z0-9-]{0,80}\.html$/),title:z.string().min(1).max(500),url:z.string().max(2048).refine(raw=>{try{const u=new URL(raw);return u.protocol==="https:"&&!u.username&&!u.password&&!u.hash&&u.href===raw;}catch{return false;}}),capturedAt:z.iso.date(),sha256:r53Sha,bytes:z.number().int().min(1).max(MAX_PRIVATE_ARCHIVE_BYTES),section:z.string().min(1).max(500)});
+export type R53Archive=z.infer<typeof r53Archive>;
 export type R53Sources=z.infer<typeof r53Sources>;
 export type R53Target=z.infer<typeof r53Target>;
 export type R53Batch=z.infer<typeof r53Batch>;

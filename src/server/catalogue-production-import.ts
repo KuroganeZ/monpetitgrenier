@@ -12,9 +12,10 @@ import {rulesGuideImportSchema,rulesGuideSchema,type RulesGuide} from "@/lib/val
 import {guideLearningSchema,learningManifestSchema} from "@/lib/validation/guide-learning";
 import {learningVisuals} from "@/lib/rules-guide/learning";
 import {webpDimensions} from "@/lib/rules-guide/webp";
+import {MAX_PRIVATE_ARCHIVE_BYTES} from "@/lib/griotte/catalogue-authority";
 import {MAX_PRIVATE_REFERENCE_PDF_BYTES,MAX_RULEBOOKS_PER_GAME,MAX_UPLOAD_BYTES,isPdf} from "@/lib/validation/rulebook";
-import {r53Batch,r53Id,r53Sha,r53Sources,r53Digest,r53ReferenceIdentity,
-  assertR53Environment,assertGuestStepsPreserved,assertR53Snapshot,type R53Batch,type R53InputEntry,type R53Target} from "@/lib/griotte/catalogue-production-plan";
+import {r53Batch,r53Id,r53Sha,r53Sources,r53Archive,r53Digest,r53ReferenceIdentity,
+  assertR53Environment,assertGuestStepsPreserved,assertR53Snapshot,type R53Batch,type R53InputEntry,type R53Target,type R53Archive} from "@/lib/griotte/catalogue-production-plan";
 import {rawRulesFamilyProtected} from "./griotte-raw-quarantine";
 import {learningAssetName} from "./guide-learning-assets";
 import {readR53GuideRow,installR53Guide,restoreR53Guide,type R53GuideRow} from "./rules-guide";
@@ -24,7 +25,7 @@ import {r53Directory,r53Read,r53Write,r53WriteJson,r53FileReceipt,r53Json,r53Pub
 const fail=(message:string):never=>{throw Error(message);};
 type ReferenceInput={id:string;gameId:string;title:string;fileName:string;storedName:string;sizeBytes:number};
 type Intent={relative:string;name:string;sha256:string;bytes:number;kind:"pdf"|"webp"};
-type Candidate={entry:R53InputEntry;guide:RulesGuide;books:ReferenceInput[];intents:Intent[];familyIds:string[];totalBytes:number};
+type Candidate={entry:R53InputEntry;guide:RulesGuide;books:ReferenceInput[];archives:R53Archive[];intents:Intent[];familyIds:string[];totalBytes:number};
 const MAX_BACKUP_BYTES=20*1024**3;
 const MAX_PLAN_BYTES=64*1024*1024;
 const hash=(v:unknown)=>canonicalGuideSha(v);
@@ -47,7 +48,7 @@ type Plan=z.infer<typeof planSchema>;
 const committedSchema=z.strictObject({format:z.literal("r53-committed-v1"),planSha:r53Sha,after:snapshotSchema,afterSha:r53Sha,createdBookIds:z.array(r53Id),installedGameIds:z.array(r53Id)});
 type Committed=z.infer<typeof committedSchema>;
 const candidateMetadata=(candidates:Candidate[])=>candidates.map(c=>({
-  entry:c.entry,guideSha:hash(c.guide),books:c.books,intents:c.intents,familyIds:c.familyIds,totalBytes:c.totalBytes,
+  entry:c.entry,guideSha:hash(c.guide),books:c.books,archives:c.archives,intents:c.intents,familyIds:c.familyIds,totalBytes:c.totalBytes,
 }));
 function same(a:unknown,b:unknown){return hash(a)===hash(b);}
 async function verifyTarget(target:R53Target,client:Prisma.TransactionClient=db){
@@ -106,7 +107,19 @@ async function loadCandidate(root:string,entry:R53InputEntry,stage?:string):Prom
     books.push({...identity,gameId:source.gameId,title:source.title,fileName:source.filename,sizeBytes:source.bytes});
     intents.push({relative:prefix+relative,name:identity.storedName,sha256:source.sha256,bytes:source.bytes,kind:"pdf"});
   }
-  return {entry,guide,books:order(books,b=>b.id),intents:order(intents,i=>i.name),
+  const archives: R53Archive[] = [];
+  if(entry.files.archives){
+    const archived=z.array(r53Archive).length(1).parse(r53Json(await get("archives.json",100_000,{sha256:entry.files.archives})));
+    for(const a of archived){
+      const doc=guide.sources.find(s=>s.id===a.id);
+      if(a.gameId!==entry.gameId||!sourceConfig.unattached.some(s=>s.id===a.id)||!doc||doc.titre!==a.title||doc.fichier!==a.url||doc.pages!==undefined)
+        fail("Private archive source metadata differs.");
+      await get("archives/"+a.file,MAX_PRIVATE_ARCHIVE_BYTES,{sha256:a.sha256,bytes:a.bytes});
+      archives.push(a);
+    }
+  }
+  if(sourceConfig.unattached.length!==archives.length)fail("Unattached source not backed by a verified private archive.");
+  return {entry,guide,books:order(books,b=>b.id),archives,intents:order(intents,i=>i.name),
     familyIds:[...new Set([entry.gameId,...sourceConfig.sources.map(s=>s.gameId)])].sort(),totalBytes};
 }
 async function loadBatch(root:string,batch:R53Batch,stage?:string){
@@ -288,7 +301,7 @@ export async function applyR53(run:string,expect:string,nonce:string){
   if(!same(stored,receipt))fail("Committed receipt verification failed.");
   return {status:pending.length?"R53_COMMITTED":"R53_NO_CHANGE",planSha:expect,afterSha:stored.afterSha,
     installedGames:pending.length,newBooks:stored.createdBookIds.length,
-    references:candidates.map(c=>({bggId:c.entry.bggId,gameId:c.entry.gameId,guideSha:hash(c.guide),books:c.books}))};
+    references:candidates.map(c=>({bggId:c.entry.bggId,gameId:c.entry.gameId,guideSha:hash(c.guide),books:c.books,archives:c.archives}))};
 }
 export async function rollbackR53(run:string,expect:string,expectAfter:string,nonce:string){
   const {plan,candidates}=await loadPlan(run,expect);

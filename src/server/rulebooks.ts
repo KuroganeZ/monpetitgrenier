@@ -303,3 +303,30 @@ export async function verifyRulebookForConsultation(gameId: string, id: string, 
   const still = await db.gameRulebook.findFirst({ where: { gameId, id, storedName: row.storedName, sizeBytes: row.sizeBytes }, select: { id: true } });
   return still ? { id: still.id, sha256: expectedSha } : null;
 }
+
+
+// R53: row-only operations for the atomic multi-game transaction. Files are
+// already published and hash-verified in private storage before this is called.
+// No ordinary upload, compression or external bot pathway is reused.
+export async function readR53BookRows(client:import("@prisma/client").Prisma.TransactionClient,gameIds:string[]){
+  const rows=await client.gameRulebook.findMany({where:{gameId:{in:gameIds}},orderBy:[{gameId:"asc"},{id:"asc"}]});
+  return rows.map(row=>({...row,uploadedAt:row.uploadedAt.toISOString()}));
+}
+export type R53BookRow=Awaited<ReturnType<typeof readR53BookRows>>[number];
+export async function createR53BookRow(client:import("@prisma/client").Prisma.TransactionClient,input:{
+  id:string;gameId:string;title:string;fileName:string;storedName:string;sizeBytes:number;
+}){
+  if(process.env.MPG_R53_PRODUCTION_OPERATOR!=="1"||!/^r53-[a-f0-9]{64}$/.test(input.id)||
+    input.storedName!==INTERNAL_REFERENCE_PREFIX+input.id+".pdf"||await rawRulesQuarantined(input.gameId,client)||
+    input.sizeBytes<5||input.sizeBytes>64*1024*1024)throw Error("R53 reference row refused.");
+  if(await client.gameRulebook.count({where:{gameId:input.gameId}})>=MAX_RULEBOOKS_PER_GAME)throw Error("R53 reference limit changed.");
+  return client.gameRulebook.create({data:input});
+}
+export async function deleteR53BookRows(client:import("@prisma/client").Prisma.TransactionClient,rows:readonly R53BookRow[]){
+  if(process.env.MPG_R53_PRODUCTION_OPERATOR!=="1"||rows.some(r=>!/^r53-[a-f0-9]{64}$/.test(r.id)||r.storedName!==INTERNAL_REFERENCE_PREFIX+r.id+".pdf"))
+    throw Error("R53 rollback reference identity refused.");
+  for(const row of rows){
+    const deleted=await client.gameRulebook.deleteMany({where:{id:row.id,gameId:row.gameId,storedName:row.storedName,sizeBytes:row.sizeBytes,uploadedAt:new Date(row.uploadedAt)}});
+    if(deleted.count!==1)throw Error("R53 rollback reference changed.");
+  }
+}

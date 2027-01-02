@@ -292,13 +292,18 @@ export async function applyR53(run:string,expect:string,nonce:string){
       await installR53Guide(tx,c.entry.gameId,beforeFor(before,c) as R53GuideRow|null,c.guide);
       for(const b of c.books)await createR53BookRow(tx,b);
     }
-    return checkedAfter(tx,before,pending,candidates,storage);
+    const after=await checkedAfter(tx,before,pending,candidates,storage);
+    // Persist the exact proposed receipt before returning from the transaction.
+    // If the process dies after commit, a CAS-checked rollback is still possible.
+    // If commit fails, live snapshot differs; the receipt alone authorizes nothing.
+    const receipt:Committed={format:"r53-committed-v1",planSha:expect,after,afterSha:hash(after),
+      createdBookIds:pending.flatMap(c=>c.books.map(b=>b.id)),installedGameIds:pending.map(c=>c.entry.gameId)};
+    await r53WriteJson(run,"committed.json",receipt);
+    const stored=committedSchema.parse(r53Json(await r53Read(run,"committed.json",MAX_PLAN_BYTES)));
+    if(!same(stored,receipt))fail("Committed receipt verification failed.");
+    return stored;
   },{isolationLevel:"Serializable",maxWait:15_000,timeout:600_000});
-  const receipt:Committed={format:"r53-committed-v1",planSha:expect,after,afterSha:hash(after),
-    createdBookIds:pending.flatMap(c=>c.books.map(b=>b.id)),installedGameIds:pending.map(c=>c.entry.gameId)};
-  await r53WriteJson(run,"committed.json",receipt);
-  const stored=committedSchema.parse(r53Json(await r53Read(run,"committed.json",MAX_PLAN_BYTES)));
-  if(!same(stored,receipt))fail("Committed receipt verification failed.");
+  const stored=after;
   return {status:pending.length?"R53_COMMITTED":"R53_NO_CHANGE",planSha:expect,afterSha:stored.afterSha,
     installedGames:pending.length,newBooks:stored.createdBookIds.length,
     references:candidates.map(c=>({bggId:c.entry.bggId,gameId:c.entry.gameId,guideSha:hash(c.guide),books:c.books,archives:c.archives}))};

@@ -14,7 +14,7 @@ import { Readable } from "node:stream";
 import { db } from "@/lib/db";
 import {rawRulesQuarantined} from "./griotte-raw-quarantine";
 import { logger } from "@/lib/logger";
-import { MAX_RULEBOOKS_PER_GAME, isPdf } from "@/lib/validation/rulebook";
+import { MAX_RULEBOOKS_PER_GAME, MAX_PRIVATE_REFERENCE_PDF_BYTES, isPdf } from "@/lib/validation/rulebook";
 import { compressPdf } from "@/server/pdf-compress";
 
 // Le dossier vient de l'environnement : le build ne peut pas savoir quels
@@ -55,7 +55,7 @@ export async function addRulebook(input:AddRulebookInput):Promise<{ok:true;id:st
 // upload. No compression is launched: the authority pins the exact PDF bytes.
 // Prefix has existing guest and bot exclusion semantics.
 export async function addCatalogueReferenceRulebook(input:AddRulebookInput&{expectedSha:string}){
- if(process.env.MPG_R51_OPERATOR_INSTALL!=="1"||!/^[a-f0-9]{64}$/.test(input.expectedSha)||!isPdf(input.bytes)||input.bytes.length<5||input.bytes.length>32*1024*1024||createHash("sha256").update(input.bytes).digest("hex")!==input.expectedSha||!input.title.trim()||input.title.length>200||!/^[^\x00-\x1f\x7f/\\]+\.pdf$/i.test(input.fileName)||input.fileName.length>255)return {ok:false as const,error:"Référence privée invalide ou non autorisée."};
+ if(process.env.MPG_R51_OPERATOR_INSTALL!=="1"||!/^[a-f0-9]{64}$/.test(input.expectedSha)||!isPdf(input.bytes)||input.bytes.length<5||input.bytes.length>MAX_PRIVATE_REFERENCE_PDF_BYTES||createHash("sha256").update(input.bytes).digest("hex")!==input.expectedSha||!input.title.trim()||input.title.length>200||!/^[^\x00-\x1f\x7f/\\]+\.pdf$/i.test(input.fileName)||input.fileName.length>255)return {ok:false as const,error:"Référence privée invalide ou non autorisée."};
  return storeRulebook(input,true);
 }
 async function storeRulebook(input:AddRulebookInput,internal:boolean):Promise<{ok:true;id:string}|{ok:false;error:string}>{
@@ -270,7 +270,7 @@ export async function verifyRulebookForConsultation(gameId: string, id: string, 
   if (!row || !/^[a-zA-Z0-9-]+\.pdf$/.test(row.storedName)) return null;
   const { lstat, open, realpath } = await import("node:fs/promises");
   const { constants } = await import("node:fs");
-  if (typeof constants.O_NOFOLLOW !== "number" || !Number.isSafeInteger(expectedBytes) || expectedBytes <= 0 || expectedBytes > 32 * 1024 * 1024 || row.sizeBytes !== expectedBytes) return null;
+  if (typeof constants.O_NOFOLLOW !== "number" || !Number.isSafeInteger(expectedBytes) || expectedBytes <= 0 || expectedBytes > (isInternalReference(row.storedName) ? MAX_PRIVATE_REFERENCE_PDF_BYTES : 32 * 1024 * 1024) || row.sizeBytes !== expectedBytes) return null;
   let verified = false;
   try {
     const dir = await realpath(rulebooksDir());

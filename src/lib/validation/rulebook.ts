@@ -14,6 +14,8 @@ const MB = 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 150 * MB;
 export const COMPRESS_ABOVE_BYTES = 40 * MB;
 export const BOT_MAX_PDF_BYTES = 50 * MB;
+// Exact, operator-installed private references; ordinary uploads and legacy bot limits are unchanged.
+export const MAX_PRIVATE_REFERENCE_PDF_BYTES = 64 * MB;
 // Complex games can have a base, tutorial, expansions, FAQ and errata.
 export const MAX_RULEBOOKS_PER_GAME = 12;
 

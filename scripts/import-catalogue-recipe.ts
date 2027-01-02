@@ -15,11 +15,11 @@ import {canonicalGuideSha} from "@/lib/griotte/consultation-pin";
 import {saveRulesGuide,getRulesGuideWithConsultationRevision} from "@/server/rules-guide";
 import {importGuideLearning} from "@/server/guide-learning-assets";
 import {addCatalogueReferenceRulebook,verifyRulebookForConsultation} from "@/server/rulebooks";
-import {MAX_RULEBOOKS_PER_GAME,isPdf} from "@/lib/validation/rulebook";
+import {MAX_RULEBOOKS_PER_GAME,MAX_PRIVATE_REFERENCE_PDF_BYTES,isPdf} from "@/lib/validation/rulebook";
 import {rawRulesFamilyProtected} from "@/server/griotte-raw-quarantine";
 const id=z.string().regex(/^[A-Za-z0-9_-]{1,100}$/);
 const sha=z.string().regex(/^[a-f0-9]{64}$/);
-const source=z.strictObject({id:z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/),gameId:id,filename:z.string().regex(/^[^\x00-\x1f\x7f/\\]+\.pdf$/i).max(255),title:z.string().min(1).max(200),sha256:sha,bytes:z.number().int().min(5).max(32*1024*1024),physicalPages:z.number().int().min(1),printedPages:z.number().int().min(1),offset:z.number().int().min(0),module:z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/).nullable()});
+const source=z.strictObject({id:z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/),gameId:id,filename:z.string().regex(/^[^\x00-\x1f\x7f/\\]+\.pdf$/i).max(255),title:z.string().min(1).max(200),sha256:sha,bytes:z.number().int().min(5).max(MAX_PRIVATE_REFERENCE_PDF_BYTES),physicalPages:z.number().int().min(1),printedPages:z.number().int().min(1),offset:z.number().int().min(0),module:z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/).nullable()});
 const configSchema=z.strictObject({gameId:id,bggId:z.number().int().positive(),sources:z.array(source).min(1).max(20),unattached:z.array(z.object({id:z.string().min(1),reason:z.string().min(1)}).strict()).max(20)});
 const digest=(bytes:Uint8Array)=>createHash("sha256").update(bytes).digest("hex");
 const unique=(values:readonly unknown[])=>new Set(values).size===values.length;
@@ -56,7 +56,7 @@ async function main(){
  for(const s of config.sources){
   const doc=guide.sources.find(d=>d.id===s.id);if(!doc||doc.titre!==s.title||doc.pages!==s.printedPages||s.offset+s.printedPages>s.physicalPages||(s.gameId!==config.gameId&&!s.module))fail("Source metadata mismatch.");
   const row=await db.game.findUnique({where:{id:s.gameId},select:{id:true,parentGameId:true,partedAt:true}});if(!row||row.partedAt!==null||(row.id===config.gameId?row.parentGameId!==null:row.parentGameId!==config.gameId)||await rawRulesFamilyProtected(s.gameId))fail("Source belongs to another/protected family.");
-  const bytes=await bounded(folder,"books/"+s.filename,32*1024*1024);if(!isPdf(bytes)||bytes.length!==s.bytes||digest(bytes)!==s.sha256)fail("Source PDF hash mismatch.");added.set(s.gameId,(added.get(s.gameId)??0)+1);
+  const bytes=await bounded(folder,"books/"+s.filename,MAX_PRIVATE_REFERENCE_PDF_BYTES);if(!isPdf(bytes)||bytes.length!==s.bytes||digest(bytes)!==s.sha256)fail("Source PDF hash mismatch.");added.set(s.gameId,(added.get(s.gameId)??0)+1);
  }
  for(const [gameId,add] of added){if(await db.gameRulebook.count({where:{gameId}})+add>MAX_RULEBOOKS_PER_GAME)fail("Rulebook limit; no replacement permitted.");}
  const expected=canonicalGuideSha({gameId:config.gameId,bggId:config.bggId,revision,guide:digest(json),pack:digest(packBytes),manifest:digest(manifestBytes),sources:digest(sourcesBytes)});
@@ -67,7 +67,7 @@ async function main(){
  await importGuideLearning(config.gameId,folder,{apply:true,expectGuide:plan.guideSha256,expectPack:plan.packSha256,expectManifest:plan.manifestSha256,expectRevision:plan.revision});
  const installed=await getRulesGuideWithConsultationRevision(config.gameId);if(!installed||canonicalGuideSha(installed.guide)!==canonicalGuideSha(full))fail("Installed guide differs from candidate.");
  const receipts=[];
- for(const s of config.sources){const bytes=await bounded(folder,"books/"+s.filename,32*1024*1024);const result=await addCatalogueReferenceRulebook({gameId:s.gameId,title:s.title,fileName:s.filename,bytes,expectedSha:s.sha256});if(!result.ok)fail(result.error);if(!await verifyRulebookForConsultation(s.gameId,result.id,s.sha256,s.bytes))fail("Installed source mismatch.");receipts.push({...s,rulebookId:result.id});}
+ for(const s of config.sources){const bytes=await bounded(folder,"books/"+s.filename,MAX_PRIVATE_REFERENCE_PDF_BYTES);const result=await addCatalogueReferenceRulebook({gameId:s.gameId,title:s.title,fileName:s.filename,bytes,expectedSha:s.sha256});if(!result.ok)fail(result.error);if(!await verifyRulebookForConsultation(s.gameId,result.id,s.sha256,s.bytes))fail("Installed source mismatch.");receipts.push({...s,rulebookId:result.id});}
  console.log(JSON.stringify({status:"RECIPE_IMPORT_OK",gameId:config.gameId,guideSha:canonicalGuideSha(installed.guide),revision:installed.revision,receipts}));
 }
 main().catch(e=>{console.error(e instanceof Error?e.message:"Recipe import failed");process.exitCode=1;}).finally(()=>db.$disconnect());

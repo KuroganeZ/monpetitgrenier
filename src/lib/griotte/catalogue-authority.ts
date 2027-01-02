@@ -5,14 +5,20 @@ import {z} from "zod";
 import {canonicalGuideSha, CONSULTATION_REGISTRY} from "./consultation-pin";
 import {authorizeQualificationPack, qualificationGuideValid, qualifiedFragments, qualificationGate, qualificationNavigation, validQualificationFacts, type AuthorizedPack} from "./qualification-pack";
 import type {RulesGuide} from "@/lib/validation/rules-guide";
+import {MAX_PRIVATE_REFERENCE_PDF_BYTES} from "@/lib/validation/rulebook";
 import {blockTexts} from "@/lib/validation/rules-guide-values";
 const id=z.string().regex(/^[A-Za-z0-9_-]{1,100}$/);
 const slug=z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/);
 const sha=z.string().regex(/^[a-f0-9]{64}$/);
 const label=z.string().trim().min(1).max(500);
-const source=z.strictObject({id:slug,gameId:id,module:slug.nullable(),rulebookId:id,sha256:sha,bytes:z.number().int().min(1).max(32*1024*1024),title:label,printedPages:z.number().int().min(1).max(10000),physicalPages:z.number().int().min(1).max(10000),offset:z.number().int().min(0).max(100)});
+const source=z.strictObject({id:slug,gameId:id,module:slug.nullable(),rulebookId:id,sha256:sha,bytes:z.number().int().min(1).max(MAX_PRIVATE_REFERENCE_PDF_BYTES),title:label,printedPages:z.number().int().min(1).max(10000),physicalPages:z.number().int().min(1).max(10000),offset:z.number().int().min(0).max(100)});
+// A captured web page is an archival reference, never a synthetic page-number proof.
+// The snapshot is pinned out of band and never rendered or returned to the browser.
+export const MAX_PRIVATE_ARCHIVE_BYTES=2*1024*1024;
+const officialUrl=z.string().max(2048).refine(raw=>{try{const u=new URL(raw);return u.protocol==="https:"&&!u.username&&!u.password&&!u.hash&&u.href===raw;}catch{return false;}},"Invalid canonical HTTPS source URL");
+const htmlArchive=z.strictObject({id:slug,gameId:id,kind:z.literal("html-snapshot"),file:z.string().regex(/^[a-z0-9][a-z0-9-]{0,80}\.html$/),title:label,url:officialUrl,capturedAt:z.iso.date(),sha256:sha,bytes:z.number().int().min(1).max(MAX_PRIVATE_ARCHIVE_BYTES),section:label});
 const prompt=z.strictObject({key:z.string().regex(/^(?:profil|joueurs|mode|palier|setup-method|(?:module|faction|card):[a-z0-9][a-z0-9-]{0,99})$/),label:label,help:label,options:z.array(z.strictObject({value:slug,label:label})).max(100).optional()});
-const entry=z.strictObject({gameId:id,bggId:z.number().int().positive(),guideId:slug,edition:slug,editionText:label,guideSha:sha,packFile:z.string().regex(/^[a-z0-9][a-z0-9-]{0,80}\.json$/),packSha:sha,prompts:z.array(prompt).max(100),sources:z.array(source).min(1).max(20)});
+const entry=z.strictObject({gameId:id,bggId:z.number().int().positive(),guideId:slug,edition:slug,editionText:label,guideSha:sha,packFile:z.string().regex(/^[a-z0-9][a-z0-9-]{0,80}\.json$/),packSha:sha,prompts:z.array(prompt).max(100),sources:z.array(source).min(1).max(20),archives:z.array(htmlArchive).max(8).optional()});
 const legacyBgg=new Set<number>(Object.values(CONSULTATION_REGISTRY).map(x=>x.bggId));
 const legacyGuides=new Set<string>(Object.values(CONSULTATION_REGISTRY).map(x=>x.guideId));
 const unique=(xs:readonly unknown[])=>new Set(xs).size===xs.length;
@@ -20,10 +26,13 @@ export const catalogueManifestSchema=z.strictObject({format:z.literal("catalogue
  const bad=(message:string)=>ctx.addIssue({code:"custom",message});
  for(const field of ["gameId","bggId","guideId","edition","packFile"] as const)if(!unique(m.entries.map(e=>e[field])))bad("Duplicate registered identity");
  if(!unique(m.entries.flatMap(e=>e.sources.map(s=>s.rulebookId))))bad("Duplicate rulebook binding");
+ if(!unique(m.entries.flatMap(e=>(e.archives??[]).map(s=>s.file))))bad("Duplicate archive file");
  for(const e of m.entries){
   if(legacyBgg.has(e.bggId)||legacyGuides.has(e.guideId))bad("Legacy family cannot be repinned");
   if(!unique(e.prompts.map(p=>p.key)))bad("Duplicate context prompt");
-  if(!unique(e.sources.map(s=>s.id))||!unique(e.sources.map(s=>s.sha256)))bad("Duplicate source");
+  const archives=e.archives??[];
+  if(!unique([...e.sources,...archives].map(s=>s.id))||!unique([...e.sources,...archives].map(s=>s.sha256)))bad("Duplicate source");
+  if(archives.some(s=>s.gameId!==e.gameId))bad("Archive must belong to registered base game");
   if(!e.sources.some(s=>s.gameId===e.gameId&&s.module===null))bad("Missing base-game shared source");
   if(e.sources.some(s=>s.gameId!==e.gameId&&s.module===null||s.module==="base"))bad("Unscoped extension source");
   if(e.sources.some(s=>s.printedPages+s.offset>s.physicalPages))bad("Invalid page mapping");
@@ -49,12 +58,15 @@ export type LiveCatalogueIdentity={gameId:string;bggId:number|null;parentGameId:
 /** Receipts originate solely from the server's no-follow, hash-verified rulebook reader.
  * The row binding includes family membership; extension docs cannot be substituted across games. */
 export type BookReceipt={id:string;gameId:string;parentGameId:string|null;parted:boolean;protected:boolean;sha256:string;bytes:number};
+export type ArchiveReceipt={id:string;gameId:string;sha256:string;bytes:number};
 export type CatalogueScope={readonly entry:CatalogueEntry;readonly guide:RulesGuide;readonly pack:AuthorizedPack;readonly revision:string};
 const scopes=new WeakSet<object>();
-export function bindCatalogueScope(a:ApprovedCatalogue,live:LiveCatalogueIdentity,rawPack:unknown,books:readonly BookReceipt[]):CatalogueScope|null{
+export function bindCatalogueScope(a:ApprovedCatalogue,live:LiveCatalogueIdentity,rawPack:unknown,books:readonly BookReceipt[],archives:readonly ArchiveReceipt[]=[]):CatalogueScope|null{
  const e=catalogueEntry(a,live.gameId);if(!e||live.bggId!==e.bggId||live.parentGameId!==null||live.parted||live.protected||!sha.safeParse(live.guideRevision).success)return null;
  if(live.guide.formatVersion!=="3"||live.guide.jeu.id!==e.guideId||live.guide.jeu.editionConnue!==e.editionText||canonicalGuideSha(live.guide)!==e.guideSha)return null;
  if(books.length!==e.sources.length||!unique(books.map(b=>b.id))||!e.sources.every(s=>books.some(b=>b.id===s.rulebookId&&b.gameId===s.gameId&&b.sha256===s.sha256&&b.bytes===s.bytes&&!b.parted&&!b.protected&&(b.gameId===e.gameId?b.parentGameId===null:b.parentGameId===e.gameId))))return null;
+ const expectedArchives=e.archives??[];
+ if(archives.length!==expectedArchives.length||!unique(archives.map(a=>a.id))||!expectedArchives.every(a=>archives.some(r=>r.id===a.id&&r.gameId===a.gameId&&r.sha256===a.sha256&&r.bytes===a.bytes)&&live.guide.sources.some(d=>d.id===a.id&&d.titre===a.title&&d.fichier===a.url&&d.pages===undefined)))return null;
  const p=authorizeQualificationPack(rawPack,{edition:e.edition,gameBggId:e.bggId,guideId:e.guideId,guideSha:e.guideSha,packSha:e.packSha,sources:e.sources.map(s=>({id:s.id,sha256:s.sha256}))});
  if(!p||!p.sources.every(s=>e.sources.some(x=>x.id===s.id&&x.title===s.title&&x.printedPages===s.printedPages&&x.physicalPages===s.physicalPages&&x.offset===s.offset))||!qualificationGuideValid(p,live.guide))return null;
  // Every proof from an extension-specific source demands an explicit module
@@ -122,7 +134,7 @@ export function catalogueBrowse(scope:CatalogueScope,query:string,facts:unknown)
   if(gate.state!=="compatible")continue;
   items.push({id:c.id,title,theme:scope.guide.categories.find(x=>x.id===c.theme)!.titre,partial:c.fragments.length!==f.essentiel.length+f.detail.length||!!c.pvIsolation});
  }
- return {status:"catalogue" as const,revision:scope.revision,items,prompt:missing?contextPrompt(scope,missing):null};
+ return {status:"catalogue" as const,revision:scope.revision,items,prompt:missing?contextPrompt(scope,missing):null,...(scope.entry.archives?.length?{archives:scope.entry.archives.map(a=>({id:a.id,title:a.title,url:a.url,capturedAt:a.capturedAt,section:a.section,status:"archive-only" as const}))}:{})};
 }
 export function catalogueMissingPrompt(scope:CatalogueScope,article:ReturnType<typeof catalogueArticle>){
  return scopes.has(scope)&&article.status==="withheld"&&article.gate.state==="inconnu"?contextPrompt(scope,article.gate.missing[0]):null;

@@ -137,7 +137,7 @@ jobs:
         env:
           MPG_GRIOTTE_UNIFIED: "1"
           MPG_GRIOTTE_PILOT: "1"
-        run: npm run test:e2e -- e2e/griotte-unified.spec.ts
+        run: npm run test:e2e -- e2e/griotte-unified.spec.ts e2e/r58-workspace-parity.spec.ts
 
       # Captures du nouveau parcours, sur données de test uniquement.
       # Elles permettent la relecture visuelle même sans poste local.

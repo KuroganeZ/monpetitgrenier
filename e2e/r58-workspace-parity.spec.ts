@@ -7,6 +7,7 @@ import {loginAsOwner} from "./helpers";
 import {E2E_OWNER} from "./global-setup";
 
 test("R58 : même catalogue, fiche et Griotte Club57, capacités distinctes",async({page,browser},testInfo)=>{
+ test.skip(process.env.MPG_GRIOTTE_UNIFIED!=="1","Recette isolee de la parite Griotte unifiee");
  test.setTimeout(240_000);
  const db=new PrismaClient({datasources:{db:{url:process.env.E2E_DATABASE_URL}}});
  const owner=await db.user.findUniqueOrThrow({where:{email:E2E_OWNER.email}});

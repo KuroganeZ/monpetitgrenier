@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { griotteGameHref, griotteArbiterHref } from "@/lib/griotte/unified-navigation";
 import { browserUUID } from "@/lib/browser-uuid";
+import {GriotteModeStrip} from "@/components/rules-guide/griotte-unified-nav";
 import { Mascot } from "@/components/shared/mascot";
 import { pickRule, pickVersion, type CaseView, type Event, type RuleKey } from "@/lib/griotte/arbiter-engine";
 import {isEclipseAtomic} from "@/lib/griotte/eclipse-r47-private-rules";
@@ -13,9 +15,9 @@ import { startCase, commandCase, readCase } from "./actions";
 
 const button="min-h-11 rounded-xl border bg-card px-4 py-2 text-left font-semibold hover:bg-muted disabled:opacity-50";
 const primary="min-h-11 rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground disabled:opacity-50";
-export function Arbiter({games,party,parties,initialView,initialId}:{games:PilotGame[];party:LivePartyView|null;parties:LivePartyView[];initialView:CaseView|null;initialId:string|null}) {
+export function Arbiter({games,party,parties,initialView,initialId,selectedGameId,unified=false}:{games:PilotGame[];selectedGameId?:string;unified?:boolean;party:LivePartyView|null;parties:LivePartyView[];initialView:CaseView|null;initialId:string|null}) {
   const [view,setView]=useState<CaseView|null>(initialView);
-  const [selected,setSelected]=useState<RuleKey|null>(initialView?.rule??party?.rule??(games.length===1?games[0].rule:null));
+  const [selected,setSelected]=useState<RuleKey|null>(initialView?.rule??party?.rule??games.find(g=>g.id===selectedGameId)?.rule??(games.length===1?games[0].rule:null));
   const [atomic,setAtomic]=useState<string|null>(initialView?.ruleVersion??null);
   const [actor,setActor]=useState("1");
   const [eventTurn,setEventTurn]=useState("1");
@@ -62,8 +64,8 @@ export function Arbiter({games,party,parties,initialView,initialId}:{games:Pilot
     // case-local state before selecting a new physical coordinate.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     if(party){window.location.assign(`/griotte/arbitrer?party=${party.id}`);return;}
-    setView(null);setResume(null);setAtomic(null);setSelected(games.length===1?games[0].rule:null);setNumber("");setHelp(false);setError("");
-    window.history.replaceState(null,"","/griotte/arbitrer");
+    setView(null);setResume(null);setAtomic(null);setSelected(games.find(g=>g.id===selectedGameId)?.rule??(games.length===1?games[0].rule:null));setNumber("");setHelp(false);setError("");
+    window.history.replaceState(null,"",selectedGameId?griotteArbiterHref(selectedGameId):"/griotte/arbitrer");
   }
   function begin(){
     if(!game||!rule)return;
@@ -91,9 +93,11 @@ export function Arbiter({games,party,parties,initialView,initialId}:{games:Pilot
   const validPositive=(s:string)=>/^\d{1,4}$/.test(s)&&Number(s)>=1&&Number(s)<=1000;
   const validCoordinate=!party||(validPositive(eventTurn)&&validPositive(ordinal)&&Number(actor)>=1&&Number(actor)<=party.roster.length&&(rule?.key!=="eclipse"||validPositive(dieOrdinal)));
   const numberField=(label:string,value:string,set:(v:string)=>void)=><label className="space-y-1"><span className="block text-sm">{label}</span><input aria-label={label} inputMode="numeric" disabled={busy} value={value} onChange={e=>set(e.target.value)} className="h-11 w-full rounded-lg border px-3"/></label>;
-  return <div className="mx-auto max-w-[760px] space-y-5 py-4">
-    <Link href="/griotte" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary">← Griotte</Link>
+  const hubHref=unified&&game?griotteGameHref(game.id)+(party?`?party=${encodeURIComponent(party.id)}`:""):"/griotte";
+  return <div className={unified?"mx-auto w-full max-w-5xl min-w-0 space-y-4 py-4":"mx-auto max-w-[760px] space-y-5 py-4"}>
+    <Link href={hubHref} prefetch={false} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary">← Griotte{unified&&game?` · ${game.name}`:""}</Link>
     <header className="flex items-center justify-between gap-3"><div><p className="text-sm font-bold uppercase tracking-wide text-primary">Pilote{rule?` · ${rule.name}`:" Griotte"}</p><h1 className="font-heading text-2xl sm:text-3xl font-bold">Arbitrer une situation</h1><p className="mt-1 text-muted-foreground">Une situation observée, une réponse justifiée.</p></div><Mascot state="chercher" size={64}/></header>
+    {unified&&game&&<GriotteModeStrip gameId={game.id} partyId={party?.id} mode="arbitrer"/>}
     {party&&<Link href={`/parties/en-cours?jeu=${encodeURIComponent(party.gameId)}&reprendre=1`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary">← Reprendre la partie</Link>}
     {error&&<p role="alert" className="rounded-xl border p-3 text-destructive">{error}</p>}
     {!view?<section className="space-y-4 rounded-xl border bg-card p-5">
@@ -103,19 +107,21 @@ export function Arbiter({games,party,parties,initialView,initialId}:{games:Pilot
         <p className="text-sm">Identifie l’événement observé. Réutilise les mêmes numéros pour le corriger : ne crée pas un nouveau numéro pour le même dé ou la même action.</p>
         <div className="grid gap-3 sm:grid-cols-2">{numberField("Tour ou manche",eventTurn,setEventTurn)}<label className="space-y-1"><span className="block text-sm">Joueur acteur</span><select aria-label="Joueur acteur" disabled={busy} value={actor} onChange={e=>setActor(e.target.value)} className="h-11 w-full rounded-lg border px-3">{party.roster.map((n,i)=><option key={i} value={i+1}>{n}</option>)}</select></label>{numberField("Numéro de l’action ou fenêtre de tir",ordinal,setOrdinal)}{rule?.key==="eclipse"&&numberField("Numéro du dé dans cette fenêtre",dieOrdinal,setDieOrdinal)}</div>
       </div>}
-      {!party&&<p className="text-sm text-muted-foreground">Essai hors partie : aucune identité d’événement réel, aucun enregistrement au journal.</p>}
+      {!party&&<p className="text-sm text-muted-foreground">{unified?"Vérification indépendante : aucun événement de partie enregistré.":"Essai hors partie : aucune identité d’événement réel, aucun enregistrement au journal."}</p>}
+      {unified&&party?.rule==="eclipse"&&game?.atomicVersions?.length&&<Link prefetch={false} href={griotteArbiterHref(game.id)} className={button+" block"}>Autres vérifications Éclipse · indépendantes de la partie</Link>}
       {!game||!rule?<><h2 className="font-heading text-xl">Quel jeu ?</h2>{games.length===0?<p>Aucun jeu et guide compatible n’est disponible dans cette ludothèque.</p>:<div className="grid gap-2">{games.map(g=><button key={g.id} className={button} disabled={busy} onClick={()=>{setSelected(g.rule);setAtomic(null);setResume(null);}}>{g.name}</button>)}</div>}</>:<>
       {game.atomicVersions&&(!party||game.rule!=="eclipse")&&<div className="grid gap-2"><h3 className="font-heading">Situation à vérifier</h3><button className={button} aria-pressed={!atomic} disabled={busy} onClick={()=>{setAtomic(null);setResume(null);}}>{game.rule==="eclipse"?"Toucher avec un dé":"Coalition du Vagabond"}</button>{game.atomicVersions.map(v=><button key={v} className={button} aria-pressed={atomic===v} disabled={busy} onClick={()=>{setAtomic(v);setResume(null);}}>{pickVersion(v)?.question}</button>)}</div>}
       <h2 className="font-heading text-xl">{rule.question}</h2><p>{rule.description}</p><p className="text-sm text-muted-foreground">Édition : {rule.editionLabel}</p>
       {resume&&<button className={button} disabled={busy} onClick={()=>run(()=>readCase(resume))}>Reprendre la situation</button>}
       <button className={primary} disabled={busy||!validCoordinate} onClick={begin}>Commencer · édition confirmée</button>
-      {!party&&games.length>1&&<button className={button} disabled={busy} onClick={reset}>Choisir un autre jeu</button>}</>}
+      {!party&&!selectedGameId&&games.length>1&&<button className={button} disabled={busy} onClick={reset}>Choisir un autre jeu</button>}</>}
     </section>:rule&&<>
       {view.binding&&<aside className="rounded-xl border bg-card p-3 text-sm"><strong>Partie liée · Tour {view.binding.turn} · {view.binding.actor} · événement {view.binding.ordinal}{view.binding.dieOrdinal?` · dé ${view.binding.dieOrdinal}`:""}</strong>{rule.key==="root"&&!isRootAtomic(rule.version)&&<p className="mt-1">{view.binding.orientedRoster.map((name,i)=>`Joueur ${i+1} : ${name}`).join(" · ")}</p>}</aside>}
       {index>0&&<div className="space-y-1">
         <p className="text-xs font-medium text-muted-foreground">{index} observation{index>1?"s":""} · Défile pour revenir à une réponse</p>
-        <nav aria-label="Parcours" className="flex max-w-full gap-2 overflow-x-auto pb-2 text-sm">{view.state.facts.map((fact,i)=>
-          <button key={i} className={button+" shrink-0 whitespace-nowrap"} disabled={busy||view.state.phase==="resolved"} onClick={()=>send({type:"rewind",step:i})}>{rule.next(view.state.facts.slice(0,i))?.title??"Observation"} : {label(fact,i)}</button>)}</nav>
+        {unified?<details open={!!ready||undefined} className="rounded-xl border bg-card p-3"><summary className="min-h-11 cursor-pointer py-2 font-semibold">{index} observation{index>1?"s":""} · Revenir sur une réponse</summary><p className="mb-2 text-xs text-muted-foreground">Les réponses qui suivent seront retirées.</p><nav aria-label="Parcours" className="grid gap-2 sm:grid-cols-2">{view.state.facts.map((fact,i)=>
+          <button key={i} className={button+" min-w-0 break-words"} disabled={busy||view.state.phase==="resolved"} onClick={()=>send({type:"rewind",step:i})}><span className="block text-xs text-muted-foreground">{i+1} · {rule.next(view.state.facts.slice(0,i))?.title??"Observation"}</span>{label(fact,i)}</button>)}</nav></details>:        <nav aria-label="Parcours" className="flex max-w-full gap-2 overflow-x-auto pb-2 text-sm">{view.state.facts.map((fact,i)=>
+          <button key={i} className={button+" shrink-0 whitespace-nowrap"} disabled={busy||view.state.phase==="resolved"} onClick={()=>send({type:"rewind",step:i})}>{rule.next(view.state.facts.slice(0,i))?.title??"Observation"} : {label(fact,i)}</button>)}</nav>}
       </div>}
       <section className="space-y-4 rounded-xl border bg-card p-5">
       {view.state.phase==="resolved"?<><h2 className="font-heading text-xl">{rule.closedTitle}</h2><p>{view.result.message}</p><button className={button} onClick={reset}>Nouvelle situation</button></>:

@@ -45,38 +45,38 @@ function focusLearning(selector: string) {
   });
 }
 
-export function GuideLearningPath({ pack, base, gameName, initialContext, knownRules, rulesHref }: {
-  pack: GuideLearning; base: string; gameName: string; initialContext?: GuideContext; knownRules?: KnownRules | null; rulesHref?: string;
+export function GuideLearningPath({ pack, base, gameName, initialContext, knownRules, rulesHref, materialOnly=false, continueHref, lockedPlayers }: {
+  pack: GuideLearning; base: string; gameName: string; initialContext?: GuideContext; knownRules?: KnownRules | null; rulesHref?: string; materialOnly?: boolean; continueHref?:string; lockedPlayers?:number;
 }) {
   const chooseKey = learningKey(base, pack.version);
   const selected = useLocal(chooseKey);
-  const config = pack.configurations.find(c => c.id === selected);
+  const config = pack.configurations.find(c => c.id === selected && (lockedPlayers===undefined || c.joueurs===lockedPlayers));
   const [changing, setChanging] = useState(false);
   return (
     <section aria-label="Parcours illustré avec Griotte" className="min-w-0 space-y-4">
       {!config || changing ? (
         <LearningSetup
           key={config?.id ?? "new"}
-          pack={pack} gameName={gameName} rulesHref={rulesHref} initialPlayers={config?.joueurs ?? initialContext?.joueurs ?? null}
+          pack={pack} gameName={gameName} rulesHref={rulesHref} initialPlayers={config?.joueurs ?? initialContext?.joueurs ?? null} lockedPlayers={lockedPlayers}
           onSelect={id => { write(chooseKey, id); setChanging(false); focusLearning("#learning-material-title, #learning-step"); }}
           onCancel={config ? () => { setChanging(false); focusLearning("#learning-config-change"); } : undefined}
         />
       ) : (
-        <LearningJourney key={config.id} config={config} base={base} version={pack.version} knownRules={knownRules} rulesHref={rulesHref} onChange={() => { setChanging(true); focusLearning("#learning-setup-title"); }} />
+        <LearningJourney key={config.id} config={config} base={base} version={pack.version} knownRules={knownRules} rulesHref={rulesHref} materialOnly={materialOnly} continueHref={continueHref} onChange={() => { setChanging(true); focusLearning("#learning-setup-title"); }} />
       )}
     </section>
   );
 }
 
-function LearningSetup({ pack, gameName, initialPlayers, onSelect, onCancel, rulesHref }: {
-  pack: GuideLearning; gameName: string; initialPlayers: number | null;
+function LearningSetup({ pack, gameName, initialPlayers, onSelect, onCancel, rulesHref, lockedPlayers }: {
+  pack: GuideLearning; gameName: string; initialPlayers: number | null; lockedPlayers?:number;
   onSelect: (id: string) => void; onCancel?: () => void; rulesHref?: string;
 }) {
   const counts = [...new Set(pack.configurations.map(c => c.joueurs))].sort((a, b) => a - b);
   const [players, setPlayers] = useState<number | null>(counts.includes(initialPlayers ?? -1) ? initialPlayers : counts.length === 1 ? counts[0] : null);
   const choices = pack.configurations.filter(c => c.joueurs === players);
   const [choice, setChoice] = useState("");
-  const chosen = choices.find(c => c.id === choice) ?? (choices.length === 1 ? choices[0] : undefined);
+  const chosen = lockedPlayers!==undefined&&players!==lockedPlayers?undefined:(choices.find(c => c.id === choice) ?? (choices.length === 1 ? choices[0] : undefined));
   return (
     <div id="materiel" className="min-w-0 scroll-mt-24 rounded-xl border bg-card p-4 sm:p-5">
       <LearningMascot state="accueillir" size={96}><h2 id="learning-setup-title" tabIndex={-1} className="scroll-mt-24 font-heading text-2xl font-bold outline-none">Préparons {gameName}</h2>
@@ -85,7 +85,7 @@ function LearningSetup({ pack, gameName, initialPlayers, onSelect, onCancel, rul
       <fieldset className="mt-4 min-w-0">
         <legend className="text-sm font-bold">Combien de joueurs ?</legend>
         <div className="mt-2 flex flex-wrap gap-2">
-          {counts.map(n => <button key={n} type="button" aria-pressed={players === n} onClick={() => { setPlayers(n); setChoice(""); }}
+          {counts.map(n => <button key={n} type="button" aria-pressed={players === n} disabled={lockedPlayers!==undefined&&n!==lockedPlayers} onClick={() => { setPlayers(n); setChoice(""); }}
             className={cn(outline, "min-w-11", players === n && "border-primary bg-primary text-primary-foreground")}>{n}</button>)}
         </div>
       </fieldset>
@@ -115,7 +115,7 @@ function LearningSetup({ pack, gameName, initialPlayers, onSelect, onCancel, rul
   );
 }
 
-function LearningJourney({ config, base, version, onChange, knownRules, rulesHref }: { config: LearningConfiguration; base: string; version: string; onChange: () => void; knownRules?: KnownRules | null; rulesHref?: string }) {
+function LearningJourney({ config, base, version, onChange, knownRules, rulesHref, materialOnly, continueHref }: { config: LearningConfiguration; base: string; version: string; onChange: () => void; knownRules?: KnownRules | null; rulesHref?: string; materialOnly?: boolean; continueHref?:string }) {
   const key = learningKey(base, version, config.id);
   const raw = useLocal(key);
   const progress = useMemo(() => parseLearningProgress(raw, config), [raw, config]);
@@ -171,12 +171,12 @@ function LearningJourney({ config, base, version, onChange, knownRules, rulesHre
     }
   }
   useEffect(() => {
-    const openFromHash = () => { if (window.location.hash === "#materiel" && progress.started) setMaterialOpen(true); };
+    const openFromHash = () => { if (!materialOnly && window.location.hash === "#materiel" && progress.started) setMaterialOpen(true); };
     // Au montage ou après un lien d'accès rapide ; l'index reste inchangé.
     const task = window.setTimeout(openFromHash, 0);
     window.addEventListener("hashchange", openFromHash);
     return () => { window.clearTimeout(task); window.removeEventListener("hashchange", openFromHash); };
-  }, [progress.started]);
+  }, [progress.started,materialOnly]);
 
   return (
     <div className="min-w-0 space-y-3">
@@ -188,12 +188,12 @@ function LearningJourney({ config, base, version, onChange, knownRules, rulesHre
         </div>
         <button id="learning-config-change" type="button" className={cn(outline, "scroll-mt-24")} onClick={onChange}>Changer</button>
       </div>
-      {!progress.started ? (
+      {materialOnly||!progress.started ? (
         <div id="materiel" className="min-w-0 scroll-mt-24 rounded-xl border bg-card p-3 sm:p-5">
           <MaterialChecklist config={config} checked={progress.checked} base={base} version={version} onToggle={toggleMaterial} onGallery={setGallery} />
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
             <p className="text-xs text-muted-foreground">{progress.checked.length === config.materiel.length ? "Le matériel est prêt." : "Tu peux reprendre cette liste à tout moment."}</p>
-            <button type="button" className={action} onClick={resume}>Passer aux étapes <ArrowRight aria-hidden /></button>
+            {materialOnly&&continueHref?<Link href={continueHref} className={action}>Ouvrir le parcours <ArrowRight aria-hidden /></Link>:<button type="button" className={action} onClick={resume}>Passer aux étapes <ArrowRight aria-hidden /></button>}
           </div>
         </div>
       ) : (

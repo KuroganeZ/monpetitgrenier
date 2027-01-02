@@ -56,6 +56,9 @@ async function scope(ownerId:string){
  if(!current||current.revision!==stored.revision||!again||again.digest!==a.digest)return null;
  return {gameId:m.gameId,revision:canonicalGuideSha({authority:a.digest,guideRevision:current.revision,reference:ECLIPSE_REFERENCE_SHA}),guide:current.guide,rows:again.rows};
 }
+export async function eclipseReferenceOwnerGameId(ownerId:string):Promise<string|null>{
+ try{return (await scope(ownerId))?.gameId??null;}catch{return null;}
+}
 export async function eclipseReferenceOwnerAllowed(ownerId:string){
  try{return !!await scope(ownerId)}catch{return false;}
 }

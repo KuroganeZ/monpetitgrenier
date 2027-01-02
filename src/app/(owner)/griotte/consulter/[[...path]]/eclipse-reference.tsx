@@ -9,11 +9,11 @@ async function request(body:unknown):Promise<ReferenceResult>{
  const r=await fetch("/api/griotte/eclipse-reference",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});
  return r.json();
 }
-export function EclipseReference(){
+export function EclipseReference({initialQuery=""}:{initialQuery?:string}={}){
  const [players,setPlayers]=useState("");
  const [module,setModule]=useState("");
  const [profile,setProfile]=useState("");
- const [query,setQuery]=useState("");
+ const [query,setQuery]=useState(initialQuery);
  const [category,setCategory]=useState("");
  const [items,setItems]=useState<ReferenceItem[]>([]);
  const [revision,setRevision]=useState("");

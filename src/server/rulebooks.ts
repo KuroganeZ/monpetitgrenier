@@ -8,13 +8,13 @@
 import "server-only";
 import { createReadStream } from "node:fs";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { db } from "@/lib/db";
 import {rawRulesQuarantined} from "./griotte-raw-quarantine";
 import { logger } from "@/lib/logger";
-import { MAX_RULEBOOKS_PER_GAME } from "@/lib/validation/rulebook";
+import { MAX_RULEBOOKS_PER_GAME, isPdf } from "@/lib/validation/rulebook";
 import { compressPdf } from "@/server/pdf-compress";
 
 // Le dossier vient de l'environnement : le build ne peut pas savoir quels
@@ -49,12 +49,16 @@ export async function listRulebooks(gameId: string, audience:"owner"|"guest"="ow
 
 export type RulebookSummary = Awaited<ReturnType<typeof listRulebooks>>[number];
 
-export async function addRulebook(input: {
-  gameId: string;
-  title: string;
-  fileName: string;
-  bytes: Uint8Array;
-}): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+type AddRulebookInput={gameId:string;title:string;fileName:string;bytes:Uint8Array};
+export async function addRulebook(input:AddRulebookInput):Promise<{ok:true;id:string}|{ok:false;error:string}>{return storeRulebook(input,false);}
+// Only invoked behind a private operator command, never the ordinary browser/MCP
+// upload. No compression is launched: the authority pins the exact PDF bytes.
+// Prefix has existing guest and bot exclusion semantics.
+export async function addCatalogueReferenceRulebook(input:AddRulebookInput&{expectedSha:string}){
+ if(process.env.MPG_R51_OPERATOR_INSTALL!=="1"||!/^[a-f0-9]{64}$/.test(input.expectedSha)||!isPdf(input.bytes)||input.bytes.length<5||input.bytes.length>32*1024*1024||createHash("sha256").update(input.bytes).digest("hex")!==input.expectedSha||!input.title.trim()||input.title.length>200||!/^[^\x00-\x1f\x7f/\\]+\.pdf$/i.test(input.fileName)||input.fileName.length>255)return {ok:false as const,error:"Référence privée invalide ou non autorisée."};
+ return storeRulebook(input,true);
+}
+async function storeRulebook(input:AddRulebookInput,internal:boolean):Promise<{ok:true;id:string}|{ok:false;error:string}>{
   const { gameId, title, fileName, bytes } = input;
   if(await rawRulesQuarantined(gameId))return {ok:false,error:"Règles temporairement protégées."};
   const game = await db.game.findUnique({
@@ -69,9 +73,9 @@ export async function addRulebook(input: {
     };
   }
 
-  const storedName = `${randomUUID()}.pdf`;
+  const storedName = `${internal?INTERNAL_REFERENCE_PREFIX:""}${randomUUID()}.pdf`;
   await mkdir(rulebooksDir(), { recursive: true });
-  await writeFile(filePath(storedName), bytes);
+  await writeFile(filePath(storedName), bytes,internal?{flag:"wx",mode:0o600}:undefined);
   try {
     const row = await db.gameRulebook.create({
       data: {

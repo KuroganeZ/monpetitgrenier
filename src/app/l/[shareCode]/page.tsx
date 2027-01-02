@@ -141,7 +141,7 @@ export default async function SharedLibraryPage({ params, searchParams }: Props)
               game={g}
               playCount={0}
               neverPlayed={false}
-              hideRating
+              hideRating={!library.workspace}
               href={`${base}/jeux/${g.id}`}
             />
           ))}

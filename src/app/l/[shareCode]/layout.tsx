@@ -4,13 +4,17 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Mascot } from "@/components/shared/mascot";
+import { resolveLibraryAccess } from "@/server/library-share";
+import { GuestWorkspaceNav } from "@/components/nav/guest-workspace-nav";
 
 export const metadata: Metadata = {
   // Un lien partagé entre amis : pas dans les moteurs de recherche.
   robots: { index: false, follow: false },
 };
 
-export default function SharedLibraryLayout({ children }: { children: ReactNode }) {
+export default async function SharedLibraryLayout({ children, params }: { children: ReactNode; params: Promise<{ shareCode: string }> }) {
+  const { shareCode } = await params;
+  const access = await resolveLibraryAccess(shareCode);
   return (
     <div data-guide-host className="min-h-screen bg-ground">
       <header>
@@ -21,6 +25,7 @@ export default function SharedLibraryLayout({ children }: { children: ReactNode 
           </span>
         </div>
       </header>
+      {access?.workspace && <GuestWorkspaceNav base={`/l/${shareCode}`} />}
       <main className="mx-auto max-w-7xl px-4 py-6 lg:px-8">{children}</main>
     </div>
   );

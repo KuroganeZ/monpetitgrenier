@@ -25,7 +25,7 @@ import {
 } from "@/server/games";
 import { BggAuthError, getGameDetailsBatch } from "@/lib/bgg";
 import { logger } from "@/lib/logger";
-import { disableLibraryShare, renewLibraryShareCode } from "@/server/library-share";
+import { disableLibraryShare, renewLibraryShareCode, renewWorkspaceGuestCode, disableWorkspaceGuest } from "@/server/library-share";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -287,5 +287,30 @@ export async function disableLibraryShareAction(): Promise<ActionResult> {
   } catch (err) {
     logger.error("disableLibraryShareAction", { err });
     return { ok: false, error: "Le partage n'a pas pu être coupé." };
+  }
+}
+
+/** Émet/renouvelle uniquement le lien invité étendu. */
+export async function renewWorkspaceGuestAction(): Promise<{ ok: true; shareCode: string } | { ok: false; error: string }> {
+  const ctx = await requireAuth();
+  if (!ctx.ok) return ctx;
+  try {
+    const shareCode = await renewWorkspaceGuestCode(ctx.userId);
+    revalidatePath("/settings");
+    return { ok: true, shareCode };
+  } catch {
+    return { ok: false, error: "Le lien invité n’a pas pu être créé." };
+  }
+}
+
+export async function disableWorkspaceGuestAction(): Promise<ActionResult> {
+  const ctx = await requireAuth();
+  if (!ctx.ok) return ctx;
+  try {
+    await disableWorkspaceGuest(ctx.userId);
+    revalidatePath("/settings");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Le lien invité n’a pas pu être coupé." };
   }
 }

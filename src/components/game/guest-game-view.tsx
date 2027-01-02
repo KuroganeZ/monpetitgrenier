@@ -29,10 +29,13 @@ import { findSetupFiche } from "@/lib/rules-guide/navigation";
 import { incompleteCoverage } from "@/lib/validation/rules-guide-values";
 import { cn } from "@/lib/utils";
 import type { RulesGuide } from "@/lib/validation/rules-guide";
-import type { GuestGame } from "@/server/games";
+import type { GuestGame, WorkspaceGameNote } from "@/server/games";
+import { formatRating } from "@/lib/rating";
 
 type Props = {
   game: GuestGame;
+  workspace?: boolean;
+  workspaceNote?: WorkspaceGameNote | null;
   rulebooks: { id: string; title: string }[];
   videos: RuleVideo[];
   backHref: string;
@@ -53,6 +56,8 @@ type Props = {
 
 export function GuestGameView({
   game,
+  workspace = false,
+  workspaceNote,
   rulebooks,
   videos,
   backHref,
@@ -152,6 +157,13 @@ export function GuestGameView({
       <div className="animate-fade-up flex flex-col gap-6">
         {activeTab === "jeu" ? (
           <>
+            {workspace && (workspaceNote?.rating != null || workspaceNote?.comment) ? (
+              <section className="space-y-2 rounded-xl border bg-card p-4" aria-label="Avis du propriétaire">
+                <h2 className="font-heading text-xl font-bold">Avis du propriétaire</h2>
+                {workspaceNote?.rating != null && <p className="font-semibold text-primary">Note : {formatRating(workspaceNote.rating)}</p>}
+                {workspaceNote?.comment && <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{workspaceNote.comment}</p>}
+              </section>
+            ) : null}
             <section className="space-y-3">
               <h2 className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
                 À propos
@@ -178,11 +190,8 @@ export function GuestGameView({
                 </h2>
                 <ul className="flex flex-wrap gap-2">
                   {game.extensions.map((e) => (
-                    <li
-                      key={e.id}
-                      className="rounded-full bg-card shadow-xs px-3 py-1 text-sm"
-                    >
-                      {e.name}
+                    <li key={e.id} className="rounded-full bg-card shadow-xs px-3 py-1 text-sm">
+                      {workspace ? <Link href={`${backHref}/jeux/${e.id}`} prefetch={false} className="underline underline-offset-2">{e.name}</Link> : e.name}
                     </li>
                   ))}
                 </ul>

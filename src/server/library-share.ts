@@ -2,13 +2,49 @@
 // lecture seule à des amis, sans compte. Seul module à toucher à
 // User.libraryShareCode (cf. CLAUDE.md, couches).
 //
-// Ce que le lien montre : les jeux de la collection (pas les jeux
-// partis), et pour chacun ce que voit un invité de soirée
-// (GuestGame). Jamais les notes perso, prix, rangement, prêts ou parties.
+// Le lien historique conserve exactement son périmètre (pas de notes).
+// Un lien invité distinct et explicite ouvre aussi les notes de jeu et Griotte.
+// Aucun partage ne donne accès aux prix, rangements, prêts ou parties.
 
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { db } from "@/lib/db";
+
+const WORKSPACE_CODE = /^g56_[A-Za-z0-9_-]{43}$/;
+
+/** Le partage étendu est une autorisation distincte, jamais déduite d'un
+ * paramètre, d'une session du propriétaire ou du lien classique. */
+export async function resolveLibraryAccess(code: string) {
+  if (WORKSPACE_CODE.test(code)) {
+    // La collection Game n'est pas partitionnée par propriétaire. Une seule
+    // lecture bornée (même snapshot SQL) vérifie donc l'unicité du compte
+    // ET son code; une installation multi-compte ne peut ouvrir ce partage.
+    const owners = await db.user.findMany({ take: 2, select: { id: true, name: true, workspaceGuestCode: true } });
+    const owner = owners[0];
+    return owners.length === 1 && owner.workspaceGuestCode === code
+      ? { ownerId: owner.id, ownerName: owner.name, workspace: true } : null;
+  }
+  if (!code || code.length > 128) return null;
+  const owner = await db.user.findUnique({ where: { libraryShareCode: code }, select: { id: true, name: true } });
+  return owner ? { ownerId: owner.id, ownerName: owner.name, workspace: false } : null;
+}
+
+export async function getWorkspaceGuestCode(userId: string): Promise<string | null> {
+  const owners = await db.user.findMany({ take: 2, select: { id: true, workspaceGuestCode: true } });
+  return owners.length === 1 && owners[0].id === userId ? owners[0].workspaceGuestCode : null;
+}
+
+export async function renewWorkspaceGuestCode(userId: string): Promise<string> {
+  const owners = await db.user.findMany({ take: 2, select: { id: true } });
+  if (owners.length !== 1 || owners[0].id !== userId) throw new Error("Espace invité indisponible sur cette installation.");
+  const code = `g56_${randomBytes(32).toString("base64url")}`;
+  await db.user.update({ where: { id: userId }, data: { workspaceGuestCode: code }, select: { id: true } });
+  return code;
+}
+
+export async function disableWorkspaceGuest(userId: string): Promise<void> {
+  await db.user.update({ where: { id: userId }, data: { workspaceGuestCode: null }, select: { id: true } });
+}
 
 /** Le code du lien, ou null si le partage est coupé. */
 export async function getLibraryShareCode(userId: string): Promise<string | null> {
@@ -44,11 +80,8 @@ export async function disableLibraryShare(userId: string): Promise<void> {
 
 /** La collection derrière un lien, ou null si le lien n'existe pas (ou plus). */
 export async function getSharedLibrary(code: string) {
-  const owner = await db.user.findUnique({
-    where: { libraryShareCode: code },
-    select: { name: true },
-  });
-  if (!owner) return null;
+  const access = await resolveLibraryAccess(code);
+  if (!access) return null;
   const games = await db.game.findMany({
     where: { partedAt: null, parentGameId: null },
     orderBy: { name: "asc" },
@@ -68,7 +101,13 @@ export async function getSharedLibrary(code: string) {
       },
     },
   });
-  return { ownerName: owner.name, games };
+  if (!access.workspace) return { ownerName: access.ownerName, workspace: false, games };
+  const notes = await db.personalGameNote.findMany({
+    where: { userId: access.ownerId, gameId: { in: games.map(g => g.id) } },
+    select: { gameId: true, rating: true },
+  });
+  const ratings = new Map(notes.map(n => [n.gameId, { rating: n.rating }]));
+  return { ownerName: access.ownerName, workspace: true, games: games.map(g => ({ ...g, personalNote: ratings.get(g.id) ?? null })) };
 }
 
 export type SharedLibraryGame = NonNullable<

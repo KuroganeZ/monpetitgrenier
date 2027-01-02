@@ -27,10 +27,14 @@ const nextConfig: NextConfig = {
   // Le service worker et ses règles : toujours revalidés, pour qu'un
   // déploiement soit vu dès la visite suivante.
   async headers() {
-    return ["/sw.js", "/sw-rules.js"].map((source) => ({
-      source,
-      headers: [{ key: "Cache-Control", value: "no-cache" }],
-    }));
+    return [
+      ...["/sw.js", "/sw-rules.js"].map((source) => ({ source, headers: [{ key: "Cache-Control", value: "no-cache" }] })),
+      { source: "/l/:path*", headers: [
+        { key: "Cache-Control", value: "private, no-store, max-age=0" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+      ] },
+    ];
   },
 
   // L'ancienne page d'édition de l'aide de jeu (retirée le 2026-12-06)

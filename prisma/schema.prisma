@@ -70,6 +70,8 @@ model User {
   /// Lien de la ludothèque partagée (/l/[code]), en lecture seule. null =
   /// partage coupé. Code aléatoire, régénéré pour révoquer les anciens liens.
   libraryShareCode String? @unique
+  /// Lien invité explicite, distinct du partage historique; 256 bits aléatoires.
+  workspaceGuestCode String? @unique
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

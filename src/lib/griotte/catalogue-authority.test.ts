@@ -47,3 +47,70 @@ describe("R51 multi-source authority (synthetic only)",()=>{
   const ext=catalogueArticle(s,s.revision,"fin-de-partie",{joueurs:2,"module:extra":true});expect(ext.status).toBe("article");if(ext.status==="article"){expect(ext.proof).toMatchObject([{doc:"Supplément fictif",pages:[6],pdfPages:[6],sha256:h("e")}]);expect(ext.partial).toBe(true);}
  });
 });
+
+
+describe("R55 repli documentaire uniquement (fixture fictive R51)",()=>{
+ it("préserve résultat littéral et prompt exact, expose le repli comme suggestion",()=>{
+  const {s}=bind();
+  const exact=catalogueBrowse(s,"étoiles",{});expect(exact).not.toHaveProperty("approximate");
+  const prompt=catalogueBrowse(s,"verger est vide",{});expect(prompt).toMatchObject({status:"catalogue",items:[],prompt:{key:"joueurs"}});expect(prompt).not.toHaveProperty("approximate");
+  const suggest=catalogueBrowse(s,"But, étoiles ?",{});expect(suggest).toMatchObject({status:"catalogue",approximate:true,items:[{id:"but-du-jeu"}],prompt:null});
+  if(suggest.status==="catalogue"){expect(Object.keys(suggest.items[0]).sort()).toEqual(["id","partial","theme","title"]);const a=catalogueArticle(s,suggest.revision,suggest.items[0].id,{});expect(a.status).toBe("article");if(a.status==="article")expect(a.proof).toMatchObject([{doc:"Livret de règles fictif",pages:[2],pdfPages:[4]}]);}
+  expect(catalogueBrowse(s,"",{})).not.toHaveProperty("approximate");
+ });
+ it("refuse repli de cartes pending, non compatibles, inconnues, fragments non signés",()=>{
+  const {s}=bind();
+  for(const [query,facts] of [["récolter, pommes ?",{}],["fin, verger vide ?",{}],["fin, verger vide ?",{joueurs:4,"module:extra":true}],["fin, verger vide ?",{joueurs:2,"module:extra":false}],["égalité, pommes ?",{joueurs:2,"module:extra":true}]] as const){
+   expect(catalogueBrowse(s,query,facts)).toMatchObject({status:"catalogue",items:[],prompt:null});
+  }
+  expect(catalogueBrowse(s,"fin, verger vide ?",{joueurs:2,"module:extra":true})).toMatchObject({status:"catalogue",approximate:true,items:[{id:"fin-de-partie"}],prompt:null});
+  expect(catalogueBrowse(s,"But, étoiles ?",{joueurs:99})).toEqual({status:"blocked"});
+  expect(catalogueBrowse({...s} as CatalogueScope,"But, étoiles ?",{})).toEqual({status:"blocked"});
+ });
+ it("exclut spoiler, contenu non signé et liens du score même si repinné",()=>{
+  const d=caseData();d.live.guide.fiches[2].spoiler=true;
+  d.pack.guideSha=canonicalGuideSha(d.live.guide);d.manifest.entries[0].guideSha=d.pack.guideSha;d.manifest.entries[0].packSha=canonicalGuideSha(d.pack);
+  const scope=bindCatalogueScope(approve(d.manifest),d.live,d.pack,d.books)!;
+  // Some validation versions reject spoiler cards in a reviewed pack; both
+  // fail-closed paths are acceptable, never return its title.
+  if(scope)expect(catalogueBrowse(scope,"fin, verger vide ?",{joueurs:2,"module:extra":true})).toMatchObject({status:"catalogue",items:[]});
+  else expect(scope).toBeNull();
+  const s=bind().s;expect(catalogueBrowse(s,"récolte, récolter ?",{})).toMatchObject({status:"catalogue",items:[],prompt:null});
+ });
+});
+
+
+describe("R55B recherche de question libre — fixture fictive uniquement",()=>{
+ const longQuestion=(keywords:string)=>"Bonjour, je voudrais savoir si tu pourrais m’expliquer précisément, si tu veux bien me dire, s’il te plaît : "+keywords+" ?";
+ it("route une question longue compatible sans verdict, puis revalide l’article",()=>{
+  const {s}=bind(),query=longQuestion("But étoiles");
+  expect(query.length).toBeGreaterThan(100);
+  const result=catalogueBrowse(s,query,{});
+  expect(result).toMatchObject({status:"catalogue",approximate:true,items:[{id:"but-du-jeu"}],prompt:null});
+  if(result.status==="catalogue"){
+   expect(Object.keys(result.items[0]).sort()).toEqual(["id","partial","theme","title"]);
+   expect(result).not.toHaveProperty("answer");
+   expect(catalogueArticle(s,result.revision,result.items[0].id,{})).toMatchObject({status:"article"});
+  }
+ });
+ it("ne recherche pas dans les projections inconnues, contradictoires ou pending et ne suggère aucun contexte",()=>{
+  const {s}=bind(),query=longQuestion("fin verger vide");
+  for(const obs of [{},{joueurs:2},{joueurs:4,"module:extra":true},{joueurs:2,"module:extra":false}]){
+   expect(catalogueBrowse(s,query,obs)).toMatchObject({status:"catalogue",items:[],prompt:null});
+  }
+  expect(catalogueBrowse(s,query,{joueurs:2,"module:extra":true})).toMatchObject({status:"catalogue",approximate:true,items:[{id:"fin-de-partie"}],prompt:null});
+  // Repeating a hidden literal beyond the original exact envelope does not
+  // select a missing-context prompt or expose the candidate.
+  expect(catalogueBrowse(s,"fin ".repeat(27),{})).toMatchObject({status:"catalogue",items:[],prompt:null});
+  expect(catalogueBrowse(s,longQuestion("récolter pommes"),{})).toMatchObject({status:"catalogue",items:[],prompt:null});
+  expect(catalogueBrowse(s,longQuestion("But étoiles"),{joueurs:99})).toEqual({status:"blocked"});
+  expect(catalogueBrowse(s,"x".repeat(401),{})).toEqual({status:"blocked"});
+  const injected=longQuestion("<script>secret test injection</script>");const clean=catalogueBrowse(s,injected,{});
+  expect(clean).toMatchObject({status:"catalogue",items:[],prompt:null});expect(JSON.stringify(clean)).not.toContain("<script>");
+ });
+ it("aucune route si preuve modifiée ou scope inventé",()=>{
+  const {d,a,s}=bind(),query=longQuestion("But étoiles");
+  expect(bindCatalogueScope(a,d.live,d.pack,d.books.map(b=>({...b,sha256:h("f")})))).toBeNull();
+  expect(catalogueBrowse({...s} as CatalogueScope,query,{})).toEqual({status:"blocked"});
+ });
+});

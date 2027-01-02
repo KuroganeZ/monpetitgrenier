@@ -1,4 +1,5 @@
 import {z} from "zod";
+import {CATALOGUE_QUERY_MAX} from "@/lib/griotte/qualified-navigation";
 import {auth} from "@/auth";
 import {catalogueAuthorityEnabled,catalogueScope} from "@/server/griotte-catalogue-authority";
 import {catalogueArticle,catalogueBrowse,catalogueMissingPrompt} from "@/lib/griotte/catalogue-authority";
@@ -8,7 +9,7 @@ export const dynamic="force-dynamic";
 const gameId=z.string().regex(/^[A-Za-z0-9_-]{1,100}$/);
 const facts=qualificationFactsWireSchema;
 const requestSchema=z.discriminatedUnion("op",[
- z.strictObject({op:z.literal("catalogue"),gameId,query:z.string().max(100),facts}),
+ z.strictObject({op:z.literal("catalogue"),gameId,query:z.string().max(CATALOGUE_QUERY_MAX),facts}),
  z.strictObject({op:z.literal("article"),gameId,id:z.string().regex(/^[a-z0-9-]{1,100}$/),revision:z.string().regex(/^[a-f0-9]{64}$/),facts}),
 ]).refine(x=>Object.keys(x.facts).length<=100);
 export async function POST(request:Request){

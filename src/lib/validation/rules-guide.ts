@@ -33,7 +33,7 @@
 // déjà en base n'est jamais masqué pour ça.
 
 import { z } from "zod";
-import { guideLearningSchema } from "./guide-learning";
+import { guideLearningSchema, type LearningSource } from "./guide-learning";
 import {
   GUIDE_GROUPS,
   INLINE_LINK_RE,
@@ -527,6 +527,63 @@ export const rulesGuideImportSchema = rulesGuideSchema.superRefine((guide, ctx) 
 });
 
 export type RulesGuide = z.infer<typeof rulesGuideSchema>;
+
+// Le schéma d'import conserve les extensions inconnues pour la réédition.
+// Ne pas envoyer cette représentation brute à une nouvelle audience.
+const workspaceGuideShape = guideShapeSchema.strip().extend({
+  jeu: guideShapeSchema.shape.jeu.strip().extend({ id: idSchema.optional().catch(undefined) }),
+  fiches: z.array(ficheSchema.strip()).min(1),
+  sources: z.array(z.object({
+    id: idSchema, titre: textSchema, label: z.string().optional(),
+    pages: z.number().int().positive().optional(), statut: z.string().optional(), role: z.string().optional(),
+  })).default([]),
+});
+
+export function guestReferenceText(text: string | undefined, max = 500): string | undefined {
+  if (!text || text.length > max) return undefined;
+  const address = /(?:\b(?:https?|file|smb|ftp):|\bwww\.|[a-z]:[\/\\]|\\|(?:^|[\s(])(?:\.\.?[\/\\]|[\/\\])(?=\S)|(?:[?&]|\b)(?:token|signature|secret|password|authorization|access_token|x-amz-[\w-]+)=)/i;
+  const relativeFile = /(?:[\p{L}\p{N}_.~-]+\/)+[^\s]+\.(?:pdf|html?|json|webp|png|jpe?g)(?:$|[?&#\s])/iu;
+  return address.test(text) || relativeFile.test(text) ? undefined : text;
+}
+function guestLearningSource(source: LearningSource): LearningSource {
+  return {
+    titre: guestReferenceText(source.titre) ?? "Source de référence",
+    reference: guestReferenceText(source.reference) ?? "Référence interne masquée",
+    edition: guestReferenceText(source.edition),
+  };
+}
+function guestRefs<T extends { doc: string; section: string; pages?: number[] }>(refs: T[]) {
+  return refs.map(ref => ({ ...ref, section: guestReferenceText(ref.section) ?? "Référence interne masquée" }));
+}
+
+/** Projection uniquement en lecture: jamais une autorité de qualification. */
+export function workspaceGuestGuide(guide: RulesGuide): RulesGuide | null {
+  const clean = workspaceGuideShape.safeParse(guide);
+  if (!clean.success) return null;
+  const value = clean.data;
+  const pack = value.apprentissageV1;
+  const premiere = value.premierePartie;
+  const questions = Array.isArray(guide.questionsComprehension) ? guide.questionsComprehension.flatMap(item => {
+    const q = guideQuestionSchema.safeParse(item);
+    return q.success ? [{ ...q.data, refs: q.data.refs ? guestRefs(q.data.refs) : undefined }] : [];
+  }) : undefined;
+  return {
+    ...value,
+    questionsComprehension: questions,
+    sources: value.sources.map(source => ({ id: source.id, titre: guestReferenceText(source.titre) ?? `Source ${source.id}`,
+      label: guestReferenceText(source.label), pages: source.pages, role: guestReferenceText(source.role, 100), statut: guestReferenceText(source.statut, 100) })),
+    fiches: value.fiches.map(fiche => ({ ...fiche, refs: guestRefs(fiche.refs) })),
+    lexique: value.lexique.map(entry => ({ ...entry, ref: guestReferenceText(entry.ref) })),
+    pointsAVerifier: value.pointsAVerifier.map(point => ({ ...point, refs: guestReferenceText(point.refs) })),
+    couverture: value.couverture.map(entry => ({ ...entry, note: guestReferenceText(entry.note, 2000) })),
+    premierePartie: premiere ? { ...premiere, refs: guestRefs(premiere.refs), etapes: premiere.etapes.map(e => ({ ...e, refs: guestRefs(e.refs) })) } : undefined,
+    apprentissageV1: pack ? { ...pack, configurations: pack.configurations.map(c => ({
+      ...c, refsMateriel: c.refsMateriel?.map(guestLearningSource),
+      materiel: c.materiel.map(item => ({ ...item, refs: item.refs.map(guestLearningSource), visuels: item.visuels?.map(v => ({ ...v, source: guestLearningSource(v.source) })) })),
+      etapes: c.etapes.map(item => ({ ...item, refs: item.refs.map(guestLearningSource), visuels: item.visuels?.map(v => ({ ...v, source: guestLearningSource(v.source) })) })),
+    })) } : undefined,
+  };
+}
 export type GuideFiche = RulesGuide["fiches"][number];
 export type GuideBlock = z.infer<typeof blockSchema>;
 export type GuideJeu = RulesGuide["jeu"];

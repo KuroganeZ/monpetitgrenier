@@ -13,7 +13,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { listGameVideos } from "@/server/game-videos";
 import { getGameForLibraryShare } from "@/server/games";
 import { listRulebooks } from "@/server/rulebooks";
-import {rawRulesQuarantined} from "@/server/griotte-raw-quarantine";
+import {rawRulesQuarantined, rawRulesFamilyProtected} from "@/server/griotte-raw-quarantine";
 import { getRulesGuideForLibraryShare } from "@/server/rules-guide";
 
 export const dynamic = "force-dynamic";
@@ -49,16 +49,18 @@ export default async function SharedLibraryGamePage({ params, searchParams }: Pr
 
   const game = await loadGame(shareCode, gameId);
   if (!game) notFound();
-  const protectedRules=await rawRulesQuarantined(gameId);
+  const protectedRules = game.workspace ? await rawRulesFamilyProtected(gameId) : await rawRulesQuarantined(gameId);
   const [rulebooks, videos, storedGuide] = await Promise.all([
-    listRulebooks(game.id,"guest"),
-    listGameVideos(game.id),
+    game.workspace ? [] : listRulebooks(game.id,"guest"),
+    game.workspace && protectedRules ? [] : listGameVideos(game.id),
     game.hasRulesGuide ? getRulesGuideForLibraryShare(shareCode, gameId) : null,
   ]);
 
   return (
     <GuestGameView
       game={game}
+      workspaceNote={game.workspaceNote}
+      workspace={game.workspace}
       protectedRules={protectedRules}
       rulebooks={rulebooks}
       videos={videos}

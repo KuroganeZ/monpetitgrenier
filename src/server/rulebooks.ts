@@ -12,6 +12,7 @@ import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { db } from "@/lib/db";
+import { resolveLibraryAccess } from "@/server/library-share";
 import {rawRulesQuarantined} from "./griotte-raw-quarantine";
 import { logger } from "@/lib/logger";
 import { MAX_RULEBOOKS_PER_GAME, MAX_PRIVATE_REFERENCE_PDF_BYTES, isPdf } from "@/lib/validation/rulebook";
@@ -188,11 +189,9 @@ export async function getRulebookFileForGuest(id: string, shareCode: string) {
  * être dans la collection, et le lien encore ouvert.
  */
 export async function getRulebookFileForLibraryShare(id: string, shareCode: string) {
-  const owner = await db.user.findUnique({
-    where: { libraryShareCode: shareCode },
-    select: { id: true },
-  });
-  if (!owner) return null;
+  const access = await resolveLibraryAccess(shareCode);
+  // Le nouvel espace ne constitue jamais une permission sur les PDF.
+  if (!access || access.workspace) return null;
   return allowedRulebook(await db.gameRulebook.findFirst({
     where: { id, game: { partedAt: null } },
     select: FILE_SELECT,

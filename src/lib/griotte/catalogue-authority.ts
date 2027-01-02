@@ -7,6 +7,7 @@ import {authorizeQualificationPack, qualificationGuideValid, qualifiedFragments,
 import type {RulesGuide} from "@/lib/validation/rules-guide";
 import {MAX_PRIVATE_REFERENCE_PDF_BYTES} from "@/lib/validation/rulebook";
 import {blockTexts} from "@/lib/validation/rules-guide-values";
+import {CATALOGUE_QUERY_MAX,LEGACY_EXACT_QUERY_MAX,rankQualifiedNavigation,type QualifiedNavigationCandidate} from "./qualified-navigation";
 const id=z.string().regex(/^[A-Za-z0-9_-]{1,100}$/);
 const slug=z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/);
 const sha=z.string().regex(/^[a-f0-9]{64}$/);
@@ -109,10 +110,14 @@ function contextPrompt(scope:CatalogueScope,key:string){
 }
 /** Catalogue may use titles as candidate routing hints but never returns an
  * unqualified title/body; the only additional information is an explicit
- * reviewed context question. Search bodies only after their context passes. */
+ * reviewed context question in the historical literal route. The approximate
+ * route searches only compatible bodies. */
 export function catalogueBrowse(scope:CatalogueScope,query:string,facts:unknown){
- if(!scopes.has(scope)||typeof query!=="string"||query.length>100||!validQualificationFacts(scope.pack,facts))return blocked();
+ if(!scopes.has(scope)||typeof query!=="string"||query.length>CATALOGUE_QUERY_MAX||!validQualificationFacts(scope.pack,facts))return blocked();
  const tokens=normalize(query.trim()).split(/\s+/).filter(Boolean);
+ // Preserve the previously admitted literal route, including its context prompt,
+ // only in its original size envelope. Longer questions never inspect an
+ // unknown/incompatible projection or select a prompt from its content.
  const match=(s:string)=>tokens.every(t=>normalize(s).includes(t));
  const items:{id:string;title:string;theme:string;partial:boolean}[]=[];
  let missing:string|undefined;
@@ -127,14 +132,33 @@ export function catalogueBrowse(scope:CatalogueScope,query:string,facts:unknown)
   // qualifiedFragments contract. A context-only prompt may be selected by a
   // matching reviewed fragment, but no title/text/count of withheld cards is
   // returned. Protected families and spoiler cards never reach this loop.
-  const matched=match([title,...c.fragments.flatMap(fr=>blockTexts(f[fr.level][fr.index]))].join(" "));
+  const matched=query.length<=LEGACY_EXACT_QUERY_MAX&&match([title,...c.fragments.flatMap(fr=>blockTexts(f[fr.level][fr.index]))].join(" "));
   if(!matched)continue;
   const gate=qualificationGate(scope.pack,c.id,facts);
   if(gate.state==="inconnu"){missing??=gate.missing[0];continue;}
   if(gate.state!=="compatible")continue;
   items.push({id:c.id,title,theme:scope.guide.categories.find(x=>x.id===c.theme)!.titre,partial:c.fragments.length!==f.essentiel.length+f.detail.length||!!c.pvIsolation});
  }
- return {status:"catalogue" as const,revision:scope.revision,items,prompt:missing?contextPrompt(scope,missing):null,...(scope.entry.archives?.length?{archives:scope.entry.archives.map(a=>({id:a.id,title:a.title,url:a.url,capturedAt:a.capturedAt,section:a.section,status:"archive-only" as const}))}:{})};
+ const prompt=missing?contextPrompt(scope,missing):null;
+ let approximate=false;
+ // Do not replace an exact result, a context question, or an empty browse.
+ // In particular do not inspect unknown/incompatible/spoiler content even
+ // for token statistics. The original exact search above is unchanged.
+ if(tokens.length&&!items.length&&!missing&&!prompt){
+  const candidates:QualifiedNavigationCandidate[]=[];
+  const metadata=new Map<string,(typeof items)[number]>();
+  for(const c of scope.pack.cards){
+   if(c.review.status!=="reviewed"||qualificationGate(scope.pack,c.id,facts).state!=="compatible")continue;
+   const f=scope.guide.fiches.find(f=>f.id===c.id);if(!f||f.spoiler)continue;
+   const title=c.pvIsolation?.projectionTitle??c.scopeTitle?.title??f.titre;
+   const fragments=c.fragments.flatMap(fr=>blockTexts(f[fr.level][fr.index]));
+   candidates.push({id:c.id,title,fragments});
+   metadata.set(c.id,{id:c.id,title,theme:scope.guide.categories.find(x=>x.id===c.theme)!.titre,partial:c.fragments.length!==f.essentiel.length+f.detail.length||!!c.pvIsolation});
+  }
+  for(const id of rankQualifiedNavigation(query,candidates)){const m=metadata.get(id);if(m)items.push(m);}
+  approximate=items.length>0;
+ }
+ return {status:"catalogue" as const,revision:scope.revision,items,prompt,...(approximate?{approximate:true as const}:{}),...(scope.entry.archives?.length?{archives:scope.entry.archives.map(a=>({id:a.id,title:a.title,url:a.url,capturedAt:a.capturedAt,section:a.section,status:"archive-only" as const}))}:{})};
 }
 export function catalogueMissingPrompt(scope:CatalogueScope,article:ReturnType<typeof catalogueArticle>){
  return scopes.has(scope)&&article.status==="withheld"&&article.gate.state==="inconnu"?contextPrompt(scope,article.gate.missing[0]):null;

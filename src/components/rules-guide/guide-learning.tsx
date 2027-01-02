@@ -106,7 +106,7 @@ function LearningSetup({ pack, gameName, initialPlayers, onSelect, onCancel, rul
           ))}
         </fieldset>
       ) : <p className="mt-3 text-sm text-muted-foreground">Sélectionne le nombre de joueurs pour afficher les configurations couvertes.</p>}
-      <p className="mt-3 text-xs text-muted-foreground">{rulesHref ? <>Ce parcours est réservé au jeu de base. Pour un autre mode, <Link href={rulesHref} prefetch={false} className="underline">consulte les règles vérifiées avec Griotte</Link>.</> : <>Si ta configuration n&apos;est pas proposée, utilise les fiches du guide et le livret. Ce parcours n&apos;invente pas de préparation hors périmètre. Les filtres à table se règlent séparément dans Ma partie.</>}</p>
+      <p className="mt-3 text-xs text-muted-foreground">{rulesHref ? <>Ce parcours couvre les configurations proposées, extensions comprises lorsqu’elles sont listées. Pour une configuration non proposée, <Link href={rulesHref} prefetch={false} className="underline">consulte les références disponibles avec Griotte</Link>.</> : <>Si ta configuration n&apos;est pas proposée, utilise les fiches du guide et le livret. Ce parcours n&apos;invente pas de préparation hors périmètre. Les filtres à table se règlent séparément dans Ma partie.</>}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" className={action} disabled={!chosen} onClick={() => chosen && onSelect(chosen.id)}><Boxes aria-hidden /> Sortir le matériel</button>
         {onCancel ? <button type="button" className={outline} onClick={onCancel}>Annuler</button> : null}

@@ -113,3 +113,32 @@ export async function getSharedLibrary(code: string) {
 export type SharedLibraryGame = NonNullable<
   Awaited<ReturnType<typeof getSharedLibrary>>
 >["games"][number];
+
+/** R58: same catalogue presentation, but only fields already permitted on
+ * R56 guest game cards/details. No owner listGames(), journal or full Note. */
+export async function getWorkspaceGuestCatalogue(code: string) {
+  const access = await resolveLibraryAccess(code);
+  if (!access?.workspace) return null;
+  const games = await db.game.findMany({
+    where: { partedAt: null },
+    orderBy: { name: "asc" },
+    select: {
+      id: true, name: true, imageUrl: true, thumbnailUrl: true,
+      minPlayers: true, maxPlayers: true, durationMin: true, durationMax: true,
+      complexity: true, minAge: true, bggRating: true, description: true,
+      designer: true, publisher: true,
+      types: { select: { id: true, name: true, category: true, emoji: true } },
+      parentGame: { select: { id: true, name: true } },
+      extensions: { where: { partedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } },
+    },
+  });
+  const notes = await db.personalGameNote.findMany({
+    where: { userId: access.ownerId, gameId: { in: games.map(g => g.id) } },
+    select: { gameId: true, rating: true },
+  });
+  const ratings = new Map(notes.map(n => [n.gameId, { rating: n.rating }]));
+  // Authorization has to survive the catalogue read, even when it is slow.
+  const current = await resolveLibraryAccess(code);
+  if (!current?.workspace || current.ownerId !== access.ownerId) return null;
+  return games.map(game => ({ ...game, personalNote: ratings.get(game.id) ?? null }));
+}

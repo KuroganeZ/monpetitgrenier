@@ -14,7 +14,8 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { RateLimited } from "@/components/shared/rate-limited";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { cn } from "@/lib/utils";
-import { getSharedLibrary } from "@/server/library-share";
+import { getSharedLibrary, resolveLibraryAccess } from "@/server/library-share";
+import { WorkspaceCatalogue } from "@/components/library/workspace-catalogue";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,9 @@ export default async function SharedLibraryPage({ params, searchParams }: Props)
     return <RateLimited retryAfterMs={rl.retryAfterMs} backHref={`/l/${shareCode}`} backLabel="La ludothèque" />;
   }
 
+  const access = await resolveLibraryAccess(shareCode);
+  if (!access) notFound();
+  if (access.workspace) return <WorkspaceCatalogue shareCode={shareCode} searchParams={sp}/>;
   const library = await getSharedLibrary(shareCode);
   if (!library) notFound();
 

@@ -19,6 +19,7 @@ import {
   hasActiveFilters,
   libraryHref,
   parseLibraryFilters,
+  parseGuestLibraryFilters,
   sortLibraryGames,
   toFilterFacets,
   withoutPanelFilters,
@@ -665,3 +666,5 @@ describe("describeActiveFilters", () => {
     expect(describeActiveFilters(defaults(), tags)).toEqual([]);
   });
 });
+
+ describe("R58 guest catalogue filters",()=>{it("ignores forged private shelves and sort keys, preserves allowed filters",()=>{for(const sort of ["prix","rangement","parties","dormance"]){expect(parseGuestLibraryFilters({sort,rayon:"prets",incomplet:"1",players:"4",minScore:"8",view:"table"})).toMatchObject({sort:"note",shelf:undefined,incomplete:false,players:4,minRating:8,view:"table"});}expect(parseGuestLibraryFilters({sort:"bgg",rayon:"extensions",tags:"t",q:"x".repeat(150)})).toMatchObject({sort:"bgg",shelf:"extensions",typeIds:["t"],q:"x".repeat(100)});});});

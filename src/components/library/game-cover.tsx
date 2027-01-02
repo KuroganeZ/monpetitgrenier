@@ -84,6 +84,7 @@ type Props = {
    * (« Mes coups de cœur »…) porte déjà la note de ses jeux.
    */
   hideRating?: boolean;
+  ratingLabel?: string;
   /** Adresse de la fiche : par défaut celle du propriétaire. */
   href?: string;
   /**
@@ -108,6 +109,7 @@ export function GameCover({
   quietNeverPlayed = false,
   badge,
   hideRating = false,
+  ratingLabel = "Ma note",
   href: hrefOverride,
   flight = true,
   cornerAction,
@@ -247,7 +249,7 @@ export function GameCover({
             <span className="absolute right-1.5 bottom-1.5 flex h-6 items-center gap-1 rounded-full bg-paper px-2 text-xs font-bold text-paper-foreground shadow-sm tabular-nums">
               <span aria-hidden>{formatRating(rating)}</span>
               <span className="sr-only">
-                Ma note : {formatRatingValue(rating)} sur 10
+                {ratingLabel} : {formatRatingValue(rating)} sur 10
               </span>
             </span>
           ) : null}

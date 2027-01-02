@@ -92,6 +92,8 @@ export async function getRulesGuideForLibraryShare(
   if (!stored) return null;
   if (!access.workspace) return { ...stored, gameName: row.game.name };
   const projected = workspaceGuestGuide(stored.guide);
+  const current = await resolveLibraryAccess(shareCode);
+  if (!current?.workspace || current.ownerId !== access.ownerId) return null;
   return projected ? { guide: projected, updatedAt: stored.updatedAt, gameName: row.game.name } : null;
 }
 
@@ -107,7 +109,7 @@ export async function listWorkspaceGuestGuides(code: string, query: string) {
     } } },
   });
   const key = (value: string) => value.toLocaleLowerCase("fr").normalize("NFD").replace(/\p{M}/gu, "");
-  return rows.flatMap(row => {
+  const guides = rows.flatMap(row => {
     if (rawRulesFamilyRowProtected({ ...row.game, rulesGuide: { content: row.content } })) return [];
     const stored = parseStoredGuide(row.gameId, row);
     const projected = stored && workspaceGuestGuide(stored.guide);
@@ -115,8 +117,10 @@ export async function listWorkspaceGuestGuides(code: string, query: string) {
     const hits = query ? griotteSearchHits(projected, query, 3) : [];
     if (query && !key(row.game.name).includes(key(query)) && hits.length === 0) return [];
     return [{ id: row.gameId, name: row.game.name, imageUrl: row.game.imageUrl, thumbnailUrl: row.game.thumbnailUrl,
-      learning: Boolean(projected.apprentissageV1), hits: hits.map(hit => hit.title) }];
+      learning: Boolean(projected.apprentissageV1), updatedAt: row.updatedAt.toISOString(), hits: hits.map(hit => hit.title) }];
   });
+  const current = await resolveLibraryAccess(code);
+  return current?.workspace && current.ownerId === access.ownerId ? guides : null;
 }
 
 /** Messages métier transmissibles à l'import UI et MCP, sans exposer

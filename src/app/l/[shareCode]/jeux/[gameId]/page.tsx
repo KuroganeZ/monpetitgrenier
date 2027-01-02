@@ -14,6 +14,7 @@ import { listGameVideos } from "@/server/game-videos";
 import { getGameForLibraryShare } from "@/server/games";
 import { listRulebooks } from "@/server/rulebooks";
 import {rawRulesQuarantined, rawRulesFamilyProtected} from "@/server/griotte-raw-quarantine";
+import { resolveLibraryAccess } from "@/server/library-share";
 import { getRulesGuideForLibraryShare } from "@/server/rules-guide";
 
 export const dynamic = "force-dynamic";
@@ -56,11 +57,13 @@ export default async function SharedLibraryGamePage({ params, searchParams }: Pr
     game.hasRulesGuide ? getRulesGuideForLibraryShare(shareCode, gameId) : null,
   ]);
 
+  if (game.workspace && !(await resolveLibraryAccess(shareCode))?.workspace) notFound();
   return (
     <GuestGameView
       game={game}
       workspaceNote={game.workspaceNote}
       workspace={game.workspace}
+      workspaceGriotteHref={game.workspace && !protectedRules && storedGuide ? `/l/${encodeURIComponent(shareCode)}/griotte/jeu/${encodeURIComponent(gameId)}` : undefined}
       protectedRules={protectedRules}
       rulebooks={rulebooks}
       videos={videos}

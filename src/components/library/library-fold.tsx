@@ -84,12 +84,13 @@ type Props = {
   /** Les sections affichées, dans l'ordre, avec leurs jeux. */
   groups: FoldGroup[];
   children: React.ReactNode;
+  persist?: boolean;
 };
 
-export function LibraryFold({ sort, groups, children }: Props) {
+export function LibraryFold({ sort, groups, children, persist = true }: Props) {
   const stored = useSyncExternalStore(
     subscribeToStorage,
-    () => readStored(sort),
+    () => persist ? readStored(sort) : null,
     () => null,
   );
   // Ce qu'on vient de toucher dans cet onglet. Il vaut pour son tri
@@ -103,7 +104,7 @@ export function LibraryFold({ sort, groups, children }: Props) {
 
   function save(keys: string[]) {
     setTouched({ sort, keys });
-    writeStored(sort, keys);
+    if (persist) writeStored(sort, keys);
   }
 
   // Recalculé à chaque rendu : LibraryFold ne se redessine que quand le

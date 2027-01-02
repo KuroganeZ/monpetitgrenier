@@ -81,6 +81,8 @@ import {
   applyLibraryFilters,
   DEFAULT_LIBRARY_SORT,
   parseLibraryFilters,
+  parseGuestLibraryFilters,
+  isGuestLibrarySort,
   type FilterFacet,
   type LibraryFilterValues,
   type LibrarySort,
@@ -186,6 +188,7 @@ type Props = {
   incompleteCount: number;
   /** Résultats confirmés par le serveur, sous le champ et non dans le titre. */
   statusLabel: string;
+  guest?: boolean;
 };
 
 export function LibraryFilters({
@@ -194,8 +197,11 @@ export function LibraryFilters({
   facets,
   incompleteCount,
   statusLabel,
+  guest = false,
 }: Props) {
   const router = useRouter();
+  const parse = guest ? parseGuestLibraryFilters : parseLibraryFilters;
+  const sorts = Object.entries(SORT_LABELS).filter(([key]) => !guest || isGuestLibrarySort(key as LibrarySort));
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const queryString = searchParams.toString();
@@ -281,7 +287,7 @@ export function LibraryFilters({
     // Une confirmation de filtre peut encore être en vol : réouvrir son
     // brouillon à la dernière demande, pas à l'ancienne URL serveur.
     const current = new URLSearchParams(requestedParams);
-    const values = draftFrom(parseLibraryFilters(Object.fromEntries(current)));
+    const values = draftFrom(parse(Object.fromEntries(current)));
     panelTrigger.current = trigger ?? filterTrigger.current;
     setDraft(values);
     setPanelStart(values);
@@ -412,18 +418,19 @@ export function LibraryFilters({
     setParamsState((state) => submitLibrarySearch(state, qs));
     setSearch((state) => submitLibrarySearch(state, query));
     const href = qs ? `${pathname}?${qs}` : pathname;
-    if (navigation === "push") router.push(href, { scroll: false });
+    if (guest) { if (navigation === "push") window.location.assign(href); else window.location.replace(href); }
+    else if (navigation === "push") router.push(href, { scroll: false });
     else router.replace(href, { scroll: false });
-  }, [pathname, q, requestedParams, router]);
+  }, [pathname, q, requestedParams, router, guest]);
 
   // Le délai suit la dernière frappe et les params courants. Comparer à
   // la dernière recherche demandée (et non seulement au serveur) permet
   // aussi d'annuler une requête en vol en revenant au texte d'origine.
   useEffect(() => {
-    if (q === searchTarget) return;
+    if (guest || q === searchTarget) return;
     const timeout = setTimeout(() => pushParams({ q }), 300);
     return () => clearTimeout(timeout);
-  }, [q, searchTarget, pushParams]);
+  }, [q, searchTarget, pushParams, guest]);
 
   function toggleTag(id: string) {
     setDraft((d) => ({
@@ -541,7 +548,7 @@ export function LibraryFilters({
 
   // La dernière demande reste affichée pendant le RSC : changer de vue
   // ou d'étagère puis taper ne ramène pas les anciennes commandes.
-  const requested = parseLibraryFilters(Object.fromEntries(new URLSearchParams(requestedParams)));
+  const requested = parse(Object.fromEntries(new URLSearchParams(requestedParams)));
   const scope = isFocusShelf(requested.shelf) ? "bientot" : requested.shelf ?? "collection";
 
   const filterCount = chips.length;
@@ -568,16 +575,19 @@ export function LibraryFilters({
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Chercher"
-            aria-label="Chercher dans ta ludothèque"
+            aria-label={guest ? "Chercher dans la ludothèque" : "Chercher dans ta ludothèque"}
+            maxLength={guest ? 100 : undefined}
+            onKeyDown={guest ? e => { if(e.key === "Enter" && !e.nativeEvent.isComposing){ e.preventDefault();pushParams({q}); } } : undefined}
             className="h-12 pl-9 pr-12 [&::-webkit-search-cancel-button]:appearance-none"
           />
           <button type="button" aria-label="Effacer la recherche" disabled={!q}
             className={cn("absolute right-0.5 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted", !q && "invisible")}
-            onClick={() => { setQ(""); searchInput.current?.focus(); }}>
+            onClick={() => { setQ(""); if(guest) pushParams({q:""}); else searchInput.current?.focus(); }}>
             <X className="size-4" aria-hidden />
           </button>
         </div>
 
+        {guest && <Button type="button" variant="outline" aria-label="Chercher" className="min-h-12" onClick={()=>pushParams({q})}><Search aria-hidden /></Button>}
         <button
           type="button"
           ref={filterTrigger}
@@ -649,7 +659,7 @@ export function LibraryFilters({
       ) : null}
 
       <p data-library-search-status role="status" className="min-h-5 text-sm leading-5 text-muted-foreground tabular-nums">
-        {searchPending ? "Recherche en cours…" : statusLabel}
+        {searchPending ? guest ? "Valide la recherche pour afficher les résultats." : "Recherche en cours…" : statusLabel}
       </p>
 
     </div>
@@ -658,14 +668,14 @@ export function LibraryFilters({
       <label className="flex min-w-0 items-center gap-2 sm:flex-1 sm:max-w-xs">
         <span className="shrink-0 text-sm font-medium text-muted-foreground">Étagère</span>
         <select aria-label="Étagère" value={scope} onChange={(event) => changeShelf(event.target.value as ShelfKey)} className={SELECT_CLASS}>
-          {SCOPE_OPTIONS.map(key => <option key={key} value={key}>{key === "ressortir" ? "Jeux oubliés / à ressortir" : SHELVES[key]}</option>)}
+          {SCOPE_OPTIONS.filter(key => !guest || key === "collection" || key === "extensions").map(key => <option key={key} value={key}>{key === "ressortir" ? "Jeux oubliés / à ressortir" : SHELVES[key]}</option>)}
         </select>
       </label>
       <div className="flex min-w-0 items-center gap-2">
         <label className="flex min-w-0 flex-1 items-center gap-2">
           <span className="shrink-0 text-sm font-medium text-muted-foreground">Tri</span>
           <select aria-label="Trier les jeux" value={requested.sort} onChange={(event) => pushParams({ sort: event.target.value as LibrarySort })} className={SELECT_CLASS}>
-            {Object.entries(SORT_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            {sorts.map(([key, label]) => <option key={key} value={key}>{guest && key === "note" ? "Préférés de l’hôte" : label}</option>)}
           </select>
         </label>
         <div role="group" aria-label="Affichage" className="flex shrink-0 gap-1">
@@ -708,13 +718,13 @@ export function LibraryFilters({
                       ...(shelf === "extensions" || isFocusShelf(shelf) ? { hideExtensions: false } : {}),
                       ...(isFocusShelf(shelf) ? { view: "grid" } : {}) });
                   }}>
-                  {Object.entries(SHELVES).map(([key,label]) => <option key={key} value={key}>{key === "ressortir" ? "Jeux oubliés / à ressortir" : label}</option>)}
+                  {Object.entries(SHELVES).filter(([key])=>!guest || key === "collection" || key === "extensions").map(([key,label]) => <option key={key} value={key}>{key === "ressortir" ? "Jeux oubliés / à ressortir" : label}</option>)}
                 </select>
               </label>
               <label className="block space-y-1">
                 <span className="block text-sm font-semibold">Tri</span>
                 <select aria-label="Trier les jeux" value={draft.sort} className={SELECT_CLASS} onChange={event => editDraft({ sort:event.target.value as LibrarySort })}>
-                  {Object.entries(SORT_LABELS).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+                  {sorts.map(([key,label]) => <option key={key} value={key}>{guest && key === "note" ? "Préférés de l’hôte" : label}</option>)}
                 </select>
               </label>
               <div role="group" aria-label="Affichage" className="grid grid-cols-2 gap-2">
@@ -779,12 +789,12 @@ export function LibraryFilters({
             />
             <FilterSection
               id="filtre-rating"
-              title="Ma note"
+              title={guest ? "Note de l’hôte" : "Ma note"}
               defaultOpen={startsOpen("rating", panelStart.minRating != null)}
               value={draft.minRating == null ? null : `${formatRating(draft.minRating)} et +`}
             >
               <select
-                aria-label="Ma note minimale"
+                aria-label={guest ? "Note minimale de l’hôte" : "Ma note minimale"}
                 value={draft.minRating ?? ""}
                 onChange={(event) => editDraft({
                   minRating: event.target.value === "" ? null : Number(event.target.value),

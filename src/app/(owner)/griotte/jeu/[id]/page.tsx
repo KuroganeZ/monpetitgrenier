@@ -2,8 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { GriotteEssentials, GriotteModes } from "@/components/rules-guide/griotte-unified-nav";
-import { Mascot } from "@/components/shared/mascot";
+import { GriotteEssentials, GriotteModes, GriotteGameHeader } from "@/components/rules-guide/griotte-unified-nav";
 import { getRulesGuide } from "@/server/rules-guide";
 import { rawRulesFamilyProtected } from "@/server/griotte-raw-quarantine";
 import { getSafeBaseLearning, getSafeSessionModes } from "@/server/griotte-safe-store";
@@ -20,8 +19,6 @@ import { GuideText } from "@/components/rules-guide/guide-content";
 import { makeGuideLinks } from "@/components/rules-guide/guide-links";
 import { GuideLearningPath } from "@/components/rules-guide/guide-learning";
 import { SafeGriotteLearning } from "@/components/rules-guide/safe-griotte-learning";
-import { GameImage } from "@/components/game/game-image";
-import { GamePlaceholder } from "@/components/game/game-placeholder";
 
 export const dynamic = "force-dynamic";
 export default async function GriotteGame({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{mode?:string|string[];party?:string|string[];q?:string|string[]}>}){
@@ -68,10 +65,8 @@ export default async function GriotteGame({params,searchParams}:{params:Promise<
   const lesson=mode==="apprendre"||mode==="materiel";
   return <div className="mx-auto max-w-6xl min-w-0 space-y-4 py-4">
     <nav aria-label="Fil d’Ariane" className="flex min-w-0 flex-wrap items-center gap-2 text-sm"><Link href="/griotte" className="inline-flex min-h-11 items-center font-semibold text-primary">Griotte</Link><span aria-hidden>›</span><Link href={griotteGameHref(id)+(party?`?party=${encodeURIComponent(party.id)}`:"")} className="inline-flex min-h-11 items-center font-semibold">{game.name}</Link></nav>
-    <header className="flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3 sm:p-5">
-      <span className="relative size-16 shrink-0 overflow-hidden rounded-lg sm:size-24">{game.imageUrl||game.thumbnailUrl?<GameImage imageUrl={game.imageUrl} thumbnailUrl={game.thumbnailUrl} fit="contain" sizes="96px"/>:<GamePlaceholder name={game.name} size="sm" className="size-full"/>}</span>
-      <div className="min-w-0 flex-1"><p className="text-xs font-semibold uppercase tracking-wide text-primary">{party?`Partie liée · ${party.roster.length} joueurs`:"Hors partie"}</p><h1 className="font-heading text-xl font-bold break-words sm:text-3xl">{game.name}</h1>{protectedRules&&<span className="text-xs text-muted-foreground">Consultation protégée · sans spoilers</span>}</div><Mascot state="chercher" size={48}/>
-    </header>
+    <GriotteGameHeader game={game} label={party?`Partie liée · ${party.roster.length} joueurs`:"Hors partie"} protectedRules={protectedRules}/>
+
     <GriotteEssentials destinations={destinations} selected={mode}/>
     <GriotteModes destinations={destinations} selected={mode}/>
     {mode==="objectif"&&guide&&<section aria-label="But du jeu" className="space-y-3 rounded-xl border bg-card p-4"><h2 className="font-heading text-xl font-bold">But du jeu</h2>{goal?<p className="leading-relaxed"><GuideText text={goal} links={makeGuideLinks(base,guide)}/></p>:<p>Le but du jeu n’est pas encore documenté dans ce guide.</p>}{goalFiche&&guide.fiches.some(f=>f.id===goalFiche)&&<Link href={`${base}/fiche/${encodeURIComponent(goalFiche)}`} className="inline-flex min-h-11 items-center font-semibold text-primary underline">Voir la règle détaillée</Link>}</section>}

@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 /** Le titre identifie la destination, pas l'état des résultats. Le même
  * en-tête est rendu dans le skeleton et dans la page, quel que soit q. */
-export function LibraryHeading() {
+export function LibraryHeading({ guest = false }: { guest?: boolean } = {}) {
   return (
     <div data-library-heading className="flex items-end justify-between gap-3">
       <div className="min-w-0">
@@ -13,10 +13,10 @@ export function LibraryHeading() {
           Mon Petit Grenier
         </p>
         <h1 className="font-serif text-[1.875rem] leading-none font-bold tracking-tight md:text-5xl md:leading-tight">
-          Ma ludothèque
+          {guest ? "Ludothèque" : "Ma ludothèque"}
         </h1>
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      {!guest && <div className="flex shrink-0 items-center gap-2">
         <Link
           href="/library/new"
           aria-label="Ajouter un jeu"
@@ -31,7 +31,7 @@ export function LibraryHeading() {
           <PackagePlus aria-hidden />
           Ajouter un jeu
         </Link>
-      </div>
+      </div>}
     </div>
   );
 }

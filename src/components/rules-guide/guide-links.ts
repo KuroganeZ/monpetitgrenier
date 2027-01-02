@@ -14,6 +14,7 @@ export type GuideLinks = {
   titles: Record<string, string>;
   /** In qualified consultation, an unverified target must not be a link. */
   restrictToTitles?: boolean;
+  hideUnavailableLabels?: boolean;
   searchQuery?: string;
   returnOrigin?: "intro" | "griotte" | "partie";
 };

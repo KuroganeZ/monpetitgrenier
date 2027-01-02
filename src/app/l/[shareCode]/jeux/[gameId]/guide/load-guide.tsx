@@ -10,6 +10,7 @@ import { notFound } from "next/navigation";
 import { RateLimited } from "@/components/shared/rate-limited";
 import type { GuideFrame } from "@/components/rules-guide/guide-route";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { resolveLibraryAccess } from "@/server/library-share";
 import { getRulesGuideForLibraryShare } from "@/server/rules-guide";
 
 export async function loadSharedLibraryGuide(
@@ -31,14 +32,17 @@ export async function loadSharedLibraryGuide(
 
   const result = await getRulesGuideForLibraryShare(shareCode, gameId);
   if (!result) notFound();
+  const access = await resolveLibraryAccess(shareCode);
+  if (!access) notFound();
 
   return {
     frame: {
       guide: result.guide,
       gameName: result.gameName,
       base: `${gameHref}/guide`,
-      backHref: `${gameHref}?onglet=regles`,
-      backLabel: "Retour au jeu",
+      backHref: access.workspace ? `/l/${shareCode}/griotte/jeu/${gameId}` : `${gameHref}?onglet=regles`,
+      backLabel: access.workspace ? "Retour Griotte" : "Retour au jeu",
+      hasBottomNav: access.workspace,
     },
   };
 }

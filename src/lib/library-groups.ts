@@ -8,11 +8,11 @@
 // « Échecs » après « Zombicide » selon sa collation, ce qui créerait deux
 // sections « E ».
 
-import type { LibrarySort, PlayStatsByGame } from "@/lib/library-filters";
+import type { LibrarySort, PlayStatsByGame, LibrarySortableGame } from "@/lib/library-filters";
 import type { GameWithNote } from "@/server/games";
 import { ratingTier } from "@/lib/rating";
 
-export type LibraryGroup = {
+export type LibraryGroup<T = GameWithNote> = {
   /** Clé stable (sert de key React et d'ancre). */
   key: string;
   /** Intertitre affiché. */
@@ -22,7 +22,7 @@ export type LibraryGroup = {
    * dessine en pastille colorée. Absent ailleurs et pour les non notés.
    */
   tier?: number;
-  games: GameWithNote[];
+  games: T[];
 };
 
 type Slot = { rank: number; label: string; tier?: number };
@@ -56,7 +56,7 @@ export function initialOf(name: string): string {
 }
 
 function slotFor(
-  game: GameWithNote,
+  game: LibrarySortableGame,
   sort: LibrarySort,
   stats: PlayStatsByGame,
   now: Date,
@@ -161,13 +161,13 @@ function slotFor(
  * Range les jeux (déjà triés) en sections. Les sections vides n'existent
  * pas ; l'ordre des jeux dans chaque section est conservé.
  */
-export function groupLibraryGames(
-  games: GameWithNote[],
+export function groupLibraryGames<T extends LibrarySortableGame>(
+  games: T[],
   sort: LibrarySort,
   stats: PlayStatsByGame,
   now: Date = new Date(),
-): LibraryGroup[] {
-  const groups = new Map<string, LibraryGroup & { rank: number }>();
+): LibraryGroup<T>[] {
+  const groups = new Map<string, LibraryGroup<T> & { rank: number }>();
   for (const game of games) {
     const { rank, label, tier } = slotFor(game, sort, stats, now);
     let group = groups.get(label);
@@ -193,7 +193,7 @@ export function groupLibraryGames(
 }
 
 /** Le même classement à l'envers : sections et jeux dans chaque section. */
-export function reverseGroups(groups: LibraryGroup[]): LibraryGroup[] {
+export function reverseGroups<T>(groups: LibraryGroup<T>[]): LibraryGroup<T>[] {
   return [...groups]
     .reverse()
     .map((group) => ({ ...group, games: [...group.games].reverse() }));

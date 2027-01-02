@@ -90,6 +90,7 @@ export default defineConfig({
       MPG_COMPONENT_RECIPE: process.env.MPG_COMPONENT_RECIPE === "1" ? "1" : "",
       AUTH_SECRET: "e2e-secret-not-for-production",
       AUTH_TRUST_HOST: "true",
+      ...(process.env.MPG_GRIOTTE_UNIFIED === "1" ? { AUTH_URL: "http://localhost:"+port } : {}),
       MPG_MCP_ENABLED: "true",
       // Vide exprès : les E2E ne doivent jamais appeler BoardGameGeek, même
       // si un token traîne dans le .env local.

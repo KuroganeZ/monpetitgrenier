@@ -6,6 +6,7 @@ import { getGameFocus } from "@/server/game-focus";
 import { GameFocusControls } from "@/components/library/game-focus-controls";
 import { GameDetailView } from "@/components/game/game-detail-view";
 import { getRulesGuide } from "@/server/rules-guide";
+import { griotteGameHref, unifiedGriotteEnabled } from "@/lib/griotte/unified-navigation";
 import { RulesGuideCard } from "@/components/rules-guide/rules-guide-card";
 import {rawRulesQuarantined} from "@/server/griotte-raw-quarantine";
 import {OwnerQuarantineNotice} from "@/components/rules-guide/owner-quarantine-notice";
@@ -140,6 +141,7 @@ export default async function LibraryGameDetailPage({
       game.partedAt ? Promise.resolve(null) : getGameFocus(ownerId, id),
     ]);
   const protectedRules=await rawRulesQuarantined(id);
+  const unified=unifiedGriotteEnabled()&&!game.partedAt&&!protectedRules&&!!rulesGuide;
   const activeLoan = game.loans[0];
 
   // « Ma partie » sur la carte du guide : le réglage gardé pour ce jeu
@@ -181,7 +183,7 @@ export default async function LibraryGameDetailPage({
         linkExtensionAction={linkExtensionAction}
         unlinkExtensionAction={unlinkExtensionAction}
         readyToPlay={{
-          setupHref: setupFiche ? `/library/${id}/guide/fiche/${setupFiche.id}` : null,
+          setupHref: unified&&(rulesGuide?.guide.apprentissageV1||setupFiche)?griotteGameHref(id,"materiel"):setupFiche ? `/library/${id}/guide/fiche/${setupFiche.id}` : null,
           videoUrl: firstVideo?.url ?? null,
         }}
         rulesBadge={protectedRules || rulesGuide !== null || rulebooks.length > 0 || videos.length > 0}
@@ -242,7 +244,9 @@ export default async function LibraryGameDetailPage({
           rulesGuide ? (
             <RulesGuideCard
               base={`/library/${id}/guide`}
-              learningHref={rulesGuide.guide.apprentissageV1 ? `/library/${id}/guide/decouvrir` : undefined}
+              learningHref={unified?griotteGameHref(id,"apprendre"):rulesGuide.guide.apprentissageV1 ? `/library/${id}/guide/decouvrir` : undefined}
+              consultationHref={unified?griotteGameHref(id,"consulter"):undefined}
+              unifiedHref={unified?griotteGameHref(id):undefined}
               summary={{
                 fiches: rulesGuide.guide.fiches.length,
                 draft: rulesGuide.guide.statut !== "valide",
@@ -250,7 +254,7 @@ export default async function LibraryGameDetailPage({
               }}
               partySetup={hasContextFilters(rulesGuide.guide)}
               partySummary={partySummary}
-              setupHref={setupFiche ? `/library/${id}/guide/fiche/${setupFiche.id}` : null}
+              setupHref={unified&&(rulesGuide.guide.apprentissageV1||setupFiche)?griotteGameHref(id,"materiel"):setupFiche ? `/library/${id}/guide/fiche/${setupFiche.id}` : null}
               embedded
               rulesHref={activeTab !== "regles" ? buildTabHref(pathname, sp, "regles") + "#contenu-fiche" : null}
             />

@@ -8,24 +8,41 @@ import { Mascot } from "@/components/shared/mascot";
 import { GuidePicker } from "@/components/nav/guide-picker";
 import { pageTitle } from "@/lib/page-title";
 import { listOwnerGuideCatalog } from "@/server/rules-guide";
-import { rawQuarantineEnabled, rawRulesQuarantined, RAW_RULES_NOTICE } from "@/server/griotte-raw-quarantine";
+import { rawQuarantineEnabled, rawRulesQuarantined, rawRulesFamilyProtected, RAW_RULES_NOTICE } from "@/server/griotte-raw-quarantine";
 import { getSafeSessionModes } from "@/server/griotte-safe-store";
 import { db } from "@/lib/db";
+import { GriotteHome } from "@/components/rules-guide/griotte-unified-nav";
+import { griotteGameHref, parseGriotteMode, unifiedGriotteEnabled } from "@/lib/griotte/unified-navigation";
+import { listLiveParties } from "@/server/griotte-party";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: pageTitle("Griotte") };
 
-export default async function GriottePage() {
+export default async function GriottePage({searchParams}:{searchParams:Promise<{mode?:string|string[]}>}) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
   const ownerId = session.user.id;
+  const unified=unifiedGriotteEnabled();
   const catalog = await listOwnerGuideCatalog();
-  const quarantine = rawQuarantineEnabled();
+  const quarantine = unified||rawQuarantineEnabled();
   const visible = quarantine
-    ? (await Promise.all(catalog.map(async guide => ({ guide, blocked: await rawRulesQuarantined(guide.id) })))).filter(row => !row.blocked).map(row => row.guide)
+    ? (await Promise.all(catalog.map(async guide => ({ guide, blocked: await (unified?rawRulesFamilyProtected(guide.id):rawRulesQuarantined(guide.id)) })))).filter(row => !row.blocked).map(row => row.guide)
     : catalog;
   const arcs = quarantine ? await db.game.findFirst({ where: { bggId: 359871, parentGameId: null, partedAt: null }, select: { id: true } }) : null;
   const modes = arcs ? await getSafeSessionModes(ownerId, arcs.id) : [];
+  if(unified){
+    const intent=parseGriotteMode((await searchParams).mode);
+    const parties=await listLiveParties(ownerId);
+    const choices=visible.map(g=>({...g,href:griotteGameHref(g.id,intent),searchHref:griotteGameHref(g.id,intent??"consulter")}));
+    if(arcs&&modes.length&&!choices.some(g=>g.id===arcs.id)){
+      const row=await db.game.findUnique({where:{id:arcs.id},select:{id:true,name:true,imageUrl:true,thumbnailUrl:true}});
+      if(row)choices.unshift({...row,updatedAt:"",href:griotteGameHref(row.id,intent),searchHref:griotteGameHref(row.id,intent??"consulter")});
+    }
+    return <GriotteHome intent={intent} parties={parties.length>0?<section className="space-y-2 rounded-xl border border-primary/40 bg-card p-4"><h2 className="font-heading text-lg font-bold">En partie</h2>{parties.map(p=><Link key={p.id} href={`/griotte/jeu/${encodeURIComponent(p.gameId)}?party=${encodeURIComponent(p.id)}`} prefetch={false} className="flex min-h-11 items-center gap-2 rounded-lg border px-3 font-semibold">{p.gameName} · {p.roster.length} joueurs <span className="ml-auto text-primary">Reprendre →</span></Link>)}</section>:null}>
+      {quarantine&&!modes.length&&(arcs||visible.length!==catalog.length)&&<p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">{RAW_RULES_NOTICE}</p>}
+      <GuidePicker guides={choices} searchTopics/>
+    </GriotteHome>;
+  }
   return (
     <div className="space-y-6 py-4">
       <header className="flex items-center justify-between gap-3">

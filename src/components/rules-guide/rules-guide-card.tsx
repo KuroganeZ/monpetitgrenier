@@ -23,6 +23,8 @@ type Props = {
   setupHref?: string | null;
   /** Le vrai parcours illustré existe et utilise /decouvrir. */
   learningHref?: string;
+  consultationHref?:string;
+  unifiedHref?:string;
   /** Carte intégrée au ticket propriétaire (sans second cadre ni pictogramme). */
   embedded?: boolean;
   /** Lien vers les autres sources depuis le ticket de la fiche. */
@@ -40,6 +42,8 @@ export function RulesGuideCard({
   partySummary = null,
   setupHref = null,
   learningHref,
+  consultationHref,
+  unifiedHref,
   embedded = false,
   rulesHref = null,
 }: Props) {
@@ -90,12 +94,13 @@ export function RulesGuideCard({
           <Compass aria-hidden />
           {learningHref ? "Apprendre avec Griotte" : "Apprendre"}
         </Link>
-        <Link href={`${base}/partie`} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-auto min-h-11 min-w-0 w-full whitespace-normal bg-card text-center leading-tight")}>
+        <Link href={consultationHref ?? `${base}/partie`} className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-auto min-h-11 min-w-0 w-full whitespace-normal bg-card text-center leading-tight")}>
           <Search aria-hidden />
           Trouver une règle
         </Link>
       </div>
       <div className="flex flex-wrap items-center gap-x-4">
+      {unifiedHref&&<Link href={unifiedHref} prefetch={false} className="inline-flex min-h-11 items-center gap-2 font-semibold text-primary">Ouvrir Griotte</Link>}
       <Link href={learningHref ? base : `${base}/decouvrir`} className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {learningHref ? <BookOpenText className="size-4" aria-hidden /> : <Dices className="size-4" aria-hidden />}
         {learningHref ? "Sommaire du guide" : "Parcours complet"}

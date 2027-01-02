@@ -19,12 +19,16 @@ export function quarantinedRawContent(content:unknown):boolean{return rawQuarant
 // Identify the entire known Arcs family, including attached extensions and
 // imported guide identity when metadata was not linked correctly. Never rely
 // on a user-supplied mode, URL, cookie or client "spoiler" flag.
+type RawFamilyNode={bggId:number|null;name:string;slug:string;rulesGuide?:{content:unknown}|null};
+export function rawRulesFamilyRowProtected(row:(RawFamilyNode&{parentGame?:RawFamilyNode|null})|null):boolean{
+ if(!row)return true;
+ return row.bggId===359871||familyName(row.name)||familyName(row.slug)||row.parentGame?.bggId===359871||familyName(row.parentGame?.name)||familyName(row.parentGame?.slug)||
+   isArcsRawGuide(row.rulesGuide?.content)||isArcsRawGuide(row.parentGame?.rulesGuide?.content);
+}
 export async function rawRulesFamilyProtected(gameId:string,client:Prisma.TransactionClient=db):Promise<boolean>{
  try{
   const row=await client.game.findUnique({where:{id:gameId},select:{id:true,bggId:true,name:true,slug:true,parentGame:{select:{bggId:true,name:true,slug:true,rulesGuide:{select:{content:true}}}},rulesGuide:{select:{content:true}}}});
-  if(!row)return true; // missing/unknown is not a permission
-  return row.bggId===359871||familyName(row.name)||familyName(row.slug)||row.parentGame?.bggId===359871||familyName(row.parentGame?.name)||familyName(row.parentGame?.slug)||
-    isArcsRawGuide(row.rulesGuide?.content)||isArcsRawGuide(row.parentGame?.rulesGuide?.content);
+  return rawRulesFamilyRowProtected(row);
  }catch{return true;} // failure is never a cache permission
 }
 export async function rawRulesQuarantined(gameId:string,client:Prisma.TransactionClient=db):Promise<boolean>{

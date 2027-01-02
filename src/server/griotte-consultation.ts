@@ -41,6 +41,10 @@ async function operatorManifest(ownerId:string,key:ConsultationGame){
 export async function consultationOwnerAllowed(ownerId:string,key:ConsultationGame="root"){
   return (key==="arcs"||key==="eclipse")?!!await scope(ownerId,key):!!await operatorManifest(ownerId,key)&&!!await db.user.findUnique({where:{id:ownerId},select:{id:true}});
 }
+// Navigation must never infer a verified game from a title or BGG id alone.
+export async function consultationOwnerGameId(ownerId:string,key:ConsultationGame):Promise<string|null>{
+  try{return (await scope(ownerId,key))?.gameId??null;}catch{return null;}
+}
 async function scope(ownerId:string,key:ConsultationGame):Promise<Scope|null>{
   const pin=CONSULTATION_REGISTRY[key];
   const m=await operatorManifest(ownerId,key);

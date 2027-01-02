@@ -131,6 +131,14 @@ jobs:
       - name: E2E
         run: npm run test:e2e
 
+      # Test opt-in du portage sans changer les parcours historiques ni
+      # activer la flag de production, sur le même PostgreSQL jetable.
+      - name: E2E Griotte unifiée
+        env:
+          MPG_GRIOTTE_UNIFIED: "1"
+          MPG_GRIOTTE_PILOT: "1"
+        run: npm run test:e2e -- e2e/griotte-unified.spec.ts
+
       # Captures du nouveau parcours, sur données de test uniquement.
       # Elles permettent la relecture visuelle même sans poste local.
       - name: Aperçus de la ludothèque

@@ -39,10 +39,11 @@ test("Griotte unifiée : choix réel, raccourcis, arbitre ciblé, retour et prot
       expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
     }
     await page.goto("/griotte");
-    await page.getByRole("searchbox",{name:"Rechercher un jeu, une règle ou un terme"}).fill("amarrer");
+    await page.getByRole("searchbox",{name:"Rechercher un jeu, une règle ou un terme"}).fill("mélange la défausse");
     await expect(page.getByRole("link",{name:/Root recette unifiée/})).toBeVisible();
     await page.getByRole("link",{name:/Root recette unifiée/}).click();
-    await expect(page.getByText("Résultats pour « amarrer »",{exact:true})).toBeVisible();
+    await expect(page.getByText("Résultats pour « mélange la défausse »",{exact:true})).toBeVisible();
+    await expect(page.getByRole("link",{name:"La marée",exact:true})).toBeVisible();
     const before=await db.griottePhysicalEvent.count();
     // A streamed RSC 404 can have status 200; denial is the visible not-found
     // boundary, not the transport status. Verify no game/rule content leaks.

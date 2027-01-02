@@ -9,7 +9,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { isDeepStrictEqual } from "node:util";
 import { db } from "@/lib/db";
-import {rawRulesQuarantined,quarantinedRawContent,isArcsRawGuide} from "./griotte-raw-quarantine";
+import {rawRulesQuarantined,quarantinedRawContent} from "./griotte-raw-quarantine";
 import { logger } from "@/lib/logger";
 import type { GuideLearning } from "@/lib/validation/guide-learning";
 import {
@@ -190,7 +190,7 @@ export async function listGameIdsWithScoreSheet(): Promise<Set<string>> {
 /** Catalogue propriétaire : uniquement les boîtes conservées et les guides
  * toujours lisibles par le schéma. L'ordre est la date de mise à jour, pas
  * une prétendue date de consultation. Aucun contenu de règles au client. */
-export async function listOwnerGuideCatalog(includeTopics=false) {
+export async function listOwnerGuideCatalog() {
   const rows = await db.rulesGuide.findMany({
     where: { game: { partedAt: null } },
     orderBy: [{ updatedAt: "desc" }, { gameId: "asc" }],
@@ -204,9 +204,6 @@ export async function listOwnerGuideCatalog(includeTopics=false) {
     return stored ? [{
       id: row.gameId, ...row.game,
       updatedAt: stored.updatedAt.toISOString(),
-      // Reuse the already parsed row, not one additional DB query per game.
-      // Arcs raw guide titles never form the new cross-game search index.
-      ...(includeTopics?{topics:isArcsRawGuide(row.content)?[]:[...stored.guide.fiches.map(f=>f.titre),...stored.guide.lexique.map(x=>x.terme)]}:{}),
     }] : [];
   });
 }

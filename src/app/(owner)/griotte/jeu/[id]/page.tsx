@@ -5,13 +5,14 @@ import { db } from "@/lib/db";
 import { GriotteEssentials, GriotteModes } from "@/components/rules-guide/griotte-unified-nav";
 import { Mascot } from "@/components/shared/mascot";
 import { getRulesGuide } from "@/server/rules-guide";
-import { rawRulesQuarantined } from "@/server/griotte-raw-quarantine";
+import { rawRulesFamilyProtected } from "@/server/griotte-raw-quarantine";
 import { getSafeBaseLearning, getSafeSessionModes } from "@/server/griotte-safe-store";
 import { consultationOwnerGameId } from "@/server/griotte-consultation";
 import { eclipseReferenceEnabled, eclipseReferenceOwnerGameId } from "@/server/griotte-eclipse-reference";
 import { pilotGames } from "@/server/griotte-arbiter";
 import { getLiveParty } from "@/server/griotte-party";
 import { CONSULTATION_REGISTRY, type ConsultationGame } from "@/lib/griotte/consultation-pin";
+import {griotteSearchHits} from "@/lib/griotte/unified-search";
 import { findSetupFiche } from "@/lib/rules-guide/navigation";
 import { griotteArbiterHref, griotteGameHref, parseGriotteMode, unifiedGriotteEnabled } from "@/lib/griotte/unified-navigation";
 import { GuideText } from "@/components/rules-guide/guide-content";
@@ -33,7 +34,7 @@ export default async function GriotteGame({params,searchParams}:{params:Promise<
   if(!game)notFound();
   const party=typeof sp.party==="string"?await getLiveParty(ownerId,sp.party):null;
   if(sp.party&&(!party||party.gameId!==id))notFound();
-  const protectedRules=await rawRulesQuarantined(id);
+  const protectedRules=await rawRulesFamilyProtected(id);
   const base=`/library/${encodeURIComponent(id)}/guide`;
   const protectedHref=`/library/${encodeURIComponent(id)}/griotte`;
   // Never deserialize a protected raw guide on this surface.
@@ -57,8 +58,7 @@ export default async function GriotteGame({params,searchParams}:{params:Promise<
   };
   if(mode==="consulter"&&destinations.consulter&&!query)redirect(destinations.consulter);
   if(mode==="consulter"&&query&&reference&&selectedKey==="eclipse")redirect(reference+"?q="+encodeURIComponent(query));
-  const fold=(value:string)=>value.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
-  const matches=query&&guide?guide.fiches.filter(f=>fold(f.titre).includes(fold(query))):[];
+  const matches=query&&guide?griotteSearchHits(guide,query):[];
   if(mode==="arbitrer"&&destinations.arbitrer)redirect(destinations.arbitrer);
   const goal=guide?.jeu.introduction?.objectif??guide?.jeu.objectif;
   const goalFiche=guide?.jeu.introduction?.fiche;
@@ -76,7 +76,7 @@ export default async function GriotteGame({params,searchParams}:{params:Promise<
     {lesson&&guide?.apprentissageV1&&<GuideLearningPath pack={guide.apprentissageV1} base={base} gameName={game.name} initialContext={party?{joueurs:party.roster.length,mode:null,modules:null}:undefined} lockedPlayers={party?.roster.length} rulesHref={destinations.consulter} materialOnly={mode==="materiel"} continueHref={href("apprendre")}/>}
     {lesson&&safeLearning&&<SafeGriotteLearning gameId={id} materialOnly={mode==="materiel"} continueHref={href("apprendre")}/>}
     {lesson&&guide&&!guide.apprentissageV1&&<section className="space-y-2 rounded-xl border bg-card p-4"><p>Ce jeu possède un guide thématique, mais pas encore de parcours illustré.</p>{setup&&<Link href={`${base}/fiche/${encodeURIComponent(setup.id)}`} className="inline-flex min-h-11 items-center text-primary underline">Mise en place documentée</Link>}<Link href={base+"/decouvrir"} className="block min-h-11 font-semibold text-primary">Parcours existant</Link></section>}
-    {mode==="consulter"&&destinations.consulter&&<section className="rounded-xl border bg-card p-4"><h2 className="font-heading text-lg font-bold">Consulter</h2><p className="text-sm text-muted-foreground">{reference||protectedModes.length?"Les références disponibles sont vérifiées dans leur périmètre.":"Guide général · ne constitue pas un arbitrage vérifié."}</p>{query&&<div className="space-y-2"><p className="font-semibold">Résultats pour « {query} »</p><p className="text-xs text-muted-foreground">Repères du guide : la règle n’est présentée comme vérifiée qu’après contrôle du contexte et de la source.</p>{matches.map(f=><Link key={f.id} href={reference?reference+"/fiche/"+encodeURIComponent(f.id):base+"/fiche/"+encodeURIComponent(f.id)} prefetch={false} className="block min-h-11 rounded-lg border p-3 font-medium">{f.titre}</Link>)}</div>}<Link href={query&&!reference&&!protectedRules?base+"?q="+encodeURIComponent(query):destinations.consulter} prefetch={false} className="inline-flex min-h-11 items-center font-semibold text-primary">Ouvrir les règles →</Link></section>}
+    {mode==="consulter"&&destinations.consulter&&<section className="rounded-xl border bg-card p-4"><h2 className="font-heading text-lg font-bold">Consulter</h2><p className="text-sm text-muted-foreground">{reference||protectedModes.length?"Les références disponibles sont vérifiées dans leur périmètre.":"Guide général · ne constitue pas un arbitrage vérifié."}</p>{query&&<div className="space-y-2"><p className="font-semibold">Résultats pour « {query} »</p><p className="text-xs text-muted-foreground">Repères du guide : la règle n’est présentée comme vérifiée qu’après contrôle du contexte et de la source.</p>{matches.map(f=><Link key={f.kind+f.id} href={f.kind==="lexique"?base+"?q="+encodeURIComponent(query):reference?reference+"/fiche/"+encodeURIComponent(f.id):base+"/fiche/"+encodeURIComponent(f.id)+(f.detailOnly?"?vue=detail":"")} prefetch={false} className="block min-h-11 rounded-lg border p-3 font-medium">{f.title}</Link>)}</div>}<Link href={query&&!reference&&!protectedRules?base+"?q="+encodeURIComponent(query):destinations.consulter} prefetch={false} className="inline-flex min-h-11 items-center font-semibold text-primary">Ouvrir les règles →</Link></section>}
     {mode==="arbitrer"&&<section className="rounded-xl border bg-card p-4"><h2 className="font-heading text-lg font-bold">Arbitrer</h2>{destinations.arbitrer?<Link href={destinations.arbitrer} prefetch={false} className="inline-flex min-h-11 items-center font-semibold text-primary">Choisir une situation →</Link>:<p>Aucun arbitre qualifié pour ce jeu. Consulte les règles disponibles.</p>}</section>}
     <Link href={`/library/${encodeURIComponent(id)}?onglet=regles`} prefetch={false} className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline">Fiche du jeu et sources</Link>
   </div>;

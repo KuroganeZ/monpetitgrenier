@@ -9,11 +9,14 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { isDeepStrictEqual } from "node:util";
 import { db } from "@/lib/db";
-import {rawRulesQuarantined,quarantinedRawContent} from "./griotte-raw-quarantine";
+import { resolveLibraryAccess } from "@/server/library-share";
+import { griotteSearchHits } from "@/lib/griotte/unified-search";
+import { rawRulesQuarantined, quarantinedRawContent, rawRulesFamilyProtected, rawRulesFamilyRowProtected } from "./griotte-raw-quarantine";
 import { logger } from "@/lib/logger";
 import type { GuideLearning } from "@/lib/validation/guide-learning";
 import {
   rulesGuideSchema,
+  workspaceGuestGuide,
   type GuideStatut,
   type RulesGuide,
 } from "@/lib/validation/rules-guide";
@@ -76,18 +79,44 @@ export async function getRulesGuideForLibraryShare(
   shareCode: string,
   gameId: string,
 ): Promise<(StoredRulesGuide & { gameName: string }) | null> {
-  const owner = await db.user.findUnique({
-    where: { libraryShareCode: shareCode },
-    select: { id: true },
-  });
-  if (!owner) return null;
+  const access = await resolveLibraryAccess(shareCode);
+  if (!access) return null;
+  // Ne jamais lever la quarantaine Arcs, même sans le drapeau historique.
+  if (access.workspace && await rawRulesFamilyProtected(gameId)) return null;
   const row = await db.rulesGuide.findFirst({
     where: { gameId, game: { partedAt: null } },
     select: { content: true, updatedAt: true, game: { select: { name: true } } },
   });
   if (!row||quarantinedRawContent(row.content)||await rawRulesQuarantined(gameId)) return null;
   const stored = parseStoredGuide(gameId, row);
-  return stored ? { ...stored, gameName: row.game.name } : null;
+  if (!stored) return null;
+  if (!access.workspace) return { ...stored, gameName: row.game.name };
+  const projected = workspaceGuestGuide(stored.guide);
+  return projected ? { guide: projected, updatedAt: stored.updatedAt, gameName: row.game.name } : null;
+}
+
+/** Catalogue invité; aucune source privée, session ou état de partie. */
+export async function listWorkspaceGuestGuides(code: string, query: string) {
+  const access = await resolveLibraryAccess(code);
+  if (!access?.workspace) return null;
+  const rows = await db.rulesGuide.findMany({
+    where: { game: { partedAt: null } }, orderBy: { game: { name: "asc" } },
+    select: { gameId: true, content: true, updatedAt: true, game: { select: {
+      name: true, slug: true, bggId: true, imageUrl: true, thumbnailUrl: true,
+      parentGame: { select: { name: true, slug: true, bggId: true, rulesGuide: { select: { content: true } } } },
+    } } },
+  });
+  const key = (value: string) => value.toLocaleLowerCase("fr").normalize("NFD").replace(/\p{M}/gu, "");
+  return rows.flatMap(row => {
+    if (rawRulesFamilyRowProtected({ ...row.game, rulesGuide: { content: row.content } })) return [];
+    const stored = parseStoredGuide(row.gameId, row);
+    const projected = stored && workspaceGuestGuide(stored.guide);
+    if (!projected) return [];
+    const hits = query ? griotteSearchHits(projected, query, 3) : [];
+    if (query && !key(row.game.name).includes(key(query)) && hits.length === 0) return [];
+    return [{ id: row.gameId, name: row.game.name, imageUrl: row.game.imageUrl, thumbnailUrl: row.game.thumbnailUrl,
+      learning: Boolean(projected.apprentissageV1), hits: hits.map(hit => hit.title) }];
+  });
 }
 
 /** Messages métier transmissibles à l'import UI et MCP, sans exposer
@@ -271,4 +300,52 @@ export async function restoreR53Guide(client:Prisma.TransactionClient,gameId:str
     const result=await client.rulesGuide.deleteMany({where:{id:after.id,gameId,updatedAt:new Date(after.updatedAt)}});
     if(result.count!==1)throw Error("R53 created guide removal conflict.");
   }
+}
+
+/** R54 only: apply a reviewed rule delta to an existing R53 row. Never insert,
+ * replace learning, alter share codes, or remove a guide. */
+export async function updateR54Guide(client:Prisma.TransactionClient,expected:R53GuideRow,candidate:RulesGuide,reviewed:import("@/lib/griotte/catalogue-qualification-plan").R54Delta){
+  if(process.env.MPG_R54_QUALIFICATION_OPERATOR!=="1"||process.env.MPG_GRIOTTE_CATALOGUE_AUTHORITY==="1"||quarantinedRawContent(candidate)||await rawRulesQuarantined(expected.gameId,client))throw Error("R54 guide update refused.");
+  const {canonicalGuideSha}=await import("@/lib/griotte/consultation-pin");
+  const {assertR54Delta}=await import("@/lib/griotte/catalogue-qualification-plan");
+  const current=await readR53GuideRow(client,expected.gameId);
+  if(!current||canonicalGuideSha(current)!==canonicalGuideSha(expected))throw Error("R54 guide row changed.");
+  const before=parseStoredGuide(current.gameId,{content:current.content,updatedAt:new Date(current.updatedAt)});
+  if(!before)throw Error("R54 existing guide invalid.");
+  assertR54Delta(before.guide,candidate,reviewed);
+  if(canonicalGuideSha(before.guide)===canonicalGuideSha(candidate))return;
+  const changed=await client.rulesGuide.updateMany({where:{id:current.id,gameId:current.gameId,updatedAt:new Date(current.updatedAt)},data:{content:candidate as unknown as Prisma.InputJsonValue}});
+  if(changed.count!==1)throw Error("R54 guide write conflict.");
+}
+export async function restoreR54Guide(client:Prisma.TransactionClient,before:R53GuideRow,after:R53GuideRow){
+  if(process.env.MPG_R54_QUALIFICATION_OPERATOR!=="1"||process.env.MPG_GRIOTTE_CATALOGUE_AUTHORITY==="1"||before.id!==after.id||before.gameId!==after.gameId||before.guestShareCode!==after.guestShareCode)throw Error("R54 rollback refused.");
+  const {canonicalGuideSha}=await import("@/lib/griotte/consultation-pin");
+  const current=await readR53GuideRow(client,before.gameId);
+  if(!current||canonicalGuideSha(current)!==canonicalGuideSha(after)||canonicalGuideSha(before.guestEtapes)!==canonicalGuideSha(after.guestEtapes))throw Error("R54 guide rollback conflict.");
+  if(canonicalGuideSha(before)===canonicalGuideSha(after))return;
+  const result=await client.rulesGuide.updateMany({where:{id:after.id,gameId:after.gameId,updatedAt:new Date(after.updatedAt)},data:{content:before.content as unknown as Prisma.InputJsonValue,updatedAt:new Date(before.updatedAt)}});
+  if(result.count!==1)throw Error("R54 guide rollback write conflict.");
+}
+
+/** Separate R54 learning-only amendment. The rules qualification operator cannot
+ * invoke this write flag and vice versa. */
+export async function updateR54LearningGuide(client:Prisma.TransactionClient,expected:R53GuideRow,candidate:RulesGuide,amendment:import("@/lib/griotte/catalogue-learning-amendment-plan").R54LearningAmendment){
+  if(process.env.MPG_R54_LEARNING_OPERATOR!=="1"||process.env.MPG_R54_QUALIFICATION_OPERATOR!==undefined||process.env.MPG_GRIOTTE_CATALOGUE_AUTHORITY==="1"||quarantinedRawContent(candidate)||await rawRulesQuarantined(expected.gameId,client))throw Error("R54 learning update refused.");
+  const {canonicalGuideSha}=await import("@/lib/griotte/consultation-pin");
+  const {assertLearningGuideOnly}=await import("@/lib/griotte/catalogue-learning-amendment-plan");
+  const current=await readR53GuideRow(client,expected.gameId);
+  if(!current||canonicalGuideSha(current)!==canonicalGuideSha(expected))throw Error("R54 learning guide row changed.");
+  const before=parseStoredGuide(current.gameId,{content:current.content,updatedAt:new Date(current.updatedAt)});
+  if(!before)throw Error("R54 learning existing guide invalid.");
+  assertLearningGuideOnly(before.guide,candidate,amendment);
+  const changed=await client.rulesGuide.updateMany({where:{id:current.id,gameId:current.gameId,updatedAt:new Date(current.updatedAt)},data:{content:candidate as unknown as Prisma.InputJsonValue}});
+  if(changed.count!==1)throw Error("R54 learning write conflict.");
+}
+export async function restoreR54LearningGuide(client:Prisma.TransactionClient,before:R53GuideRow,after:R53GuideRow){
+  if(process.env.MPG_R54_LEARNING_OPERATOR!=="1"||process.env.MPG_R54_QUALIFICATION_OPERATOR!==undefined||process.env.MPG_GRIOTTE_CATALOGUE_AUTHORITY==="1"||before.id!==after.id||before.gameId!==after.gameId||before.guestShareCode!==after.guestShareCode)throw Error("R54 learning rollback refused.");
+  const {canonicalGuideSha}=await import("@/lib/griotte/consultation-pin");
+  const current=await readR53GuideRow(client,before.gameId);
+  if(!current||canonicalGuideSha(current)!==canonicalGuideSha(after)||canonicalGuideSha(before.guestEtapes)!==canonicalGuideSha(after.guestEtapes))throw Error("R54 learning rollback conflict.");
+  const result=await client.rulesGuide.updateMany({where:{id:after.id,gameId:after.gameId,updatedAt:new Date(after.updatedAt)},data:{content:before.content as unknown as Prisma.InputJsonValue,updatedAt:new Date(before.updatedAt)}});
+  if(result.count!==1)throw Error("R54 learning rollback write conflict.");
 }

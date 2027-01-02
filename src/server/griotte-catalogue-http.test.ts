@@ -17,3 +17,16 @@ describe("R51 catalogue-reference HTTP boundary",()=>{
  it("owner-scoped response no-store; blocked scope doesn't expose a guide",async()=>{const r=await POST(request(good));expect(r.status).toBe(200);expect(r.headers.get("cache-control")).toContain("no-store");expect(m.scope).toHaveBeenCalledWith("owner","game");expect(await r.json()).toMatchObject({status:"catalogue",items:[]});m.scope.mockResolvedValue(null);const denied=await POST(request(good));expect(await denied.json()).toEqual({status:"blocked"});});
  it("article never accepts unconfirmed gate body; returns only reviewed prompt",async()=>{m.article.mockReturnValue({status:"withheld",gate:{state:"inconnu",missing:["module:extra"]}});m.prompt.mockReturnValue({key:"module:extra",label:"Extension ?",help:"Vérifie la boîte."});const r=await POST(request({op:"article",gameId:"game",id:"but-du-jeu",revision:"a".repeat(64),facts:{}}));expect(await r.json()).toEqual({status:"withheld",state:"inconnu",prompt:{key:"module:extra",label:"Extension ?",help:"Vérifie la boîte."}});});
 });
+
+
+describe("R55B borne question libre",()=>{
+ it("accepte 400 caractères exactement, sans tronquer et sans lire les sources au-delà",async()=>{
+  const query="question fictive ".repeat(23).padEnd(400,"?");
+  expect(query.length).toBe(400);
+  const result=await POST(request({...good,query}));expect(result.status).toBe(200);
+  expect(m.browse).toHaveBeenCalledWith({identity:"private scope"},query,{});
+  m.scope.mockClear();m.browse.mockClear();
+  expect((await POST(request({...good,query:query+"!"}))).status).toBe(400);
+  expect(m.scope).not.toHaveBeenCalled();expect(m.browse).not.toHaveBeenCalled();
+ });
+});

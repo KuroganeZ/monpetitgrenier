@@ -11,6 +11,7 @@ import { GameSource } from "@prisma/client";
 import type { ScoreDirection } from "@prisma/client";
 import type { GameTypeCategory } from "@prisma/client";
 import { db } from "@/lib/db";
+import { resolveLibraryAccess } from "@/server/library-share";
 import { listRulebookFiles, removeRulebookFiles } from "@/server/rulebooks";
 import type { BggGameDetails } from "@/lib/bgg";
 import { suggestTagIds, type BggTagSource, type ExistingTag } from "@/lib/bgg-tags";
@@ -1043,20 +1044,24 @@ export async function getGameForGuest(
  * régénéré ne donne plus rien. Seuls les jeux de la collection (pas les
  * jeux partis) sont visibles.
  */
+export type WorkspaceGameNote = { rating: number | null; comment: string | null };
+
 export async function getGameForLibraryShare(
   shareCode: string,
   gameId: string,
-): Promise<GuestGame | null> {
-  const owner = await db.user.findUnique({
-    where: { libraryShareCode: shareCode },
-    select: { id: true },
-  });
-  if (!owner) return null;
+): Promise<(GuestGame & { workspace: boolean; workspaceNote?: WorkspaceGameNote | null }) | null> {
+  const access = await resolveLibraryAccess(shareCode);
+  if (!access) return null;
   const row = await db.game.findFirst({
     where: { id: gameId, partedAt: null },
     select: GUEST_GAME_SELECT,
   });
   if (!row) return null;
   const { rulesGuide, ...game } = row;
-  return { ...game, hasRulesGuide: rulesGuide !== null };
+  if (!access.workspace) return { ...game, hasRulesGuide: rulesGuide !== null, workspace: false };
+  const workspaceNote = await db.personalGameNote.findFirst({
+    where: { userId: access.ownerId, gameId },
+    select: { rating: true, comment: true },
+  });
+  return { ...game, hasRulesGuide: rulesGuide !== null, workspace: true, workspaceNote };
 }

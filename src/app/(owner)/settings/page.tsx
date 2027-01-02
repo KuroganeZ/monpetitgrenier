@@ -37,13 +37,15 @@ import { getBggSummary, listStorageLocations } from "@/server/games";
 import { setThemeAction } from "@/app/theme-actions";
 import { auth } from "@/auth";
 import { LibraryShareCard } from "@/components/settings/library-share-card";
-import { getLibraryShareCode } from "@/server/library-share";
+import { getLibraryShareCode, getWorkspaceGuestCode } from "@/server/library-share";
 import { firstVisitDay, listSectionVisits } from "@/server/visits";
 import { SectionVisits } from "@/components/settings/section-visits";
 import { formatFullDate } from "@/lib/format-date";
 import {
   disableLibraryShareAction,
   renewLibraryShareAction,
+  renewWorkspaceGuestAction,
+  disableWorkspaceGuestAction,
   refreshFromBggAction,
   createGameTypeAction,
   deleteGameTypeAction,
@@ -90,6 +92,7 @@ export default async function SettingsPage() {
     columns,
     storageLocations,
     libraryShareCode,
+    workspaceGuestCode,
     visits,
     countingSince,
   ] = await Promise.all([
@@ -99,6 +102,7 @@ export default async function SettingsPage() {
       getLibraryColumns(),
       listStorageLocations(),
       session?.user?.id ? getLibraryShareCode(session.user.id) : null,
+      session?.user?.id ? getWorkspaceGuestCode(session.user.id) : null,
       listSectionVisits(now, VISIT_PERIOD_DAYS),
       firstVisitDay(),
     ]);
@@ -200,6 +204,16 @@ export default async function SettingsPage() {
               renewAction={renewLibraryShareAction}
               disableAction={disableLibraryShareAction}
             />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Espace invité · Testeurs</CardTitle>
+            <CardDescription>Un lien distinct, en lecture seule, qui donne accès à ta ludothèque, tes notes sur 10 et commentaires de jeu ainsi qu’aux parcours et règles consultables dans Griotte. Toute personne possédant le lien pourra les lire. Aucun prix, prêt, rangement, journal, compte ou livret PDF privé n’est partagé. Tu peux couper ou renouveler ce lien à tout moment, sans modifier tes autres partages.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <LibraryShareCard shareCode={workspaceGuestCode} renewAction={renewWorkspaceGuestAction} disableAction={disableWorkspaceGuestAction} testId="workspace-guest-url"
+              labels={{ create: "Créer le lien invité", disable: "Couper le lien invité", disableConfirm: "Couper le lien invité ? Il ne donnera plus accès à tes jeux et notes.", shareTitle: "Mon Petit Grenier · Espace invité" }} />
           </CardContent>
         </Card>
       </Section>

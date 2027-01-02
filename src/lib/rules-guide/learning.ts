@@ -67,3 +67,22 @@ export function finishLearningStep(progress: LearningProgress, config: LearningC
   const next = config.etapes[index + 1] ?? config.etapes.find(e => !completed.includes(e.id));
   return { ...progress, completed, active: next?.id ?? id };
 }
+
+/** A single reviewed learning amendment has a version boundary. Preserve progress
+ * in unchanged configurations/steps, invalidate only the replaced exercise.
+ * Other versions never inherit progress implicitly. Old keys remain for rollback. */
+export function reviewedLearningAmendment(version:string,configId?:string){
+  if(version!=="andromeda-v1-r54-proposition-pv")return null;
+  return {fromVersion:"andromeda-v1-illustre-relue",changedStep:configId&&["unite-1","unite-2","unite-3"].includes(configId)?"unity-launch":null};
+}
+export function migrateReviewedLearningProgress(raw:string|null,config:LearningConfiguration,version:string):LearningProgress|null{
+  const migration=reviewedLearningAmendment(version,config.id);
+  if(!migration||!raw)return null;
+  const p=parseLearningProgress(raw,config),id=migration.changedStep;
+  if(!id)return p;
+  if(!config.etapes.some(s=>s.id===id&&s.exercice))return null;
+  let had=false;
+  try{const before=JSON.parse(raw);had=Array.isArray(before.completed)&&before.completed.includes(id)||typeof before.answers?.[id]==="string";}catch{return null;}
+  const answers={...p.answers};delete answers[id];
+  return {...p,answers,completed:p.completed.filter(s=>s!==id),active:had?id:p.active};
+}

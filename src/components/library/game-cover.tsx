@@ -152,6 +152,7 @@ export function GameCover({
   const link = (
     <Link
       href={href}
+      prefetch={href.startsWith("/l/") ? false : undefined}
       // Repère pour l'appui long (cf. CoverQuickActions), qui écoute la
       // grille entière plutôt que chaque carte.
       data-cover-id={game.id}

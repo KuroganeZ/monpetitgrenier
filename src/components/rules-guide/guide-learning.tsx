@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, Boxes, Check, ChevronDown, ClipboardList, Rotate
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { GuideLearning, LearningConfiguration, LearningExercise, LearningLesson } from "@/lib/validation/guide-learning";
-import { EMPTY_LEARNING, finishLearningStep, learningKey, parseLearningProgress, type LearningProgress } from "@/lib/rules-guide/learning";
+import { EMPTY_LEARNING, finishLearningStep, learningKey, parseLearningProgress, reviewedLearningAmendment, migrateReviewedLearningProgress, type LearningProgress } from "@/lib/rules-guide/learning";
 import type { GuideContext } from "@/lib/rules-guide/context";
 import { KnownRulesButton, type KnownRules } from "./guide-chapter";
 import { LearningDialog, LearningGallery, LearningMascot, LearningSources, MaterialVisual, type GalleryContent } from "./guide-learning-visuals";
@@ -49,6 +49,21 @@ export function GuideLearningPath({ pack, base, gameName, initialContext, knownR
   pack: GuideLearning; base: string; gameName: string; initialContext?: GuideContext; knownRules?: KnownRules | null; rulesHref?: string; materialOnly?: boolean; continueHref?:string; lockedPlayers?:number;
 }) {
   const chooseKey = learningKey(base, pack.version);
+  useEffect(() => {
+    const migration=reviewedLearningAmendment(pack.version);
+    if(!migration)return;
+    for(const c of pack.configurations){
+      const target=learningKey(base,pack.version,c.id);
+      if(read(target)!==null)continue; // never overwrite progress already created on the new version.
+      const old=read(learningKey(base,migration.fromVersion,c.id));
+      const progress=migrateReviewedLearningProgress(old,c,pack.version);
+      if(progress)write(target,JSON.stringify(progress));
+    }
+    if(read(chooseKey)===null){
+      const old=read(learningKey(base,migration.fromVersion));
+      if(old&&pack.configurations.some(c=>c.id===old))write(chooseKey,old);
+    }
+  },[base,chooseKey,pack]);
   const selected = useLocal(chooseKey);
   const config = pack.configurations.find(c => c.id === selected && (lockedPlayers===undefined || c.joueurs===lockedPlayers));
   const [changing, setChanging] = useState(false);

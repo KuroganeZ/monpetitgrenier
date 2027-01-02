@@ -217,3 +217,58 @@ export async function getRulesGuideWithConsultationRevision(gameId: string) {
   const stored = parseStoredGuide(gameId, row);
   return stored ? { ...stored, revision: rawGuideRevision(row) } : null;
 }
+
+
+/** R53 private multi-guide operator: these helpers are deliberately transaction-
+ * scoped. The caller verifies the exact staged batch and immutable assets before
+ * allowing any mutation. Ordinary web/MCP saves still use saveRulesGuide. */
+export async function readR53GuideRow(client:Prisma.TransactionClient,gameId:string) {
+  const row=await client.rulesGuide.findUnique({where:{gameId},select:{
+    id:true,gameId:true,content:true,updatedAt:true,guestShareCode:true,guestEtapes:true,
+  }});
+  if(!row)return null;
+  const {rawGuideRevision}=await import("@/lib/griotte/consultation-pin");
+  return {...row,updatedAt:row.updatedAt.toISOString(),revision:rawGuideRevision(row)};
+}
+export type R53GuideRow=NonNullable<Awaited<ReturnType<typeof readR53GuideRow>>>;
+export async function installR53Guide(client:Prisma.TransactionClient,gameId:string,
+    expected:R53GuideRow|null,candidate:RulesGuide) {
+  if(process.env.MPG_R53_PRODUCTION_OPERATOR!=="1"||!candidate.apprentissageV1||
+     quarantinedRawContent(candidate)||await rawRulesQuarantined(gameId,client))throw Error("R53 guide installation refused.");
+  const {canonicalGuideSha}=await import("@/lib/griotte/consultation-pin");
+  const {assertGuestStepsPreserved}=await import("@/lib/griotte/catalogue-production-plan");
+  const current=await readR53GuideRow(client,gameId);
+  if(canonicalGuideSha(current)!==canonicalGuideSha(expected))throw Error("R53 guide row changed.");
+  if(current){
+    const checked=parseStoredGuide(gameId,{content:current.content,updatedAt:new Date(current.updatedAt)});
+    if(!checked||checked.guide.apprentissageV1)throw Error("R53 cannot replace an invalid or existing learning guide.");
+    assertGuestStepsPreserved(current.guestShareCode,current.guestEtapes,candidate);
+    const changed=await client.rulesGuide.updateMany({where:{id:current.id,gameId,updatedAt:new Date(current.updatedAt)},data:{
+      content:candidate as unknown as Prisma.InputJsonValue,
+    }});
+    if(changed.count!==1)throw Error("R53 guide write conflict.");
+  }else{
+    await client.rulesGuide.create({data:{gameId,content:candidate as unknown as Prisma.InputJsonValue}});
+  }
+}
+/** Restore the exact previous row only after the caller CAS-checks the complete
+ * post-install state. Never change any guest code/steps during rollback. */
+export async function restoreR53Guide(client:Prisma.TransactionClient,gameId:string,
+    before:R53GuideRow|null,after:R53GuideRow) {
+  if(process.env.MPG_R53_PRODUCTION_OPERATOR!=="1")throw Error("R53 rollback not authorized.");
+  const {canonicalGuideSha}=await import("@/lib/griotte/consultation-pin");
+  const current=await readR53GuideRow(client,gameId);
+  if(canonicalGuideSha(current)!==canonicalGuideSha(after))throw Error("R53 rollback guide changed.");
+  if(before){
+    if(before.id!==after.id||before.guestShareCode!==after.guestShareCode||
+      canonicalGuideSha(before.guestEtapes)!==canonicalGuideSha(after.guestEtapes))throw Error("R53 guest identity changed.");
+    const result=await client.rulesGuide.updateMany({where:{id:after.id,gameId,updatedAt:new Date(after.updatedAt)},data:{
+      content:before.content as unknown as Prisma.InputJsonValue,updatedAt:new Date(before.updatedAt),
+    }});
+    if(result.count!==1)throw Error("R53 guide restoration conflict.");
+  }else{
+    if(after.guestShareCode!==null||after.guestEtapes.length)throw Error("R53 cannot remove a shared guide.");
+    const result=await client.rulesGuide.deleteMany({where:{id:after.id,gameId,updatedAt:new Date(after.updatedAt)}});
+    if(result.count!==1)throw Error("R53 created guide removal conflict.");
+  }
+}

@@ -8,13 +8,13 @@
 import "server-only";
 import { createReadStream } from "node:fs";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { db } from "@/lib/db";
 import {rawRulesQuarantined} from "./griotte-raw-quarantine";
 import { logger } from "@/lib/logger";
-import { MAX_RULEBOOKS_PER_GAME } from "@/lib/validation/rulebook";
+import { MAX_RULEBOOKS_PER_GAME, MAX_PRIVATE_REFERENCE_PDF_BYTES, isPdf } from "@/lib/validation/rulebook";
 import { compressPdf } from "@/server/pdf-compress";
 
 // Le dossier vient de l'environnement : le build ne peut pas savoir quels
@@ -49,12 +49,16 @@ export async function listRulebooks(gameId: string, audience:"owner"|"guest"="ow
 
 export type RulebookSummary = Awaited<ReturnType<typeof listRulebooks>>[number];
 
-export async function addRulebook(input: {
-  gameId: string;
-  title: string;
-  fileName: string;
-  bytes: Uint8Array;
-}): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+type AddRulebookInput={gameId:string;title:string;fileName:string;bytes:Uint8Array};
+export async function addRulebook(input:AddRulebookInput):Promise<{ok:true;id:string}|{ok:false;error:string}>{return storeRulebook(input,false);}
+// Only invoked behind a private operator command, never the ordinary browser/MCP
+// upload. No compression is launched: the authority pins the exact PDF bytes.
+// Prefix has existing guest and bot exclusion semantics.
+export async function addCatalogueReferenceRulebook(input:AddRulebookInput&{expectedSha:string}){
+ if(process.env.MPG_R51_OPERATOR_INSTALL!=="1"||!/^[a-f0-9]{64}$/.test(input.expectedSha)||!isPdf(input.bytes)||input.bytes.length<5||input.bytes.length>MAX_PRIVATE_REFERENCE_PDF_BYTES||createHash("sha256").update(input.bytes).digest("hex")!==input.expectedSha||!input.title.trim()||input.title.length>200||!/^[^\x00-\x1f\x7f/\\]+\.pdf$/i.test(input.fileName)||input.fileName.length>255)return {ok:false as const,error:"Référence privée invalide ou non autorisée."};
+ return storeRulebook(input,true);
+}
+async function storeRulebook(input:AddRulebookInput,internal:boolean):Promise<{ok:true;id:string}|{ok:false;error:string}>{
   const { gameId, title, fileName, bytes } = input;
   if(await rawRulesQuarantined(gameId))return {ok:false,error:"Règles temporairement protégées."};
   const game = await db.game.findUnique({
@@ -69,9 +73,9 @@ export async function addRulebook(input: {
     };
   }
 
-  const storedName = `${randomUUID()}.pdf`;
+  const storedName = `${internal?INTERNAL_REFERENCE_PREFIX:""}${randomUUID()}.pdf`;
   await mkdir(rulebooksDir(), { recursive: true });
-  await writeFile(filePath(storedName), bytes);
+  await writeFile(filePath(storedName), bytes,internal?{flag:"wx",mode:0o600}:undefined);
   try {
     const row = await db.gameRulebook.create({
       data: {
@@ -266,7 +270,7 @@ export async function verifyRulebookForConsultation(gameId: string, id: string, 
   if (!row || !/^[a-zA-Z0-9-]+\.pdf$/.test(row.storedName)) return null;
   const { lstat, open, realpath } = await import("node:fs/promises");
   const { constants } = await import("node:fs");
-  if (typeof constants.O_NOFOLLOW !== "number" || !Number.isSafeInteger(expectedBytes) || expectedBytes <= 0 || expectedBytes > 32 * 1024 * 1024 || row.sizeBytes !== expectedBytes) return null;
+  if (typeof constants.O_NOFOLLOW !== "number" || !Number.isSafeInteger(expectedBytes) || expectedBytes <= 0 || expectedBytes > (isInternalReference(row.storedName) ? MAX_PRIVATE_REFERENCE_PDF_BYTES : 32 * 1024 * 1024) || row.sizeBytes !== expectedBytes) return null;
   let verified = false;
   try {
     const dir = await realpath(rulebooksDir());
@@ -298,4 +302,31 @@ export async function verifyRulebookForConsultation(gameId: string, id: string, 
   if (!verified) return null;
   const still = await db.gameRulebook.findFirst({ where: { gameId, id, storedName: row.storedName, sizeBytes: row.sizeBytes }, select: { id: true } });
   return still ? { id: still.id, sha256: expectedSha } : null;
+}
+
+
+// R53: row-only operations for the atomic multi-game transaction. Files are
+// already published and hash-verified in private storage before this is called.
+// No ordinary upload, compression or external bot pathway is reused.
+export async function readR53BookRows(client:import("@prisma/client").Prisma.TransactionClient,gameIds:string[]){
+  const rows=await client.gameRulebook.findMany({where:{gameId:{in:gameIds}},orderBy:[{gameId:"asc"},{id:"asc"}]});
+  return rows.map(row=>({...row,uploadedAt:row.uploadedAt.toISOString()}));
+}
+export type R53BookRow=Awaited<ReturnType<typeof readR53BookRows>>[number];
+export async function createR53BookRow(client:import("@prisma/client").Prisma.TransactionClient,input:{
+  id:string;gameId:string;title:string;fileName:string;storedName:string;sizeBytes:number;
+}){
+  if(process.env.MPG_R53_PRODUCTION_OPERATOR!=="1"||!/^r53-[a-f0-9]{64}$/.test(input.id)||
+    input.storedName!==INTERNAL_REFERENCE_PREFIX+input.id+".pdf"||await rawRulesQuarantined(input.gameId,client)||
+    input.sizeBytes<5||input.sizeBytes>64*1024*1024)throw Error("R53 reference row refused.");
+  if(await client.gameRulebook.count({where:{gameId:input.gameId}})>=MAX_RULEBOOKS_PER_GAME)throw Error("R53 reference limit changed.");
+  return client.gameRulebook.create({data:input});
+}
+export async function deleteR53BookRows(client:import("@prisma/client").Prisma.TransactionClient,rows:readonly R53BookRow[]){
+  if(process.env.MPG_R53_PRODUCTION_OPERATOR!=="1"||rows.some(r=>!/^r53-[a-f0-9]{64}$/.test(r.id)||r.storedName!==INTERNAL_REFERENCE_PREFIX+r.id+".pdf"))
+    throw Error("R53 rollback reference identity refused.");
+  for(const row of rows){
+    const deleted=await client.gameRulebook.deleteMany({where:{id:row.id,gameId:row.gameId,storedName:row.storedName,sizeBytes:row.sizeBytes,uploadedAt:new Date(row.uploadedAt)}});
+    if(deleted.count!==1)throw Error("R53 rollback reference changed.");
+  }
 }
